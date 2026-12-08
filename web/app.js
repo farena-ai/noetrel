@@ -6887,15 +6887,80 @@ function renderDiscord(dc) {
   $('#dc-nsfw').value = (dc.nsfwChannelIds ?? []).join(', ');
   // T205: the servers her bot is in, each with its own setup.
   renderDiscordServers(dc);
-  // 4.8.2: Always Respond model selector.
+  // 4.8.2 / 4.8.3: Always Respond Personality Mode card (toggle, server/channel picker, model selector).
+  const arOn = $('#dc-ar-enabled');
+  const arMore = $('#dc-ar-more');
+  const arGuilds = $('#dc-ar-guilds');
+  const arChannels = $('#dc-ar-channels');
+  const arPicker = $('#dc-ar-picker');
+  if (arOn && arMore) {
+    arOn.checked = Boolean(dc.alwaysRespond);
+    arMore.hidden = !arOn.checked;
+  }
+  if (arGuilds) arGuilds.value = (dc.alwaysRespondGuildIds ?? []).join(', ');
+  if (arChannels) arChannels.value = (dc.alwaysRespondChannelIds ?? []).join(', ');
+  if (arPicker) {
+    arPicker.replaceChildren();
+    const guilds = Array.isArray(dc.guilds) ? dc.guilds : [];
+    const pickedG = new Set(dc.alwaysRespondGuildIds ?? []);
+    const pickedC = new Set(dc.alwaysRespondChannelIds ?? []);
+    if (guilds.length) {
+      const hint = document.createElement('p');
+      hint.className = 'muted small';
+      hint.textContent = t('Pick servers and channels below (none ticked = all allowed servers and channels):');
+      arPicker.append(hint);
+      for (const g of guilds) {
+        const gRow = document.createElement('label');
+        gRow.className = 'row';
+        const gCb = document.createElement('input');
+        gCb.type = 'checkbox';
+        gCb.dataset.arGuild = g.id;
+        gCb.checked = pickedG.has(g.id);
+        gCb.addEventListener('change', () => {
+          const ids = [...arPicker.querySelectorAll('input[data-ar-guild]:checked')].map((x) => x.dataset.arGuild);
+          if (arGuilds) arGuilds.value = ids.join(', ');
+        });
+        gRow.append(gCb, ` ${g.name || g.id}`);
+        arPicker.append(gRow);
+        if (Array.isArray(g.channels) && g.channels.length) {
+          const cList = document.createElement('div');
+          cList.className = 'dcs-chan-list';
+          for (const ch of g.channels) {
+            const cRow = document.createElement('label');
+            cRow.className = 'row';
+            const cCb = document.createElement('input');
+            cCb.type = 'checkbox';
+            cCb.dataset.arChannel = ch.id;
+            cCb.checked = pickedC.has(ch.id);
+            cCb.addEventListener('change', () => {
+              const ids = [...arPicker.querySelectorAll('input[data-ar-channel]:checked')].map((x) => x.dataset.arChannel);
+              if (arChannels) arChannels.value = ids.join(', ');
+            });
+            cRow.append(cCb, ` #${ch.name || ch.id}`);
+            cList.append(cRow);
+          }
+          arPicker.append(cList);
+        }
+      }
+    }
+  }
   const arSel = $('#dc-ar-model');
   if (arSel) {
     const want = dc.alwaysRespondProviderId && dc.alwaysRespondModel ? `${dc.alwaysRespondProviderId}::${dc.alwaysRespondModel}` : '';
     void api('/models/available').then((d) => {
       const list = Array.isArray(d?.models) ? d.models : [];
       arSel.replaceChildren(new Option(t('Default (app model)'), ''));
+      const groups = new Map();
       for (const m of list) {
-        arSel.append(new Option(m.label || m.model, `${m.providerId}::${m.model}`));
+        const gName = m.provider || m.providerId || '';
+        let g = groups.get(gName);
+        if (!g) {
+          g = document.createElement('optgroup');
+          g.label = gName;
+          groups.set(gName, g);
+          arSel.append(g);
+        }
+        g.append(new Option(m.model, `${m.providerId}::${m.model}`));
       }
       if (want && ![...arSel.options].some((o) => o.value === want)) {
         arSel.append(new Option(dc.alwaysRespondModel, want));
@@ -6929,6 +6994,9 @@ async function saveDiscord(extra = {}) {
     botHourlyCap: Number($('#dc-bot-cap').value),
     ...($('#dc-nsfw').closest('label').hidden ? {} : { nsfwChannelIds: $('#dc-nsfw').value }),
     ...(collectDiscordServers() ? { servers: collectDiscordServers() } : {}),
+    ...($('#dc-ar-enabled') ? { alwaysRespond: $('#dc-ar-enabled').checked } : {}),
+    ...($('#dc-ar-guilds') ? { alwaysRespondGuildIds: $('#dc-ar-guilds').value } : {}),
+    ...($('#dc-ar-channels') ? { alwaysRespondChannelIds: $('#dc-ar-channels').value } : {}),
     ...(() => {
       const v = $('#dc-ar-model')?.value || '';
       if (!v) return { alwaysRespondProviderId: '', alwaysRespondModel: '' };
@@ -6942,6 +7010,7 @@ async function saveDiscord(extra = {}) {
   $('#dc-token').value = '';
 }
 $('#dc-bots').addEventListener('change', () => ($('#dc-bots-more').hidden = !$('#dc-bots').checked));
+$('#dc-ar-enabled')?.addEventListener('change', () => ($('#dc-ar-more').hidden = !$('#dc-ar-enabled').checked));
 $('#dc-bot-turns').addEventListener('input', () => ($('#dc-bot-turns-n').textContent = $('#dc-bot-turns').value));
 $('#dc-link').addEventListener('click', async () => {
   try {

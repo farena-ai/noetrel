@@ -85,11 +85,14 @@ describe('Noetrel 4.8.0 — Live Canvas, Right Panel Rewrite, Spaces, Group Mode
     }
   });
 
-  it('wires Live Command Inspector, Opt-In Auto-Update, and Discord Always Respond model selector in web/index.html', () => {
+  it('wires Live Command Inspector, Opt-In Auto-Update, and Discord Always Respond card in web/index.html', () => {
     const html = readFileSync('web/index.html', 'utf8');
     assert.ok(html.includes('id="n48-inspector"'));
     assert.ok(html.includes('id="up-auto-install"'));
+    assert.ok(html.includes('id="dc-ar-enabled"'));
     assert.ok(html.includes('id="dc-ar-model"'));
+    assert.ok(html.includes('id="dc-ar-guilds"'));
+    assert.ok(html.includes('id="dc-ar-channels"'));
   });
 
   it('4.8.2: enables people & bots in Discord Always Respond channels and resolves Always Respond model selector', () => {

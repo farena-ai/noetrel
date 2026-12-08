@@ -29630,5 +29630,12 @@
 "Respond naturally to people and bots in allowed channels without being called": "In erlaubten Kanälen natürlich auf Menschen und Bots antworten, ohne gerufen zu werden",
 "Lets her join conversations like a person with both people and bots in this server, including seeing images and reading PDFs or Word docs, without an @mention or her name.": "Lässt sie wie eine Person mit Menschen und Bots auf diesem Server mitchatten, inkl. Bildern, PDFs und Word-Dokumenten, ohne @Erwähnung oder ihren Namen.",
 "Pick which channels allow Always Respond Personality Mode (none ticked = all allowed channels in this server).": "Wähle, in welchen Kanälen der Persönlichkeitsmodus „Immer antworten“ erlaubt ist (keiner markiert = alle erlaubten Kanäle auf diesem Server).",
-"Could not stage file.": "Datei konnte nicht vorgemerkt werden."
+"Could not stage file.": "Datei konnte nicht vorgemerkt werden.",
+"Respond naturally to people and bots without being mentioned": "Ohne Erwähnung natürlich auf Menschen und Bots antworten",
+"Always Respond server IDs (leave empty for all allowed servers)": "Server-IDs für Immer antworten (leer = alle erlaubten Server)",
+"Always Respond channel IDs (leave empty for all allowed channels)": "Kanal-IDs für Immer antworten (leer = alle erlaubten Kanäle)",
+"Lets her talk like a person in chosen Discord servers and channels with both people and bots, including seeing images and reading PDFs or Word docs, without needing an @mention or her name.": "Lässt sie in gewählten Discord-Servern und -Kanälen wie eine Person mit Menschen und Bots reden, inkl. Bildern, PDFs und Word-Dokumenten, ohne @Erwähnung oder ihren Namen.",
+"Optional comma-separated Discord server IDs where Always Respond is active. Leave empty to allow every server she is in (except servers set to No).": "Optionale kommagetrennte Discord-Server-IDs für Immer antworten. Leer lassen für alle Server, in denen sie ist (außer Server auf Nein).",
+"Optional comma-separated Discord channel IDs where Always Respond is active. Threads follow their parent channel. Leave empty for all allowed channels.": "Optionale kommagetrennte Discord-Kanal-IDs für Immer antworten. Threads folgen ihrem Hauptkanal. Leer lassen für alle erlaubten Kanäle.",
+"Pick servers and channels below (none ticked = all allowed servers and channels):": "Server und Kanäle unten auswählen (nichts markiert = alle erlaubten Server und Kanäle):"
 }

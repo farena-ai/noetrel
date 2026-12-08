@@ -29630,5 +29630,12 @@
 "Respond naturally to people and bots in allowed channels without being called": "Responder naturalmente a pessoas e bots em canais permitidos sem ser chamada",
 "Lets her join conversations like a person with both people and bots in this server, including seeing images and reading PDFs or Word docs, without an @mention or her name.": "Permite que ela participe de conversas como uma pessoa com pessoas e bots neste servidor, incluindo ver imagens e ler PDFs ou documentos Word, sem @menção ou seu nome.",
 "Pick which channels allow Always Respond Personality Mode (none ticked = all allowed channels in this server).": "Escolha quais canais permitem o Modo Personalidade Resposta Contínua (nenhum marcado = todos os canais permitidos neste servidor).",
-"Could not stage file.": "Não foi possível preparar o arquivo."
+"Could not stage file.": "Não foi possível preparar o arquivo.",
+"Respond naturally to people and bots without being mentioned": "Responder naturalmente a pessoas e bots sem menção",
+"Always Respond server IDs (leave empty for all allowed servers)": "IDs de servidores de Resposta Contínua (vazio = todos os permitidos)",
+"Always Respond channel IDs (leave empty for all allowed channels)": "IDs de canais de Resposta Contínua (vazio = todos os permitidos)",
+"Lets her talk like a person in chosen Discord servers and channels with both people and bots, including seeing images and reading PDFs or Word docs, without needing an @mention or her name.": "Permite que ela converse como uma pessoa nos servidores e canais do Discord escolhidos com pessoas e bots, vendo imagens e lendo PDFs ou docs Word, sem @menção ou seu nome.",
+"Optional comma-separated Discord server IDs where Always Respond is active. Leave empty to allow every server she is in (except servers set to No).": "IDs de servidores do Discord opcionais separados por vírgula onde Resposta Contínua fica ativa. Deixe vazio para todos os servidores (exceto os definidos como Não).",
+"Optional comma-separated Discord channel IDs where Always Respond is active. Threads follow their parent channel. Leave empty for all allowed channels.": "IDs de canais do Discord opcionais separados por vírgula onde Resposta Contínua fica ativa. Tópicos seguem o canal principal. Deixe vazio para todos os canais permitidos.",
+"Pick servers and channels below (none ticked = all allowed servers and channels):": "Escolha servidores e canais abaixo (nenhum marcado = todos os servidores e canais permitidos):"
 }

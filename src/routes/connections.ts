@@ -353,6 +353,9 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
           botHourlyCap: botHourlyCapOf(s),
           // T205: each server's own setup, the servers her bot is in now, and the link that adds it to another.
           servers: s.servers ?? [],
+          alwaysRespond: s.alwaysRespond === true,
+          alwaysRespondGuildIds: s.alwaysRespondGuildIds ?? [],
+          alwaysRespondChannelIds: s.alwaysRespondChannelIds ?? [],
           alwaysRespondProviderId: s.alwaysRespondProviderId ?? '',
           alwaysRespondModel: s.alwaysRespondModel ?? '',
           ...(dc.servers?.() ?? { guilds: [], invite: null }),
@@ -380,8 +383,8 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
           t ? app.vault.set(key, t) : app.vault.delete(key);
         }
         const cur = discordSettings(app);
-        // T205: a change to the servers list or Always Respond model is read per message: it never reconnects the bot.
-        const botPart = () => JSON.stringify({ ...(app.settings.get().discord ?? {}), servers: undefined, alwaysRespondProviderId: undefined, alwaysRespondModel: undefined });
+        // T205: a change to the servers list or Always Respond settings is read per message: it never reconnects the bot.
+        const botPart = () => JSON.stringify({ ...(app.settings.get().discord ?? {}), servers: undefined, alwaysRespond: undefined, alwaysRespondGuildIds: undefined, alwaysRespondChannelIds: undefined, alwaysRespondProviderId: undefined, alwaysRespondModel: undefined });
         const before = botPart();
         app.settings.update({
           discord: {
@@ -400,6 +403,9 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
             ...(body.nsfwChannelIds !== undefined && !fromPhoneApp(req) && adultModeOn(app.settings.get()) ? { nsfwChannelIds: cleanDiscordIds(body.nsfwChannelIds) } : {}),
             ...(body.unlink === true ? { ownerUserId: undefined } : {}),
             ...(body.servers !== undefined ? { servers: cleanServers(body.servers) } : {}),
+            ...(body.alwaysRespond !== undefined ? { alwaysRespond: Boolean(body.alwaysRespond) } : {}),
+            ...(body.alwaysRespondGuildIds !== undefined ? { alwaysRespondGuildIds: cleanDiscordIds(body.alwaysRespondGuildIds) } : {}),
+            ...(body.alwaysRespondChannelIds !== undefined ? { alwaysRespondChannelIds: cleanDiscordIds(body.alwaysRespondChannelIds) } : {}),
             ...(body.alwaysRespondProviderId !== undefined ? { alwaysRespondProviderId: String(body.alwaysRespondProviderId || '').trim().slice(0, 80) || undefined } : {}),
             ...(body.alwaysRespondModel !== undefined ? { alwaysRespondModel: String(body.alwaysRespondModel || '').trim().slice(0, 120) || undefined } : {}),
           },

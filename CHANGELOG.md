@@ -5,6 +5,12 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 4.8.3 — 2026-12-08
+
+### Fixes & UX Improvements
+- **Real Connected Models in Model Pickers (`src/server.ts`, `web/app.js`):** Fixed `GET /api/models/available` to query `connectedModels(app)` across every configured provider (Claude, Grok, OpenAI/ChatGPT, Ollama Local, Ollama PC, Ollama Cloud, Strata, etc.) and map scorecard entries to their real provider instead of attributing them to `defaultProviderId`. Grouped the Discord **Always Respond model** dropdown cleanly by provider (`<optgroup>`). Also improves Group Chat per-companion model pickers.
+- **Dedicated Discord Always Respond Personality Mode Card (`web/index.html`, `web/app.js`, `src/bridges/discord-servers.ts`, `src/bridges/discord.ts`, `src/routes/connections.ts`):** Added a top-level **Always Respond Personality Mode** card right under *Remote work and servers* in *Settings → Connections → Apps and services → Discord* with an ON/OFF switch that immediately reveals the model selector, live server & channel checkboxes, and optional Server ID / Channel ID inputs while keeping per-server overrides and all safety/loop-guard controls intact.
+
 ## 4.8.2 — 2026-12-08
 
 ### Highlights & Fixes

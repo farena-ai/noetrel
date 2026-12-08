@@ -6738,7 +6738,16 @@
       <label class="row"><input id="dc-work" type="checkbox"> Owners can use her tools in server channels too</label>
       <label class="row"><input id="dc-name" type="checkbox"> Answer when her name is said in a server (no @ needed)</label>
       <label class="row"><input id="dc-everyone" type="checkbox"> Answer @everyone and @here</label>
+      </div>
+      <div class="kit-card">
+      <h3>Always Respond Personality Mode</h3>
+      <label class="row"><input id="dc-ar-enabled" type="checkbox"> Respond naturally to people and bots without being mentioned <button type="button" class="tip" data-tip="Lets her talk like a person in chosen Discord servers and channels with both people and bots, including seeing images and reading PDFs or Word docs, without needing an @mention or her name.">?</button></label>
+      <div id="dc-ar-more" hidden>
       <label>Always Respond model <button type="button" class="tip" data-tip="Model used when Always Respond Personality Mode replies in a Discord channel without being mentioned. Leave on Default to use your normal app model.">?</button> <select id="dc-ar-model"><option value="">Default (app model)</option></select></label>
+      <div id="dc-ar-picker" class="dcs-channels"></div>
+      <label>Always Respond server IDs (leave empty for all allowed servers) <button type="button" class="tip" data-tip="Optional comma-separated Discord server IDs where Always Respond is active. Leave empty to allow every server she is in (except servers set to No).">?</button> <input id="dc-ar-guilds" placeholder="e.g. 123456789012345678" spellcheck="false" inputmode="numeric"></label>
+      <label>Always Respond channel IDs (leave empty for all allowed channels) <button type="button" class="tip" data-tip="Optional comma-separated Discord channel IDs where Always Respond is active. Threads follow their parent channel. Leave empty for all allowed channels.">?</button> <input id="dc-ar-channels" placeholder="e.g. 123456789012345678" spellcheck="false" inputmode="numeric"></label>
+      </div>
       </div>
       <!-- T205: one bot in many servers, each with its own setup (web/discord-servers.js). -->
       <div class="kit-card">

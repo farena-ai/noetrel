@@ -29630,5 +29630,12 @@
 "Respond naturally to people and bots in allowed channels without being called": "Répondre naturellement aux personnes et aux bots dans les salons autorisés sans être appelée",
 "Lets her join conversations like a person with both people and bots in this server, including seeing images and reading PDFs or Word docs, without an @mention or her name.": "Lui permet de participer naturellement avec les personnes et les bots sur ce serveur, y compris voir les images et lire les PDF ou documents Word, sans @mention ni son nom.",
 "Pick which channels allow Always Respond Personality Mode (none ticked = all allowed channels in this server).": "Choisissez les salons où le mode personnalité Réponse continue est autorisé (aucun coché = tous les salons autorisés de ce serveur).",
-"Could not stage file.": "Impossible d’indexer le fichier."
+"Could not stage file.": "Impossible d’indexer le fichier.",
+"Respond naturally to people and bots without being mentioned": "Répondre naturellement aux personnes et aux bots sans mention",
+"Always Respond server IDs (leave empty for all allowed servers)": "IDs de serveurs Réponse continue (vide = tous les serveurs autorisés)",
+"Always Respond channel IDs (leave empty for all allowed channels)": "IDs de salons Réponse continue (vide = tous les salons autorisés)",
+"Lets her talk like a person in chosen Discord servers and channels with both people and bots, including seeing images and reading PDFs or Word docs, without needing an @mention or her name.": "Lui permet de discuter comme une personne dans les serveurs et salons Discord choisis avec personnes et bots, y compris images, PDF et docs Word, sans @mention ni son nom.",
+"Optional comma-separated Discord server IDs where Always Respond is active. Leave empty to allow every server she is in (except servers set to No).": "IDs de serveurs Discord optionnels séparés par des virgules où Réponse continue est active. Vide = tous les serveurs (sauf ceux réglés sur Non).",
+"Optional comma-separated Discord channel IDs where Always Respond is active. Threads follow their parent channel. Leave empty for all allowed channels.": "IDs de salons Discord optionnels séparés par des virgules où Réponse continue est active. Les fils suivent leur salon parent. Vide = tous les salons autorisés.",
+"Pick servers and channels below (none ticked = all allowed servers and channels):": "Choisissez les serveurs et salons ci-dessous (aucun coché = tous les serveurs et salons autorisés) :"
 }

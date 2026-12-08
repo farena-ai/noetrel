@@ -90,13 +90,18 @@ export function channelAllowed(s: DiscordServer | undefined, channelId: string, 
   return is(s.channelIds);
 }
 
-/** 4.7.0: True when Always Respond Personality Mode is enabled for this guild + channel (or its parent channel for threads). */
+/** 4.7.0 / 4.8.3: True when Always Respond Personality Mode is enabled for this guild + channel (either globally or per-server). */
 export function alwaysRespondInChannel(cfg: DiscordSettings, guildId: string | undefined, channelId: string, parentId?: string): boolean {
+  if (!guildId) return false;
   const s = serverOf(cfg, guildId);
-  if (!s?.alwaysRespond) return false;
-  if (s.answer === 'off' || !channelAllowed(s, channelId, parentId)) return false;
-  if (!s.alwaysRespondChannelIds?.length) return true;
-  return Boolean(s.alwaysRespondChannelIds.includes(channelId) || (parentId && s.alwaysRespondChannelIds.includes(parentId)));
+  if (s?.answer === 'off' || !channelAllowed(s, channelId, parentId)) return false;
+  const matchList = (list: string[] | undefined) => !list?.length || Boolean(list.includes(channelId) || (parentId && list.includes(parentId)));
+  if (s?.alwaysRespond) return matchList(s.alwaysRespondChannelIds);
+  if (cfg.alwaysRespond) {
+    if (cfg.alwaysRespondGuildIds?.length && !cfg.alwaysRespondGuildIds.includes(guildId)) return false;
+    return matchList(cfg.alwaysRespondChannelIds);
+  }
+  return false;
 }
 
 /** 4.8.2: Resolves the model override for Always Respond replies (server override first, then Discord-wide setting). */
@@ -117,15 +122,15 @@ export function alwaysRespondModelFor(cfg: DiscordSettings, guildId: string | un
  */
 export function forServer(cfg: DiscordSettings, guildId: string | undefined, channelId: string, parentId?: string): DiscordSettings {
   const s = serverOf(cfg, guildId);
-  if (!s) return cfg;
-  const shut = s.answer === 'off' || !channelAllowed(s, channelId, parentId);
+  const shut = Boolean(s && (s.answer === 'off' || !channelAllowed(s, channelId, parentId)));
   const arHere = !shut && alwaysRespondInChannel(cfg, guildId, channelId, parentId);
+  if (!s && !arHere) return cfg;
   return {
     ...cfg,
-    allowServers: shut ? false : (s.answer === 'on' || arHere) ? true : cfg.allowServers,
+    allowServers: shut ? false : (s?.answer === 'on' || arHere) ? true : cfg.allowServers,
     ...(shut ? { answerBots: false } : arHere ? { answerBots: true } : {}),
-    ...(s.answerName !== undefined ? { answerName: s.answerName } : {}),
-    ...(s.answerEveryone !== undefined ? { answerEveryone: s.answerEveryone } : {}),
+    ...(s?.answerName !== undefined ? { answerName: s.answerName } : {}),
+    ...(s?.answerEveryone !== undefined ? { answerEveryone: s.answerEveryone } : {}),
   };
 }
 

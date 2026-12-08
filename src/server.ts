@@ -19,6 +19,7 @@ import { archiveConversationsSafely, DELETE_REFUSAL_NOTICE } from './safe-archiv
 import { DEFAULT_SPACES, resolveSpace } from './spaces.ts';
 import { listCanvasDocs, saveCanvasDoc, type CanvasKind } from './canvas-store.ts';
 import { cleanAutoUpdateConfig, DEFAULT_AUTO_UPDATE, type AutoUpdateConfig } from './auto-update.ts';
+import { connectedModels } from './modelpicks.ts';
 import { clearTurnCheckpoint, listTurnCheckpoints } from './turn-checkpoints.ts';
 import { createWorkspaceWorktree, formatWorkspaceGitNote, listWorkspaceFiles, listWorkspaceWorktrees, readWorkspaceDiff, readWorkspaceGit, revertWorkspaceFile } from './workspace-git.ts';
 import { isHomeChat } from './home-chat.ts';
@@ -2171,16 +2172,21 @@ export function createSaraServer(opts: ServerOptions): Server {
     }
     if (a === 'models' && b === 'available' && !c && method === 'GET' && !opts.demo) {
       const s = app.settings.get();
-      const out: { providerId: string; model: string; label: string; local: boolean }[] = [];
+      const providersById = new Map((s.providers ?? []).map((p, i) => [p.id, { p, i }]));
+      const out: { providerId: string; provider: string; model: string; label: string; local: boolean }[] = [];
       const seen = new Set<string>();
+      const skip = /embed|bge-|\be5-|gte-|minilm|whisper|tts|rerank/i;
       const push = (providerId: string, model: string, provLabel: string, local: boolean) => {
         const m = String(model ?? '').trim();
-        if (!providerId || !m) return;
+        if (!providerId || !m || skip.test(m)) return;
         const k = `${providerId}::${m}`;
         if (seen.has(k)) return;
         seen.add(k);
-        out.push({ providerId, model: m, label: `${provLabel}: ${m}`, local });
+        out.push({ providerId, provider: provLabel, model: m, label: `${provLabel}: ${m}`, local });
       };
+      // 4.8.3: use real connectedModels(app) across all configured providers (Claude, Grok, OpenAI, Ollama, etc.).
+      const live = await connectedModels(app).catch(() => []);
+      for (const c of live) push(c.providerId, c.model, c.provider, c.local);
       for (const p of s.providers ?? []) {
         const provLabel = p.label || p.id;
         const isLocal = Boolean(p.local);
@@ -2189,10 +2195,17 @@ export function createSaraServer(opts: ServerOptions): Server {
         if (rec.defaultModel) push(p.id, rec.defaultModel, provLabel, isLocal);
         for (const m of rec.models ?? []) push(p.id, m, provLabel, isLocal);
       }
+      // Include recent scorecard models only when mapped to their actual provider (never mis-attributed to defaultProviderId).
       for (const row of buildModelScorecard(app.store.db, 90)) {
-        const prov = (s.providers ?? []).find((p) => p.id === s.defaultProviderId) ?? s.providers?.[0];
-        if (prov) push(prov.id, row.model, prov.label || prov.id, Boolean(prov.local));
+        const slash = row.model.indexOf('/');
+        if (slash > 0) {
+          const pid = row.model.slice(0, slash);
+          const rest = row.model.slice(slash + 1);
+          const entry = providersById.get(pid);
+          if (entry && rest) push(entry.p.id, rest, entry.p.label || entry.p.id, Boolean(entry.p.local));
+        }
       }
+      out.sort((x, y) => (providersById.get(x.providerId)?.i ?? 99) - (providersById.get(y.providerId)?.i ?? 99) || x.model.localeCompare(y.model));
       return send(res, 200, { models: out });
     }
     if (a === 'right-panel' && b === 'live' && method === 'GET' && !opts.demo) {

@@ -82,7 +82,10 @@ export interface DiscordSettings {
   servers?: DiscordServer[];
   /** T205: servers the Safety check's "Only me" closed (its Undo opens them again). */
   closedServers?: string[];
-  /** 4.8.2: optional model selector for Discord Always Respond Personality Mode replies. */
+  /** 4.8.2 / 4.8.3: Discord Always Respond Personality Mode (top-level toggle, optional server/channel scope, and model selector). */
+  alwaysRespond?: boolean;
+  alwaysRespondGuildIds?: string[];
+  alwaysRespondChannelIds?: string[];
   alwaysRespondProviderId?: string;
   alwaysRespondModel?: string;
 }
