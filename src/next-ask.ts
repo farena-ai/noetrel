@@ -80,6 +80,8 @@ export function inTaskFlow(conv: Conversation, msgs: StoredMessage[]): boolean {
 export interface NextAskGate {
   /** Off the record (its own throwaway store). */
   offRecord?: boolean;
+  /** 4.8.1: Fallback nextAsk setting inherited from the main companion when a secondary companion has none set. */
+  fallbackNextAsk?: Settings['nextAsk'];
 }
 
 /** The checks that need no model call, in order. Undefined = go ahead. */
@@ -188,7 +190,8 @@ export function forgetNextAsks(): void {
  * throws, never writes to the conversation, never sends anything.
  */
 export async function suggestNextAsk(app: AppContext, conv: Conversation, gate: NextAskGate = {}): Promise<NextAskResult> {
-  const s = nextAskSettings(app.settings.get());
+  const rawSet = app.settings.get();
+  const s = nextAskSettings(rawSet.nextAsk ? rawSet : { nextAsk: gate.fallbackNextAsk });
   const msgs = app.store.messagesPage(conv.id, { limit: 24 }).messages;
   const after = msgs.at(-1)?.id ?? 0;
   const blocked = nextAskBlocked(s, conv, msgs, gate);

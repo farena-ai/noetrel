@@ -22,32 +22,63 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
   wired48 = true;
   const input = typeof getInput === 'function' ? getInput() : document.getElementById('input');
 
-  // --- 1. Noetrel Spaces Switcher (Left Sidebar) ---
+  // --- 1. Noetrel Spaces Switcher (Left Sidebar) with instant live accent theming ---
+  const SPACE_PALETTES = {
+    'deep-code': { solid: '#7c5cfc', soft: 'rgba(124, 92, 252, 0.16)', glow: 'rgba(124, 92, 252, 0.42)', line: 'rgba(124, 92, 252, 0.52)', text: '#a78bfa', btn: 'linear-gradient(135deg, #7c5cfc, #5b3df5)' },
+    personal: { solid: '#ec4899', soft: 'rgba(236, 72, 153, 0.16)', glow: 'rgba(236, 72, 153, 0.42)', line: 'rgba(236, 72, 153, 0.52)', text: '#f472b6', btn: 'linear-gradient(135deg, #ec4899, #db2777)' },
+    homelab: { solid: '#06b6d4', soft: 'rgba(6, 182, 212, 0.16)', glow: 'rgba(6, 182, 212, 0.42)', line: 'rgba(6, 182, 212, 0.52)', text: '#22d3ee', btn: 'linear-gradient(135deg, #06b6d4, #0891b2)' },
+    studio: { solid: '#f59e0b', soft: 'rgba(245, 158, 11, 0.16)', glow: 'rgba(245, 158, 11, 0.42)', line: 'rgba(245, 158, 11, 0.52)', text: '#fbbf24', btn: 'linear-gradient(135deg, #f59e0b, #d97706)' },
+  };
+  const applySpaceTheme = (sp, announce = false) => {
+    if (!sp?.id) return;
+    document.documentElement.dataset.space = sp.id;
+    const pal = SPACE_PALETTES[sp.id] || SPACE_PALETTES['deep-code'];
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty('--accent-solid', pal.solid);
+    rootStyle.setProperty('--accent-soft', pal.soft);
+    rootStyle.setProperty('--acc-glow', pal.glow);
+    rootStyle.setProperty('--accent-glow', pal.glow);
+    rootStyle.setProperty('--acc-line', pal.line);
+    rootStyle.setProperty('--accent-text', pal.text);
+    rootStyle.setProperty('--btn-fill', pal.btn);
+    if (announce) {
+      let toast = document.getElementById('n48-space-toast');
+      if (!toast) {
+        toast = el('div', 'n48-space-toast');
+        toast.id = 'n48-space-toast';
+        document.body.append(toast);
+      }
+      toast.textContent = `${sp.icon || '✦'} ${sp.name} — ${sp.description || ''}`;
+      toast.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => toast.classList.remove('show'), 2600);
+    }
+  };
   const sidebar = document.getElementById('sidebar') || document.querySelector('aside.sidebar, nav#sidebar');
   const spacesBar = el('div', 'n48-spaces');
   spacesBar.id = 'n48-spaces';
-  const loadSpaces = async () => {
+  const loadSpaces = async (announceId = null) => {
     try {
       const r = await fetch('/api/spaces', { credentials: 'same-origin' });
       const d = r.ok ? await r.json() : null;
       const spaces = Array.isArray(d?.spaces) ? d.spaces : [];
       if (!spaces.length) return;
-      const activeId = d?.active?.id || spaces[0].id;
-      document.documentElement.dataset.space = activeId;
+      const activeSp = spaces.find((x) => x.id === (announceId || d?.active?.id)) || spaces[0];
+      applySpaceTheme(activeSp, Boolean(announceId));
       spacesBar.replaceChildren();
       for (const sp of spaces) {
-        const b = el('button', `n48-space-pill${sp.id === activeId ? ' active' : ''}`, `${sp.icon} ${sp.name}`);
+        const b = el('button', `n48-space-pill${sp.id === activeSp.id ? ' active' : ''}`, `${sp.icon} ${sp.name}`);
         b.type = 'button';
         b.title = sp.description;
         b.addEventListener('click', async () => {
-          document.documentElement.dataset.space = sp.id;
+          applySpaceTheme(sp, true);
+          for (const sib of spacesBar.querySelectorAll('.n48-space-pill')) sib.classList.toggle('active', sib === b);
           await fetch('/api/spaces/active', {
             method: 'PUT',
             credentials: 'same-origin',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ id: sp.id }),
           }).catch(() => {});
-          void loadSpaces();
           void refreshInspector();
         });
         spacesBar.append(b);
@@ -222,50 +253,75 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
   setTimeout(mount48Chips, 300);
   document.addEventListener('click', () => setTimeout(mount48Chips, 450));
 
-  // --- 4. Per-Companion Model Pickers in Group Chats (inline for 2, 2x2 grid for 3-4) ---
+  // --- 4. Per-Companion Model Pickers in Group Chats (inline for 2, 2x2 grid for 3-4, right next to +) ---
   const groupModelBox = el('div', 'n48-group-models');
   groupModelBox.id = 'n48-group-models';
   groupModelBox.hidden = true;
   let lastGroupKey = '';
+  let cachedAvailModels = null;
 
-  const refreshGroupModels = () => {
+  const loadAvailableModels = async () => {
+    if (Array.isArray(cachedAvailModels) && cachedAvailModels.length) return cachedAvailModels;
+    const fromHook = typeof getModels === 'function' ? getModels() : [];
+    try {
+      const r = await fetch('/api/models/available', { credentials: 'same-origin' });
+      const d = r.ok ? await r.json() : null;
+      const list = Array.isArray(d?.models) ? d.models : [];
+      cachedAvailModels = list.length ? list : fromHook;
+    } catch {
+      cachedAvailModels = fromHook;
+    }
+    return cachedAvailModels;
+  };
+
+  const refreshGroupModels = async () => {
     const conv = typeof getConv === 'function' ? getConv() : null;
     const composer = document.getElementById('composer');
     if (!composer) return;
     if (!groupModelBox.parentElement) {
-      const plus = composer.querySelector('#attach-btn, .plus-btn, button');
-      if (plus?.parentElement) plus.parentElement.insertBefore(groupModelBox, plus.nextSibling);
+      const plusWrap = composer.querySelector('.plus-wrap');
+      if (plusWrap?.parentElement) plusWrap.parentElement.insertBefore(groupModelBox, plusWrap.nextSibling);
       else composer.prepend(groupModelBox);
     }
-    if (!conv || conv.channel !== 'group' || !Array.isArray(conv.group?.members) || conv.group.members.length < 2) {
+    const isGrp = Boolean(conv && (conv.channel === 'group' || document.getElementById('main')?.classList.contains('in-group')));
+    let members = Array.isArray(conv?.group?.members) ? conv.group.members : [];
+    if (isGrp && members.length < 2) {
+      // Fallback: read visible members from #group-strip-list if conv.group wasn't hydrated yet
+      const items = [...document.querySelectorAll('#group-strip-list li')];
+      if (items.length >= 2) {
+        members = items.map((li, i) => ({ id: li.dataset.id || `m-${i}`, name: (li.textContent || '').trim() || `Bot ${i + 1}` }));
+      }
+    }
+    if (!isGrp || members.length < 2) {
       groupModelBox.hidden = true;
       lastGroupKey = '';
       return;
     }
-    const members = conv.group.members;
-    const roomId = conv.group.id || conv.channelKey || conv.id;
+    const roomId = conv?.group?.id || conv?.channelKey || conv?.id || '';
     const key = `${roomId}:${members.map((m) => m.id).join(',')}`;
     if (key === lastGroupKey) {
       groupModelBox.hidden = false;
       return;
     }
     lastGroupKey = key;
+    const models = await loadAvailableModels();
     groupModelBox.replaceChildren();
     groupModelBox.classList.toggle('grid-2x2', members.length > 2);
-    const models = typeof getModels === 'function' ? getModels() : [];
-    const saved = conv.group.memberModels ?? {};
+    const saved = conv?.group?.memberModels ?? {};
     members.forEach((m, idx) => {
       const pill = el('label', `n48-gm-pill spk-dot-${idx % 4}`);
       pill.append(el('span', 'n48-gm-name', m.name));
       const sel = el('select', 'n48-gm-sel');
       sel.append(new Option(t('Default'), ''));
       for (const opt of models) {
+        if (conv?.private && !opt.local) continue;
         const val = `${opt.providerId}::${opt.model}`;
         sel.append(new Option(opt.label || opt.model, val));
       }
       const cur = saved[m.id];
       if (cur?.providerId && cur?.model) sel.value = `${cur.providerId}::${cur.model}`;
       sel.addEventListener('change', async () => {
+        if (!roomId) return;
         const raw = sel.value;
         const val = raw ? { providerId: raw.split('::')[0], model: raw.split('::').slice(1).join('::') } : null;
         await fetch(`/api/groups/${encodeURIComponent(roomId)}/member-models`, {
@@ -280,51 +336,107 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
     });
     groupModelBox.hidden = false;
   };
-  document.addEventListener('click', () => setTimeout(refreshGroupModels, 350));
+  const mainEl = document.getElementById('main');
+  if (mainEl && typeof MutationObserver === 'function') {
+    new MutationObserver(() => void refreshGroupModels()).observe(mainEl, { attributes: true, attributeFilter: ['class'] });
+  }
+  const stripEl = document.getElementById('group-strip-list');
+  if (stripEl && typeof MutationObserver === 'function') {
+    new MutationObserver(() => void refreshGroupModels()).observe(stripEl, { childList: true, subtree: true });
+  }
+  setTimeout(() => void refreshGroupModels(), 500);
+  document.addEventListener('click', () => setTimeout(() => void refreshGroupModels(), 300));
 
-  // --- 5. Complete Right Panel Rewrite ("Live Command Inspector") ---
-  const renderMemoryGraphSvg = (memories, filterText) => {
+  // --- 5. Complete Right Panel Rewrite ("Live Command Inspector" with real glowing Living Memory Graph) ---
+  const KIND_COLORS = {
+    fact: '#22d3ee',
+    preference: '#f472b6',
+    decision: '#a78bfa',
+    milestone: '#fbbf24',
+    rule: '#34d399',
+    self: '#60a5fa',
+  };
+
+  const renderMemoryGraphSvg = (memories, filterText, onPick) => {
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 260 150');
+    svg.setAttribute('viewBox', '0 0 300 186');
     svg.setAttribute('class', 'n48-mem-svg');
+    const defs = document.createElementNS(NS, 'defs');
+    defs.innerHTML =
+      '<radialGradient id="n48-nebula" cx="50%" cy="50%" r="60%"><stop offset="0%" stop-color="rgba(124,92,252,0.28)"/><stop offset="65%" stop-color="rgba(15,23,42,0.85)"/><stop offset="100%" stop-color="rgba(9,11,18,0.98)"/></radialGradient>' +
+      '<filter id="n48-glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
+    svg.append(defs);
+    const bg = document.createElementNS(NS, 'rect');
+    bg.setAttribute('width', '300'); bg.setAttribute('height', '186'); bg.setAttribute('fill', 'url(#n48-nebula)');
+    svg.append(bg);
+
+    const cx = 150;
+    const cy = 93;
+    for (const r of [34, 62, 86]) {
+      const ring = document.createElementNS(NS, 'ellipse');
+      ring.setAttribute('cx', String(cx)); ring.setAttribute('cy', String(cy));
+      ring.setAttribute('rx', String(Math.round(r * 1.45))); ring.setAttribute('ry', String(Math.round(r * 0.92)));
+      ring.setAttribute('class', 'n48-mem-orbit');
+      svg.append(ring);
+    }
+
     const q = String(filterText ?? '').trim().toLowerCase();
-    const list = memories.filter((m) => !q || m.label.toLowerCase().includes(q)).slice(0, 10);
-    const cx = 130;
-    const cy = 75;
+    const list = memories.filter((m) => !q || (m.full || m.label).toLowerCase().includes(q) || (m.kind || '').toLowerCase().includes(q)).slice(0, 14);
     list.forEach((m, i) => {
       const ang = (i / Math.max(1, list.length)) * Math.PI * 2 - Math.PI / 2;
-      const rad = i % 2 === 0 ? 58 : 44;
-      const x = Math.round(cx + Math.cos(ang) * rad * 1.45);
-      const y = Math.round(cy + Math.sin(ang) * rad * 0.92);
+      const tier = m.pinned ? 0.56 : i % 2 === 0 ? 0.88 : 0.7;
+      const x = Math.round(cx + Math.cos(ang) * 116 * tier);
+      const y = Math.round(cy + Math.sin(ang) * 74 * tier);
+      const color = KIND_COLORS[m.kind] || '#a78bfa';
+
       const line = document.createElementNS(NS, 'line');
-      line.setAttribute('x1', String(cx));
-      line.setAttribute('y1', String(cy));
-      line.setAttribute('x2', String(x));
-      line.setAttribute('y2', String(y));
-      line.setAttribute('class', 'n48-mem-edge');
+      line.setAttribute('x1', String(cx)); line.setAttribute('y1', String(cy));
+      line.setAttribute('x2', String(x)); line.setAttribute('y2', String(y));
+      line.setAttribute('stroke', color);
+      line.setAttribute('stroke-opacity', m.pinned ? '0.55' : '0.28');
+      line.setAttribute('stroke-width', m.pinned ? '1.6' : '1');
       svg.append(line);
+
+      const g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'n48-mem-pt');
       const dot = document.createElementNS(NS, 'circle');
-      dot.setAttribute('cx', String(x));
-      dot.setAttribute('cy', String(y));
-      dot.setAttribute('r', m.kind === 'rule' ? '6' : '5');
-      dot.setAttribute('class', m.kind === 'rule' ? 'n48-mem-node rule' : 'n48-mem-node');
+      dot.setAttribute('cx', String(x)); dot.setAttribute('cy', String(y));
+      dot.setAttribute('r', m.pinned ? '6.5' : '4.8');
+      dot.setAttribute('fill', color);
+      dot.setAttribute('filter', 'url(#n48-glow)');
       const tip = document.createElementNS(NS, 'title');
-      tip.textContent = m.label;
+      tip.textContent = `[${m.kind}] ${m.full || m.label}`;
       dot.append(tip);
-      svg.append(dot);
+      g.append(dot);
+
+      if (i < 8 || m.pinned) {
+        const lbl = document.createElementNS(NS, 'text');
+        lbl.setAttribute('x', String(x + (x >= cx ? 9 : -9)));
+        lbl.setAttribute('y', String(y + 3));
+        lbl.setAttribute('text-anchor', x >= cx ? 'start' : 'end');
+        lbl.setAttribute('class', 'n48-mem-lbl');
+        lbl.textContent = (m.label || '').slice(0, 16);
+        g.append(lbl);
+      }
+      g.addEventListener('click', () => onPick?.(m));
+      svg.append(g);
     });
+
+    const coreHalo = document.createElementNS(NS, 'circle');
+    coreHalo.setAttribute('cx', String(cx)); coreHalo.setAttribute('cy', String(cy)); coreHalo.setAttribute('r', '17');
+    coreHalo.setAttribute('fill', 'rgba(34,211,238,0.18)');
     const core = document.createElementNS(NS, 'circle');
-    core.setAttribute('cx', String(cx));
-    core.setAttribute('cy', String(cy));
-    core.setAttribute('r', '10');
+    core.setAttribute('cx', String(cx)); core.setAttribute('cy', String(cy)); core.setAttribute('r', '10');
     core.setAttribute('class', 'n48-mem-core');
-    svg.append(core);
+    core.setAttribute('filter', 'url(#n48-glow)');
+    svg.append(coreHalo, core);
     return svg;
   };
 
   let lastMemories = [];
   let memFilter = '';
+  let pickedMem = null;
 
   const refreshInspector = async () => {
     const host = document.getElementById('n48-inspector');
@@ -367,24 +479,42 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
       ringWrap.append(svg, meta);
       c1.append(el('h4', '', t('Live context & model')), ringWrap);
 
-      // Card B: Interactive Living Memory Graph
+      // Card B: Interactive Living Memory Graph (Real Memories + Click-to-Inspect)
       const c2 = el('section', 'n48-card');
       const mHead = el('div', 'n48-card-head');
-      mHead.append(el('h4', '', t('Living memory graph')));
+      const countLabel = d.totalMemories ? `${t('Living memory graph')} (${d.totalMemories})` : t('Living memory graph');
+      mHead.append(el('h4', '', countLabel));
       const mSearch = el('input', 'n48-mem-search');
       mSearch.type = 'search';
       mSearch.placeholder = t('Filter nodes…');
       mSearch.value = memFilter;
       const graphSlot = el('div', 'n48-mem-graph');
+      const detailSlot = el('div', 'n48-mem-detail small');
+      const drawDetail = () => {
+        if (!pickedMem) {
+          detailSlot.textContent = lastMemories.length
+            ? t('Click any node to inspect a memory.')
+            : t('No saved memories yet.');
+          return;
+        }
+        detailSlot.replaceChildren(
+          el('strong', '', `[${pickedMem.kind}] `),
+          document.createTextNode(pickedMem.full || pickedMem.label),
+        );
+      };
       const drawGraph = () => {
-        graphSlot.replaceChildren(renderMemoryGraphSvg(lastMemories, memFilter));
+        graphSlot.replaceChildren(renderMemoryGraphSvg(lastMemories, memFilter, (m) => {
+          pickedMem = m;
+          drawDetail();
+        }));
       };
       mSearch.addEventListener('input', () => {
         memFilter = mSearch.value;
         drawGraph();
       });
       drawGraph();
-      c2.append(mHead, mSearch, graphSlot);
+      drawDetail();
+      c2.append(mHead, mSearch, graphSlot, detailSlot);
 
       // Card C: Live Mission Control & Quick Actions
       const c3 = el('section', 'n48-card');

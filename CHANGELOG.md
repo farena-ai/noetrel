@@ -5,6 +5,15 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 4.8.1 — 2026-12-08
+
+### Fixes & Visual Polish
+- **Noetrel Spaces Live Theme Switching (`web/noetrel-48.js`):** Clicking *Deep Code*, *Personal*, *Homelab Ops*, or *Creative Studio* now immediately updates all live theme accent tokens (`--accent-solid`, `--accent-soft`, `--acc-glow`, `--acc-line`, `--accent-text`, `--btn-fill`) across buttons, glows, focus rings, and sidebar rails, with a confirmation toast.
+- **Per-Companion Group Chat Model Pickers (`src/server.ts`, `web/noetrel-48.js`):** Added `GET /api/models/available`, mounted pickers directly beside `.plus-wrap` inside `#composer` (side-by-side for 2 bots, 2×2 grid for 3–4 bots), and added live DOM observation so pickers appear immediately when opening any group chat.
+- **Real Living Memory Graph (`src/server.ts`, `web/noetrel-48.js`, `web/v4.css`):** Fixed `GET /api/right-panel/live` to read real memories from `app.memory` (with total memory count, category colors, glowing SVG nebula/orbital rings, readable node labels, and click-to-inspect detail cards).
+- **Today ("Now") Page Graphical Tile Upgrade (`web/v4.css`):** Styled the real `#today .td-tile` cards with luminous layered gradients, top specular accent bars, hover glow elevation, and subtle category tints (weather, markets, sports).
+- **Companion Predictive Response Inheritance (`src/next-ask.ts`, `src/server.ts`):** Secondary companions (such as Shelton) now automatically inherit the owner's main `nextAsk` setting when they don't have an explicit per-companion override.
+
 ## 4.8.0 — 2026-12-08
 
 ### Highlights

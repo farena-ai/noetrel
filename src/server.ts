@@ -2169,6 +2169,32 @@ export function createSaraServer(opts: ServerOptions): Server {
       if (!updated) throw new HttpError(404, 'Group not found.');
       return send(res, 200, { ok: true, room: updated });
     }
+    if (a === 'models' && b === 'available' && !c && method === 'GET' && !opts.demo) {
+      const s = app.settings.get();
+      const out: { providerId: string; model: string; label: string; local: boolean }[] = [];
+      const seen = new Set<string>();
+      const push = (providerId: string, model: string, provLabel: string, local: boolean) => {
+        const m = String(model ?? '').trim();
+        if (!providerId || !m) return;
+        const k = `${providerId}::${m}`;
+        if (seen.has(k)) return;
+        seen.add(k);
+        out.push({ providerId, model: m, label: `${provLabel}: ${m}`, local });
+      };
+      for (const p of s.providers ?? []) {
+        const provLabel = p.label || p.id;
+        const isLocal = Boolean(p.local);
+        if (s.defaultProviderId === p.id && s.defaultModel) push(p.id, s.defaultModel, provLabel, isLocal);
+        const rec = p as unknown as { models?: string[]; defaultModel?: string };
+        if (rec.defaultModel) push(p.id, rec.defaultModel, provLabel, isLocal);
+        for (const m of rec.models ?? []) push(p.id, m, provLabel, isLocal);
+      }
+      for (const row of buildModelScorecard(app.store.db, 90)) {
+        const prov = (s.providers ?? []).find((p) => p.id === s.defaultProviderId) ?? s.providers?.[0];
+        if (prov) push(prov.id, row.model, prov.label || prov.id, Boolean(prov.local));
+      }
+      return send(res, 200, { models: out });
+    }
     if (a === 'right-panel' && b === 'live' && method === 'GET' && !opts.demo) {
       const qs = new URL(req.url ?? '/', 'http://local.invalid').searchParams;
       const convId = qs.get('convId') || '';
@@ -2184,12 +2210,26 @@ export function createSaraServer(opts: ServerOptions): Server {
         }
         context = computeContextBreakdown({ systemChars: 4800, historyChars, toolOutputChars });
       }
-      const memories: { id: string; label: string; kind: 'memory' | 'rule' }[] = [];
+      const memories: { id: string; label: string; full: string; kind: string; pinned?: boolean; happenedOn?: string | null }[] = [];
+      let totalMemories = 0;
       try {
-        const rows = app.store.db.prepare('SELECT id, content FROM memories ORDER BY id DESC LIMIT 12').all() as { id: number; content: string }[];
-        for (const r of rows) memories.push({ id: `m-${r.id}`, label: String(r.content).slice(0, 72), kind: 'memory' });
+        const allMems = app.memory?.listAll() ?? [];
+        totalMemories = allMems.length;
+        const recent = app.memory?.list({ limit: 36 }) ?? [];
+        for (const m of recent) {
+          const clean = String(m.content ?? '').replace(/\s+/g, ' ').trim();
+          if (!clean) continue;
+          memories.push({
+            id: `m-${m.id}`,
+            label: clean.slice(0, 34),
+            full: clean.slice(0, 280),
+            kind: m.kind || 'fact',
+            pinned: Boolean(m.pinned),
+            happenedOn: m.happenedOn ?? null,
+          });
+        }
       } catch {
-        // Ignore if memories table absent.
+        // Ignore if memory store unavailable.
       }
       let git: unknown = null;
       let sandbox: unknown = null;
@@ -2197,8 +2237,11 @@ export function createSaraServer(opts: ServerOptions): Server {
         const wsDir = join(app.dataDir, 'workspaces', ws);
         git = readWorkspaceGit(wsDir);
         sandbox = detectProjectSandbox(wsDir);
-        const rules = readProjectMemory(wsDir).split('\n').filter((l) => l.trim().startsWith('- ')).slice(0, 6);
-        rules.forEach((line, i) => memories.push({ id: `r-${i}`, label: line.replace(/^-\s*/, '').slice(0, 72), kind: 'rule' }));
+        const rules = readProjectMemory(wsDir).split('\n').filter((l) => l.trim().startsWith('- ')).slice(0, 8);
+        rules.forEach((line, i) => {
+          const clean = line.replace(/^-\s*/, '').trim();
+          memories.push({ id: `r-${i}`, label: clean.slice(0, 34), full: clean.slice(0, 280), kind: 'rule', pinned: true });
+        });
       }
       const activeId = (app.settings.get() as unknown as Record<string, unknown>).activeSpace as string | undefined;
       return send(res, 200, {
@@ -2207,6 +2250,7 @@ export function createSaraServer(opts: ServerOptions): Server {
         runs: listMissionRuns().slice(0, 6),
         scorecard: buildModelScorecard(app.store.db, 30).slice(0, 4),
         memories,
+        totalMemories,
         git,
         sandbox,
       });
@@ -3260,7 +3304,8 @@ export function createSaraServer(opts: ServerOptions): Server {
         if (c === 'next-ask' && !parts[3] && method === 'POST') {
           requireDisclosure(req);
           if (opts.demo) return send(res, 200, { text: null, why: 'off' });
-          return send(res, 200, await suggestNextAsk(cx, conv, { offRecord }));
+          const mainNextAsk = opts.companions?.get('main')?.app.settings.get().nextAsk ?? app.settings.get().nextAsk;
+          return send(res, 200, await suggestNextAsk(cx, conv, { offRecord, fallbackNextAsk: mainNextAsk }));
         }
         if (c === 'messages' && method === 'POST') {
           requireDisclosure(req);

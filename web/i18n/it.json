@@ -29624,5 +29624,7 @@
 "Archive chat": "Archivia chat",
 "Install updates automatically": "Installa aggiornamenti automaticamente",
 "Live Command Inspector": "Ispettore comandi dal vivo",
-"Off by default. When enabled, Noetrel installs verified new releases automatically once idle, respecting your backup preference.": "Disattivato per impostazione predefinita. Se attivo, Noetrel installa automaticamente le nuove versioni verificate quando è inattivo, rispettando la preferenza di backup."
+"Off by default. When enabled, Noetrel installs verified new releases automatically once idle, respecting your backup preference.": "Disattivato per impostazione predefinita. Se attivo, Noetrel installa automaticamente le nuove versioni verificate quando è inattivo, rispettando la preferenza di backup.",
+"Click any node to inspect a memory.": "Fai clic su un nodo per ispezionare un ricordo.",
+"No saved memories yet.": "Nessun ricordo salvato ancora."
 }
