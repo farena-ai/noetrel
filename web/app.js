@@ -6887,6 +6887,25 @@ function renderDiscord(dc) {
   $('#dc-nsfw').value = (dc.nsfwChannelIds ?? []).join(', ');
   // T205: the servers her bot is in, each with its own setup.
   renderDiscordServers(dc);
+  // 4.8.2: Always Respond model selector.
+  const arSel = $('#dc-ar-model');
+  if (arSel) {
+    const want = dc.alwaysRespondProviderId && dc.alwaysRespondModel ? `${dc.alwaysRespondProviderId}::${dc.alwaysRespondModel}` : '';
+    void api('/models/available').then((d) => {
+      const list = Array.isArray(d?.models) ? d.models : [];
+      arSel.replaceChildren(new Option(t('Default (app model)'), ''));
+      for (const m of list) {
+        arSel.append(new Option(m.label || m.model, `${m.providerId}::${m.model}`));
+      }
+      if (want && ![...arSel.options].some((o) => o.value === want)) {
+        arSel.append(new Option(dc.alwaysRespondModel, want));
+      }
+      arSel.value = want;
+    }).catch(() => {
+      if (want && ![...arSel.options].some((o) => o.value === want)) arSel.append(new Option(dc.alwaysRespondModel, want));
+      arSel.value = want;
+    });
+  }
 }
 async function loadDiscord() {
   try {
@@ -6910,6 +6929,12 @@ async function saveDiscord(extra = {}) {
     botHourlyCap: Number($('#dc-bot-cap').value),
     ...($('#dc-nsfw').closest('label').hidden ? {} : { nsfwChannelIds: $('#dc-nsfw').value }),
     ...(collectDiscordServers() ? { servers: collectDiscordServers() } : {}),
+    ...(() => {
+      const v = $('#dc-ar-model')?.value || '';
+      if (!v) return { alwaysRespondProviderId: '', alwaysRespondModel: '' };
+      const [pid, ...rest] = v.split('::');
+      return { alwaysRespondProviderId: pid || '', alwaysRespondModel: rest.join('::') };
+    })(),
     ...extra,
   };
   if ($('#dc-token').value.trim()) body.token = $('#dc-token').value.trim();

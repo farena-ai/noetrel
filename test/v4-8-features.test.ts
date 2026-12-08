@@ -4,7 +4,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { archiveConversationsSafely, DELETE_REFUSAL_NOTICE } from '../src/safe-archive.ts';
+import { archiveConversationsSafely, createSafeArchiveTool, DELETE_REFUSAL_NOTICE } from '../src/safe-archive.ts';
+import { alwaysRespondModelFor, forServer } from '../src/bridges/discord-servers.ts';
+import { DEFAULT_DISCORD, type DiscordSettings } from '../src/bridges/discord.ts';
 import { DEFAULT_SPACES, resolveSpace } from '../src/spaces.ts';
 import { listCanvasDocs, saveCanvasDoc } from '../src/canvas-store.ts';
 import { cleanAutoUpdateConfig, DEFAULT_AUTO_UPDATE, shouldTriggerAutoUpdate } from '../src/auto-update.ts';
@@ -83,9 +85,76 @@ describe('Noetrel 4.8.0 — Live Canvas, Right Panel Rewrite, Spaces, Group Mode
     }
   });
 
-  it('wires Live Command Inspector and Opt-In Auto-Update checkbox in web/index.html', () => {
+  it('wires Live Command Inspector, Opt-In Auto-Update, and Discord Always Respond model selector in web/index.html', () => {
     const html = readFileSync('web/index.html', 'utf8');
     assert.ok(html.includes('id="n48-inspector"'));
     assert.ok(html.includes('id="up-auto-install"'));
+    assert.ok(html.includes('id="dc-ar-model"'));
+  });
+
+  it('4.8.2: enables people & bots in Discord Always Respond channels and resolves Always Respond model selector', () => {
+    const cfg: DiscordSettings = {
+      ...DEFAULT_DISCORD,
+      allowServers: false,
+      answerBots: false,
+      alwaysRespondProviderId: 'anthropic',
+      alwaysRespondModel: 'claude-sonnet-4',
+      servers: [
+        {
+          id: '111111111111111111',
+          alwaysRespond: true,
+          alwaysRespondChannelIds: ['222222222222222222'],
+          skipChannelIds: ['333333333333333333'],
+        },
+        {
+          id: '444444444444444444',
+          answer: 'off',
+          alwaysRespond: true,
+        },
+      ],
+    };
+    const allowed = forServer(cfg, '111111111111111111', '222222222222222222');
+    assert.equal(allowed.allowServers, true);
+    assert.equal(allowed.answerBots, true);
+
+    const otherChan = forServer(cfg, '111111111111111111', '999999999999999999');
+    assert.equal(otherChan.allowServers, false);
+    assert.equal(otherChan.answerBots, false);
+
+    const skipped = forServer(cfg, '111111111111111111', '333333333333333333');
+    assert.equal(skipped.allowServers, false);
+    assert.equal(skipped.answerBots, false);
+
+    const closed = forServer(cfg, '444444444444444444', '555555555555555555');
+    assert.equal(closed.allowServers, false);
+    assert.equal(closed.answerBots, false);
+
+    assert.deepEqual(alwaysRespondModelFor(cfg, '111111111111111111'), {
+      providerId: 'anthropic',
+      model: 'claude-sonnet-4',
+    });
+  });
+
+  it('4.8.2: exposes archive_conversations tool that archives safely and refuses permanent delete', async () => {
+    const convs = new Map([
+      ['c1', { id: 'c1', title: 'Old standup notes', projectId: 7, archivedAt: null as string | null }],
+    ]);
+    const tool = createSafeArchiveTool(() => ({
+      store: {
+        listConversations: () => [...convs.values()],
+        getConversation: (id: string) => convs.get(id),
+        updateConversation: (id: string, patch: { archived?: boolean }) => {
+          const cur = convs.get(id);
+          if (cur && patch.archived !== undefined) cur.archivedAt = patch.archived ? new Date().toISOString() : null;
+        },
+      },
+    } as never));
+    const refused = await tool.run({ intent: 'delete', ids: ['c1'] }, {} as never);
+    assert.equal(refused, DELETE_REFUSAL_NOTICE);
+    assert.equal(convs.get('c1')?.archivedAt, null);
+
+    const archived = await tool.run({ query: 'standup' }, {} as never);
+    assert.match(archived, /project archive/);
+    assert.ok(convs.get('c1')?.archivedAt);
   });
 });

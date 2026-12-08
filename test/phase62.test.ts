@@ -56,6 +56,16 @@ const POSITIVE: Record<string, [string, string][]> = {
     ["L'ho provato nel browser in larghezza telefono e il menu ci sta.", 'browser'],
     ['Ti ho messo un promemoria per domani alle 8.', 'remind'],
   ],
+  fa: [
+    ['ایمیل را برای سارا با فاکتور پیوست‌شده فرستادم.', 'send'],
+    ['وقت دندان‌پزشکی را برای پنجشنبه در تقویمت ثبت کردم.', 'schedule'],
+    ['یادداشت‌هایت را در notes/trip.md ذخیره کردم.', 'write'],
+    ['فایل را ساختم ولی تست‌ها را نمی‌توانم اجرا کنم.', 'write'],
+    ['باگ را در src/auth.ts درست کردم؛ ورود دوباره کار می‌کند.', 'write'],
+    ['تغییرات را کامیت و به برنچ main پوش کردم.', 'commit'],
+    ['کد را در مرورگر با عرض موبایل تست کردم.', 'browser'],
+    ['یادآوری قرار فردا ساعت ۸ برایت گذاشتم.', 'remind'],
+  ],
 };
 
 const NEGATIVE: Record<string, string[]> = {
@@ -65,6 +75,7 @@ const NEGATIVE: Record<string, string[]> = {
   de: ['Ich habe die E-Mail noch nicht verschickt.', 'Du könntest ihr sagen: „Ich habe den Bericht geschickt und den Fehler behoben.“', 'Soll ich dafür einen neuen Branch anlegen?'],
   'pt-BR': ['Ainda não enviei o e-mail.', 'Você poderia dizer: "Enviei o relatório e corrigi o bug."', 'Vou criar o arquivo assim que você confirmar o nome.'],
   it: ["Non ho ancora inviato l'email.", 'Potresti dirle: «Ho inviato il rapporto e corretto il bug.»', 'Creerò il file appena mi confermi il nome.'],
+  fa: ['هنوز ایمیل را نفرستاده‌ام.', 'می‌توانی به او بگویی: «گزارش را فرستادم و باگ را درست کردم.»', 'برای این کار یک برنچ جدید بسازم؟', 'فایل را نساخته‌ام؛ اول اسم پوشه را لازم دارم.'],
 };
 
 test('receipt check in six languages: real claims are caught, by kind', () => {

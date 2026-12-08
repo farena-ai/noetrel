@@ -353,6 +353,8 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
           botHourlyCap: botHourlyCapOf(s),
           // T205: each server's own setup, the servers her bot is in now, and the link that adds it to another.
           servers: s.servers ?? [],
+          alwaysRespondProviderId: s.alwaysRespondProviderId ?? '',
+          alwaysRespondModel: s.alwaysRespondModel ?? '',
           ...(dc.servers?.() ?? { guilds: [], invite: null }),
           // Adult channels are part of Adult mode: only while it's on, and never in the phone and desktop apps.
           ...(fromPhoneApp(req) || !adultModeOn(app.settings.get()) ? {} : { nsfwChannelIds: s.nsfwChannelIds ?? [] }),
@@ -378,8 +380,8 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
           t ? app.vault.set(key, t) : app.vault.delete(key);
         }
         const cur = discordSettings(app);
-        // T205: a change to the servers list is read per message: it never reconnects the bot.
-        const botPart = () => JSON.stringify({ ...(app.settings.get().discord ?? {}), servers: undefined });
+        // T205: a change to the servers list or Always Respond model is read per message: it never reconnects the bot.
+        const botPart = () => JSON.stringify({ ...(app.settings.get().discord ?? {}), servers: undefined, alwaysRespondProviderId: undefined, alwaysRespondModel: undefined });
         const before = botPart();
         app.settings.update({
           discord: {
@@ -398,6 +400,8 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
             ...(body.nsfwChannelIds !== undefined && !fromPhoneApp(req) && adultModeOn(app.settings.get()) ? { nsfwChannelIds: cleanDiscordIds(body.nsfwChannelIds) } : {}),
             ...(body.unlink === true ? { ownerUserId: undefined } : {}),
             ...(body.servers !== undefined ? { servers: cleanServers(body.servers) } : {}),
+            ...(body.alwaysRespondProviderId !== undefined ? { alwaysRespondProviderId: String(body.alwaysRespondProviderId || '').trim().slice(0, 80) || undefined } : {}),
+            ...(body.alwaysRespondModel !== undefined ? { alwaysRespondModel: String(body.alwaysRespondModel || '').trim().slice(0, 120) || undefined } : {}),
           },
         });
         // H1: only a change to the bot's own settings reconnects it (autosave elsewhere must not drop the gateway).

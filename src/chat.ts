@@ -5,6 +5,7 @@ import { clearTurnCheckpoint, saveTurnCheckpoint } from './turn-checkpoints.ts';
 import { upsertMissionRun } from './mission-control.ts';
 import { readProjectMemory } from './project-memory.ts';
 import { buildRepoMap } from './repo-map.ts';
+import { compactToolHistory } from './long-run-guard.ts';
 import { resolveSpace } from './spaces.ts';
 import { DELETE_REFUSAL_NOTICE } from './safe-archive.ts';
 import { afterEmptyReply, afterFailedCall, type EmptyState } from './turn-failure.ts';
@@ -1497,6 +1498,8 @@ export interface TurnOptions {
   roomNote?: string;
   /** T205: the owner's role note for the chat-app server this turn happens in (an instruction section, never stored). */
   serverRole?: string;
+  /** 4.8.2: optional per-turn model override (e.g. Discord Always Respond model selector or Group Chat pickers). */
+  modelOverride?: { providerId: string; model: string };
   /**
    * Phase 110 (CH4, §7.5): "the room right now" in a room she keeps up with (src/bridges/now.ts).
    * The owner's work turns get it through roomNoteSection in place of the raw lines; partner turns
@@ -2849,7 +2852,10 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   const foldStamp = store.changeStamp();
 
   // C1: which models answer this turn and who sees its photos (src/turn-route.ts).
-  const route = await turnRoute(app, conv, opts, rec, { text, userMsg, adultOn });
+  const routeConv = opts.modelOverride?.providerId && opts.modelOverride?.model
+    ? { ...conv, providerId: opts.modelOverride.providerId, model: opts.modelOverride.model }
+    : conv;
+  const route = await turnRoute(app, routeConv, opts, rec, { text, userMsg, adultOn });
   if ('error' in route) {
     yield { type: 'error', message: String(route.error) };
     return;
@@ -3186,7 +3192,10 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     // C1: the step's context after the history (src/turn-context.ts); `ctx.fresh()` builds the history again before the call.
     const made = yield* stepContext(cx, { app, store, conv, opts, userMsg, s, step, system, provider, model, stepBudget, budget, canSee: () => sees(provider, model), refsText, clock: turnClock, wsDir, checkpointExternal, lookNote, tools, turnPhotoIds, privateVisionOff, correction, contradictNotes, steerNotes, guardNotes, saverOn: saver.on, checkNote, pluginNotes, codingNote: reproStep });
     const { ctx } = made;
-    const { messages } = ctx;
+    const rawMessages = ctx.messages;
+    const messages = step >= 4 && rawMessages.length > 10
+      ? compactToolHistory(rawMessages, 8, 1600).messages
+      : rawMessages;
     tools = made.tools;
     correction = checkNote = undefined;
     // Phase 78 seam 1, Phase 79: the hooks' plan for this call (src/turn-steps.ts): another model, no tools, a small summary, stop.

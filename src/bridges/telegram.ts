@@ -89,6 +89,8 @@ export interface TurnExtra {
   readOnce?: string;
   /** T205: the owner's role note for the Discord server this turn happens in (src/bridges/discord-servers.ts). */
   serverRole?: string;
+  /** 4.8.2: optional per-turn model override (e.g. Discord Always Respond model selector). */
+  modelOverride?: { providerId: string; model: string };
 }
 
 export const DEFAULT_TELEGRAM: TelegramSettings = { enabled: false, allowOthers: false, mirror: true, ownerUserIds: [], ownerWorkInGroups: false, nsfwChatIds: [], answerName: false, answerEveryone: false };

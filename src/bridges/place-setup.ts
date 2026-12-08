@@ -98,7 +98,7 @@ export async function guestLookup(app: AppContext, question: string, signal?: Ab
 export async function placeExtra<T extends { readOnce?: string; serverRole?: string }>(app: AppContext, s: PlaceSetup | undefined, kind: string, name: string | undefined, extra: T, o: { isOwner: boolean; isBot: boolean; asked: string }): Promise<T> {
   if (!s) return extra;
   const note = placeNote(kind, name ?? s.name, s.role, s.notes);
-  let out: T = note ? { ...extra, serverRole: note } : extra;
+  let out: T = note ? { ...extra, serverRole: [note, extra.serverRole].filter(Boolean).join('\n\n') } : extra;
   if (s.webLookups && !o.isOwner && !o.isBot && looksLikeQuestion(o.asked)) {
     const found = await guestLookup(app, o.asked).catch(() => undefined);
     if (found) out = { ...out, readOnce: [out.readOnce, found].filter(Boolean).join('\n\n') };

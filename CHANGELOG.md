@@ -5,6 +5,22 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 4.8.2 — 2026-12-08
+
+### Highlights & Fixes
+- **Discord Always Respond Personality Mode Upgrade (`src/bridges/discord-servers.ts`, `src/bridges/discord.ts`, `src/routes/connections.ts`, `web/place-setup.js`, `web/index.html`, `web/app.js`):**
+  - Responds naturally to **both people and bots** in allowed server/channel lists without needing an `@`-mention or her name (while keeping `botAllowList`, `botTurnLimit`, `botHourlyCap`, `skipChannelIds`, and `Answer people here: No` guardrails intact).
+  - Enabling Always Respond on a server now works even when the global *Answer in servers* switch is off, reveals the server's channel picker cleanly when toggled on, and injects the personality cue into the system prompt (`serverRole`) rather than user attachment text.
+  - Fixed direct image and earlier-attachment handling so non-owner images, PDFs, and Word (`.docx`) documents are seen and discussed naturally in Always Respond channels.
+  - Added a dedicated **Always Respond model** selector (`#dc-ar-model`) in *Settings → Discord* using non-destructive per-turn `modelOverride` routing.
+- **Persian (`fa`) Receipt Claim Checks (`src/receipts.ts`, `evals/claims-multilingual.json`, `test/phase62.test.ts`):** Added Persian verb forms, negations, past-turn markers, clause splitters (`،`, `؛`, `ولی`, `اما`), and 40 dev eval examples — community contribution by **@Daronely** (PR #31, closes #4). Thank you!
+- **Group Chat Model Pickers Reset Fix (`src/group-round.ts`):** Switched group model overrides to per-turn `modelOverride` and cleared stale conversation overrides when reset back to *Default*.
+- **Runtime Wiring & Code Quality (`src/routes/admin.ts`, `src/chat.ts`, `src/safe-archive.ts`, `src/main.ts`, `src/server.ts`, `web/noetrel-48.js`, `web/i18n/*.json`):**
+  - Wired opt-in Auto-Update (`shouldTriggerAutoUpdate`) into the periodic update check when enabled and idle.
+  - Wired `compactToolHistory` from `src/long-run-guard.ts` into long multi-step turns in `src/chat.ts`.
+  - Registered the `archive_conversations` agent tool (`createSafeArchiveTool`) so the assistant can archive conversations directly while strictly refusing permanent deletion.
+  - Fixed `POST /api/workspaces/:ws/stage` error wording, removed wasteful per-click right-panel polling in `web/noetrel-48.js`, and fixed all remaining i18n `@same`/translation test failures.
+
 ## 4.8.1 — 2026-12-08
 
 ### Fixes & Visual Polish

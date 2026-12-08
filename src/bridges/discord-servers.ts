@@ -26,6 +26,9 @@ export interface DiscordServer extends PlaceSetup {
   alwaysRespond?: boolean;
   /** 4.7.0: Restrict Always Respond Personality Mode to specific channel IDs (empty = all allowed channels in this server). */
   alwaysRespondChannelIds?: string[];
+  /** 4.8.2: Optional per-server model override for Always Respond replies. */
+  alwaysRespondProviderId?: string;
+  alwaysRespondModel?: string;
 }
 
 export const MAX_SERVERS = MAX_PLACES;
@@ -67,6 +70,8 @@ export function cleanServers(v: unknown): DiscordServer[] {
     if (r.alwaysRespond === true) s.alwaysRespond = true;
     const arCh = ids(r.alwaysRespondChannelIds);
     if (arCh.length) s.alwaysRespondChannelIds = arCh;
+    if (typeof r.alwaysRespondProviderId === 'string' && r.alwaysRespondProviderId.trim()) s.alwaysRespondProviderId = r.alwaysRespondProviderId.trim().slice(0, 80);
+    if (typeof r.alwaysRespondModel === 'string' && r.alwaysRespondModel.trim()) s.alwaysRespondModel = r.alwaysRespondModel.trim().slice(0, 120);
     if (setsSomething(s) || s.alwaysRespond || s.alwaysRespondChannelIds?.length) out.push(s);
     if (out.length >= MAX_SERVERS) break;
   }
@@ -94,6 +99,18 @@ export function alwaysRespondInChannel(cfg: DiscordSettings, guildId: string | u
   return Boolean(s.alwaysRespondChannelIds.includes(channelId) || (parentId && s.alwaysRespondChannelIds.includes(parentId)));
 }
 
+/** 4.8.2: Resolves the model override for Always Respond replies (server override first, then Discord-wide setting). */
+export function alwaysRespondModelFor(cfg: DiscordSettings, guildId: string | undefined): { providerId: string; model: string } | undefined {
+  const s = serverOf(cfg, guildId);
+  if (s?.alwaysRespondProviderId && s?.alwaysRespondModel) {
+    return { providerId: s.alwaysRespondProviderId, model: s.alwaysRespondModel };
+  }
+  if (cfg.alwaysRespondProviderId && cfg.alwaysRespondModel) {
+    return { providerId: cfg.alwaysRespondProviderId, model: cfg.alwaysRespondModel };
+  }
+  return undefined;
+}
+
 /**
  * The settings for one message: the main switches with this server's own setup on top. DMs and
  * servers without an entry get the main switches unchanged (the same object).
@@ -102,10 +119,11 @@ export function forServer(cfg: DiscordSettings, guildId: string | undefined, cha
   const s = serverOf(cfg, guildId);
   if (!s) return cfg;
   const shut = s.answer === 'off' || !channelAllowed(s, channelId, parentId);
+  const arHere = !shut && alwaysRespondInChannel(cfg, guildId, channelId, parentId);
   return {
     ...cfg,
-    allowServers: shut ? false : s.answer === 'on' ? true : cfg.allowServers,
-    ...(shut ? { answerBots: false } : {}),
+    allowServers: shut ? false : (s.answer === 'on' || arHere) ? true : cfg.allowServers,
+    ...(shut ? { answerBots: false } : arHere ? { answerBots: true } : {}),
     ...(s.answerName !== undefined ? { answerName: s.answerName } : {}),
     ...(s.answerEveryone !== undefined ? { answerEveryone: s.answerEveryone } : {}),
   };

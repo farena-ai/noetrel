@@ -557,7 +557,6 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
   };
   setTimeout(() => void refreshInspector(), 600);
   setInterval(() => void refreshInspector(), 15_000);
-  document.addEventListener('click', () => setTimeout(() => void refreshInspector(), 500));
 
   // --- 6. Opt-In Auto-Update checkbox in Settings → Updates ---
   const autoCb = document.getElementById('up-auto-install');

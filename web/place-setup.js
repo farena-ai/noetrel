@@ -252,26 +252,32 @@ export function placeEditor(o) {
       arCb.type = 'checkbox';
       arCb.dataset.k = 'alwaysRespond';
       arCb.checked = Boolean(s.alwaysRespond);
-      arRow.append(arCb, ` ${t('Respond naturally in allowed channels without being called')} `, tipButton(t('Lets her join conversations like a person in this server, including seeing images and reading PDFs or Word docs, even without an @mention or her name.')));
+      arRow.append(arCb, ` ${t('Respond naturally to people and bots in allowed channels without being called')} `, tipButton(t('Lets her join conversations like a person with both people and bots in this server, including seeing images and reading PDFs or Word docs, without an @mention or her name.')));
       arBox.append(arRow);
+      const arScope = el('div', 'dcs-always-scope');
+      arScope.hidden = !arCb.checked;
+      arCb.addEventListener('change', () => {
+        arScope.hidden = !arCb.checked;
+      });
       const arPicked = new Set(s.alwaysRespondChannelIds ?? []);
       if (r.channels.length) {
-        arBox.append(el('p', 'muted small', t('Optional: tick only the channels where Always Respond Personality Mode is allowed (none ticked = all allowed channels in this server).')));
+        arScope.append(el('p', 'muted small', t('Pick which channels allow Always Respond Personality Mode (none ticked = all allowed channels in this server).')));
         const arList = el('div', 'dcs-chan-list dcs-always-list');
         for (const c of r.channels) {
           arList.append(checkRow(c.id, `#${c.name || c.id}`, arPicked.has(c.id)));
           arPicked.delete(c.id);
         }
         for (const id of arPicked) arList.append(checkRow(id, t('channel {id}', { id: id.slice(-4) }), true));
-        arBox.append(arList);
+        arScope.append(arList);
       } else {
         const arIds = el('input');
         arIds.dataset.k = 'alwaysRespondChannelIds';
         arIds.spellcheck = false;
         arIds.placeholder = t('e.g. 123456789012345678');
         arIds.value = (s.alwaysRespondChannelIds ?? []).join(', ');
-        arBox.append(labelled(t('Always Respond channels (IDs, leave empty for all allowed)'), arIds));
+        arScope.append(labelled(t('Always Respond channels (IDs, leave empty for all allowed)'), arIds));
       }
+      arBox.append(arScope);
       body.append(arBox);
       if (r.present) body.append(checkBox(r));
     }

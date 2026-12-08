@@ -56,6 +56,7 @@ import { applyServerPolicy, coverage, SERVER_POLICIES, type ServerPolicy, server
 import { SEARCH_PROVIDERS, type SearchProvider, searchVaultKey } from '../tools/search.ts';
 import { type Permission, PERMISSIONS } from '../tools/types.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
+import { shouldTriggerAutoUpdate, cleanAutoUpdateConfig, DEFAULT_AUTO_UPDATE } from '../auto-update.ts';
 import { policy, policy as pinPolicy } from '../policy-profile.ts';
 
 /** Phase 38: up to two backup models ({providerId, model}) from a request, checked. */
@@ -822,7 +823,33 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
     }
     // Phase 23: updates from Settings (native installs; the root updater does the work).
     if (a === 'update' && !b) {
-      const view = () => ({ available: updater.available && !opts.demo, how: updater.how, version: info.version, revision: info.revision, status: updater.status(app.now()) });
+      const maybeAutoInstall = (st: ReturnType<typeof updater.status>) => {
+        if (!updater.available || opts.demo || opts.member) return;
+        const raw = (app.settings.get() as unknown as Record<string, unknown>).autoUpdate;
+        const cfg = raw ? cleanAutoUpdateConfig(raw) : DEFAULT_AUTO_UPDATE;
+        const decision = shouldTriggerAutoUpdate({
+          config: cfg,
+          updateAvailable: st.state === 'available' && !st.pending && Boolean(st.trusted || updater.how === 'helper'),
+          activeTurns: ctx.active.size,
+          activeJobs: 0,
+          activeCalls: 0,
+        });
+        if (!decision.trigger || !decision.action) return;
+        if (updater.how === 'release') {
+          if (st.auto) void updater.update(app.now()).catch(() => undefined);
+        } else {
+          try {
+            updater.request(decision.action);
+          } catch {
+            /* ignore if another update request is already queued */
+          }
+        }
+      };
+      const view = () => {
+        const st = updater.status(app.now());
+        maybeAutoInstall(st);
+        return { available: updater.available && !opts.demo, how: updater.how, version: info.version, revision: info.revision, status: st };
+      };
       if (method === 'GET') return send(res, 200, await view());
       if (method === 'POST') {
         if (opts.demo) throw new HttpError(403, 'Not in the demo.');

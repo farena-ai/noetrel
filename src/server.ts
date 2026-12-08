@@ -2096,7 +2096,7 @@ export function createSaraServer(opts: ServerOptions): Server {
       const body = await readJson(req);
       const wsDir = join(app.dataDir, 'workspaces', b);
       const ok = stageWorkspaceFile(wsDir, String(body.file ?? ''), body.stage !== false);
-      if (!ok) throw new HttpError(400, 'Could not revert file.');
+      if (!ok) throw new HttpError(400, 'Could not stage file.');
       return send(res, 200, { ok: true });
     }
     if (a === 'workspaces' && b && c === 'pr-draft' && method === 'GET' && !opts.demo && !opts.member) {

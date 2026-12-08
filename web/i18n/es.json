@@ -162,7 +162,7 @@
 "How do I choose which mailbox she uses first?": "¿Cómo elijo qué buzón usa primero?",
 "In the list of mailboxes, press Make default on the one you want.": "En la lista de buzones, pulsa Predeterminado en el que quieras.",
 "@language": "Español",
-"@same": ["{n} prompts","{n} ideas","Plan","Windows (PowerShell)","Color","Solarized","Nord","OpenAI, Anthropic, xAI, OpenRouter, Ollama Cloud…","Docker:","Demo.","Natural","Google Cloud Console","Google Auth Platform","External","Audience","Publish app","Clients","→ Create client →","Web application","Authorized redirect URIs","Client ID","Client secret","Contents: Read and write","developer.apple.com → Keys","Apple Push Notifications service (APNs)","Message Content Intent","(Docker:","tokens","token","us-west-002 (R2: auto)","Normal","local","{greeting}, {name}","Formal","Romance","Coach / mentor","mentor","hacker","coach","Tester","{n} GB","{n} MB","{n} KB","Plugin","Plugins","{n} bytes","Hook","legal","{n} min","{n} h","Google Calendar","Sandbox","Idea","{n} commits","{h} h","CI (GitHub Actions)"],
+"@same": ["{n} prompts","{n} ideas","Plan","Windows (PowerShell)","Color","Solarized","Nord","OpenAI, Anthropic, xAI, OpenRouter, Ollama Cloud…","Docker:","Demo.","Natural","Google Cloud Console","Google Auth Platform","External","Audience","Publish app","Clients","→ Create client →","Web application","Authorized redirect URIs","Client ID","Client secret","Contents: Read and write","developer.apple.com → Keys","Apple Push Notifications service (APNs)","Message Content Intent","(Docker:","tokens","token","us-west-002 (R2: auto)","Normal","local","{greeting}, {name}","Formal","Romance","Coach / mentor","mentor","hacker","coach","Tester","{n} GB","{n} MB","{n} KB","Plugin","Plugins","{n} bytes","Hook","legal","{n} min","{n} h","Google Calendar","Sandbox","Idea","{n} commits","{h} h","CI (GitHub Actions)","Personal"],
 "Enter the owner token printed in the server log on first start.": "Escribe el token de propietario que aparece en el registro del servidor la primera vez que arranca.",
 "Where do I find it?": "¿Dónde lo encuentro?",
 "On the server, run the line for how you installed {brand}, then copy the long code it shows:": "En el servidor, ejecuta la línea que corresponde a cómo instalaste {brand} y copia el código largo que aparece:",
@@ -29602,9 +29602,6 @@
 "Command palette (Ctrl+K)": "Paleta de comandos (Ctrl+K)",
 "Jump to command, tool, or workspace action…": "Ir a un comando, herramienta o acción del espacio de trabajo…",
 "Always Respond Personality Mode": "Modo de personalidad Respuesta Automática",
-"Respond naturally in allowed channels without being called": "Responder con naturalidad en los canales permitidos sin que la llamen",
-"Lets her join conversations like a person in this server, including seeing images and reading PDFs or Word docs, even without an @mention or her name.": "Le permite unirse a conversaciones como una persona en este servidor, viendo imágenes y leyendo PDF o documentos Word, incluso sin @mención ni su nombre.",
-"Optional: tick only the channels where Always Respond Personality Mode is allowed (none ticked = all allowed channels in this server).": "Opcional: marca solo los canales donde se permite el Modo de personalidad Respuesta Automática (ninguno marcado = todos los canales permitidos de este servidor).",
 "Always Respond channels (IDs, leave empty for all allowed)": "Canales de Respuesta Automática (ID, vacío = todos los permitidos)",
 "Group not found.": "Grupo no encontrado.",
 "Refine with Noetrel": "Refinar con Noetrel",
@@ -29626,5 +29623,12 @@
 "Live Command Inspector": "Inspector de comandos en vivo",
 "Off by default. When enabled, Noetrel installs verified new releases automatically once idle, respecting your backup preference.": "Desactivado por defecto. Al activarlo, Noetrel instala nuevas versiones verificadas automáticamente cuando está inactivo, respetando tu preferencia de copia de seguridad.",
 "Click any node to inspect a memory.": "Haz clic en cualquier nodo para inspeccionar un recuerdo.",
-"No saved memories yet.": "Aún no hay recuerdos guardados."
+"No saved memories yet.": "Aún no hay recuerdos guardados.",
+"Always Respond model": "Modelo de Respuesta Continua",
+"Default (app model)": "Predeterminado (modelo de la app)",
+"Model used when Always Respond Personality Mode replies in a Discord channel without being mentioned. Leave on Default to use your normal app model.": "Modelo usado cuando el Modo de Personalidad de Respuesta Continua responde en un canal de Discord sin mención. Déjalo en Predeterminado para usar tu modelo habitual.",
+"Respond naturally to people and bots in allowed channels without being called": "Responder con naturalidad a personas y bots en canales permitidos sin que la llamen",
+"Lets her join conversations like a person with both people and bots in this server, including seeing images and reading PDFs or Word docs, without an @mention or her name.": "Le permite unirse a conversaciones como una persona con personas y bots en este servidor, viendo imágenes y leyendo PDFs o documentos de Word, sin @mención ni su nombre.",
+"Pick which channels allow Always Respond Personality Mode (none ticked = all allowed channels in this server).": "Elige en qué canales está permitido el Modo de Personalidad de Respuesta Continua (ninguno marcado = todos los canales permitidos en este servidor).",
+"Could not stage file.": "No se pudo preparar el archivo."
 }

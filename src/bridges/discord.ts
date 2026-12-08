@@ -50,7 +50,7 @@ import { firstDelivery } from './inbound-once.ts';
 import { turnTimer, type TurnTimer, type TurnTimings } from './turn-timing.ts';
 import { decideAnyCompanion } from '../group-round.ts';
 import type { GroupRoom } from '../group.ts';
-import { alwaysRespondInChannel, channelAccess, forServer, inviteUrl, refusedReason, refusedWhere, REFUSED_QUIET_MS, serverOf, skipChannel, type DiscordServer, type Overwrite, type PermName } from './discord-servers.ts';
+import { alwaysRespondInChannel, alwaysRespondModelFor, channelAccess, forServer, inviteUrl, refusedReason, refusedWhere, REFUSED_QUIET_MS, serverOf, skipChannel, type DiscordServer, type Overwrite, type PermName } from './discord-servers.ts';
 import { placeExtra } from './place-setup.ts';
 
 export interface DiscordSettings {
@@ -82,6 +82,9 @@ export interface DiscordSettings {
   servers?: DiscordServer[];
   /** T205: servers the Safety check's "Only me" closed (its Undo opens them again). */
   closedServers?: string[];
+  /** 4.8.2: optional model selector for Discord Always Respond Personality Mode replies. */
+  alwaysRespondProviderId?: string;
+  alwaysRespondModel?: string;
 }
 
 /** T205: what GUILD_CREATE says about a server (the parts the Servers list uses). */
@@ -1537,8 +1540,13 @@ export class DiscordBridge {
       if (shared.readOnce) extra = { ...extra, readOnce: shared.readOnce };
     }
     if (alwaysPersonality) {
-      const cue = '[Always Respond Personality Mode: participate naturally in this Discord channel like a real person in the conversation. React directly to any shared images, PDFs, or Word documents in your own voice, keep replies conversational and concise.]';
-      extra = { ...extra, readOnce: [cue, extra.readOnce].filter(Boolean).join('\n\n') };
+      const cue = '[Always Respond Personality Mode: participate naturally in this Discord channel like a real person in the conversation with both people and bots. React directly to any shared images, PDFs, Word documents, or files in your own voice—especially when asked about them—and keep replies conversational and concise.]';
+      const arModel = alwaysRespondModelFor(cfg, msg.guild_id);
+      extra = {
+        ...extra,
+        serverRole: [extra.serverRole, cue].filter(Boolean).join('\n\n'),
+        ...(arModel ? { modelOverride: arModel } : {}),
+      };
     }
     // T200: no file here, but the message asks about one ("read the PDF Scott posted"): an earlier one in this channel.
     if (!isBot && !isDm && !all.length && !pictures.length && asksAboutFile(heard || text)) {
@@ -1552,7 +1560,7 @@ export class DiscordBridge {
         const ownerFile = theirs ? isDiscordOwner(cfg, found.author.id) : isOwner;
         const poster = (found.author.global_name || found.author.username).replace(/[[\]]/g, '') || 'someone';
         const lang = isOwner ? ownerLanguage(this.#app) : this.#otherLang(msg.author.id, msg.guild_id);
-        const earlier = await takeSharedFiles(this.#app, { who: ownerFile ? 'owner' : 'person', name: poster, othersPhotos: ownerFile || othersPhotosOn(this.#app, 'discord', msg.channel_id) }, found.files.map((a) => this.#chatFile(a)));
+        const earlier = await takeSharedFiles(this.#app, { who: ownerFile ? 'owner' : 'person', name: poster, othersPhotos: ownerFile || alwaysPersonality || othersPhotosOn(this.#app, 'discord', msg.channel_id) }, found.files.map((a) => this.#chatFile(a)));
         if (earlier.blocked) return void (await this.send(msg.channel_id, MINOR_BLOCK_REPLY));
         for (const l of earlier.lines) await this.send(msg.channel_id, say(this.#app, lang, l));
         // Their file's words are theirs even when the owner asks: always read once, fenced, never stored as his message.
@@ -1569,7 +1577,7 @@ export class DiscordBridge {
       const lang = isOwner ? ownerLanguage(this.#app) : this.#otherLang(msg.author.id, msg.guild_id);
       const line = (t: string) => this.send(msg.channel_id, say(this.#app, lang, t));
       const who = isOwner ? 'owner' : 'person';
-      if (!isOwner && !othersPhotosOn(this.#app, 'discord', msg.channel_id)) await line(PHOTOS_OFF_LINE);
+      if (!isOwner && !alwaysPersonality && !othersPhotosOn(this.#app, 'discord', msg.channel_id)) await line(PHOTOS_OFF_LINE);
       else if (photoQuotaHit(this.#app, 'discord', msg.channel_id, who, place)) await line(QUOTA_LINE);
       else {
         const fit = pictures.filter((a) => (a.size ?? 0) <= MAX_PHOTO_IN_BYTES);
@@ -1757,8 +1765,8 @@ export class DiscordBridge {
     if (msg.mentions?.some((u) => u.id === this.#me?.id) || msg.referenced_message?.author?.id === this.#me?.id) return true;
     if (cfg.answerName && nameCalled(msg.content, this.#app.persona.name)) return true;
     if (cfg.answerEveryone && msg.mention_everyone) return true;
-    // 4.7.0: Always Respond Personality Mode (per-server & per-channel, human messages only; bot-to-bot stays on answerBots).
-    if (!msg.author.bot && !msg.webhook_id && alwaysRespondInChannel(cfg, msg.guild_id, msg.channel_id, this.#threadParent.get(msg.channel_id))) return true;
+    // 4.8.2: Always Respond Personality Mode (per-server & per-channel, people and bots; bots still respect botAllowList and loop guard).
+    if (alwaysRespondInChannel(cfg, msg.guild_id, msg.channel_id, this.#threadParent.get(msg.channel_id))) return true;
     return false;
   }
 

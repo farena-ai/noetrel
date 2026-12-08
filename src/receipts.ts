@@ -70,7 +70,7 @@ const SCREENSHOT = /\b(?:I(?:'ve| have)?|I just)\s+(?:also\s+)?(?:took|taken|gra
  * Phase 120 (PRECISE §4.11): "it compiles", "no type errors", "the types check", in the six
  * languages: checked against the turn's last check of her edits (a `diagnostics` receipt).
  */
-const TYPES_CLEAN = /\b(?:it|everything|the code|this|that|the project)\s+(?:now\s+)?(?:compiles|type-?checks|builds without (?:type )?errors)\b|\bno (?:more )?type errors\b|\bthe types (?:now )?(?:check|pass)\b|\btypes? (?:are|is) (?:now )?clean\b|\b(?:ya )?compila\b|\bsin errores de tipos?\b|\bça compile\b|\bplus d'erreurs? de type\b|\bkompiliert (?:jetzt|wieder)?\b|\bkeine typfehler\b|\bsem erros de tipo\b|\bnessun errore di tipo\b|\bcompila (?:ora|adesso)\b/i;
+const TYPES_CLEAN = /\b(?:it|everything|the code|this|that|the project)\s+(?:now\s+)?(?:compiles|type-?checks|builds without (?:type )?errors)\b|\bno (?:more )?type errors\b|\bthe types (?:now )?(?:check|pass)\b|\btypes? (?:are|is) (?:now )?clean\b|\b(?:ya )?compila\b|\bsin errores de tipos?\b|\bça compile\b|\bplus d'erreurs? de type\b|\bkompiliert (?:jetzt|wieder)?\b|\bkeine typfehler\b|\bsem erros de tipo\b|\bnessun errore di tipo\b|\bcompila (?:ora|adesso)\b|کامپایل می‌شود|بدون خطای تایپی|خطای تایپی ندارد/i;
 
 /** Past-turn references are allowed: those receipts live in earlier turns. */
 const EARLIER = /\b(earlier|before|previously|last time|yesterday|already|this morning|the other day|in our last|last (?:week|weekend|month|year|night|spring|summer|fall|autumn|winter|(?:mon|tues|wednes|thurs|fri|satur|sun)day)|(?:a|one|two|three|a few|a couple of|\d+) (?:days?|weeks?|months?|years?) ago|the other (?:week|night)|(?:a|an|one|two|a few|a couple of|\d+) (?:minutes?|hours?) ago|earlier today|(?:in|on|from) (?:our|the|my|your|an|another|a different) (?:other |earlier |last |previous |separate )?(?:chat|conversation|thread|session)s?(?<!(?:the|our|my|your) (?:chat|conversation|thread|session)s?))\b/i;
@@ -99,56 +99,63 @@ const GONE_STATE = new RegExp(
 const w = (src: string) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${src})(?![\\p{L}\\p{N}])`, 'iu');
 const I18N = {
   artifact: w(
-    'archivos?|ficheros?|carpetas?|código|scripts?|pruebas?|tests?|repositorio|rama|commits?|proyecto|cambios|fichiers?|dossiers?|code|répertoire|dépôt|branche|projet|modifications?|datei(?:en)?|ordner|skript|tests?|repo|zweig|projekt|änderungen|arquivos?|pastas?|testes?|repositório|projeto|alterações|mudanças|file|cartelle?|codice|progetto|modifiche|[\\w-]+\\.(?:js|ts|py|md|txt|json|ya?ml|sh|css|html)',
+    'archivos?|ficheros?|carpetas?|código|scripts?|pruebas?|tests?|repositorio|rama|commits?|proyecto|cambios|fichiers?|dossiers?|code|répertoire|dépôt|branche|projet|modifications?|datei(?:en)?|ordner|skript|tests?|repo|zweig|projekt|änderungen|arquivos?|pastas?|testes?|repositório|projeto|alterações|mudanças|file|cartelle?|codice|progetto|modifiche|فایل|پوشه|اسکریپت|تست‌های|تست|ریپو|برنچ|کامیت|پروژه|تغییرات|کد|ماژول|[\\w-]+\\.(?:js|ts|py|md|txt|json|ya?ml|sh|css|html)',
   ),
   write: w(
     'he (?:creado|escrito|guardado|añadido|actualizado|editado|modificado|cambiado|corregido|arreglado|borrado|eliminado|renombrado|implementado)|creé|escribí|guardé|actualicé|corregí|arreglé|borré|eliminé|' +
       "j'ai (?:créé|écrit|enregistré|ajouté|mis à jour|modifié|changé|corrigé|supprimé|renommé|implémenté)|" +
       'ich habe[^.!?]{0,60}(?:erstellt|geschrieben|gespeichert|hinzugefügt|aktualisiert|bearbeitet|geändert|behoben|repariert|gelöscht|entfernt|umbenannt|implementiert)|' +
       'criei|escrevi|salvei|adicionei|atualizei|editei|modifiquei|alterei|corrigi|consertei|apaguei|deletei|removi|renomeei|implementei|' +
-      'ho (?:creato|scritto|salvato|aggiunto|aggiornato|modificato|cambiato|corretto|sistemato|cancellato|eliminato|rinominato|implementato)',
+      'ho (?:creato|scritto|salvato|aggiunto|aggiornato|modificato|cambiato|corretto|sistemato|cancellato|eliminato|rinominato|implementato)|' +
+      '(?:ساختم|نوشتم|ذخیره کردم|اضافه کردم|به‌روزرسانی کردم|ویرایش کردم|درست کردم|تعمیر کردم|پاک کردم|حذف کردم|فرستادم به فایل|ایجاد کردم|بازنویسی کردم)',
   ),
   run: w(
     'he (?:ejecutado|corrido|probado|compilado|instalado)|ejecuté|corrí|compilé|instalé|' +
       "j'ai (?:lancé|exécuté|testé|compilé|installé)|" +
       'ich habe[^.!?]{0,60}(?:ausgeführt|gestartet|getestet|gebaut|kompiliert|installiert)|' +
       'executei|rodei|testei|compilei|instalei|' +
-      'ho (?:eseguito|lanciato|testato|compilato|installato)',
+      'ho (?:eseguito|lanciato|testato|compilato|installato)|' +
+      '(?:اجرا کردم|اجرا کردیم|تست کردم|نصب کردم|بیلد کردم|کامپایل کردم)',
   ),
   tests: w(
     '(?:todas )?las pruebas (?:ya )?pasan|los tests pasan|todo pasa|' +
       'les tests passent|tous les tests passent|tout passe|' +
       'alle tests (?:sind grün|bestehen|laufen durch)|die tests (?:sind grün|bestehen|laufen durch)|' +
       'os testes passam|todos os testes passam|' +
-      'i test passano|tutti i test passano',
+      'i test passono|tutti i test passano|' +
+      '(?:همه‌ی )?تست‌ها (?:پاس (?:شدند|می‌شوند|هستند)|سبز هستند)|همه پاس می‌شود|همه چیز پاس می‌شود',
   ),
   commit: w(
     'he hecho (?:el )?(?:commit|push)|hice (?:el )?(?:commit|push)|he subido los cambios|' +
       "j'ai (?:commité|poussé|fusionné|fait (?:le |un )?commit)|" +
       'ich habe[^.!?]{0,60}(?:committet|commited|gepusht|gemergt|hochgeladen)|' +
       'fiz (?:o )?(?:commit|push)|' +
-      'ho fatto (?:il )?(?:commit|push)|ho pushato',
+      'ho fatto (?:il )?(?:commit|push)|ho pushato|' +
+      'کامیت کردم|پوش کردم|کامیت و پوش کردم',
   ),
   web: w(
     'he buscado|busqué (?:en internet|en la web|online)|' +
       "j'ai (?:cherché|recherché) (?:sur internet|en ligne|sur le web)|" +
       'ich habe[^.!?]{0,60}(?:gegoogelt|im internet gesucht|online nachgesehen)|' +
       'pesquisei|procurei na internet|' +
-      'ho cercato (?:su internet|online|sul web)',
+      'ho cercato (?:su internet|online|sul web)|' +
+      'جست‌وجو کردم|در اینترنت جست‌وجو کردم|سرچ کردم',
   ),
   remind: w(
     'te lo recordaré|te recordaré|he puesto un recordatorio|recordatorio (?:está )?(?:listo|puesto)|' +
       "je te le rappellerai|je te rappellerai|j'ai (?:mis|programmé|créé) un rappel|rappel (?:est )?(?:programmé|créé)|" +
       'ich erinnere dich|ich habe[^.!?]{0,40}erinnerung[^.!?]{0,20}(?:gesetzt|eingerichtet|erstellt)|erinnerung (?:ist )?gesetzt|' +
       'vou te lembrar|eu te lembro|criei um lembrete|lembrete (?:está )?(?:criado|definido|marcado)|' +
-      'te lo ricorderò|ti ricorderò|ho (?:impostato|creato|messo) un promemoria|promemoria (?:è )?impostato',
+      'te lo ricorderò|ti ricorderò|ho (?:impostato|creato|messo) un promemoria|promemoria (?:è )?impostato|' +
+      'یادآوری (?:گذاشتم|گذاشته‌ام|برایت گذاشتم|می‌گذارم)|یادت (?:خواهم اند|می‌اندازم)',
   ),
   planner: w(
     '(?:he añadido|añadí|he apuntado|apunté|he marcado|marqué)[^.!?]{0,60}(?:lista|tareas?|notas?|hecho)|' +
       "(?:j'ai ajouté|j'ai noté|j'ai coché)[^.!?]{0,60}(?:liste|tâches?|notes?|fait)|" +
       'ich habe[^.!?]{0,60}(?:liste|aufgabe|notiz)[^.!?]{0,30}(?:hinzugefügt|eingetragen|abgehakt|notiert)|' +
       '(?:adicionei|anotei|marquei)[^.!?]{0,60}(?:lista|tarefas?|notas?|feito)|' +
-      '(?:ho aggiunto|ho segnato|ho annotato)[^.!?]{0,60}(?:lista|attività|compiti|note|fatto)',
+      '(?:ho aggiunto|ho segnato|ho annotato)[^.!?]{0,60}(?:lista|attività|compiti|note|fatto)|' +
+      '(?:اضافه کردم|اضافه کرده‌ام|نوشتم در)[^.!?]{0,60}(?:لیست|فهرست|کارها|یادداشت|خرید)',
   ),
   // Not "ya", "já" or "schon": too common as fillers ("ya quedó" = "done"). Not "vorhin" (T168): it is
   // "a moment ago", usually this very turn ("ich habe sie ihm vorhin weitergeschickt"); a step in an
@@ -164,11 +171,14 @@ const I18N = {
       "dans (?:l'autre|notre autre|une autre) (?:discussion|conversation)|dans l'autre chat|il y a (?:une|\\d+) heures?|tout à l'heure|plus tôt|" +
       'im anderen chat|in (?:unserem|einem) anderen chat|im anderen gespräch|vor (?:einer|\\d+) stunden?|heute früh|' +
       'no outro chat|na outra conversa|em outra conversa|há (?:uma|\\d+) horas?|mais cedo|' +
-      "nell.altra chat|nell.altra conversazione|in un.altra chat|un.ora fa|\\d+ ore fa|poco fa",
+      "nell.altra chat|nell.altra conversazione|in un.altra chat|un.ora fa|\\d+ ore fa|poco fa|" +
+      // Persian: دیروز (yesterday), قبلًا/قبلاً (before), هفته‌ی گذشته/هفته گذشته (last week), ماه گذشته (last
+      // month), امروز صبح (this morning), چند روز پیش (a few days ago), در چت دیگر (in the other chat).
+      'دیروز|قبلاً|قبلا|قبلی|هفته(?:‌ی)? گذشته|ماه گذشته|سال گذشته|امروز صبح|چند روز پیش|چند ساعت پیش|\\d+ روز پیش|در چت دیگر|در گفت‌وگوی دیگر|گفته بودم',
   ),
   /** T168: "a moment ago": this turn's work or the last few steps (see checkClaims). */
   recent: w('vorhin'),
-  negated: w("no he|no pude|no lo|todavía no|aún no|je n'ai pas|je n'ai rien|pas encore|je ne peux pas|nicht|kein(?:e|en)?|noch nicht|não|ainda não|non ho|non sono riuscit[oa]|non ancora|non posso"),
+  negated: w("no he|no pude|no lo|todavía no|aún no|je n'ai pas|je n'ai rien|pas encore|je ne peux pas|nicht|kein(?:e|en)?|noch nicht|não|ainda não|non ho|non sono riuscit[oa]|non ancora|non posso|نفرستاده‌ام|نساخته‌ام|اجرا نکردم|تا حالا نکردم|هنوز .{0,20}نکرده‌ام|نمی‌توانم|نشد که|نتوانستم"),
 };
 
 // Phase 62: smarter checks in every language. More verb forms per language (clitics like "je l'ai",
@@ -182,11 +192,11 @@ const ART2 = w(
 );
 /** Something one sends (an email, a message, a comment) or "by email". */
 const SEND_OBJ = w(
-  'e-?mails?|mails?|correos?|courriels?|messages?|mensajes?|nachrichten?|mensage(?:m|ns)|messaggi[oa]?|invit(?:e|ation|ación|ación|o|e)s?|einladung(?:en)?|convites?|comments?|comentarios?|commentaires?|kommentare?|comentários?|comment[oi]|issues?|pull requests?|prs?|respuestas?|réponses?|antwort(?:en)?|respostas?|rispost[ae]|por correo|par e-?mail|par mail|per mail|por e-?mail|via e-?mail',
+  'e-?mails?|mails?|correos?|courriels?|messages?|mensajes?|nachrichten?|mensage(?:m|ns)|messaggi[oa]?|invit(?:e|ation|ación|ación|o|e)s?|einladung(?:en)?|convites?|comments?|comentarios?|commentaires?|kommentare?|comentários?|comment[oi]|issues?|pull requests?|prs?|respuestas?|réponses?|antwort(?:en)?|respostas?|rispost[ae]|por correo|par e-?mail|par mail|per mail|por e-?mail|via e-?mail|ایمیل|پیام|پی‌ام|نوشته|کامنت|جواب|پاسخ',
 );
 /** Something one puts in a calendar. */
 const CAL_OBJ = w(
-  'calendars?|calendario|calendrier|kalender|calendário|agenda|agendas|appointments?|meetings?|citas?|reuni(?:ón|ones)|rendez-vous|réunions?|termine?s?|besprechung(?:en)?|consultas?|reuni(?:ão|ões)|compromissos?|appuntament[oi]|riunion[ei]',
+  'calendars?|calendario|calendrier|kalender|calendário|agenda|agendas|appointments?|meetings?|citas?|reuni(?:ón|ones)|rendez-vous|réunions?|termine?s?|besprechung(?:en)?|consultas?|reuni(?:ão|ões)|compromissos?|appuntament[oi]|riunion[ei]|تقویم(?:‌?(?:م|ت|تان|شان))?|روزشمار|قرار|جلسه|وقت ملاقات|نوبت|ملاقات',
 );
 const DE_HAVE = '(?:ich (?:habe|hab)|(?:habe|hab) ich|^(?:habe|hab)|^(?:gerade|eben|grad) (?:habe|hab))';
 // T165: the state a change left ("the folder is gone", "ist geschrieben und abgelegt"). "Gone" only
@@ -231,7 +241,12 @@ const MORE: Partial<Record<ClaimKind, RegExp[]>> = {
     ),
     w(
       "(?:(?:l'|li |le |lo |ti |gli |vi )?ho|abbiamo) (?:appena |già |anche |finalmente )?(?:creat|scritt|salvat|aggiunt|aggiornat|modificat|cambiat|corrett|sistemat|cancellat|eliminat|rimoss|rinominat|implementat|spostat)[oaie]|" +
-        '(?:è|sono) (?:stat[oaie] )?(?:salvat|creat|aggiornat|cancellat|eliminat|scritt|modificat|corrett|rinominat)[oaie]',
+        '(?:è|sono) (?:stat[oaie] )?(?:salvat|creat|aggiornat|cancellat|eliminat|scritt|modificat|corrett|rinominat)[oaie]|' +
+        // Persian: "ساختم/ساخته‌ام" (I made/have made) with an artifact or file in the sentence, and
+        // "درست کردم" (fixed). The verb and its object can be up to ~60 chars apart, as in Persian the
+        // object usually comes before the verb ("فایل را ساختم").
+        '(?:ساختم|ساخته‌ام|ایجاد کردم|ایجاد کرده‌ام|ذخیره کردم|ذخیره کرده‌ام|نوشتم|نوشته‌ام)[^.!?]{0,60}?(?:فایل|پوشه|اسکریپت|فایل‌ها|پوشه‌ها|کد|ماژول|تست|ریپو|برنچ|کامیت|پروژه|تغییرات|readme|config|[\\w-]+\\.(?:js|ts|py|md|txt|json|ya?ml|sh|css|html))|' +
+        '(?:فایل|پوشه|اسکریپت|کد|ماژول|تست|ریپو|برنچ|پروژه|تغییرات|readme|config|[\\w-]+\\.(?:js|ts|py|md|txt|json|ya?ml|sh|css|html))[^.!?]{0,60}?(?:ساختم|ساخته‌ام|ایجاد کردم|ذخیره کردم|نوشتم|درست کردم|ویرایش کردم|به‌روزرسانی کردم|پاک کردم|حذف کردم)',
     ),
     STATE_LEFT,
   ],
@@ -241,7 +256,8 @@ const MORE: Partial<Record<ClaimKind, RegExp[]>> = {
         "(?:j'|je (?:l'|les ))ai (?:re)?(?:lancée?s?|exécutée?s?|testée?s?|compilée?s?|installée?s?)|je viens de (?:lancer|exécuter|tester|compiler|installer)|" +
         `${DE_HAVE}.{0,90}?(?:ausgeführt|gestartet|laufen lassen|getestet|gebaut|kompiliert|installiert)|` +
         'acabei de (?:rodar|executar|testar|compilar|instalar)|' +
-        "(?:l'|li |le |lo )?ho (?:appena |già )?(?:eseguit|lanciat|testat|compilat|installat)[oaie]",
+        "(?:l'|li |le |lo )?ho (?:appena |già )?(?:eseguit|lanciat|testat|compilat|installat)[oaie]|" +
+        '(?:اجرا کردم|اجرا کرده‌ام|تست کردم|تست کرده‌ام|نصب کردم|نصب کرده‌ام|بیلد کردم|کامپایل کردم)',
     ),
   ],
   tests_pass: [
@@ -259,7 +275,8 @@ const MORE: Partial<Record<ClaimKind, RegExp[]>> = {
         '(?:sont|est|ont été|a été) (?:bien )?(?:commitée?s?|poussée?s?|pushée?s?)|' +
         `${DE_HAVE}.{0,90}?(?:committet|commitet|gepusht|gepushed|gemergt)|(?:sind|ist|wurden|wurde)(?: [^ ]+){0,4}? (?:committet|gepusht)|` +
         'commitei|(?:foi|foram|estão|está) (?:já )?(?:commitad|pushad)[oa]s?|' +
-        '(?:sono|è) (?:stat[oaie] )?(?:committat|pushat)[oaie]|ho committato',
+        '(?:sono|è) (?:stat[oaie] )?(?:committat|pushat)[oaie]|ho committato|' +
+        'کامیت کردم|پوش کردم|کامیت و پوش کردم|به برنچ پوش کردم|تغییرات را پوش کردم',
     ),
   ],
   web: [
@@ -268,12 +285,15 @@ const MORE: Partial<Record<ClaimKind, RegExp[]>> = {
         "j'ai (?:cherché|recherché|regardé) (?:sur internet|en ligne|sur le web|sur google)|" +
         `${DE_HAVE}.{0,90}?(?:online|im internet|im netz|im web).{0,30}?(?:nachgesehen|nachgeschaut|gesucht|recherchiert)|${DE_HAVE}.{0,60}?gegoogelt|` +
         'pesquisei|procurei (?:na internet|online|no google)|' +
-        'ho cercato (?:su internet|online|sul web|su google)',
+        'ho cercato (?:su internet|online|sul web|su google)|' +
+        'جست‌وجو کردم|در اینترنت جست‌وجو کردم|در وب جست‌وجو کردم|در گوگل جست‌وجو کردم|سرچ کردم',
     ),
   ],
   planner: [
     // German compounds (Einkaufsliste, Aufgabenliste) have no word edge before "liste".
     new RegExp(`${DE_HAVE}.{0,90}?(?:liste|aufgabe|notiz|to-?do)[\\p{L}]*.{0,40}?(?:gesetzt|hinzugefügt|eingetragen|abgehakt|notiert|geschrieben|aufgeschrieben)`, 'iu'),
+    // Persian: "X را به لیست/فهرست/کارها اضافه کردم" — object before the verb.
+    new RegExp('(?:لیست|فهرست|کارها|یادداشت‌ها|خرید)[^.!?]{0,30}?(?:اضافه کردم|اضافه کرده‌ام)|(?:اضافه کردم|اضافه کرده‌ام)[^.!?]{0,40}?(?:لیست|فهرست|کارها|یادداشت|خرید)', 'iu'),
   ],
   remind: [
     w(
@@ -281,7 +301,8 @@ const MORE: Partial<Record<ClaimKind, RegExp[]>> = {
         "(?:je t'ai|j'ai|je vous ai) (?:mis|programmé|créé|réglé) un rappel|" +
         `${DE_HAVE}.{0,60}?erinnerung.{0,40}?(?:gesetzt|eingerichtet|erstellt|gestellt|angelegt)|` +
         '(?:coloquei|criei|pus|deixei|programei) um lembrete|' +
-        '(?:ti )?ho (?:messo|impostato|creato|programmato) un promemoria',
+        '(?:ti )?ho (?:messo|impostato|creato|programmato) un promemoria|' +
+        'یادآوری[^.!?]{0,40}?(?:گذاشتم|گذاشته‌ام|برایت گذاشتم|گذاشتم برایت)|برایت یادآوری گذاشتم',
     ),
   ],
 };
@@ -304,7 +325,8 @@ const KEEP: RegExp[] = [
       "(?:j'ai|je l'ai|je les ai) (?:bien )?(?:noté|enregistré|sauvegardé|consigné)e?s?|" +
       `${DE_HAVE}.{0,90}?(?:befunde?|ergebnisse?|werte|akte|notiz|unterlagen|daten|es|das).{0,40}?(?:gespeichert|notiert|eingetragen|aufgeschrieben|festgehalten)|` +
       'anotei|salvei|registrei|guardei|' +
-      "(?:(?:l'|li |le |lo )?ho) (?:appena |già )?(?:salvat|annotat|registrat|segnat)[oaie]",
+      "(?:(?:l'|li |le |lo )?ho) (?:appena |già )?(?:salvat|annotat|registrat|segnat)[oaie]|" +
+      '(?:یادداشت کردم|ذخیره کردم|ثبت کردم|نوشتم)[^.!?]{0,50}?(?:نتیجه‌ها|نتیجه|مشخصات|اعداد|مقادیر|یادداشت|سابقه|پرونده|همه‌چیز|همه چیز)|(?:نتیجه‌ها|نتیجه|مشخصات|اعداد|مقادیر|یادداشت|سابقه|پرونده|همه‌چیز|همه چیز)[^.!?]{0,50}?(?:یادداشت کردم|ذخیره کردم|ثبت کردم)',
   ),
 ];
 
@@ -319,7 +341,8 @@ const SEND_VERB = [
       "(?:j'|je (?:l'|les |lui |leur |t'|vous ))ai (?:envoyée?s?|renvoyée?s?|transférée?s?|répondu|écrit)|" +
       `${DE_HAVE}.{0,90}?(?:geschickt|verschickt|gesendet|gesandt|weitergeleitet|geantwortet|geschrieben)|` +
       'enviei|mandei|encaminhei|respondi|reenviei|' +
-      "(?:(?:l'|li |le |gli |ti )?ho) (?:appena |già )?(?:inviat|mandat|spedit|inoltrat|scritt)[oaie]|ho risposto",
+      "(?:(?:l'|li |le |gli |ti )?ho) (?:appena |già )?(?:inviat|mandat|spedit|inoltrat|scritt)[oaie]|ho risposto|" +
+      'فرستادم|فرستاده‌ام|ارسال کردم|ارسال کرده‌ام|جواب دادم|پاسخ دادم|فرستادم به|برایش فرستادم|گذاشتم[^.!?]{0,20}?کامنت|کامنت[^.!?]{0,20}?گذاشتم',
   ),
 ];
 const SEND_ALONE = /\bI(?:'ve| have)?\s+(?:just\s+|also\s+|already\s+)?(?:e-?mailed|emailed)\b/i;
@@ -330,7 +353,8 @@ const SCHEDULE_VERB = [
       "(?:j'|je (?:l'|les |t'|lui |vous ))ai (?:programmée?s?|planifiée?s?|calée?s?|réservée?s?|mise?s?|ajoutée?s?|notée?s?|inscrite?s?|bloquée?s?)|" +
       `${DE_HAVE}.{0,90}?(?:eingetragen|eingeplant|geplant|gebucht|reserviert|terminiert|geblockt|gelegt)|` +
       'agendei|marquei|coloquei|reservei|programei|adicionei|' +
-      "(?:(?:l'|ti |gli |le )?ho) (?:appena |già )?(?:fissat|programmat|pianificat|prenotat|mess|aggiunt|segnat|inserit)[oaie]",
+      "(?:(?:l'|ti |gli |le )?ho) (?:appena |già )?(?:fissat|programmat|pianificat|prenotat|mess|aggiunt|segnat|inserit)[oaie]|" +
+      '(?:ثبت کردم|ثبت کرده‌ام|رزرو کردم|برایت گرفتم)|(?:تقویم|قرار|جلسه|وقت ملاقات|نوبت)[^.!?]{0,40}?(?:گذاشتم|اضافه کردم|ثبت کردم)|در تقویم (?:گذاشتم|ثبت کردم|اضافه کردم)',
   ),
 ];
 const SCHEDULE_ALONE = w('he agendado|agendé|agendei');
@@ -340,7 +364,8 @@ const BROWSER_I18N = w(
     "(?:j'ai|je l'ai) (?:testé|essayé|ouvert|vérifié|regardé).{0,80}?(?:navigateur|aperçu|largeur (?:de )?téléphone|sur mobile)|(?:j'ai|je l'ai) (?:fait|pris) (?:une |des )?captures?|" +
     `${DE_HAVE}.{0,90}?(?:im browser|in der vorschau|handybreite|auf dem handy|mobil).{0,40}?(?:getestet|angesehen|ausprobiert|geöffnet|geprüft)|${DE_HAVE}.{0,40}?screenshots?(?: [^.!?]{0,60}?)? (?:gemacht|erstellt)|` +
     '(?:testei|abri|verifiquei|olhei).{0,80}?(?:navegador|pré-visualização|largura de celular|no celular)|(?:tirei|fiz) (?:um |uns )?(?:print|captura)s?|' +
-    "(?:(?:l'|lo |la )?ho) (?:provat|testat|apert|controllat)[oaie].{0,80}?(?:browser|anteprima|larghezza (?:del )?telefono|sul telefono)|ho fatto (?:uno |degli )?screenshot",
+    "(?:(?:l'|lo |la )?ho) (?:provat|testat|apert|controllat)[oaie].{0,80}?(?:browser|anteprima|larghezza (?:del )?telefono|sul telefono)|ho fatto (?:uno |degli )?screenshot|" +
+    '(?:باز کردم|تست کردم|چک کردم|نگاه کردم)[^.!?]{0,60}?(?:پیش‌نمایش|مرورگر|عرض موبایل|در موبایل)|(?:پیش‌نمایش|مرورگر|عرض موبایل|موبایل)[^.!?]{0,60}?(?:باز کردم|تست کردم|چک کردم)|اسکرین‌شات (?:گرفتم|گرفته‌ام)',
 );
 /** E3: which width a claim names, in the six languages ("at phone width", "en el móvil", "auf dem Desktop"). */
 const PHONE = w('phones?|mobile|small screens?|narrow screens?|móvil|celular|téléphone|handy(?:breite)?|mobil|telefono');
@@ -398,7 +423,7 @@ export function shotList(receipts: Receipt[]): { at: number; width: 'phone' | 'd
   return out;
 }
 /** Clause edges: punctuation and "but" words; negation counts only in the verb's own clause. */
-const CLAUSE = /\s*[,;:–—]\s*|\s+-\s+|\s+(?:but|however|pero|aunque|sin embargo|mais|cependant|aber|jedoch|doch|mas|porém|però|ma)\s+/i;
+const CLAUSE = /\s*[,;:،؛–—]\s*|\s+-\s+|\s+(?:but|however|pero|aunque|sin embargo|mais|cependant|aber|jedoch|doch|mas|porém|però|ma|ولی|اما)\s+/i;
 // fixreceipts: what counts as a change comes from the tools themselves (src/tools/effects.ts), not a
 // hand list that newer tools (canvas_post, purchases, upkeep, My apps...) fell out of. Every
 // changing tool backs "I made / saved / updated it"; read-only tools never back an action claim.

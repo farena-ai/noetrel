@@ -4,6 +4,8 @@
 //   - Standalone chats archive into the general archive.
 // Permanent deletion is strictly prohibited for the agent for user data protection.
 import type { Store } from './store.ts';
+import type { AppContext } from './chat.ts';
+import type { Tool } from './tools/types.ts';
 
 export const DELETE_REFUSAL_NOTICE =
   'For your data protection, I cannot permanently delete conversations—only you can delete chats directly in the app. I can archive them right away so they are neatly out of sight and easy to restore if needed.';
@@ -38,4 +40,39 @@ export function archiveConversationsSafely(
     ? `Archived ${titles.length} conversation(s) to ${where}: ${titles.join(', ')}.`
     : 'No matching conversations found to archive.';
   return { ok: titles.length > 0, archivedCount: titles.length, scope, titles, message };
+}
+
+/** 4.8.2: Agent tool for safely archiving conversations (never permanently deletes). */
+export function createSafeArchiveTool(getApp: () => AppContext): Tool {
+  return {
+    defaultPermission: 'auto',
+    spec: {
+      name: 'archive_conversations',
+      description: 'Safely archive one or more conversations (project chats go to their project archive; standalone chats go to the general archive). Never permanently deletes chats.',
+      parameters: {
+        type: 'object',
+        properties: {
+          ids: { type: 'array', items: { type: 'string' }, description: 'Conversation IDs to archive.' },
+          query: { type: 'string', description: 'Optional title substring to match unarchived conversations when IDs are not known.' },
+          intent: { type: 'string', enum: ['archive', 'delete'], description: 'Use "archive". "delete" is always refused for user data protection.' },
+        },
+        additionalProperties: false,
+      },
+    },
+    summarize: (a) => `archive conversations${a.query ? ` matching "${String(a.query)}"` : ''}`,
+    async run(args) {
+      if (args.intent === 'delete') return DELETE_REFUSAL_NOTICE;
+      const store = getApp().store;
+      let ids = Array.isArray(args.ids) ? args.ids.map(String).filter(Boolean) : [];
+      if (!ids.length && typeof args.query === 'string' && args.query.trim()) {
+        const q = args.query.trim().toLowerCase();
+        ids = store.listConversations()
+          .filter((c) => !c.archivedAt && (c.title || '').toLowerCase().includes(q))
+          .slice(0, 20)
+          .map((c) => c.id);
+      }
+      if (!ids.length) return 'No matching active conversations found to archive.';
+      return archiveConversationsSafely(store, ids).message;
+    },
+  };
 }
