@@ -15,6 +15,10 @@ import { buildRepoMap } from './repo-map.ts';
 import { runVerifyGate } from './verify-gate.ts';
 import { computeContextBreakdown } from './context-meter.ts';
 import { draftPullRequestInfo, parseDiffFiles, stageWorkspaceFile } from './git-hunks.ts';
+import { archiveConversationsSafely, DELETE_REFUSAL_NOTICE } from './safe-archive.ts';
+import { DEFAULT_SPACES, resolveSpace } from './spaces.ts';
+import { listCanvasDocs, saveCanvasDoc, type CanvasKind } from './canvas-store.ts';
+import { cleanAutoUpdateConfig, DEFAULT_AUTO_UPDATE, type AutoUpdateConfig } from './auto-update.ts';
 import { clearTurnCheckpoint, listTurnCheckpoints } from './turn-checkpoints.ts';
 import { createWorkspaceWorktree, formatWorkspaceGitNote, listWorkspaceFiles, listWorkspaceWorktrees, readWorkspaceDiff, readWorkspaceGit, revertWorkspaceFile } from './workspace-git.ts';
 import { isHomeChat } from './home-chat.ts';
@@ -2111,6 +2115,101 @@ export function createSaraServer(opts: ServerOptions): Server {
         else historyChars += m.content.length;
       }
       return send(res, 200, computeContextBreakdown({ systemChars: 4800, historyChars, toolOutputChars }));
+    }
+    // 4.8.0: Safe Chat Archiving (never permanently delete), Noetrel Spaces, Interactive Live Canvas, Opt-In Auto-Update, Group Member Models, Live Right Panel.
+    if (a === 'conversations' && b && c === 'safe-archive' && method === 'POST' && !opts.demo && !opts.member) {
+      const body = await readJson(req);
+      if (body.intent === 'delete') {
+        return send(res, 200, { ok: false, refusedDelete: true, notice: DELETE_REFUSAL_NOTICE });
+      }
+      const ids = Array.isArray(body.ids) ? body.ids.map(String) : [b];
+      return send(res, 200, archiveConversationsSafely(app.store, ids));
+    }
+    if (a === 'spaces' && !b && method === 'GET') {
+      const activeId = (app.settings.get() as unknown as Record<string, unknown>).activeSpace as string | undefined;
+      return send(res, 200, { spaces: DEFAULT_SPACES, active: resolveSpace(activeId) });
+    }
+    if (a === 'spaces' && b === 'active' && method === 'PUT' && !opts.demo && !opts.member) {
+      const body = await readJson(req);
+      const picked = resolveSpace(String(body.id ?? ''));
+      app.settings.update({ activeSpace: picked.id } as never);
+      return send(res, 200, { ok: true, active: picked });
+    }
+    if (a === 'canvas' && !b && method === 'GET' && !opts.demo) {
+      const cid = new URL(req.url ?? '/', 'http://local.invalid').searchParams.get('convId') || undefined;
+      return send(res, 200, { docs: listCanvasDocs(app.store.db, cid) });
+    }
+    if (a === 'canvas' && !b && method === 'POST' && !opts.demo && !opts.member) {
+      const body = await readJson(req);
+      const doc = saveCanvasDoc(app.store.db, {
+        id: String(body.id || `cv-${Date.now()}`),
+        conversationId: String(body.conversationId || 'global'),
+        title: String(body.title || 'Live Canvas'),
+        kind: (body.kind as CanvasKind) || 'html',
+        content: String(body.content ?? ''),
+      });
+      return send(res, 200, { ok: true, doc });
+    }
+    if (a === 'updates' && b === 'auto-config' && method === 'GET') {
+      const raw = (app.settings.get() as unknown as Record<string, unknown>).autoUpdate;
+      return send(res, 200, { config: raw ? cleanAutoUpdateConfig(raw) : DEFAULT_AUTO_UPDATE });
+    }
+    if (a === 'updates' && b === 'auto-config' && method === 'PUT' && !opts.demo && !opts.member) {
+      const body = await readJson(req);
+      const config: AutoUpdateConfig = cleanAutoUpdateConfig(body);
+      app.settings.update({ autoUpdate: config } as never);
+      return send(res, 200, { ok: true, config });
+    }
+    if (a === 'groups' && b && c === 'member-models' && method === 'PATCH' && !opts.demo && !opts.member) {
+      const body = await readJson(req);
+      const mm = (body.memberModels && typeof body.memberModels === 'object')
+        ? body.memberModels as Record<string, { providerId: string; model: string } | null>
+        : {};
+      const updated = rooms().update(b, { memberModels: mm });
+      if (!updated) throw new HttpError(404, 'Group not found.');
+      return send(res, 200, { ok: true, room: updated });
+    }
+    if (a === 'right-panel' && b === 'live' && method === 'GET' && !opts.demo) {
+      const qs = new URL(req.url ?? '/', 'http://local.invalid').searchParams;
+      const convId = qs.get('convId') || '';
+      const ws = qs.get('ws') || '';
+      let context = computeContextBreakdown({ systemChars: 4800, historyChars: 0, toolOutputChars: 0 });
+      if (convId) {
+        const msgs = app.store.messages(convId);
+        let historyChars = 0;
+        let toolOutputChars = 0;
+        for (const m of msgs) {
+          if (m.role === 'tool') toolOutputChars += m.content.length;
+          else historyChars += m.content.length;
+        }
+        context = computeContextBreakdown({ systemChars: 4800, historyChars, toolOutputChars });
+      }
+      const memories: { id: string; label: string; kind: 'memory' | 'rule' }[] = [];
+      try {
+        const rows = app.store.db.prepare('SELECT id, content FROM memories ORDER BY id DESC LIMIT 12').all() as { id: number; content: string }[];
+        for (const r of rows) memories.push({ id: `m-${r.id}`, label: String(r.content).slice(0, 72), kind: 'memory' });
+      } catch {
+        // Ignore if memories table absent.
+      }
+      let git: unknown = null;
+      let sandbox: unknown = null;
+      if (ws && /^[a-z0-9][a-z0-9._-]{0,63}$/i.test(ws)) {
+        const wsDir = join(app.dataDir, 'workspaces', ws);
+        git = readWorkspaceGit(wsDir);
+        sandbox = detectProjectSandbox(wsDir);
+        const rules = readProjectMemory(wsDir).split('\n').filter((l) => l.trim().startsWith('- ')).slice(0, 6);
+        rules.forEach((line, i) => memories.push({ id: `r-${i}`, label: line.replace(/^-\s*/, '').slice(0, 72), kind: 'rule' }));
+      }
+      const activeId = (app.settings.get() as unknown as Record<string, unknown>).activeSpace as string | undefined;
+      return send(res, 200, {
+        space: resolveSpace(activeId),
+        context,
+        runs: listMissionRuns().slice(0, 6),
+        scorecard: buildModelScorecard(app.store.db, 30).slice(0, 4),
+        memories,
+        git,
+        sandbox,
+      });
     }
 
     // Demo (app review): the reviewer code unlocks live calls for this demo session.

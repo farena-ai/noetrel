@@ -893,9 +893,10 @@
           <h2 id="hp-name" class="hp-name" data-raw></h2>
           <button id="hp-close" class="ghost icon hp-close" type="button" aria-label="Fold her panel away" title="Fold her panel away"><i class="ic" data-icon="chevron-right"></i></button>
         </div>
-        <!-- V4a: At a glance (1180 px and wider; folds, remembered on this device). Real data only, an
-             empty line when there is nothing (web/v4.js). #v4-mem-slot is V4b's memory map. -->
-        <section id="v4-glance" class="v4-glance" aria-labelledby="v4-glance-h">
+        <!-- 4.8.0: Live Command Inspector (replaces stale Spend today / static boxes). -->
+        <section id="n48-inspector" class="n48-inspector" aria-label="Live Command Inspector"></section>
+        <!-- V4a: legacy container kept hidden for backward compatibility with existing selectors. -->
+        <section id="v4-glance" class="v4-glance" aria-labelledby="v4-glance-h" hidden>
           <h3 class="hp-h v4-glance-h"><button id="v4-glance-h" class="hp-fold" type="button" aria-expanded="true" aria-controls="v4-glance-body"><span>At a glance</span><span class="hp-fold-chev" aria-hidden="true"></span></button></h3>
           <div id="v4-glance-body" class="v4-glance-body">
             <div class="v4-card" id="v4-g-spend">
@@ -7706,6 +7707,7 @@
       <p id="up-auto" class="muted small" hidden></p>
       <ul id="up-changes" class="small" hidden></ul>
       <p class="small"><label class="cc-tick"><input type="checkbox" id="up-backup" checked data-nodirty data-noauto> Back up before updating <button type="button" class="tip" data-tip="Uncheck if you already have a recent backup and want a faster update (~15 seconds instead of creating a new archive first).">?</button></label></p>
+      <p class="small"><label class="cc-tick"><input type="checkbox" id="up-auto-install" data-nodirty data-noauto> Install updates automatically <button type="button" class="tip" data-tip="Off by default. When enabled, Noetrel installs verified new releases automatically once idle, respecting your backup preference.">?</button></label></p>
       <p class="actions-left"><button id="up-check" type="button" class="ghost">Check for updates</button> <button id="up-go" type="button" hidden>Update now</button></p>
       <p class="small"><a id="up-whatsnew" href="https://github.com/farena-ai/sara/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">What's new in each version ↗</a></p>
       <p id="up-download-row" hidden><a id="up-download" class="button" target="_blank" rel="noopener noreferrer" href="https://github.com/farena-ai/sara/releases/latest">Download the new version</a></p>

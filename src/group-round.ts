@@ -262,6 +262,11 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     const extra = ready ? undefined : turnOptions(m, mode);
     yield { type: 'speaker', speaker: m.speaker };
     const before = ready ? ready.info.before : lastId(m);
+    // 4.8.0: apply per-companion group model override when configured on the room.
+    const override = room.memberModels?.[m.id];
+    if (override && override.providerId && override.model) {
+      m.app.store.updateConversation(m.convId, { providerId: override.providerId, model: override.model });
+    }
     let doneId = 0;
     for await (const ev of ready ? ready.drain() : runTurn(m.app, m.convId, text, signal, extra)) {
       if (ev.type === 'done') {

@@ -5,6 +5,8 @@ import { clearTurnCheckpoint, saveTurnCheckpoint } from './turn-checkpoints.ts';
 import { upsertMissionRun } from './mission-control.ts';
 import { readProjectMemory } from './project-memory.ts';
 import { buildRepoMap } from './repo-map.ts';
+import { resolveSpace } from './spaces.ts';
+import { DELETE_REFUSAL_NOTICE } from './safe-archive.ts';
 import { afterEmptyReply, afterFailedCall, type EmptyState } from './turn-failure.ts';
 import { lateNotes, stepContext, stepSystem, type StepSystemInput, type TurnContextState } from './turn-context.ts';
 import { fitSmallPrompt, smallPromptChars } from './small-prompt.ts';
@@ -2903,12 +2905,20 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   }
   // Phase 78 (risk 3): coding runs record git HEAD + the dirty files' hashes per step.
   if (conv.mode === 'coding') rec.workspaceDir = wsDir;
-  // 4.6.0 / 4.7.0: auto-inject per-project conventions from <workspace>/NOETREL.md and compact symbol repo map.
+  // 4.6.0 / 4.7.0 / 4.8.0: auto-inject NOETREL.md, compact symbol repo map, active Space tone, and safe-archive guardrail.
   if (wsDir && conv.mode === 'coding') {
     const projMem = readProjectMemory(wsDir).trim();
     if (projMem) safetyNotes.push(`(Project memory from NOETREL.md — follow these repository conventions:\n${projMem.slice(0, 3000)})`);
     const rmap = buildRepoMap(wsDir, 2200);
     if (rmap.summary) safetyNotes.push(`(Workspace symbol map — ${rmap.filesScanned} files scanned:\n${rmap.summary})`);
+  }
+  const activeSpaceId = (app.settings.get() as unknown as Record<string, unknown>).activeSpace as string | undefined;
+  if (activeSpaceId) {
+    const sp = resolveSpace(activeSpaceId);
+    safetyNotes.push(`(Active Space: ${sp.name} — ${sp.tone === 'engineering' ? 'keep replies crisp, technical, and action-focused' : 'use a warm, natural companion voice'}.)`);
+  }
+  if (/\b(delete|wipe|remove|clean\s*up|archive)\b.*\b(chat|chats|conversation|conversations|messages)\b/i.test(text)) {
+    safetyNotes.push(`(Chat hygiene policy: You can archive conversations—project chats go to their project archive and standalone chats go to the general archive—but NEVER permanently delete chats. If asked to delete chats, reply: "${DELETE_REFUSAL_NOTICE}")`);
   }
 
   const memCfg = memorySettings(app);

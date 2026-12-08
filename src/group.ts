@@ -51,6 +51,8 @@ export interface GroupRoom {
   disclosedAt: Record<string, string>;
   /** C24: Telegram groups and Discord channels linked to this room (each chat to one room at most). */
   links?: GroupLink[];
+  /** 4.8.0: per-companion model overrides in this group chat ({ [companionId]: { providerId, model } | null }). */
+  memberModels?: Record<string, { providerId: string; model: string } | null>;
 }
 
 /** C24: a chat on a bridge whose messages go to this room (src/bridges/group-room.ts). */
@@ -142,7 +144,7 @@ export class GroupRooms {
     return this.get(room.id)!;
   }
 
-  update(id: string, patch: Partial<Pick<GroupRoom, 'title' | 'turnStyle' | 'banter' | 'next' | 'disclosedAt' | 'members'>>): GroupRoom | undefined {
+  update(id: string, patch: Partial<Pick<GroupRoom, 'title' | 'turnStyle' | 'banter' | 'next' | 'disclosedAt' | 'members' | 'memberModels'>>): GroupRoom | undefined {
     const r = this.#rooms.find((x) => x.id === id);
     if (!r) return undefined;
     if (patch.title !== undefined) r.title = patch.title;
@@ -151,6 +153,7 @@ export class GroupRooms {
     if (patch.next !== undefined) r.next = patch.next;
     if (patch.disclosedAt !== undefined) r.disclosedAt = { ...patch.disclosedAt };
     if (patch.members !== undefined) r.members = [...patch.members];
+    if (patch.memberModels !== undefined) r.memberModels = { ...(r.memberModels ?? {}), ...patch.memberModels };
     this.#save();
     return this.get(id);
   }

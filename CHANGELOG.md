@@ -5,6 +5,18 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 4.8.0 — 2026-12-08
+
+### Highlights
+- **Interactive Live Canvas ("Noetrel Canvas") (`src/canvas-store.ts`, `web/noetrel-48.js`):** Split-screen co-creation studio beside chat with live HTML/SVG/Markdown/Code preview, editable source, persistent SQLite saving (`GET/POST /api/canvas`), 1-click **Refine with Noetrel**, and Download.
+- **Complete Right Panel Rewrite ("Live Command Inspector") (`GET /api/right-panel/live`, `web/noetrel-48.js`):** Replaced the old static Spend/Workers cards with a live graphical right panel featuring an animated **Live Context & Model SVG Ring**, an interactive searchable **Living Memory Graph** (memories + `NOETREL.md` rules), live **Mission Control** run status, workspace Git/Sandbox pulse, and 1-click **Open canvas** / **Archive chat** controls.
+- **Noetrel Spaces (`src/spaces.ts`, `GET/PUT /api/spaces`):** 1-click environment switcher in the left sidebar (*Deep Code*, *Personal*, *Homelab Ops*, *Creative Studio*) adapting accent theme and tone mode cleanly across coding and companion workflows.
+- **Live Screen + Voice Co-Pilot (`web/noetrel-48.js`):** 1-click **Co-Pilot** button combining browser screen/tab capture with live voice-to-code dictation.
+- **Per-Companion Model Pickers in Group Chats (`src/group.ts`, `src/group-round.ts`, `PATCH /api/groups/:id/member-models`):** Automatically displays a model picker per companion right next to the `+` button in group chats (inline for 2 companions, crisp **2×2 grid** for 3–4 companions), persisted per room and applied live on every turn.
+- **Agent-Driven Safe Chat Archiving (`src/safe-archive.ts`, `POST /api/conversations/:id/safe-archive`):** Project chats archive into their project archive and standalone chats into the general archive; permanent deletion stays strictly off-limits to the agent with a clear data-protection explanation.
+- **Opt-In Auto-Update (Default Off) (`src/auto-update.ts`, `GET/PUT /api/updates/auto-config`):** Opt-in *Install updates automatically* switch in *Settings → Updates* (off by default; only runs when idle and respects your pre-update backup setting).
+- **Today Page Widgets & Left Sidebar Polish (`web/v4.css`):** Elevated graphical Today widget cards with hover depth and refined left-sidebar active-row accent indicators and scrollbars.
+
 ## 4.7.0 — 2026-12-08
 
 ### Highlights
