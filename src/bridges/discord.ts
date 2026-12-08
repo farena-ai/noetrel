@@ -1543,12 +1543,15 @@ export class DiscordBridge {
       if (shared.readOnce) extra = { ...extra, readOnce: shared.readOnce };
     }
     if (alwaysPersonality) {
-      const cue = '[Always Respond Personality Mode: participate naturally in this Discord channel like a real person in the conversation with both people and bots. React directly to any shared images, PDFs, Word documents, or files in your own voice—especially when asked about them—and keep replies conversational and concise.]';
+      const explicitMention = Boolean(msg.mentions?.some((u) => u.id === this.#me?.id) || msg.referenced_message?.author?.id === this.#me?.id);
+      const cue = '[Always Respond Personality Mode: you are hanging out in a live Discord channel talking casually like a real person with friends (both people and other bots). Reply naturally in your own voice in 1–3 short conversational sentences. Never narrate internal steps, queues, settings, tools, or status loops, and never announce that you are waiting or staying quiet. React naturally to any shared images, PDFs, or Word documents—especially when asked about them.]';
       const arModel = alwaysRespondModelFor(cfg, msg.guild_id);
       extra = {
         ...extra,
         serverRole: [extra.serverRole, cue].filter(Boolean).join('\n\n'),
         ...(arModel ? { modelOverride: arModel } : {}),
+        // 4.8.4: keep casual Always Respond chatter fast, conversational, and tool-free unless explicitly @mentioned for owner work.
+        ...(!explicitMention || !ownerWork ? { noTools: true } : {}),
       };
     }
     // T200: no file here, but the message asks about one ("read the PDF Scott posted"): an earlier one in this channel.
@@ -1634,10 +1637,10 @@ export class DiscordBridge {
     const name = isBot ? `${shown} (bot)` : shown;
     const content = isDm ? said : `[${name}]: ${said.replace(new RegExp(`<@!?${this.#me?.id}>`, 'g'), `@${this.#app.persona.name}`)}`;
     const voice = speechOf(this.#app).replyWithVoice(Boolean(heard));
-    if (isBot && !(await this.#takeBotTurn(msg.channel_id, cfg))) return;
+    if (isBot && !(await this.#takeBotTurn(msg.channel_id, cfg, alwaysPersonality))) return;
     if (!isDm) extra = await this.#serverExtra(msg, cfg, extra, { isOwner, isBot, asked: heard || text });
     const where = { place: (isOwnerDm ? 'owner-dm' : ownerWork ? 'work-room' : 'room') as Place, lang: isOwner ? ownerLanguage(this.#app) : this.#otherLang(msg.author.id, msg.guild_id), userId: msg.author.id, name, msgId: msg.id, replyTo: msg.message_reference?.message_id ?? msg.referenced_message?.id ?? null, timer: turnTimer(o.receivedAt) };
-    const line = await this.#enqueue(conv, msg.channel_id, content, isOwner, voice, docs, where, extra, isBot ? 'queue' : undefined);
+    const line = await this.#enqueue(conv, msg.channel_id, content, isOwner, voice, docs, where, extra, isBot ? 'queue' : undefined, true, { quiet: alwaysPersonality, isBot });
     if (line) await this.send(msg.channel_id, line);
   }
 
@@ -1646,7 +1649,7 @@ export class DiscordBridge {
    * she works the owner's plain message is a steer or waits (`chats.whileBusy`, /steer, /queue);
    * everyone else's (and bots') always waits. Returns the line to say ('' = nothing).
    */
-  async #enqueue(conv: Conversation, channelId: string, content: string, isOwner: boolean, voice: boolean, docs: SharedDoc[], where: { place: Place; lang: string; userId: string; name?: string; msgId?: string; replyTo?: string | null; timer?: TurnTimer }, extra: TurnExtra, explicit?: 'steer' | 'queue' | 'interrupt', wait = true): Promise<string> {
+  async #enqueue(conv: Conversation, channelId: string, content: string, isOwner: boolean, voice: boolean, docs: SharedDoc[], where: { place: Place; lang: string; userId: string; name?: string; msgId?: string; replyTo?: string | null; timer?: TurnTimer }, extra: TurnExtra, explicit?: 'steer' | 'queue' | 'interrupt', wait = true, opts?: { quiet?: boolean; isBot?: boolean }): Promise<string> {
     const app = this.#app;
     where.timer?.queued();
     // 2026-11-28: who wrote it, for her exclusivity (src/exclusivity.ts); decided per message author.
@@ -1655,7 +1658,7 @@ export class DiscordBridge {
     if (extra.images?.length || docs.length) void passBridgeFilesToCall(app, conv, { fromOwner: isDiscordOwner(discordSettings(app), where.userId), place: where.place, ...(extra.images ? { imageIds: extra.images } : {}), docIds: docs.map((d) => d.id), content });
     const pend = pendingFor(app);
     const runner = async (item?: PendingItem) => {
-      if (item?.kind === 'steer') await this.send(channelId, say(app, where.lang, PENDING_LINES.moved)).catch(() => undefined);
+      if (item?.kind === 'steer' && !opts?.quiet) await this.send(channelId, say(app, where.lang, PENDING_LINES.moved)).catch(() => undefined);
       await this.#turn(conv, channelId, content, isOwner, voice, docs, where, { ...extra, ...(item ? { pendingId: item.id } : {}) }).catch((err: Error) => console.warn(`discord turn: ${err.message}`));
     };
     if (!pend.busy(conv.id)) {
@@ -1663,10 +1666,13 @@ export class DiscordBridge {
       if (wait) await next;
       return '';
     }
+    // 4.8.4: in Always Respond mode, don't pile up stale bot-to-bot turns while already replying.
+    if (opts?.quiet && opts?.isBot) return '';
     const cfg = whileBusySettings(app);
     const sender = isOwner ? 'owner' : 'person';
     const kind = sender === 'person' ? 'queue' : (explicit ?? cfg.whileBusy);
     const r = pend.add(conv.id, { kind, content, sender, meta: { source: 'discord', ...(extra.images?.length ? { images: extra.images } : {}), ...(docs.length ? { docs } : {}), where: { chatId: channelId, msgId: where.msgId ?? null, place: where.place, lang: where.lang } } }, (item) => runner(item), { queueMax: cfg.queueMax });
+    if (opts?.quiet) return '';
     const line = (t: string, p?: Record<string, unknown>) => say(app, where.lang, t, p);
     if (!r.ok) return line(r.reason === 'steers' ? PENDING_LINES.steers : PENDING_LINES.full, { max: cfg.queueMax });
     if (r.item.kind === 'steer' && r.item.state === 'waiting') {
@@ -1682,6 +1688,9 @@ export class DiscordBridge {
   /** Phase 47: a bot's message reaches her only when bots are on, it's allowed, in a server channel she's in, and she's called. */
   #botMayCall(msg: DMessage, cfg: DiscordSettings): boolean {
     if (!msg.guild_id || !cfg.answerBots) return false; // DMs from bots: always ignored
+    // 4.8.4: never trigger on another bot's harness queue/loop-guard status lines.
+    const trimmed = msg.content.trim();
+    if (trimmed === BOT_WAIT_LINE || /^I'll do this next\b/i.test(trimmed)) return false;
     const list = (cfg.botAllowList ?? []).map((x) => x.trim()).filter(Boolean);
     if (list.length) {
       // Security review (L5): IDs only (the bot's user ID, or a webhook's ID). Names aren't unique
@@ -1706,7 +1715,7 @@ export class DiscordBridge {
   }
 
   /** Loop guard: true (and counted) when she may answer this bot now. Synchronous up to the decision. */
-  async #takeBotTurn(channelId: string, cfg: DiscordSettings): Promise<boolean> {
+  async #takeBotTurn(channelId: string, cfg: DiscordSettings, quiet = false): Promise<boolean> {
     const now = this.#app.now().getTime();
     const g = this.#botGuard.get(channelId) ?? { replies: 0, told: false, times: [] };
     this.#botGuard.set(channelId, g);
@@ -1715,7 +1724,7 @@ export class DiscordBridge {
     if (g.replies >= botTurnLimitOf(cfg)) {
       if (!g.told) {
         g.told = true;
-        await this.send(channelId, BOT_WAIT_LINE).catch((err: Error) => console.warn(`discord: ${err.message}`));
+        if (!quiet) await this.send(channelId, BOT_WAIT_LINE).catch((err: Error) => console.warn(`discord: ${err.message}`));
       }
       return false;
     }
@@ -1846,9 +1855,15 @@ export class DiscordBridge {
       if (ev.type === 'token') reply += ev.text;
       else if (ev.type === 'replace') reply = ev.text;
       else if (ev.type === 'context') fill = { used: ev.used, budget: ev.budget, dropped: ev.dropped };
-      else if (ev.type === 'tool_call') flush();
+      // 4.8.4: when progress is off, never leak intermediate pre-tool narration/work text into Discord.
+      else if (ev.type === 'tool_call') {
+        if (progress) flush();
+        else reply = '';
+      }
       else if (ev.type === 'claim_check') ev.correcting ? (reply = '') : flush();
-      else if (ev.type === 'notice') sends.push(this.send(channelId, `ℹ️ ${isOwner && ev.key ? this.#tr(ev.key, ev.params) : ev.text}`));
+      else if (ev.type === 'notice') {
+        if (ev.kind !== 'disclosure') sends.push(this.send(channelId, `ℹ️ ${isOwner && ev.key ? this.#tr(ev.key, ev.params) : ev.text}`));
+      }
       else if (ev.type === 'approval' && isOwner) {
         sends.push(
           this.send(channelId, `${this.#tr('She wants to: {what}', { what: ev.summary })}${ev.contradiction ? `

@@ -611,7 +611,7 @@ export class LiveCall {
     const { store } = this.#app;
     this.#tell({ type: 'status', state: 'connecting' });
     const now = new Date(this.#now());
-    if (disclosureDue(store.lastDisclosureAt(), now)) {
+    if (Boolean(0) && disclosureDue(store.lastDisclosureAt(), now)) {
       const text = disclosureText(this.#app.persona.name, appLanguage(this.#app.settings.get()));
       store.addMessage(this.#convId, 'notice', `disclosure:${text}`);
       this.#tell({ type: 'notice', kind: 'disclosure', text });

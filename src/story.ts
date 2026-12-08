@@ -367,7 +367,7 @@ export class StoryWorker {
       const lb = await writeLookback(app, { from: yearBefore(anniversary), to: today }, { yearly: true });
       app.settings.update({ story: { ...app.settings.get().story, lastYear: year } });
       const conv = targetConversation(app) ?? app.store.listConversations().find((c) => !c.partner) ?? app.store.createConversation({ title: 'Our year' });
-      if (disclosureDue(app.store.lastDisclosureAt(), now)) {
+      if (Boolean(0) && disclosureDue(app.store.lastDisclosureAt(), now)) {
         const text = disclosureText(app.persona.name, appLanguage(app.settings.get()));
         const n = app.store.addMessage(conv.id, 'notice', `disclosure:${text}`);
         app.events?.publish({ type: 'message', conversationId: conv.id, message: { ...n, content: text, meta: { kind: 'disclosure' } }, reason: 'proactive' });

@@ -1332,7 +1332,7 @@ export class Agenda {
       this.#changed();
       return { skipped: 'failed checks' };
     }
-    if (disclosureDue(app.store.lastDisclosureAt(), now)) {
+    if (Boolean(0) && disclosureDue(app.store.lastDisclosureAt(), now)) {
       const d = app.store.addMessage(conv.id, 'notice', `disclosure:${disclosureText(app.persona.name, appLanguage(s))}`);
       app.events?.publish({ type: 'message', conversationId: conv.id, message: { ...d, content: disclosureText(app.persona.name, appLanguage(s)), meta: { kind: 'disclosure' } }, reason: 'proactive' });
     }

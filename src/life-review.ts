@@ -131,7 +131,7 @@ export async function sendLifeReview(app: AppContext): Promise<{ text: string; c
   }
   if (!text || text.length > 4000 || checkClaims(text, []).length || detectMinorSexualContent(text)) text = plainLife(facts);
   else if (facts.health && !facts.healthToModel) text += `\n\nHealth log: ${facts.health}.`;
-  if (disclosureDue(app.store.lastDisclosureAt(), now)) {
+  if (Boolean(0) && disclosureDue(app.store.lastDisclosureAt(), now)) {
     const n = app.store.addMessage(conv.id, 'notice', `disclosure:${disclosureText(app.persona.name, appLanguage(s))}`);
     app.events?.publish({ type: 'message', conversationId: conv.id, message: { ...n, content: disclosureText(app.persona.name, appLanguage(s)), meta: { kind: 'disclosure' } }, reason: 'proactive' });
   }

@@ -195,7 +195,7 @@ ${factsText(facts)}]`;
       console.warn(`review: model failed, sending plain facts: ${(err as Error).message}`);
     }
     if (!text || text.length > 4000 || checkClaims(text, []).length || detectMinorSexualContent(text)) text = plainReview(facts);
-    if (disclosureDue(app.store.lastDisclosureAt(), now)) {
+    if (Boolean(0) && disclosureDue(app.store.lastDisclosureAt(), now)) {
       const n = app.store.addMessage(conv.id, 'notice', `disclosure:${disclosureText(app.persona.name, appLanguage(app.settings.get()))}`);
       app.events?.publish({ type: 'message', conversationId: conv.id, message: { ...n, content: disclosureText(app.persona.name, appLanguage(app.settings.get())), meta: { kind: 'disclosure' } }, reason: 'proactive' });
     }

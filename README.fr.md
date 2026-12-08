@@ -24,7 +24,7 @@
 
 **Mettre à jour :** sur un serveur Linux, `sudo noetrel update` (sauvegarde d’abord, revient en arrière s’il ne répond pas) · Docker : `sudo git pull && sudo docker compose up -d --build` · apps Windows et Mac : Réglages → Données et santé → Mises à jour · Android : Google Play. [Mettre à niveau](docs/INSTALL.md#upgrading).
 
-> **État :** 4.8.3, [Thèmes Espaces en direct, vrai Graphe de mémoire, sélecteurs en groupe, cartes Aujourd’hui et texte prédictif](https://github.com/farena-ai/noetrel/releases/tag/v4.8.3). [Voir les nouveautés](#quoi-de-neuf)
+> **État :** 4.8.4, [Thèmes Espaces en direct, vrai Graphe de mémoire, sélecteurs en groupe, cartes Aujourd’hui et texte prédictif](https://github.com/farena-ai/noetrel/releases/tag/v4.8.4). [Voir les nouveautés](#quoi-de-neuf)
 >
 > Installateur Windows : non signé ([aide SmartScreen](docs/INSTALL.md)). Le processus de publication macOS exige des téléchargements signés et notariés ; chaque compilation est vérifiée séparément. Android : [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone : [app web sur l’écran d’accueil](docs/PHONE.md).
 
@@ -167,7 +167,7 @@ Versions récentes · 6 novembre 2026. [Journal complet](CHANGELOG.md) · [Tous 
 
 | Version | Ce qui change pour vous |
 |---|---|
-| **[4.8.3](https://github.com/farena-ai/noetrel/releases/tag/v4.8.3)** | **Finition fonctionnelle 4.8 :** Changement de thème instantané des Espaces, vrais souvenirs étiquetés et cliquables dans le Graphe vivant, sélecteurs de modèle en groupe, tuiles Aujourd’hui améliorées et héritage prédictif. |
+| **[4.8.4](https://github.com/farena-ai/noetrel/releases/tag/v4.8.4)** | **Finition fonctionnelle 4.8 :** Changement de thème instantané des Espaces, vrais souvenirs étiquetés et cliquables dans le Graphe vivant, sélecteurs de modèle en groupe, tuiles Aujourd’hui améliorées et héritage prédictif. |
 | **[4.8.0](https://github.com/farena-ai/noetrel/releases/tag/v4.8.0)** | **Canevas en direct, Panneau droit et Espaces :** Canevas interactif en écran partagé, Inspecteur en direct (graphe de mémoire + anneau de contexte), Espaces Noetrel, Copilote écran+voix, modèles par compagnon en groupe (2×2), archivage sécurisé et mise à jour auto optionnelle. |
 | **[4.7.0](https://github.com/farena-ai/noetrel/releases/tag/v4.7.0)** | **Réponses prédictives, Discord et précision de code :** Suggestions fiables navigateur/bureau, Mode Personnalité Réponse Continue Discord (images, PDF, Word), palette `Ctrl+K`, carte de symboles, vérification avant fin, compactage en cours et brouillons PR. |
 | **[4.6.0](https://github.com/farena-ai/noetrel/releases/tag/v4.6.0)** | **Centre de mission, Terminal et mises à jour rapides :** Sauvegarde préalable optionnelle (`--no-backup`), budgets de tokens désactivés par défaut, tableau Centre de mission, Terminal projet + vérification locale, diff coloré + annulation par fichier + worktrees, mémoire `NOETREL.md`, sandboxes et évaluation de code. |

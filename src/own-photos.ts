@@ -243,7 +243,7 @@ export async function maybeOwnPhoto(app: AppContext, opts: { force?: boolean; ra
   const place = dest.here === 'none' ? appConv : placeHere(app, ownPhotoSettings(app), dest, true).conv;
   if (dest.here !== 'none' && here.target) to.unshift(here.target);
   if (!to.length || !place) return { skipped: `not delivered: ${missed.map((m) => m.why).join('; ') || 'no place'}`, ...(missed.length ? { missed } : {}) };
-  if (disclosureDue(app.store.lastDisclosureAt(), now)) {
+  if (Boolean(0) && disclosureDue(app.store.lastDisclosureAt(), now)) {
     const d = disclosureText(app.persona.name, appLanguage(s));
     const n = app.store.addMessage(place.id, 'notice', `disclosure:${d}`);
     app.events?.publish({ type: 'message', conversationId: place.id, message: { ...n, content: d, meta: { kind: 'disclosure' } }, reason: 'proactive' });

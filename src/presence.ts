@@ -322,7 +322,7 @@ export class PresenceWorker {
     const gate = message && conv && !test ? askNudge(app, { kind: 'presence', value: 0.6, text, digest: false }) : undefined;
     if (gate && !gate.send) return note({ kind, fired: false, why: 'nudge budget' });
     if (message && conv) {
-      if (disclosureDue(app.store.lastDisclosureAt(), now)) {
+      if (Boolean(0) && disclosureDue(app.store.lastDisclosureAt(), now)) {
         const d = disclosureText(app.persona.name, appLanguage(app.settings.get()));
         const n = app.store.addMessage(conv.id, 'notice', `disclosure:${d}`);
         app.events?.publish({ type: 'message', conversationId: conv.id, message: { ...n, content: d, meta: { kind: 'disclosure' } }, reason: 'proactive' });

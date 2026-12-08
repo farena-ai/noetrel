@@ -91,6 +91,8 @@ export interface TurnExtra {
   serverRole?: string;
   /** 4.8.2: optional per-turn model override (e.g. Discord Always Respond model selector). */
   modelOverride?: { providerId: string; model: string };
+  /** 4.8.4: disable tools for casual conversational turns (e.g. Discord Always Respond chatter). */
+  noTools?: boolean;
 }
 
 export const DEFAULT_TELEGRAM: TelegramSettings = { enabled: false, allowOthers: false, mirror: true, ownerUserIds: [], ownerWorkInGroups: false, nsfwChatIds: [], answerName: false, answerEveryone: false };

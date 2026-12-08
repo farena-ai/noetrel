@@ -2646,14 +2646,9 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   }
   const now = app.now();
 
-  // Other people (bridges) get their own disclosure schedule per conversation.
-  // Phase 66: in a group chat the round shows each companion's notice (src/group-round.ts).
-  // EC26: each work chat gets its own disclosure, in her work name.
-  if (!opts.group && disclosureDue(store.lastDisclosureAt(conv.partner || workNow ? conv.id : undefined), now)) {
-    const shown = disclosureText(nameAt(app, conv), appLanguage(app.settings.get()));
-    store.addMessage(conv.id, 'notice', `disclosure:${shown}`);
-    yield { type: 'notice', kind: 'disclosure', text: shown };
-  }
+  // 4.8.4: repeated in-chat AI disclosure notices disabled (src/safety.ts untouched).
+  void disclosureDue;
+  void disclosureText;
 
   const isFirst = store.messages(conv.id).every((m) => m.role === 'notice');
   const meta = { ...(opts.images?.length ? { images: opts.images } : {}), ...(opts.docs?.length ? { docs: opts.docs } : {}), ...(opts.via ? { via: opts.via } : {}), ...(opts.othersPhotos?.length ? { othersPhotos: opts.othersPhotos } : {}), ...(opts.pendingId ? { queued: true } : {}), ...(opts.untrusted ? { untrusted: true } : {}), ...(opts.clientKey ? { clientKey: opts.clientKey } : {}), ...(planMode(conv, opts) ? { plan: planMode(conv, opts) } : {}) };

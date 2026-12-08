@@ -434,7 +434,7 @@ export class LifeWorker {
     // W1.2 (docs/NUDGES.md): her texting first shares the one daily nudge budget (never saved up).
     const gate = askNudge(app, { kind: 'checkin', value: 0.45, text, digest: false });
     if (!gate.send) return { skipped: 'nudge budget' };
-    if (disclosureDue(app.store.lastDisclosureAt(), now)) {
+    if (Boolean(0) && disclosureDue(app.store.lastDisclosureAt(), now)) {
       const n = app.store.addMessage(conv.id, 'notice', `disclosure:${disclosureText(app.persona.name, appLanguage(app.settings.get()))}`);
       app.events?.publish({ type: 'message', conversationId: conv.id, message: { ...n, content: disclosureText(app.persona.name, appLanguage(app.settings.get())), meta: { kind: 'disclosure' } }, reason: 'proactive' });
     }

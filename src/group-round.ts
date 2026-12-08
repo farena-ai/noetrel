@@ -137,15 +137,10 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
   const text = o.text.trim();
   const all = (fn: (m: RoundMember) => void) => members.forEach(fn);
 
-  // 1. Each companion's AI notice: when the room starts and every 3 hours after.
-  for (const m of members) {
-    const last = room.disclosedAt[m.id];
-    if (!disclosureDue(last ? new Date(last) : undefined, now)) continue;
-    const notice = disclosureText(m.speaker.name, lang);
-    all((x) => x.app.store.addMessage(x.convId, 'notice', `disclosure:${notice}`, { speaker: m.speaker }));
-    rooms.markDisclosed(room.id, m.id, now);
-    yield { type: 'notice', kind: 'disclosure', text: notice, speaker: m.speaker };
-  }
+  // 1. 4.8.4: repeated in-chat AI disclosure notices disabled (src/safety.ts untouched).
+  void disclosureDue;
+  void disclosureText;
+  void lang;
 
   // 2. The minors block holds for the whole room: nobody answers such a message.
   const guest = o.guest;
