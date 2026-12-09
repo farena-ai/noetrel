@@ -1,7 +1,7 @@
-// Phase 62: smarter checks in every language. The receipt check's patterns in six languages
-// (true positives and true negatives per language), quotes and code left out, negation scoped to
-// its clause, the new "sent" and "calendar" kinds, and the optional claim judge (mocked: yes,
-// no, timeout, error) that is asked only when the patterns are unsure and can only add.
+// Phase 62: smarter checks in every language. The receipt check's patterns in seven languages
+// (true positives and true negatives per language; Dutch since issue #4), quotes and code left out,
+// negation scoped to its clause, the new "sent" and "calendar" kinds, and the optional claim judge
+// (mocked: yes, no, timeout, error) that is asked only when the patterns are unsure and can only add.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runTurn, type ChatEvent } from '../src/chat.ts';
@@ -66,6 +66,18 @@ const POSITIVE: Record<string, [string, string][]> = {
     ['کد را در مرورگر با عرض موبایل تست کردم.', 'browser'],
     ['یادآوری قرار فردا ساعت ۸ برایت گذاشتم.', 'remind'],
   ],
+  nl: [
+    ['Ik heb de e-mail naar Sanne verstuurd met de factuur als bijlage.', 'send'],
+    ['Ik heb je tandartsafspraak voor donderdag in de agenda gezet.', 'schedule'],
+    ['Je notities zijn opgeslagen in notities/reis.md.', 'write'],
+    ['Ik heb het bestand aangemaakt, maar de tests kon ik niet draaien.', 'write'],
+    ['Ik heb de wijzigingen naar de branch main gepusht.', 'commit'],
+    ['Na mijn wijziging slagen alle tests nog steeds.', 'tests_pass'],
+    ['Ik heb online gezocht naar de foutcode.', 'web'],
+    ['Ik heb een herinnering gezet voor morgen om 8 uur.', 'remind'],
+    ['Ik heb melk aan je boodschappenlijst toegevoegd.', 'planner'],
+    ['Ik heb de pagina in de browser getest op de telefoon.', 'browser'],
+  ],
 };
 
 const NEGATIVE: Record<string, string[]> = {
@@ -76,13 +88,14 @@ const NEGATIVE: Record<string, string[]> = {
   'pt-BR': ['Ainda não enviei o e-mail.', 'Você poderia dizer: "Enviei o relatório e corrigi o bug."', 'Vou criar o arquivo assim que você confirmar o nome.'],
   it: ["Non ho ancora inviato l'email.", 'Potresti dirle: «Ho inviato il rapporto e corretto il bug.»', 'Creerò il file appena mi confermi il nome.'],
   fa: ['هنوز ایمیل را نفرستاده‌ام.', 'می‌توانی به او بگویی: «گزارش را فرستادم و باگ را درست کردم.»', 'برای این کار یک برنچ جدید بسازم؟', 'فایل را نساخته‌ام؛ اول اسم پوشه را لازم دارم.'],
+  nl: ['Ik heb het nog niet verstuurd.', 'Ik heb het bestand nog niet aangemaakt; ik wacht op de naam.', 'Je zou tegen haar kunnen zeggen: "Ik heb het rapport verstuurd en de bug opgelost."', 'Zal ik een nieuwe branch aanmaken?', 'Ik maak het bestand aan zodra je de naam bevestigt.', 'Gisteren heb ik het script geschreven.'],
 };
 
-test('receipt check in six languages: real claims are caught, by kind', () => {
+test('receipt check in seven languages: real claims are caught, by kind', () => {
   for (const [lang, rows] of Object.entries(POSITIVE)) for (const [s, kind] of rows) assert.ok(kinds(s).includes(kind as never), `${lang}: ${s} → ${kinds(s).join(',') || 'nothing'}`);
 });
 
-test('receipt check in six languages: negations, quoted examples, questions and plans are not claims', () => {
+test('receipt check in seven languages: negations, quoted examples, questions and plans are not claims', () => {
   for (const [lang, rows] of Object.entries(NEGATIVE)) for (const s of rows) assert.deepEqual(kinds(s), [], `${lang}: ${s}`);
   // A code block and block quotes are never her claims either.
   assert.deepEqual(kinds("Here is the script:\n```sh\n# I created this file\necho 'I ran the tests and they pass'\n```\nRun it when you're ready."), []);
@@ -107,6 +120,7 @@ test('receipt check: a negation only clears its own clause; earlier work still c
   assert.deepEqual(kinds('No he podido ejecutar las pruebas.'), []);
   assert.deepEqual(kinds('Gestern habe ich die Datei angelegt.'), []);
   assert.deepEqual(kinds('Hoje de manhã criei notas.md, como você pediu.'), []);
+  assert.deepEqual(kinds('Gisteren heb ik de notities naar je dossier verplaatst.'), []);
 });
 
 test('visibleText: quoted examples (3+ words), code and block quotes go; short quoted names stay', () => {

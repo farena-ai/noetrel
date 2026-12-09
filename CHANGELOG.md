@@ -5,6 +5,11 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 4.9.1 — 2026-12-09
+
+### Community Contributions
+- **Dutch (`nl`) Receipt Claim Checks (`src/receipts.ts`, `evals/claims-multilingual.json`, `test/phase62.test.ts`, `docs/COMPLIANCE.md`):** Added full Dutch action-claim patterns (verb-last perfect tense, passives, gone-states, send/schedule/remind/planner/browser claims, clause-scoped negations with `maar`, and 40 heldout eval replies — now 8 languages total alongside EN, ES, FR, DE, PT-BR, IT, and FA) — community contribution by **@Daronely** (PR #32, part of #4). Thank you!
+
 ## 4.9.0 — 2026-12-09
 
 ### Highlights

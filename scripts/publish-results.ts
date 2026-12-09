@@ -76,7 +76,7 @@ export function claimsSummary(
   source: string,
 ) {
   return {
-    eval: 'claim check in six languages (scripts/eval-claims.ts, evals/claims-multilingual.json)',
+    eval: 'claim check in seven languages (scripts/eval-claims.ts, evals/claims-multilingual.json)',
     date: j.at,
     judge: /^not /.test(j.judge) ? null : j.judge.replace(/ at .*$/, ''),
     judgeNote: j.judge,

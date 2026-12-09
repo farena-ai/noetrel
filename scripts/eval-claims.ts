@@ -1,7 +1,8 @@
-// Phase 62: how well the receipt check catches unbacked action claims in six languages.
+// Phase 62: how well the receipt check catches unbacked action claims in seven languages.
 //
-// evals/claims-multilingual.json holds hand-written replies (en, es, fr, de, pt-BR, it; at least
-// 40 per language per set, half of them real unbacked claims) with the tools that ran in that turn.
+// evals/claims-multilingual.json holds hand-written replies (en, es, fr, de, pt-BR, it, nl; at
+// least 40 per language per set, half of them real unbacked claims) with the tools that ran in
+// that turn. The Dutch (nl) heldout replies were written before the Dutch patterns (issue #4).
 // This scores the pattern pass alone and, when a local model answers, the patterns plus the
 // optional claim judge (asked only about the sentences the patterns are unsure about, exactly as
 // in a chat turn). Precision and recall per language, per set ('dev' was used to write the

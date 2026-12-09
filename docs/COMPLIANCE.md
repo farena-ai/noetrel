@@ -86,9 +86,10 @@ flagged message (repeats marked `notice_already_shown`). Details: docs/CRISIS_EV
 
 The receipt check (`src/receipts.ts`) compares what she says she did with the tools that really
 ran in that turn. Since Phase 62 it reads claims in English, Spanish, French, German, Portuguese
-and Italian with each language's own verb forms (clitics such as "je l'ai", "lo guardé",
-"l'ho salvato"; German verb-last and inverted order; "just did" forms; passives such as "quedaron
-guardadas", "sont enregistrées", "foram salvas", "sind gespeichert"), and two more kinds of claim:
+and Italian, and since issue #4 also in Dutch, with each language's own verb forms (clitics such
+as "je l'ai", "lo guardé", "l'ho salvato"; German verb-last and inverted order; "just did" forms;
+passives such as "quedaron guardadas", "sont enregistrées", "foram salvas", "sind gespeichert",
+"zijn opgeslagen"), and two more kinds of claim:
 sending (an email, a message, a comment) and calendar entries. A negation only clears its own
 clause ("I created the file, but I couldn't run the tests" is still a claim about the file);
 quoted examples of three words or more, block quotes and code are not her claims.

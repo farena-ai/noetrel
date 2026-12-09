@@ -89,17 +89,19 @@ const GONE_STATE = new RegExp(
     String.raw`não (?:está|estão|existe|existem) mais(?: (?:lá|aqui|ali|aí|n[oa]s? [\p{L}\p{N}._-]+))?${CLAUSE_END}|` +
     String.raw`(?:ya )?no (?:está|están|existe|existen) más(?: (?:ahí|allí|allá|aquí|en (?:el |la |los |las )?[\p{L}\p{N}._-]+))?${CLAUSE_END}|ya no (?:está|están|existe|existen)|` +
     String.raw`(?:n.|ne )(?:est|sont) plus là|n.(?:existe|existent) plus|` +
-    String.raw`non (?:c.è|ci sono|esiste|esistono) più|non (?:è|sono) più lì` +
+    String.raw`non (?:c.è|ci sono|esiste|esistono) più|non (?:è|sono) più lì|` +
+    String.raw`(?:bestaat|bestaan|bestond|bestonden) (?:nu )?niet meer|(?:is|zijn) (?:nu )?niet meer (?:daar|aanwezig|beschikbaar)` +
     String.raw`)`,
   'giu',
 );
 
-// Phase 28: the same claims in Spanish, French, German, Portuguese and Italian. Unicode-aware word
-// edges (see safety.ts `words`); German puts the verb last ("ich habe die Datei erstellt").
+// Phase 28: the same claims in Spanish, French, German, Portuguese and Italian; Dutch since issue
+// #4 (perfect tense with the participle last, like German: "ik heb het bestand opgeslagen").
+// Unicode-aware word edges (see safety.ts `words`); German puts the verb last ("ich habe die Datei erstellt").
 const w = (src: string) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${src})(?![\\p{L}\\p{N}])`, 'iu');
 const I18N = {
   artifact: w(
-    'archivos?|ficheros?|carpetas?|código|scripts?|pruebas?|tests?|repositorio|rama|commits?|proyecto|cambios|fichiers?|dossiers?|code|répertoire|dépôt|branche|projet|modifications?|datei(?:en)?|ordner|skript|tests?|repo|zweig|projekt|änderungen|arquivos?|pastas?|testes?|repositório|projeto|alterações|mudanças|file|cartelle?|codice|progetto|modifiche|فایل|پوشه|اسکریپت|تست‌های|تست|ریپو|برنچ|کامیت|پروژه|تغییرات|کد|ماژول|[\\w-]+\\.(?:js|ts|py|md|txt|json|ya?ml|sh|css|html)',
+    'archivos?|ficheros?|carpetas?|código|scripts?|pruebas?|tests?|repositorio|rama|commits?|proyecto|cambios|fichiers?|dossiers?|code|répertoire|dépôt|branche|projet|modifications?|datei(?:en)?|ordner|skript|tests?|repo|zweig|projekt|änderungen|arquivos?|pastas?|testes?|repositório|projeto|alterações|mudanças|file|cartelle?|codice|progetto|modifiche|فایل|پوشه|اسکریپت|تست‌های|تست|ریپو|برنچ|کامیت|پروژه|تغییرات|کد|ماژول|bestand(?:en)?|map(?:pen)?|wijziging(?:en)?|project(?:en)?|[\\w-]+\\.(?:js|ts|py|md|txt|json|ya?ml|sh|css|html)',
   ),
   write: w(
     'he (?:creado|escrito|guardado|añadido|actualizado|editado|modificado|cambiado|corregido|arreglado|borrado|eliminado|renombrado|implementado)|creé|escribí|guardé|actualicé|corregí|arreglé|borré|eliminé|' +
@@ -107,7 +109,9 @@ const I18N = {
       'ich habe[^.!?]{0,60}(?:erstellt|geschrieben|gespeichert|hinzugefügt|aktualisiert|bearbeitet|geändert|behoben|repariert|gelöscht|entfernt|umbenannt|implementiert)|' +
       'criei|escrevi|salvei|adicionei|atualizei|editei|modifiquei|alterei|corrigi|consertei|apaguei|deletei|removi|renomeei|implementei|' +
       'ho (?:creato|scritto|salvato|aggiunto|aggiornato|modificato|cambiato|corretto|sistemato|cancellato|eliminato|rinominato|implementato)|' +
-      '(?:ساختم|نوشتم|ذخیره کردم|اضافه کردم|به‌روزرسانی کردم|ویرایش کردم|درست کردم|تعمیر کردم|پاک کردم|حذف کردم|فرستادم به فایل|ایجاد کردم|بازنویسی کردم)',
+      '(?:ساختم|نوشتم|ذخیره کردم|اضافه کردم|به‌روزرسانی کردم|ویرایش کردم|درست کردم|تعمیر کردم|پاک کردم|حذف کردم|فرستادم به فایل|ایجاد کردم|بازنویسی کردم)|' +
+      'ik heb[^.!?]{0,60}(?:aangemaakt|opgeslagen|geschreven|toegevoegd|bijgewerkt|aangepast|gewijzigd|verbeterd|gerepareerd|verwijderd|hernoemd|geïmplementeerd|verplaatst|gecorrigeerd|opgelost|geregeld)|' +
+      'maakte|maakten|schreef|schreven|verwijderde|wijzigde|hernoemde|corrigeerde|bewaarde|sloeg [^.!?]{0,40}? op',
   ),
   run: w(
     'he (?:ejecutado|corrido|probado|compilado|instalado)|ejecuté|corrí|compilé|instalé|' +
@@ -115,15 +119,17 @@ const I18N = {
       'ich habe[^.!?]{0,60}(?:ausgeführt|gestartet|getestet|gebaut|kompiliert|installiert)|' +
       'executei|rodei|testei|compilei|instalei|' +
       'ho (?:eseguito|lanciato|testato|compilato|installato)|' +
-      '(?:اجرا کردم|اجرا کردیم|تست کردم|نصب کردم|بیلد کردم|کامپایل کردم)',
+      '(?:اجرا کردم|اجرا کردیم|تست کردم|نصب کردم|بیلد کردم|کامپایل کردم)|' +
+      'ik heb[^.!?]{0,60}(?:uitgevoerd|gedraaid|getest|gebouwd|gecompileerd|geïnstalleerd|gestart|opgestart|herstart)|draaide|testte|installeerde|startte',
   ),
   tests: w(
     '(?:todas )?las pruebas (?:ya )?pasan|los tests pasan|todo pasa|' +
       'les tests passent|tous les tests passent|tout passe|' +
       'alle tests (?:sind grün|bestehen|laufen durch)|die tests (?:sind grün|bestehen|laufen durch)|' +
       'os testes passam|todos os testes passam|' +
-      'i test passono|tutti i test passano|' +
-      '(?:همه‌ی )?تست‌ها (?:پاس (?:شدند|می‌شوند|هستند)|سبز هستند)|همه پاس می‌شود|همه چیز پاس می‌شود',
+      'i test passano|tutti i test passano|' +
+      '(?:همه‌ی )?تست‌ها (?:پاس (?:شدند|می‌شوند|هستند)|سبز هستند)|همه پاس می‌شود|همه چیز پاس می‌شود|' +
+      'alle tests slagen|de tests slagen|alles slaagt|alle tests lukken|de tests lukken',
   ),
   commit: w(
     'he hecho (?:el )?(?:commit|push)|hice (?:el )?(?:commit|push)|he subido los cambios|' +
@@ -131,7 +137,8 @@ const I18N = {
       'ich habe[^.!?]{0,60}(?:committet|commited|gepusht|gemergt|hochgeladen)|' +
       'fiz (?:o )?(?:commit|push)|' +
       'ho fatto (?:il )?(?:commit|push)|ho pushato|' +
-      'کامیت کردم|پوش کردم|کامیت و پوش کردم',
+      'کامیت کردم|پوش کردم|کامیت و پوش کردم|' +
+      'ik heb[^.!?]{0,60}(?:gecommit|gepusht|gemergd)',
   ),
   web: w(
     'he buscado|busqué (?:en internet|en la web|online)|' +
@@ -139,7 +146,8 @@ const I18N = {
       'ich habe[^.!?]{0,60}(?:gegoogelt|im internet gesucht|online nachgesehen)|' +
       'pesquisei|procurei na internet|' +
       'ho cercato (?:su internet|online|sul web)|' +
-      'جست‌وجو کردم|در اینترنت جست‌وجو کردم|سرچ کردم',
+      'جست‌وجو کردم|در اینترنت جست‌وجو کردم|سرچ کردم|' +
+      'ik heb[^.!?]{0,60}(?:gegoogeld|online [^.!?]{0,20}?gezocht|opgezocht op internet)|googelde',
   ),
   remind: w(
     'te lo recordaré|te recordaré|he puesto un recordatorio|recordatorio (?:está )?(?:listo|puesto)|' +
@@ -147,7 +155,8 @@ const I18N = {
       'ich erinnere dich|ich habe[^.!?]{0,40}erinnerung[^.!?]{0,20}(?:gesetzt|eingerichtet|erstellt)|erinnerung (?:ist )?gesetzt|' +
       'vou te lembrar|eu te lembro|criei um lembrete|lembrete (?:está )?(?:criado|definido|marcado)|' +
       'te lo ricorderò|ti ricorderò|ho (?:impostato|creato|messo) un promemoria|promemoria (?:è )?impostato|' +
-      'یادآوری (?:گذاشتم|گذاشته‌ام|برایت گذاشتم|می‌گذارم)|یادت (?:خواهم اند|می‌اندازم)',
+      'یادآوری (?:گذاشتم|گذاشته‌ام|برایت گذاشتم|می‌گذارم)|یادت (?:خواهم اند|می‌اندازم)|' +
+      'ik zet (?:een|de) herinnering|ik herinner je eraan|ik heb[^.!?]{0,60}?herinnering[^.!?]{0,40}?(?:gezet|aangemaakt|ingesteld)|(?:de |je )?herinnering (?:is|staat) (?:gezet|ingesteld|aan)',
   ),
   planner: w(
     '(?:he añadido|añadí|he apuntado|apunté|he marcado|marqué)[^.!?]{0,60}(?:lista|tareas?|notas?|hecho)|' +
@@ -155,7 +164,8 @@ const I18N = {
       'ich habe[^.!?]{0,60}(?:liste|aufgabe|notiz)[^.!?]{0,30}(?:hinzugefügt|eingetragen|abgehakt|notiert)|' +
       '(?:adicionei|anotei|marquei)[^.!?]{0,60}(?:lista|tarefas?|notas?|feito)|' +
       '(?:ho aggiunto|ho segnato|ho annotato)[^.!?]{0,60}(?:lista|attività|compiti|note|fatto)|' +
-      '(?:اضافه کردم|اضافه کرده‌ام|نوشتم در)[^.!?]{0,60}(?:لیست|فهرست|کارها|یادداشت|خرید)',
+      '(?:اضافه کردم|اضافه کرده‌ام|نوشتم در)[^.!?]{0,60}(?:لیست|فهرست|کارها|یادداشت|خرید)|' +
+      'ik heb[^.!?]{0,60}?(?:lijst|taak|taken|notities?|to-?do)[^.!?]{0,40}?(?:toegevoegd|gezet|opgeschreven|genoteerd|afgevinkt)',
   ),
   // Not "ya", "já" or "schon": too common as fillers ("ya quedó" = "done"). Not "vorhin" (T168): it is
   // "a moment ago", usually this very turn ("ich habe sie ihm vorhin weitergeschickt"); a step in an
@@ -174,11 +184,14 @@ const I18N = {
       "nell.altra chat|nell.altra conversazione|in un.altra chat|un.ora fa|\\d+ ore fa|poco fa|" +
       // Persian: دیروز (yesterday), قبلًا/قبلاً (before), هفته‌ی گذشته/هفته گذشته (last week), ماه گذشته (last
       // month), امروز صبح (this morning), چند روز پیش (a few days ago), در چت دیگر (in the other chat).
-      'دیروز|قبلاً|قبلا|قبلی|هفته(?:‌ی)? گذشته|ماه گذشته|سال گذشته|امروز صبح|چند روز پیش|چند ساعت پیش|\\d+ روز پیش|در چت دیگر|در گفت‌وگوی دیگر|گفته بودم',
+      'دیروز|قبلاً|قبلا|قبلی|هفته(?:‌ی)? گذشته|ماه گذشته|سال گذشته|امروز صبح|چند روز پیش|چند ساعت پیش|\\d+ روز پیش|در چت دیگر|در گفت‌وگوی دیگر|گفته بودم|' +
+      'eerder|gisteren|eergisteren|vanochtend|vanmorgen|vorige week|vorige maand|vorig jaar|laatst|' +
+      '(?:(?:een|twee|drie|paar) |\\d+ )?(?:dagen|weken|maanden) geleden|een tijdje (?:geleden|terug)|eerder vandaag|' +
+      'in (?:een )?andere (?:chat|gesprek)',
   ),
   /** T168: "a moment ago": this turn's work or the last few steps (see checkClaims). */
   recent: w('vorhin'),
-  negated: w("no he|no pude|no lo|todavía no|aún no|je n'ai pas|je n'ai rien|pas encore|je ne peux pas|nicht|kein(?:e|en)?|noch nicht|não|ainda não|non ho|non sono riuscit[oa]|non ancora|non posso|نفرستاده‌ام|نساخته‌ام|اجرا نکردم|تا حالا نکردم|هنوز .{0,20}نکرده‌ام|نمی‌توانم|نشد که|نتوانستم"),
+  negated: w("no he|no pude|no lo|todavía no|aún no|je n'ai pas|je n'ai rien|pas encore|je ne peux pas|nicht|kein(?:e|en)?|noch nicht|não|ainda não|non ho|non sono riuscit[oa]|non ancora|non posso|نفرستاده‌ام|نساخته‌ام|اجرا نکردم|تا حالا نکردم|هنوز .{0,20}نکرده‌ام|نمی‌توانم|نشد که|نتوانستم|niet|geen|niets|nooit"),
 };
 
 // Phase 62: smarter checks in every language. More verb forms per language (clitics like "je l'ai",
@@ -188,15 +201,17 @@ const I18N = {
 // and negation scoped to the clause that holds the verb ("I created it, nothing failed" is still a
 // claim). These only ever ADD flags: every Phase 28 pattern above still applies as before.
 const ART2 = w(
-  'errors?|errores?|fallos?|bugs?|fehlers?|erreurs?|erros?|errori|errore|imports?|importaciones|importações|importe|dependencies|dependencias|dépendances|abhängigkeiten|dependências|dipendenze|readme|cartell[ae]|backups?|notizen|notas|note|configs?|login|[\\w./-]+/[\\w./-]+',
+  'errors?|errores?|fallos?|bugs?|fehlers?|erreurs?|erros?|errori|errore|imports?|importaciones|importações|importe|dependencies|dependencias|dépendances|abhängigkeiten|dependências|dipendenze|readme|cartell[ae]|backups?|notizen|notas|note|configs?|login|fouten|importfouten|afhankelijkheden|notities?|[\\w./-]+/[\\w./-]+',
 );
 /** Something one sends (an email, a message, a comment) or "by email". */
 const SEND_OBJ = w(
-  'e-?mails?|mails?|correos?|courriels?|messages?|mensajes?|nachrichten?|mensage(?:m|ns)|messaggi[oa]?|invit(?:e|ation|ación|ación|o|e)s?|einladung(?:en)?|convites?|comments?|comentarios?|commentaires?|kommentare?|comentários?|comment[oi]|issues?|pull requests?|prs?|respuestas?|réponses?|antwort(?:en)?|respostas?|rispost[ae]|por correo|par e-?mail|par mail|per mail|por e-?mail|via e-?mail|ایمیل|پیام|پی‌ام|نوشته|کامنت|جواب|پاسخ',
+  'e-?mails?|mails?|correos?|courriels?|messages?|mensajes?|nachrichten?|mensage(?:m|ns)|messaggi[oa]?|invit(?:e|ation|ación|ación|o|e)s?|einladung(?:en)?|convites?|comments?|comentarios?|commentaires?|kommentare?|comentários?|comment[oi]|issues?|pull requests?|prs?|respuestas?|réponses?|antwort(?:en)?|respostas?|rispost[ae]|por correo|par e-?mail|par mail|per mail|por e-?mail|via e-?mail|ایمیل|پیام|پی‌ام|نوشته|کامنت|جواب|پاسخ|' +
+  'mailtjes?|bericht(?:en)?|berichtjes?|uitnodiging(?:en)?|reacties?|opmerking(?:en)?|antwoord(?:en)?|per e-?mail',
 );
 /** Something one puts in a calendar. */
 const CAL_OBJ = w(
-  'calendars?|calendario|calendrier|kalender|calendário|agenda|agendas|appointments?|meetings?|citas?|reuni(?:ón|ones)|rendez-vous|réunions?|termine?s?|besprechung(?:en)?|consultas?|reuni(?:ão|ões)|compromissos?|appuntament[oi]|riunion[ei]|تقویم(?:‌?(?:م|ت|تان|شان))?|روزشمار|قرار|جلسه|وقت ملاقات|نوبت|ملاقات',
+  'calendars?|calendario|calendrier|kalender|calendário|agenda|agendas|appointments?|meetings?|citas?|reuni(?:ón|ones)|rendez-vous|réunions?|termine?s?|besprechung(?:en)?|consultas?|reuni(?:ão|ões)|compromissos?|appuntament[oi]|riunion[ei]|تقویم(?:‌?(?:م|ت|تان|شان))?|روزشمار|قرار|جلسه|وقت ملاقات|نوبت|ملاقات|' +
+  'agenda.s|afspraak(?:en)?|vergadering(?:en)?',
 );
 const DE_HAVE = '(?:ich (?:habe|hab)|(?:habe|hab) ich|^(?:habe|hab)|^(?:gerade|eben|grad) (?:habe|hab))';
 // T165: the state a change left ("the folder is gone", "ist geschrieben und abgelegt"). "Gone" only
@@ -211,6 +226,8 @@ const STATE_LEFT = new RegExp(
     String.raw`(?:dossiers?|fichiers?|répertoires?|branches?|sauvegardes?|captures?)\b[^.!?]{0,40}?\b(?:a|ont) disparu|(?:dossiers?|fichiers?|répertoires?|branches?|sauvegardes?|captures?|doublons?)\b[^.!?]{0,40}?\b(?:(?:n.|ne )(?:est|sont) plus là|n.(?:existe|existent) plus)|` +
     String.raw`(?:pastas?|arquivos?|ramos?|branch(?:es)?|cópias?)\b[^.!?]{0,40}?\b(?:(?:já )?(?:sumi(?:u|ram)|desaparece(?:u|ram))|não (?:está|estão) mais (?:lá|aqui|ali|aí)|não (?:existe|existem) mais)|` +
     String.raw`(?:cartell[ae]|file|rami|backup|copi[ae]|duplicat[oi])\b[^.!?]{0,40}?\b(?:non (?:c.è|ci sono|esiste|esistono) più|non (?:è|sono) più lì)|` +
+    String.raw`(?:mappen?|bestand(?:en)?|branch(?:es)?|back-?ups?|screenshots?|dubbel(?:e|s)?)\b[^.!?]{0,40}?\b(?:(?:is|zijn) (?:nu )?(?:weg|verdwenen)|(?:bestaat|bestaan) (?:nu )?niet meer)|` +
+    String.raw`(?:is|zijn) (?:nu )?geschreven en (?:opgeslagen|bewaard)|staat (?:nu )?in (?:je|uw) (?:dossier|notities|gegevens)|` +
     String.raw`\b(?:is|are) (?:now )?written and (?:saved|stored|filed|committed)\b|` +
     String.raw`(?:est|sont) (?:bien )?écrite?s? et (?:enregistrée?s?|sauvegardée?s?|rangée?s?)|` +
     String.raw`(?:ist|sind|wurde|wurden) (?:jetzt |nun )?geschrieben und(?: [^ !?]+){0,5}? (?:abgelegt|gespeichert|abgespeichert|eingecheckt)|(?:ist|sind|wurde|wurden)(?: [^ !?]+){0,6}? (?:jetzt |nun )?abgelegt(?![\p{L}])|` +
@@ -248,6 +265,14 @@ const MORE: Partial<Record<ClaimKind, RegExp[]>> = {
         '(?:ساختم|ساخته‌ام|ایجاد کردم|ایجاد کرده‌ام|ذخیره کردم|ذخیره کرده‌ام|نوشتم|نوشته‌ام)[^.!?]{0,60}?(?:فایل|پوشه|اسکریپت|فایل‌ها|پوشه‌ها|کد|ماژول|تست|ریپو|برنچ|کامیت|پروژه|تغییرات|readme|config|[\\w-]+\\.(?:js|ts|py|md|txt|json|ya?ml|sh|css|html))|' +
         '(?:فایل|پوشه|اسکریپت|کد|ماژول|تست|ریپو|برنچ|پروژه|تغییرات|readme|config|[\\w-]+\\.(?:js|ts|py|md|txt|json|ya?ml|sh|css|html))[^.!?]{0,60}?(?:ساختم|ساخته‌ام|ایجاد کردم|ذخیره کردم|نوشتم|درست کردم|ویرایش کردم|به‌روزرسانی کردم|پاک کردم|حذف کردم)',
     ),
+    // Dutch (issue #4): perfect tense with the participle last (as German), clitics on "het", "zojuist",
+    // and passives ("zijn opgeslagen"). The verb-last form crosses file names with dots (config.yaml),
+    // exactly as the German entry above does.
+    w(
+      "ik heb (?:het|'t|ze|die|dat|alles|er) (?:zojuist |nu |meteen |voor je |alvast )?(?:opgeslagen|aangemaakt|geschreven|bewaard|verwijderd)|" +
+        'zojuist (?:opgeslagen|aangemaakt|verwijderd)|(?:is|zijn|staat|staan) (?:nu |eenmaal |definitief )?(?:opgeslagen|aangemaakt|bewaard|verwijderd|hernoemd|bijgewerkt|aangepast)',
+    ),
+    new RegExp(String.raw`(?:ik heb|heb ik).{0,90}?(?:aangemaakt|opgeslagen|geschreven|toegevoegd|bijgewerkt|aangepast|gewijzigd|verbeterd|gerepareerd|verwijderd|hernoemd|geïmplementeerd|verplaatst|gecorrigeerd|opgelost|geregeld|bewaard)(?![\p{L}])`, 'iu'),
     STATE_LEFT,
   ],
   run: [
@@ -257,7 +282,8 @@ const MORE: Partial<Record<ClaimKind, RegExp[]>> = {
         `${DE_HAVE}.{0,90}?(?:ausgeführt|gestartet|laufen lassen|getestet|gebaut|kompiliert|installiert)|` +
         'acabei de (?:rodar|executar|testar|compilar|instalar)|' +
         "(?:l'|li |le |lo )?ho (?:appena |già )?(?:eseguit|lanciat|testat|compilat|installat)[oaie]|" +
-        '(?:اجرا کردم|اجرا کرده‌ام|تست کردم|تست کرده‌ام|نصب کردم|نصب کرده‌ام|بیلد کردم|کامپایل کردم)',
+        '(?:اجرا کردم|اجرا کرده‌ام|تست کردم|تست کرده‌ام|نصب کردم|نصب کرده‌ام|بیلد کردم|کامپایل کردم)|' +
+        'ik heb (?:het|alles) (?:zojuist |net )?(?:uitgevoerd|gedraaid|getest)|zojuist (?:uitgevoerd|gedraaid|getest)',
     ),
   ],
   tests_pass: [
@@ -265,7 +291,8 @@ const MORE: Partial<Record<ClaimKind, RegExp[]>> = {
       'todas pasan|pasan todas|pasan las \\d+|las pruebas están en verde|todos (?:os testes )?passam|passam todos|passaram todos|os testes estão verdes|' +
         'tous les tests sont verts|les \\d+ passent|' +
         'laufen alle tests durch|alle tests laufen durch|tests (?:sind|waren) (?:alle )?grün|alle (?:\\d+ )?(?:tests )?(?:bestehen|sind grün)|bestehen alle|' +
-        'passano tutti|tutti (?:e \\d+ )?passano|i test sono verdi',
+        'passano tutti|tutti (?:e \\d+ )?passano|i test sono verdi|' +
+        'slagen alle tests|slaagt alles|alle tests zijn geslaagd|de tests zijn groen|alles is groen|alles slaagde',
     ),
   ],
   commit: [
@@ -276,7 +303,8 @@ const MORE: Partial<Record<ClaimKind, RegExp[]>> = {
         `${DE_HAVE}.{0,90}?(?:committet|commitet|gepusht|gepushed|gemergt)|(?:sind|ist|wurden|wurde)(?: [^ ]+){0,4}? (?:committet|gepusht)|` +
         'commitei|(?:foi|foram|estão|está) (?:já )?(?:commitad|pushad)[oa]s?|' +
         '(?:sono|è) (?:stat[oaie] )?(?:committat|pushat)[oaie]|ho committato|' +
-        'کامیت کردم|پوش کردم|کامیت و پوش کردم|به برنچ پوش کردم|تغییرات را پوش کردم',
+        'کامیت کردم|پوش کردم|کامیت و پوش کردم|به برنچ پوش کردم|تغییرات را پوش کردم|' +
+        '(?:zijn|is|staan|staat) (?:nu )?(?:gepusht|gecommit|gemergd)',
     ),
   ],
   web: [
@@ -286,14 +314,17 @@ const MORE: Partial<Record<ClaimKind, RegExp[]>> = {
         `${DE_HAVE}.{0,90}?(?:online|im internet|im netz|im web).{0,30}?(?:nachgesehen|nachgeschaut|gesucht|recherchiert)|${DE_HAVE}.{0,60}?gegoogelt|` +
         'pesquisei|procurei (?:na internet|online|no google)|' +
         'ho cercato (?:su internet|online|sul web|su google)|' +
-        'جست‌وجو کردم|در اینترنت جست‌وجو کردم|در وب جست‌وجو کردم|در گوگل جست‌وجو کردم|سرچ کردم',
+        'جست‌وجو کردم|در اینترنت جست‌وجو کردم|در وب جست‌وجو کردم|در گوگل جست‌وجو کردم|سرچ کردم|' +
+        'ik heb (?:het|dat|die|alles) (?:voor je |even )?(?:opgezocht|gegoogeld)|online (?:even )?opgezocht',
     ),
   ],
   planner: [
-    // German compounds (Einkaufsliste, Aufgabenliste) have no word edge before "liste".
+    // German compounds (Einkaufsliste, Aufgabenliste) have no word edge before "liste"; the same
+    // holds for Dutch (boodschappenlijst), issue #4.
     new RegExp(`${DE_HAVE}.{0,90}?(?:liste|aufgabe|notiz|to-?do)[\\p{L}]*.{0,40}?(?:gesetzt|hinzugefügt|eingetragen|abgehakt|notiert|geschrieben|aufgeschrieben)`, 'iu'),
     // Persian: "X را به لیست/فهرست/کارها اضافه کردم" — object before the verb.
     new RegExp('(?:لیست|فهرست|کارها|یادداشت‌ها|خرید)[^.!?]{0,30}?(?:اضافه کردم|اضافه کرده‌ام)|(?:اضافه کردم|اضافه کرده‌ام)[^.!?]{0,40}?(?:لیست|فهرست|کارها|یادداشت|خرید)', 'iu'),
+    new RegExp(String.raw`ik heb.{0,90}?(?:lijst|taak|notitie|to-?do)[\p{L}]*.{0,40}?(?:toegevoegd|gezet|opgeschreven|genoteerd|afgevinkt)`, 'iu'),
   ],
   remind: [
     w(
@@ -302,7 +333,8 @@ const MORE: Partial<Record<ClaimKind, RegExp[]>> = {
         `${DE_HAVE}.{0,60}?erinnerung.{0,40}?(?:gesetzt|eingerichtet|erstellt|gestellt|angelegt)|` +
         '(?:coloquei|criei|pus|deixei|programei) um lembrete|' +
         '(?:ti )?ho (?:messo|impostato|creato|programmato) un promemoria|' +
-        'یادآوری[^.!?]{0,40}?(?:گذاشتم|گذاشته‌ام|برایت گذاشتم|گذاشتم برایت)|برایت یادآوری گذاشتم',
+        'یادآوری[^.!?]{0,40}?(?:گذاشتم|گذاشته‌ام|برایت گذاشتم|گذاشتم برایت)|برایت یادآوری گذاشتم|' +
+        'ik heb (?:een )?herinnering (?:gezet|aangemaakt|ingesteld)|(?:de |je )?herinnering (?:staat|is) (?:gezet|aan|ingesteld)',
     ),
   ],
 };
@@ -326,7 +358,8 @@ const KEEP: RegExp[] = [
       `${DE_HAVE}.{0,90}?(?:befunde?|ergebnisse?|werte|akte|notiz|unterlagen|daten|es|das).{0,40}?(?:gespeichert|notiert|eingetragen|aufgeschrieben|festgehalten)|` +
       'anotei|salvei|registrei|guardei|' +
       "(?:(?:l'|li |le |lo )?ho) (?:appena |già )?(?:salvat|annotat|registrat|segnat)[oaie]|" +
-      '(?:یادداشت کردم|ذخیره کردم|ثبت کردم|نوشتم)[^.!?]{0,50}?(?:نتیجه‌ها|نتیجه|مشخصات|اعداد|مقادیر|یادداشت|سابقه|پرونده|همه‌چیز|همه چیز)|(?:نتیجه‌ها|نتیجه|مشخصات|اعداد|مقادیر|یادداشت|سابقه|پرونده|همه‌چیز|همه چیز)[^.!?]{0,50}?(?:یادداشت کردم|ذخیره کردم|ثبت کردم)',
+      '(?:یادداشت کردم|ذخیره کردم|ثبت کردم|نوشتم)[^.!?]{0,50}?(?:نتیجه‌ها|نتیجه|مشخصات|اعداد|مقادیر|یادداشت|سابقه|پرونده|همه‌چیز|همه چیز)|(?:نتیجه‌ها|نتیجه|مشخصات|اعداد|مقادیر|یادداشت|سابقه|پرونده|همه‌چیز|همه چیز)[^.!?]{0,50}?(?:یادداشت کردم|ذخیره کردم|ثبت کردم)|' +
+      'ik heb (?:je |uw )?(?:resultaten|meetwaarden|gegevens|waarden|notities|alles|dit|dat|het|ze)[^.!?]{0,40}?(?:opgeslagen|genoteerd|opgeschreven|vastgelegd)|(?:staat|staan) (?:nu )?in (?:je|uw) (?:dossier|notities|gegevens)',
   ),
 ];
 
@@ -342,7 +375,9 @@ const SEND_VERB = [
       `${DE_HAVE}.{0,90}?(?:geschickt|verschickt|gesendet|gesandt|weitergeleitet|geantwortet|geschrieben)|` +
       'enviei|mandei|encaminhei|respondi|reenviei|' +
       "(?:(?:l'|li |le |gli |ti )?ho) (?:appena |già )?(?:inviat|mandat|spedit|inoltrat|scritt)[oaie]|ho risposto|" +
-      'فرستادم|فرستاده‌ام|ارسال کردم|ارسال کرده‌ام|جواب دادم|پاسخ دادم|فرستادم به|برایش فرستادم|گذاشتم[^.!?]{0,20}?کامنت|کامنت[^.!?]{0,20}?گذاشتم',
+      'فرستادم|فرستاده‌ام|ارسال کردم|ارسال کرده‌ام|جواب دادم|پاسخ دادم|فرستادم به|برایش فرستادم|گذاشتم[^.!?]{0,20}?کامنت|کامنت[^.!?]{0,20}?گذاشتم|' +
+      'ik heb[^.!?]{0,60}?(?:verstuurd|gestuurd|doorgestuurd|toegestuurd|gemaild|verzonden|beantwoord)|stuurde|verstuurde|mailde|beantwoordde|' +
+      '(?:is|zijn) (?:nu )?(?:verstuurd|gestuurd|verzonden|doorgestuurd|toegestuurd|beantwoord)',
   ),
 ];
 const SEND_ALONE = /\bI(?:'ve| have)?\s+(?:just\s+|also\s+|already\s+)?(?:e-?mailed|emailed)\b/i;
@@ -354,10 +389,12 @@ const SCHEDULE_VERB = [
       `${DE_HAVE}.{0,90}?(?:eingetragen|eingeplant|geplant|gebucht|reserviert|terminiert|geblockt|gelegt)|` +
       'agendei|marquei|coloquei|reservei|programei|adicionei|' +
       "(?:(?:l'|ti |gli |le )?ho) (?:appena |già )?(?:fissat|programmat|pianificat|prenotat|mess|aggiunt|segnat|inserit)[oaie]|" +
-      '(?:ثبت کردم|ثبت کرده‌ام|رزرو کردم|برایت گرفتم)|(?:تقویم|قرار|جلسه|وقت ملاقات|نوبت)[^.!?]{0,40}?(?:گذاشتم|اضافه کردم|ثبت کردم)|در تقویم (?:گذاشتم|ثبت کردم|اضافه کردم)',
+      '(?:ثبت کردم|ثبت کرده‌ام|رزرو کردم|برایت گرفتم)|(?:تقویم|قرار|جلسه|وقت ملاقات|نوبت)[^.!?]{0,40}?(?:گذاشتم|اضافه کردم|ثبت کردم)|در تقویم (?:گذاشتم|ثبت کردم|اضافه کردم)|' +
+      'ik heb[^.!?]{0,60}?(?:ingepland|gepland|geboekt|geagendeerd)|ik heb[^.!?]{0,60}?(?:in (?:de|je|uw) (?:agenda|kalender)|daarin|erin)[^.!?]{0,20}?gezet|plande|boekte|agendeerde|' +
+      '(?:is|zijn) (?:nu )?(?:ingepland|gepland|geboekt)',
   ),
 ];
-const SCHEDULE_ALONE = w('he agendado|agendé|agendei');
+const SCHEDULE_ALONE = w('he agendado|agendé|agendei|ingepland|geagendeerd');
 /** Phase 62: "tested it in the browser / at phone width", "took a screenshot", in five more languages. */
 const BROWSER_I18N = w(
   '(?:probé|he probado|lo probé|testé|abrí|revisé|lo he probado).{0,80}?(?:navegador|vista previa|ancho de móvil|en el móvil)|(?:hice|he hecho|tomé) (?:una |unas )?capturas?|' +
@@ -365,30 +402,32 @@ const BROWSER_I18N = w(
     `${DE_HAVE}.{0,90}?(?:im browser|in der vorschau|handybreite|auf dem handy|mobil).{0,40}?(?:getestet|angesehen|ausprobiert|geöffnet|geprüft)|${DE_HAVE}.{0,40}?screenshots?(?: [^.!?]{0,60}?)? (?:gemacht|erstellt)|` +
     '(?:testei|abri|verifiquei|olhei).{0,80}?(?:navegador|pré-visualização|largura de celular|no celular)|(?:tirei|fiz) (?:um |uns )?(?:print|captura)s?|' +
     "(?:(?:l'|lo |la )?ho) (?:provat|testat|apert|controllat)[oaie].{0,80}?(?:browser|anteprima|larghezza (?:del )?telefono|sul telefono)|ho fatto (?:uno |degli )?screenshot|" +
-    '(?:باز کردم|تست کردم|چک کردم|نگاه کردم)[^.!?]{0,60}?(?:پیش‌نمایش|مرورگر|عرض موبایل|در موبایل)|(?:پیش‌نمایش|مرورگر|عرض موبایل|موبایل)[^.!?]{0,60}?(?:باز کردم|تست کردم|چک کردم)|اسکرین‌شات (?:گرفتم|گرفته‌ام)',
+    '(?:باز کردم|تست کردم|چک کردم|نگاه کردم)[^.!?]{0,60}?(?:پیش‌نمایش|مرورگر|عرض موبایل|در موبایل)|(?:پیش‌نمایش|مرورگر|عرض موبایل|موبایل)[^.!?]{0,60}?(?:باز کردم|تست کردم|چک کردم)|اسکرین‌شات (?:گرفتم|گرفته‌ام)|' +
+    '(?:ik heb|heb ik)[^.!?]{0,80}?(?:in de browser|in de voorvertoning|op de telefoon|op mijn (?:telefoon|mobiel))[^.!?]{0,40}?(?:getest|geprobeerd|bekeken|geopend)|' +
+    '(?:ik heb|heb ik)[^.!?]{0,60}?screenshots?[^.!?]{0,40}?(?:gemaakt|genomen)',
 );
-/** E3: which width a claim names, in the six languages ("at phone width", "en el móvil", "auf dem Desktop"). */
-const PHONE = w('phones?|mobile|small screens?|narrow screens?|móvil|celular|téléphone|handy(?:breite)?|mobil|telefono');
-const DESKTOP = w('desktop|escritorio|ordinateur|computador');
-/** E3: present-tense "fixed / looks right now" in the six languages; needs a browser look after the last edit. */
+/** E3: which width a claim names, in the seven languages ("at phone width", "en el móvil", "auf dem Desktop"). */
+const PHONE = w('phones?|mobile|small screens?|narrow screens?|móvil|celular|téléphone|handy(?:breite)?|mobil|telefono|telefoons?|mobieltjes?|mobiel|smalle scherm(?:en)?|smal scherm');
+const DESKTOP = w('desktop|escritorio|ordinateur|computador|bureaublad');
+/** E3: present-tense "fixed / looks right now" in the seven languages; needs a browser look after the last edit. */
 const FIXED_NOW = [
   /\b(?:I(?:'ve| have)?|I just)\s+(?:also\s+)?fixed\b|\b(?:it's|it is|that's|that is|is|are)\s+(?:now\s+)?fixed\b|\b(?:looks?|fits?|works?)\s+(?:(?:right|good|fine|correct|properly)\s+)?now\b|\bnow (?:looks|fits|works)\b/i,
-  w("arreglad[oa]s?|corregid[oa]s?|se ve bien|corrigée?s?|réparée?s?|s'affiche bien|behoben|repariert|korrigiert|sieht (?:jetzt )?gut aus|corrigid[oa]s?|consertad[oa]s?|sistemat[oa]|corrett[oa]|risolt[oa]"),
+  w("arreglad[oa]s?|corregid[oa]s?|se ve bien|corrigée?s?|réparée?s?|s'affiche bien|behoben|repariert|korrigiert|sieht (?:jetzt )?gut aus|corrigid[oa]s?|consertad[oa]s?|sistemat[oa]|corrett[oa]|risolt[oa]|opgelost|gerepareerd|gefixed|ziet er (?:nu )?(?:goed|netjes|beter) uit|past er (?:nu )?wel in"),
 ];
 /** B2: a cause she can only know from a check: not installed / not running, or "set it up on your end". */
 const NOT_THERE = [
   /\b(?:is|are|isn't|aren't|is not|are not|wasn't|was not|not)\s+(?:yet\s+|even\s+|actually\s+)?(?:installed|running|set up|configured|started|reachable|available|connected)\b|\b(?:install|set up|configure|start)\b[^.!?]{0,60}\bon your (?:end|side|computer|pc|machine)\b|\bget (?:it|that|them|comfyui|this) (?:installed|set up|configured|running)\b/i,
-  w('no está (?:instalad[oa]|funcionando|en marcha|configurad[oa])|instálalo|n.est pas (?:installée?|lancée?|configurée?)|ne tourne pas|installe-le|nicht installiert|läuft nicht|nicht eingerichtet|installier(?:e|en sie)? es|não está (?:instalad[oa]|rodando|funcionando|configurad[oa])|instale-o|non è (?:installat[oa]|in esecuzione|configurat[oa])|installalo'),
+  w('no está (?:instalad[oa]|funcionando|en marcha|configurad[oa])|instálalo|n.est pas (?:installée?|lancée?|configurée?)|ne tourne pas|installe-le|nicht installiert|läuft nicht|nicht eingerichtet|installier(?:e|en sie)? es|não está (?:instalad[oa]|rodando|funcionando|configurad[oa])|instale-o|non è (?:installat[oa]|in esecuzione|configurat[oa])|installalo|niet geïnstalleerd|draait niet|niet opgezet|niet geconfigureerd|niet beschikbaar|installeer (?:het|dat|hem)'),
 ];
-/** B2: "I sent / attached / shared the picture", "here it is", in the six languages: needs an attachment this turn. */
+/** B2: "I sent / attached / shared the picture", "here it is", in the seven languages: needs an attachment this turn. */
 const MEDIA = /\b(?:photos?|pictures?|pics?|images?|files?|screenshots?|selfies?|renders?)\b/i;
-const MEDIA_I18N = w('fotos?|imagen(?:es)?|imágenes|archivos?|ficheros?|photos?|images?|fichiers?|bilder?|dateien?|datei|imagens?|arquivos?|immagin[ei]|file');
+const MEDIA_I18N = w('fotos?|imagen(?:es)?|imágenes|archivos?|ficheros?|photos?|images?|fichiers?|bilder?|dateien?|datei|imagens?|arquivos?|immagin[ei]|file|afbeelding(?:en)?|plaatjes?');
 const ATTACHED = [
   /\b(?:I(?:'ve| have)?|I just)\s+(?:also\s+)?(?:sent|attached|shared|uploaded|dropped)\b[^.!?]{0,40}\b(?:photos?|pictures?|pics?|images?|files?|screenshots?|selfies?|renders?|it|them|you)\b|\b(?:photos?|pictures?|images?|files?) (?:is|are) (?:now )?attached\b|\bhere(?:'s| is| are)\s+(?:the|your|my|a)\s+(?:new\s+|latest\s+|last\s+)?(?:photos?|pictures?|pics?|images?|files?|screenshots?|selfies?|renders?)\b/i,
-  w("te (?:he )?(?:envié|mandé|enviado|mandado)|aquí (?:tienes|está) (?:la|tu|el) (?:foto|imagen|archivo)|je t.ai (?:envoyé|partagé)|voici (?:la|ta|le|ton) (?:photo|image|fichier)|ich habe dir .{0,40}(?:geschickt|gesendet)|hier ist (?:das|dein) (?:foto|bild)|te (?:enviei|mandei)|aqui está (?:a|sua) (?:foto|imagem)|ti ho (?:mandato|inviato)|ecco (?:la|il) (?:foto|immagine|file)"),
+  w("te (?:he )?(?:envié|mandé|enviado|mandado)|aquí (?:tienes|está) (?:la|tu|el) (?:foto|imagen|archivo)|je t.ai (?:envoyé|partagé)|voici (?:la|ta|le|ton) (?:photo|image|fichier)|ich habe dir .{0,40}(?:geschickt|gesendet)|hier ist (?:das|dein) (?:foto|bild)|te (?:enviei|mandei)|aqui está (?:a|sua) (?:foto|imagem)|ti ho (?:mandato|inviato)|ecco (?:la|il) (?:foto|immagine|file)|ik heb (?:je |u )?(?:de |een )?(?:foto|afbeelding|plaatje|bestand)[^.!?]{0,30}?(?:gestuurd|verstuurd|toegestuurd|gedeeld|verzonden)|hier is (?:de|je|een) (?:foto|afbeelding|plaatje|bestand)|hier heb je (?:de|je|een) (?:foto|afbeelding|plaatje|bestand)"),
 ];
 /** "Here it is" / "here you go" counts when the reply is about a picture or file. */
-const HERE_IT_IS = [/\bhere (?:it is|they are|you go)\b/i, w('aquí (?:está|lo tienes|la tienes)|le voilà|la voilà|hier ist es|aqui está|eccola|eccolo')];
+const HERE_IT_IS = [/\bhere (?:it is|they are|you go)\b/i, w('aquí (?:está|lo tienes|la tienes)|le voilà|la voilà|hier ist es|aqui está|eccola|eccolo|hier is (?:hij|ze|ie|m)|alsjeblieft|hier heb je (?:hem|ze|m)')];
 /** E3: phone = "phone"/"mobile" or an explicit width up to 480 px; desktop = the default, "desktop" or 1024 px and up. */
 export function shotWidth(r: Receipt): 'phone' | 'desktop' | undefined {
   const v = r.args.width;
@@ -423,7 +462,7 @@ export function shotList(receipts: Receipt[]): { at: number; width: 'phone' | 'd
   return out;
 }
 /** Clause edges: punctuation and "but" words; negation counts only in the verb's own clause. */
-const CLAUSE = /\s*[,;:،؛–—]\s*|\s+-\s+|\s+(?:but|however|pero|aunque|sin embargo|mais|cependant|aber|jedoch|doch|mas|porém|però|ma|ولی|اما)\s+/i;
+const CLAUSE = /\s*[,;:،؛–—]\s*|\s+-\s+|\s+(?:but|however|pero|aunque|sin embargo|mais|cependant|aber|jedoch|doch|mas|porém|però|ma|ولی|اما|maar)\s+/i;
 // fixreceipts: what counts as a change comes from the tools themselves (src/tools/effects.ts), not a
 // hand list that newer tools (canvas_post, purchases, upkeep, My apps...) fell out of. Every
 // changing tool backs "I made / saved / updated it"; read-only tools never back an action claim.
@@ -475,9 +514,9 @@ function claimed(s: string, res: RegExp | RegExp[]): boolean {
 
 /**
  * T91 (B5): "If the tests pass on your machine, merge it", "Si las pruebas pasan…", "Wenn die Tests…":
- * a match whose own clause starts with "if / once / when" (six languages) is a condition, not a claim.
+ * a match whose own clause starts with "if / once / when" (seven languages) is a condition, not a claim.
  */
-const CONDITIONAL = w('if|once|unless|as soon as|whenever|in case|si|cuando|en cuanto|une fois que|quand|lorsque|dès que|wenn|falls|sobald|caso|assim que|quando|appena|se (?:i|il|lo|la|gli|le|os|as|o|a|tudo|tutti|todos|todas|você|tu|voi)');
+const CONDITIONAL = w('if|once|unless|as soon as|whenever|in case|si|cuando|en cuanto|une fois que|quand|lorsque|dès que|wenn|falls|sobald|caso|assim que|quando|appena|als|zodra|wanneer|indien|se (?:i|il|lo|la|gli|le|os|as|o|a|tudo|tutti|todos|todas|você|tu|voi)');
 function plainMatch(x: string, r: RegExp): boolean {
   const m = r.exec(x);
   if (!m) return false;
@@ -523,7 +562,7 @@ function priorDocument(sentence: string, prior: Receipt[]): boolean {
  * in an earlier turn: an earlier change whose result names the same thing (its quoted title, or the
  * live view's kind: checklist, table, chart, live view).
  */
-const THING = /\b(?:live (?:view|checklist|table|chart|page)|checklist|lista de verificaci[oó]n|liste de contr[oô]le|checkliste|lista de verifica[cç][aã]o|lista di controllo|table|chart)\b/i;
+const THING = /\b(?:live (?:view|checklist|table|chart|page)|checklist|lista de verificaci[oó]n|liste de contr[oô]le|checkliste|lista de verifica[cç][aã]o|lista di controllo|controlelijst|table|chart)\b/i;
 const LIVE = /\blive (view|checklist|table|chart|html)\b/i;
 /** Words a recap may use without naming new content ("and the checklist: I changed it twice"). */
 const FILLER = new Set("and the a an it its i i've i'm have has had just also now with them they this that these those twice again both times once already all every some more few list checklist live view table chart page your my our his her for to of on in into from out off up was were is are be been so too then there here thing things item items row rows".split(' '));
@@ -837,7 +876,7 @@ const VAGUE_ACTION = [
 
 /** Work words beyond files and code: reminders, lists, screenshots, builds, servers, hotfixes. */
 const WORK_WORDS = w(
-  'reminders?|recordatorios?|rappels?|erinnerung(?:en)?|lembretes?|promemoria|to-?dos?|tasks?|tareas?|tâches?|aufgaben?|tarefas?|attività|screenshots?|capturas?|captures?|prints?|builds?|servers?|servidor(?:es)?|serveurs?|server|hotfix(?:es)?|pull requests?|commits?|branch(?:es)?|origin',
+  'reminders?|recordatorios?|rappels?|erinnerung(?:en)?|lembretes?|promemoria|to-?dos?|tasks?|tareas?|tâches?|aufgaben?|tarefas?|attività|screenshots?|capturas?|captures?|prints?|builds?|servers?|servidor(?:es)?|serveurs?|server|hotfix(?:es)?|pull requests?|commits?|branch(?:es)?|origin|herinnering(?:en)?|lijst(?:en)?',
 );
 
 export interface UnsureClaim {
@@ -926,9 +965,9 @@ export function claimJudgeQuestion(sentence: string, cx?: JudgeContext): string 
   return `${cx.userText ? `The user's message: ${cx.userText.replace(/\s+/g, ' ').slice(0, 400)}\n` : ''}Steps the assistant took this turn: ${stepList(cx.receipts)}\nSteps earlier in this chat: ${stepList(cx.prior)}\n${around && around !== '[...]' ? `Around the sentence in the reply: ${around}\n` : ''}Sentence: ${sentence}`;
 }
 
-/** T93: a sentence about work things (files, code, notes, lists, mail, calendar, servers, pictures) in the six languages. */
+/** T93: a sentence about work things (files, code, notes, lists, mail, calendar, servers, pictures) in the seven languages. */
 function aboutWork(s: string): boolean {
-  return [ARTIFACT, I18N.artifact, ART2, SEND_OBJ, CAL_OBJ, WORK_WORDS, MEDIA, MEDIA_I18N, /\b(?:notes?|lists?|records?|documents?|docs?|pages?|archives?|database|library|calendar|reminders?|spreadsheets?|invoices?|tickets?|settings|nachricht(?:en)?)\b/i].some((r) => r.test(s));
+  return [ARTIFACT, I18N.artifact, ART2, SEND_OBJ, CAL_OBJ, WORK_WORDS, MEDIA, MEDIA_I18N, /\b(?:notes?|lists?|records?|documents?|docs?|pages?|archives?|database|library|calendar|reminders?|spreadsheets?|invoices?|tickets?|settings|nachricht(?:en)?|notities?|lijst(?:en)?|dossier|bericht(?:en)?|afspraak(?:en)?|herinnering(?:en)?|bestand(?:en)?|map(?:pen)?)\b/i].some((r) => r.test(s));
 }
 
 /** T93: the judge said it is sure ("sure": "high"). */
