@@ -5,6 +5,11 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 4.9.2 — 2026-12-09
+
+### Security
+- **Patch `mongodb` to `7.8.0` (`tools/developer-mcp-mongodb/package.json`, `package-lock.json`):** Resolves Dependabot alerts #78 (Critical: MongoDB Node.js driver SRV validation redirect) and #77 (High: MongoDB Node.js driver timeout cross-session reply exposure); `npm audit` reports 0 vulnerabilities.
+
 ## 4.9.1 — 2026-12-09
 
 ### Community Contributions
