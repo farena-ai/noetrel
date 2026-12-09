@@ -1,0 +1,75 @@
+// 4.9.0: Automatic Post-Edit Diagnostics Loop.
+// Runs fast static/syntax/type checks right inside write_file / edit_file and returns
+// concise line/column diagnostics in the same tool result so fix loops finish in half the turns.
+import { execFile } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { extname, join, relative } from 'node:path';
+
+export interface PostEditDiagResult {
+  tool: string;
+  ok: boolean;
+  lines: string[];
+}
+
+function runCheck(cmd: string, args: string[], cwd: string, timeoutMs = 10_000): Promise<{ code: number; out: string }> {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { cwd, timeout: timeoutMs, windowsHide: true, maxBuffer: 512 * 1024 }, (err, stdout, stderr) => {
+      const out = `${stdout ?? ''}\n${stderr ?? ''}`.trim();
+      resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, out });
+    });
+  });
+}
+
+export async function runPostEditDiagnostics(workspaceDir: string, absFile: string): Promise<PostEditDiagResult | null> {
+  const ext = extname(absFile).toLowerCase();
+  const rel = relative(workspaceDir, absFile).replace(/\\/g, '/');
+
+  if (ext === '.json') {
+    try {
+      JSON.parse(readFileSync(absFile, 'utf8'));
+      return { tool: 'json', ok: true, lines: [] };
+    } catch (err) {
+      return { tool: 'json', ok: false, lines: [`${rel}: ${(err as Error).message}`] };
+    }
+  }
+
+  if (ext === '.js' || ext === '.mjs' || ext === '.cjs') {
+    const r = await runCheck(process.execPath, ['--check', absFile], workspaceDir, 5000);
+    if (r.code === 0) return { tool: 'node --check', ok: true, lines: [] };
+    return { tool: 'node --check', ok: false, lines: r.out.split(/\r?\n/).filter(Boolean).slice(0, 6) };
+  }
+
+  if (ext === '.py') {
+    const py = process.platform === 'win32' ? 'python' : 'python3';
+    const r = await runCheck(py, ['-m', 'py_compile', absFile], workspaceDir, 6000);
+    if (r.code === 0) return { tool: 'py_compile', ok: true, lines: [] };
+    return { tool: 'py_compile', ok: false, lines: r.out.split(/\r?\n/).filter(Boolean).slice(0, 6) };
+  }
+
+  if (ext === '.ts' || ext === '.tsx') {
+    const tscBin = join(workspaceDir, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
+    if (existsSync(join(workspaceDir, 'tsconfig.json')) && existsSync(tscBin)) {
+      const r = await runCheck(tscBin, ['--noEmit', '--pretty', 'false'], workspaceDir, 12_000);
+      if (r.code === 0) return { tool: 'tsc', ok: true, lines: [] };
+      const relLower = rel.toLowerCase();
+      const matching = r.out
+        .split(/\r?\n/)
+        .filter((l) => l.replace(/\\/g, '/').toLowerCase().includes(relLower))
+        .slice(0, 8);
+      if (matching.length) return { tool: 'tsc', ok: false, lines: matching };
+      return { tool: 'tsc', ok: true, lines: [] };
+    }
+  }
+
+  return null;
+}
+
+export async function formatPostEditDiagnostics(workspaceDir: string, absFile: string): Promise<string> {
+  try {
+    const res = await runPostEditDiagnostics(workspaceDir, absFile);
+    if (!res || res.ok || !res.lines.length) return '';
+    return `\n[Post-edit diagnostics (${res.tool})]:\n${res.lines.join('\n')}`;
+  } catch {
+    return '';
+  }
+}

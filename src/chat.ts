@@ -2,7 +2,7 @@
 // (model → tool calls → results → model …) with streaming and persistence.
 import { runCodeCall, runToolCall, type ToolCallEnv } from './tool-call.ts';
 import { clearTurnCheckpoint, saveTurnCheckpoint } from './turn-checkpoints.ts';
-import { upsertMissionRun } from './mission-control.ts';
+import { consumeSteerNotes, upsertMissionRun, waitWhilePaused } from './mission-control.ts';
 import { readProjectMemory } from './project-memory.ts';
 import { buildRepoMap } from './repo-map.ts';
 import { compactToolHistory } from './long-run-guard.ts';
@@ -3184,6 +3184,11 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     const historyEpoch = sessionContinuity ? store.getConversation(conv.id)?.dialogueEpoch : undefined;
     // 3.4.1: a fallback model that holds less than the turn's model gets a shorter history.
     const stepBudget = ci === 0 ? budget : Math.min(budget, Math.round(budgetOf({ provider, model }).chars * (saver.on ? SAVER.historyShare : 1)));
+    // 4.9.0: Live Mission Control mid-turn Pause gate & Steer note injection.
+    await waitWhilePaused(conv.id, signal);
+    if (signal?.aborted) return;
+    const liveSteer = consumeSteerNotes(conv.id);
+    if (liveSteer.length) steerNotes.push(...liveSteer);
     // C1: the step's context after the history (src/turn-context.ts); `ctx.fresh()` builds the history again before the call.
     const made = yield* stepContext(cx, { app, store, conv, opts, userMsg, s, step, system, provider, model, stepBudget, budget, canSee: () => sees(provider, model), refsText, clock: turnClock, wsDir, checkpointExternal, lookNote, tools, turnPhotoIds, privateVisionOff, correction, contradictNotes, steerNotes, guardNotes, saverOn: saver.on, checkNote, pluginNotes, codingNote: reproStep });
     const { ctx } = made;

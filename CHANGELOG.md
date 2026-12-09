@@ -5,6 +5,17 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 4.9.0 — 2026-12-09
+
+### Highlights
+- **Live SSE Mission Control + Real Mid-Turn Steer & Pause Gate (`src/mission-control.ts`, `src/chat.ts`, `GET /api/mission-control/stream`, `web/noetrel-49.js`):** Real-time Server-Sent Events stream for active runs with live **Pause/Resume** gating between steps and genuine mid-turn **Steer** note injection directly into `src/chat.ts`.
+- **Automatic Post-Edit Diagnostics Loop (`src/post-edit-diag.ts`, `src/tools/builtin.ts`):** `write_file` and `edit_file` now run fast static/syntax/type checks (`tsc`, `node --check`, `py_compile`, JSON) immediately after editing and return exact file/line diagnostics in the same tool result.
+- **Interactive Streaming Terminal + Workspace File Explorer Drawer (`src/stream-terminal.ts`, `POST /api/workspaces/:ws/terminal/stream`, `GET /api/workspaces/:ws/tree`, `web/noetrel-49.js`):** Live SSE streaming workspace shell with 1-click **Cancel** (`SIGTERM`), plus a collapsible **Files** drawer with syntax preview and 1-click **Pin `@file` to chat**.
+- **Side-by-Side Git Diff Viewer + Inline Diff Comments + "Fork Chat From Here" (`src/git-hunks.ts`, `src/fork-chat.ts`, `GET /api/workspaces/:ws/diff-split`, `POST /api/conversations/:id/fork`, `web/noetrel-49.js`):** Split side-by-side diff modal where clicking any diff line opens an inline *"Comment on this diff line"* prompt, plus 1-click conversation forking with optional fresh git worktree creation.
+- **Live 1-Click "Benchmark My Models" Runner + Backup Manager UI (`src/model-benchmark.ts`, `src/backup-manager.ts`, `POST /api/scorecard/benchmark`, `GET/POST /api/backups/*`, `web/noetrel-49.js`):** Evaluate your configured models side-by-side on coding eval tasks (pass rate + avg latency), and view, create, and prune server backups directly inside *Settings → Updates*.
+- **Per-Workspace Container Sandbox Execution Toggle (`src/project-sandbox.ts`, `GET/PUT /api/workspaces/:ws/sandbox`, `web/noetrel-49.js`):** 1-click **Sandbox: ON/OFF** toggle in the workstation bar routing streaming workspace commands through the detected `Dockerfile` / `devcontainer.json` disposable container.
+- **GitHub Issue-to-PR Workflow Drawer + Global Instant Search (`Ctrl+Shift+F`) (`src/github-workflow.ts`, `src/global-search.ts`, `GET/POST /api/workspaces/:ws/issues*`, `GET /api/search/global`, `web/noetrel-49.js`):** Browse open GitHub issues with 1-click **"Work on issue"** (`noetrel/issue-N` worktree + prompt), and press `Ctrl+Shift+F` for instant unified search across active chats, archived chats, memories, `NOETREL.md` rules, and workspace files.
+
 ## 4.8.4 — 2026-12-08
 
 ### Fixes & Natural Discord Behavior

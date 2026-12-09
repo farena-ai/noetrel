@@ -126,6 +126,7 @@ import { autoOpenOn, canView, canViewWs, initDocViewer, openViewer, viewerSwitch
 import { initAuthedTabLinks } from './open-tab.js';
 import { initCoderTools } from './coder-tools.js';
 import { initNoetrel48 } from './noetrel-48.js';
+import { initNoetrel49 } from './noetrel-49.js';
 import { initDrop } from './drop.js';
 import { addSaveButtons, autoSaveMade, fillSaveSettings } from './save-to-pc.js';
 import { initImport, loadImport } from './import.js';
@@ -12526,6 +12527,12 @@ initNoetrel48({
   getWorkspace: () => state.conversations?.find((c) => c.id === state.currentId)?.workspace || null,
   getInput: () => document.getElementById('input'),
   getModels: () => (state.models ?? []).map((m) => ({ providerId: m.providerId, model: m.model || m.id, label: m.label || m.model || m.id })),
+});
+initNoetrel49({
+  getConv: () => state.conv || state.conversations?.find((c) => c.id === state.currentId) || null,
+  getWorkspace: () => state.conversations?.find((c) => c.id === state.currentId)?.workspace || null,
+  getInput: () => document.getElementById('input'),
+  openConv: (id) => { if (typeof openConversation === 'function') void openConversation(id); },
 });
 // T121: a web page, SVG, PDF or picture she wrote (T145: and .md/.txt) opens beside the chat from its row in "Files changed".
 setWorkspaceOpener({ can: (path) => Boolean($('#dv-panel')) && !document.body.classList.contains('demo') && canViewWs(path), open: (path) => openViewer({ type: 'ws', ws: state.conv?.workspace || 'main', path, name: String(path).split('/').pop() }) });

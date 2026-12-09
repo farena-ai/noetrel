@@ -8,6 +8,64 @@ export interface DiffFileSummary {
   hunks: number;
 }
 
+export interface SplitDiffRow {
+  leftNum: number | null;
+  leftText: string;
+  leftKind: 'ctx' | 'del' | 'empty' | 'hunk';
+  rightNum: number | null;
+  rightText: string;
+  rightKind: 'ctx' | 'add' | 'empty' | 'hunk';
+}
+
+export interface SplitDiffFile {
+  file: string;
+  additions: number;
+  deletions: number;
+  rows: SplitDiffRow[];
+}
+
+/** 4.9.0: Parses unified diff into side-by-side rows per file for split diff view & inline line comments. */
+export function buildSideBySideDiff(rawDiff: string, maxRowsPerFile = 260): SplitDiffFile[] {
+  const files: SplitDiffFile[] = [];
+  let cur: SplitDiffFile | null = null;
+  let lNum = 0;
+  let rNum = 0;
+  for (const line of String(rawDiff ?? '').split('\n')) {
+    const hdr = /^diff --git a\/(.+?) b\/(.+)$/.exec(line);
+    if (hdr) {
+      cur = { file: hdr[2]!, additions: 0, deletions: 0, rows: [] };
+      files.push(cur);
+      continue;
+    }
+    if (!cur || cur.rows.length >= maxRowsPerFile) continue;
+    if (line.startsWith('+++') || line.startsWith('---') || line.startsWith('index ')) continue;
+    const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/.exec(line);
+    if (hunk) {
+      lNum = Number(hunk[1]);
+      rNum = Number(hunk[2]);
+      cur.rows.push({ leftNum: null, leftText: line, leftKind: 'hunk', rightNum: null, rightText: line, rightKind: 'hunk' });
+      continue;
+    }
+    if (line.startsWith('-')) {
+      cur.deletions++;
+      cur.rows.push({ leftNum: lNum++, leftText: line.slice(1), leftKind: 'del', rightNum: null, rightText: '', rightKind: 'empty' });
+    } else if (line.startsWith('+')) {
+      cur.additions++;
+      const prev = cur.rows.at(-1);
+      if (prev && prev.leftKind === 'del' && prev.rightKind === 'empty') {
+        prev.rightNum = rNum++;
+        prev.rightText = line.slice(1);
+        prev.rightKind = 'add';
+      } else {
+        cur.rows.push({ leftNum: null, leftText: '', leftKind: 'empty', rightNum: rNum++, rightText: line.slice(1), rightKind: 'add' });
+      }
+    } else if (line.startsWith(' ')) {
+      cur.rows.push({ leftNum: lNum++, leftText: line.slice(1), leftKind: 'ctx', rightNum: rNum++, rightText: line.slice(1), rightKind: 'ctx' });
+    }
+  }
+  return files;
+}
+
 const SAFE_REL = (p: string) => Boolean(p && !p.startsWith('/') && !p.startsWith('-') && !p.includes('..') && !p.includes('\0'));
 
 /** Parses a unified git diff into per-file addition/deletion/hunk statistics. */

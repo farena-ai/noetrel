@@ -3,7 +3,7 @@ import { mcpOAuthCallback } from './routes/mcp-signin.ts';
 import { ViewTicketStore } from './view-ticket.ts';
 import { buildModelScorecard } from './model-scorecard.ts';
 import { rankModelsForRole, type AutoRouteRole } from './scorecard-route.ts';
-import { listMissionRuns, pauseMissionRun, steerMissionRun, upsertMissionRun } from './mission-control.ts';
+import { listMissionRuns, pauseMissionRun, steerMissionRun, subscribeMissionEvents, upsertMissionRun } from './mission-control.ts';
 import { runWorkspaceCommand } from './project-terminal.ts';
 import { runLocalVisualVerify } from './visual-verify.ts';
 import { appendProjectMemoryRule, buildSkillDraft, readProjectMemory, writeProjectMemory } from './project-memory.ts';
@@ -14,7 +14,13 @@ import { CODING_EVAL_TASKS, scoreCodingEval } from './coding-eval.ts';
 import { buildRepoMap } from './repo-map.ts';
 import { runVerifyGate } from './verify-gate.ts';
 import { computeContextBreakdown } from './context-meter.ts';
-import { draftPullRequestInfo, parseDiffFiles, stageWorkspaceFile } from './git-hunks.ts';
+import { buildSideBySideDiff, draftPullRequestInfo, parseDiffFiles, stageWorkspaceFile } from './git-hunks.ts';
+import { cancelStreamSession, listWorkspaceTree, readWorkspacePreview, startStreamSession } from './stream-terminal.ts';
+import { forkConversationFrom } from './fork-chat.ts';
+import { runModelBenchmark } from './model-benchmark.ts';
+import { createManualBackup, listServerBackups, pruneOldBackups } from './backup-manager.ts';
+import { listRepoIssues, startIssueWorktree } from './github-workflow.ts';
+import { globalInstantSearch } from './global-search.ts';
 import { archiveConversationsSafely, DELETE_REFUSAL_NOTICE } from './safe-archive.ts';
 import { DEFAULT_SPACES, resolveSpace } from './spaces.ts';
 import { listCanvasDocs, saveCanvasDoc, type CanvasKind } from './canvas-store.ts';
@@ -2267,6 +2273,129 @@ export function createSaraServer(opts: ServerOptions): Server {
         git,
         sandbox,
       });
+    }
+    // 4.9.0: Live SSE Mission Control, Streaming Terminal, File Explorer, Split Diff, Fork Chat,
+    // Model Benchmark Runner, Backup Manager, Per-Workspace Sandbox Toggle, GitHub Issues->PR, Global Instant Search.
+    if (a === 'mission-control' && b === 'stream' && !c && method === 'GET' && !opts.demo) {
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+      const write = (payload: unknown) => {
+        try {
+          res.write(`data: ${JSON.stringify(payload)}\n\n`);
+        } catch {}
+      };
+      write({ kind: 'snapshot', runs: listMissionRuns() });
+      const unsub = subscribeMissionEvents((ev) => write(ev));
+      const ping = setInterval(() => {
+        try {
+          res.write(': ping\n\n');
+        } catch {}
+      }, 15_000);
+      ping.unref?.();
+      req.on('close', () => {
+        clearInterval(ping);
+        unsub();
+      });
+      return;
+    }
+    if (a === 'workspaces' && b && c === 'terminal' && parts[3] === 'stream' && method === 'POST' && !opts.demo && !opts.member) {
+      if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
+      const body = await readJson(req);
+      const wsDir = join(app.dataDir, 'workspaces', b);
+      const sbMap = ((app.settings.get() as unknown as Record<string, unknown>).workspaceSandboxes ?? {}) as Record<string, boolean>;
+      const sandboxed = body.sandboxed === true || sbMap[b] === true;
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+      const sess = startStreamSession(
+        wsDir,
+        String(body.command ?? ''),
+        (ev) => {
+          try {
+            res.write(`data: ${JSON.stringify(ev)}\n\n`);
+            if (ev.stream === 'exit') res.end();
+          } catch {}
+        },
+        { sandboxed },
+      );
+      req.on('close', () => sess.cancel());
+      return;
+    }
+    if (a === 'workspaces' && b && c === 'terminal' && parts[3] === 'cancel' && method === 'POST' && !opts.demo && !opts.member) {
+      const body = await readJson(req);
+      return send(res, 200, { ok: cancelStreamSession(String(body.sessionId ?? '')) });
+    }
+    if (a === 'workspaces' && b && c === 'tree' && !parts[3] && method === 'GET' && !opts.demo && !opts.member) {
+      if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
+      const wsDir = join(app.dataDir, 'workspaces', b);
+      return send(res, 200, { workspace: b, entries: listWorkspaceTree(wsDir) });
+    }
+    if (a === 'workspaces' && b && c === 'file' && !parts[3] && method === 'GET' && !opts.demo && !opts.member) {
+      if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
+      const rel = new URL(req.url ?? '/', 'http://local.invalid').searchParams.get('path') || '';
+      const wsDir = join(app.dataDir, 'workspaces', b);
+      const preview = readWorkspacePreview(wsDir, rel);
+      if (!preview) throw new HttpError(404, 'File not found.');
+      return send(res, 200, preview);
+    }
+    if (a === 'workspaces' && b && c === 'diff-split' && !parts[3] && method === 'GET' && !opts.demo && !opts.member) {
+      if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
+      const wsDir = join(app.dataDir, 'workspaces', b);
+      const raw = readWorkspaceDiff(wsDir);
+      return send(res, 200, { workspace: b, files: buildSideBySideDiff(raw), raw });
+    }
+    if (a === 'conversations' && b && c === 'fork' && !parts[3] && method === 'POST' && !opts.demo && !opts.member) {
+      const body = await readJson(req);
+      const upTo = body.upToMessageId !== undefined ? Number(body.upToMessageId) : undefined;
+      const result = forkConversationFrom(app.store, app.dataDir, b, Number.isFinite(upTo) ? upTo : undefined, {
+        createWorktree: body.createWorktree === true,
+      });
+      if (!result.ok) throw new HttpError(404, 'Conversation not found.');
+      return send(res, 200, result);
+    }
+    if (a === 'scorecard' && b === 'benchmark' && !c && method === 'POST' && !opts.demo && !opts.member) {
+      const body = await readJson(req);
+      const targets = Array.isArray(body.models) ? body.models : undefined;
+      const results = await runModelBenchmark(app, targets, Number(body.maxTasks) || 3);
+      return send(res, 200, { ok: true, results });
+    }
+    if (a === 'backups' && !b && method === 'GET' && !opts.demo && !opts.member) {
+      return send(res, 200, listServerBackups(rootDir));
+    }
+    if (a === 'backups' && b === 'create' && !c && method === 'POST' && !opts.demo && !opts.member) {
+      return send(res, 200, createManualBackup(rootDir));
+    }
+    if (a === 'backups' && b === 'prune' && !c && method === 'POST' && !opts.demo && !opts.member) {
+      const body = await readJson(req);
+      return send(res, 200, pruneOldBackups(rootDir, Number(body.keep) || 10));
+    }
+    if (a === 'workspaces' && b && c === 'sandbox' && !parts[3] && !opts.demo && !opts.member) {
+      if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
+      const wsDir = join(app.dataDir, 'workspaces', b);
+      const cur = ((app.settings.get() as unknown as Record<string, unknown>).workspaceSandboxes ?? {}) as Record<string, boolean>;
+      if (method === 'GET') {
+        return send(res, 200, { workspace: b, enabled: cur[b] === true, spec: detectProjectSandbox(wsDir) });
+      }
+      if (method === 'PUT') {
+        const body = await readJson(req);
+        const next = { ...cur, [b]: body.enabled === true };
+        app.settings.update({ workspaceSandboxes: next } as never);
+        return send(res, 200, { ok: true, workspace: b, enabled: next[b], spec: detectProjectSandbox(wsDir) });
+      }
+    }
+    if (a === 'workspaces' && b && c === 'issues' && !parts[3] && method === 'GET' && !opts.demo && !opts.member) {
+      if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
+      const wsDir = join(app.dataDir, 'workspaces', b);
+      return send(res, 200, listRepoIssues(wsDir));
+    }
+    if (a === 'workspaces' && b && c === 'issues' && parts[3] && parts[4] === 'start' && method === 'POST' && !opts.demo && !opts.member) {
+      if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
+      const body = await readJson(req);
+      const wsDir = join(app.dataDir, 'workspaces', b);
+      return send(res, 200, startIssueWorktree(wsDir, Number(parts[3]), String(body.title ?? '')));
+    }
+    if (a === 'search' && b === 'global' && !c && method === 'GET' && !opts.demo) {
+      const qs = new URL(req.url ?? '/', 'http://local.invalid').searchParams;
+      const q = qs.get('q') || '';
+      const ws = qs.get('ws') || undefined;
+      return send(res, 200, { query: q, hits: globalInstantSearch(app, q, ws) });
     }
 
     // Demo (app review): the reviewer code unlocks live calls for this demo session.

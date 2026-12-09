@@ -20,6 +20,55 @@ export interface MissionRun {
 
 const MAX_RUNS = 40;
 const runs = new Map<string, MissionRun>();
+type MissionListener = (ev: { kind: 'upsert' | 'steer' | 'pause' | 'clear'; run?: MissionRun & { elapsedMs: number }; runs: (MissionRun & { elapsedMs: number })[] }) => void;
+const listeners = new Set<MissionListener>();
+
+function emit(kind: 'upsert' | 'steer' | 'pause' | 'clear', run?: MissionRun): void {
+  if (!listeners.size) return;
+  const now = Date.now();
+  const payload = {
+    kind,
+    ...(run ? { run: { ...run, elapsedMs: Math.max(0, (run.status === 'running' ? now : run.updatedAt) - run.startedAt) } } : {}),
+    runs: listMissionRuns(),
+  };
+  for (const fn of listeners) {
+    try {
+      fn(payload);
+    } catch {
+      /* ignore subscriber errors */
+    }
+  }
+}
+
+export function subscribeMissionEvents(fn: MissionListener): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+/** 4.9.0: Drain queued mid-turn steering notes for an active run so chat.ts can inject them into the next step. */
+export function consumeSteerNotes(id: string): string[] {
+  const r = runs.get(id);
+  if (!r || !r.steeringNotes.length) return [];
+  const out = r.steeringNotes.splice(0, r.steeringNotes.length);
+  r.updatedAt = Date.now();
+  emit('steer', r);
+  return out;
+}
+
+export function isMissionPaused(id: string): boolean {
+  return runs.get(id)?.status === 'paused';
+}
+
+/** 4.9.0: Mid-turn pause gate — waits cleanly while the run is paused (or until aborted / resumed). */
+export async function waitWhilePaused(id: string, signal?: AbortSignal, maxWaitMs = 5 * 60_000): Promise<void> {
+  const deadline = Date.now() + maxWaitMs;
+  while (isMissionPaused(id) && !signal?.aborted && Date.now() < deadline) {
+    await new Promise<void>((resolve) => {
+      const t = setTimeout(resolve, 250);
+      t.unref?.();
+    });
+  }
+}
 
 export function upsertMissionRun(input: {
   id: string;
@@ -49,6 +98,7 @@ export function upsertMissionRun(input: {
     const oldest = [...runs.values()].sort((a, b) => a.updatedAt - b.updatedAt)[0];
     if (oldest) runs.delete(oldest.id);
   }
+  emit('upsert', next);
   return next;
 }
 
@@ -66,6 +116,7 @@ export function steerMissionRun(id: string, note: string): MissionRun | null {
   if (clean) r.steeringNotes.push(clean);
   if (r.status === 'paused') r.status = 'running';
   r.updatedAt = Date.now();
+  emit('steer', r);
   return r;
 }
 
@@ -74,9 +125,11 @@ export function pauseMissionRun(id: string): MissionRun | null {
   if (!r) return null;
   r.status = r.status === 'paused' ? 'running' : 'paused';
   r.updatedAt = Date.now();
+  emit('pause', r);
   return r;
 }
 
 export function clearMissionRuns(): void {
   runs.clear();
+  emit('clear');
 }

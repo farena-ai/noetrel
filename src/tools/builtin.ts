@@ -1,5 +1,6 @@
 // Built-in tools: workspace files, search, shell, web fetch.
 import { assertFresh, noteSeen, syntaxNote } from './edit-guard.ts';
+import { formatPostEditDiagnostics } from '../post-edit-diag.ts';
 import { notebookEditTool, runNotebookTool } from './notebook.ts';
 import { readNonText } from './read-any.ts';
 import { maskValues } from '../platform/secrets.ts';
@@ -110,7 +111,7 @@ export const writeFileTool: Tool = {
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, content);
     await noteSeen(ctx, file);
-    return `Wrote ${Buffer.byteLength(content)} bytes to ${displayPath(ctx.workspaceDir, file)}.${blind}${await syntaxNote(file, content)}`;
+    return `Wrote ${Buffer.byteLength(content)} bytes to ${displayPath(ctx.workspaceDir, file)}.${blind}${await syntaxNote(file, content)}${await formatPostEditDiagnostics(ctx.workspaceDir, file)}`;
   },
 };
 
@@ -157,7 +158,7 @@ export const editFileTool: Tool = {
     const updated = args.replace_all === true ? text.split(find).join(put) : text.replace(find, () => put);
     await writeFile(file, updated);
     await noteSeen(ctx, file);
-    return `Edited ${displayPath(ctx.workspaceDir, file)} (${args.replace_all === true ? count : 1} replacement${count > 1 && args.replace_all === true ? 's' : ''}).${await syntaxNote(file, updated)}`;
+    return `Edited ${displayPath(ctx.workspaceDir, file)} (${args.replace_all === true ? count : 1} replacement${count > 1 && args.replace_all === true ? 's' : ''}).${await syntaxNote(file, updated)}${await formatPostEditDiagnostics(ctx.workspaceDir, file)}`;
   },
 };
 
