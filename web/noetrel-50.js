@@ -29,11 +29,27 @@ function svgIcon(pathD) {
   return s;
 }
 
-const SPACE_AURAS = {
-  'deep-code': 'radial-gradient(circle at 82% 8%, rgba(124, 92, 252, 0.14), transparent 46%)',
-  personal: 'radial-gradient(circle at 18% 12%, rgba(236, 72, 153, 0.12), transparent 46%)',
-  homelab: 'radial-gradient(circle at 82% 86%, rgba(6, 182, 212, 0.13), transparent 46%)',
-  studio: 'radial-gradient(circle at 50% 8%, rgba(245, 158, 11, 0.14), transparent 46%)',
+const SPACE_THEMES = {
+  'deep-code': {
+    accent: '#6366f1',
+    soft: 'rgba(99, 102, 241, 0.18)',
+    aura: 'radial-gradient(circle at 80% 10%, rgba(99, 102, 241, 0.24), transparent 52%), radial-gradient(circle at 15% 88%, rgba(56, 189, 248, 0.13), transparent 48%)',
+  },
+  personal: {
+    accent: '#ec4899',
+    soft: 'rgba(236, 72, 153, 0.18)',
+    aura: 'radial-gradient(circle at 22% 14%, rgba(236, 72, 153, 0.23), transparent 52%), radial-gradient(circle at 85% 85%, rgba(244, 114, 182, 0.13), transparent 48%)',
+  },
+  homelab: {
+    accent: '#10b981',
+    soft: 'rgba(16, 185, 129, 0.18)',
+    aura: 'radial-gradient(circle at 82% 84%, rgba(16, 185, 129, 0.24), transparent 52%), radial-gradient(circle at 18% 14%, rgba(6, 182, 212, 0.14), transparent 48%)',
+  },
+  studio: {
+    accent: '#f59e0b',
+    soft: 'rgba(245, 158, 11, 0.18)',
+    aura: 'radial-gradient(circle at 52% 8%, rgba(245, 158, 11, 0.23), transparent 52%), radial-gradient(circle at 15% 85%, rgba(168, 85, 247, 0.14), transparent 48%)',
+  },
 };
 
 export function initNoetrel50({ getActiveWorkspace } = {}) {
@@ -54,8 +70,13 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
   let sandboxOn = false;
 
   const applySpaceAura = (id) => {
-    activeSpace = SPACE_AURAS[id] ? id : 'deep-code';
-    aura.style.background = SPACE_AURAS[activeSpace];
+    activeSpace = SPACE_THEMES[id] ? id : 'deep-code';
+    const theme = SPACE_THEMES[activeSpace];
+    aura.style.background = theme.aura;
+    const root = document.documentElement.style;
+    root.setProperty('--accent', theme.accent);
+    root.setProperty('--accent-solid', theme.accent);
+    root.setProperty('--accent-soft', theme.soft);
     document.querySelectorAll('.n50-sdot').forEach((b) => {
       b.dataset.active = String(b.dataset.space === activeSpace);
     });

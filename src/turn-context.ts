@@ -470,7 +470,7 @@ export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOption
     skills: skillsCatalog?.text,
     memories: othersLine ? undefined : injection?.text,
     people: othersLine ? undefined : peopleText,
-    memory: priv && (!opts.outside || opts.outside.memory === 'shared') && memCfg.enabled && Boolean(app.memory),
+    memory: (priv || Boolean(opts.alwaysRespondMemory)) && (!opts.outside || opts.outside.memory === 'shared') && memCfg.enabled && Boolean(app.memory),
     lastTime: othersLine ? undefined : lastTime,
     recalled: othersLine ? undefined : recalled,
     library: othersLine ? undefined : libraryText,

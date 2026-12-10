@@ -1500,6 +1500,8 @@ export interface TurnOptions {
   serverRole?: string;
   /** 4.8.2: optional per-turn model override (e.g. Discord Always Respond model selector or Group Chat pickers). */
   modelOverride?: { providerId: string; model: string };
+  /** 5.0.3: enable channel-scoped & shared non-private memory + room people in Discord Always Respond channels. */
+  alwaysRespondMemory?: boolean;
   /**
    * Phase 110 (CH4, §7.5): "the room right now" in a room she keeps up with (src/bridges/now.ts).
    * The owner's work turns get it through roomNoteSection in place of the raw lines; partner turns

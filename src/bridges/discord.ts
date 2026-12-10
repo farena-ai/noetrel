@@ -1555,6 +1555,7 @@ export class DiscordBridge {
         ...extra,
         serverRole: [extra.serverRole, humanCue].filter(Boolean).join('\n\n'),
         ...(arModel ? { modelOverride: arModel } : {}),
+        ...(alwaysPersonality ? { alwaysRespondMemory: true } : {}),
         // 4.8.4: keep casual Always Respond chatter fast, conversational, and tool-free unless explicitly @mentioned for owner work.
         ...(alwaysPersonality && (!explicitMention || !ownerWork) ? { noTools: true } : {}),
       };
@@ -1897,18 +1898,29 @@ export class DiscordBridge {
       const note = now.roomNow ? undefined : roomNote(app, room);
       timer.roomReady();
       const opts = { ...extra, ...(docs.length ? { docs } : {}), ...(note ? { roomNote: note } : {}), ...(now.roomNow ? { roomNow: now.roomNow } : {}), ...(now.roomId !== undefined ? { roomId: now.roomId } : {}), ...(now.roomCrisis ? { roomCrisis: true } : {}) };
-      if (app.runTracked) await app.runTracked(conv.id, content, onEvent, opts);
-      else {
-        const { runTurn } = await import('../chat.ts');
-        const stop = new AbortController();
-        this.#aborts.set(conv.id, stop);
-        try {
-          for await (const ev of runTurn(app, conv.id, content, stop.signal, opts)) onEvent(ev);
-        } finally {
-          if (this.#aborts.get(conv.id) === stop) this.#aborts.delete(conv.id);
+      const runOnce = async (turnOpts: typeof opts) => {
+        if (app.runTracked) await app.runTracked(conv.id, content, onEvent, turnOpts);
+        else {
+          const { runTurn } = await import('../chat.ts');
+          const stop = new AbortController();
+          this.#aborts.set(conv.id, stop);
+          try {
+            for await (const ev of runTurn(app, conv.id, content, stop.signal, turnOpts)) onEvent(ev);
+          } finally {
+            if (this.#aborts.get(conv.id) === stop) this.#aborts.delete(conv.id);
+          }
         }
+        flush();
+      };
+      await runOnce(opts);
+      // 5.0.3: If a Discord modelOverride failed (rate limit, timeout, provider hiccup), retry once with the app's default model.
+      if (opts.modelOverride && outgoing.length > 0 && outgoing.every((l) => errorLines.has(l))) {
+        outgoing.length = 0;
+        errorLines.clear();
+        reply = '';
+        const { modelOverride: _drop, ...fallbackOpts } = opts;
+        await runOnce(fallbackOpts);
       }
-      flush();
       copyOwnerTurnToRoom(app, room, content, outgoing.join('\n\n'));
     } finally {
       clearInterval(typing);

@@ -13057,9 +13057,12 @@ async function loadUpdates() {
   $('#up-download').textContent = st.state === 'available' && st.latest ? t('Download {brand} {latest}', { latest: st.latest }) : t('Open the download page');
   $('#up-changes').hidden = st.state !== 'available' || !st.changes?.length;
   $('#up-changes').replaceChildren(...(st.changes ?? []).map((c) => el('li', '', c)));
-  if (busy && !$('#settings').hidden && $('#settings').open) upTimer = setTimeout(loadUpdates, 2500);
+  if (busy && ($('#settings')?.open || !$('#settings')?.hidden)) upTimer = setTimeout(loadUpdates, 2500);
 }
 async function requestUpdate(action, extra = {}) {
+  $('#up-check').disabled = true;
+  $('#up-go').disabled = true;
+  $('#up-message').textContent = action === 'update' ? t('Starting the update…') : t('Checking for updates…');
   try {
     const before = await api('/update').catch(() => null);
     const r = await api('/update', { method: 'POST', body: { action, ...extra } });
@@ -13067,6 +13070,8 @@ async function requestUpdate(action, extra = {}) {
     if (r?.how !== 'release' && before) upWait = { action, at: before.status?.at ?? '', state: before.status?.state ?? '', until: Date.now() + (action === 'update' ? 15 * 60_000 : 90_000) };
   } catch (err) {
     $('#up-message').textContent = err.message;
+    $('#up-check').disabled = false;
+    $('#up-go').disabled = false;
     return false;
   }
   loadUpdates();

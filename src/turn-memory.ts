@@ -78,6 +78,47 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
       allow: (m) => m.kind === 'fact' && !m.supersededBy && Boolean(appSafe0?.(m) ?? sharedWithApps(m.conversationId ? store.getConversation(m.conversationId) : undefined)) && (!peopleGate || peopleGate.memory(m)),
     });
     usedMarked = true;
+  } else if (app.memory && memCfg.enabled && conv.partner && opts.alwaysRespondMemory) {
+    // 5.0.3: In owner-enabled Discord Always Respond channels, give her real channel-scoped & shared
+    // non-private memory + room-people facts so she is smart, remembers friends, and sounds lifelike
+    // while keeping private owner chats and private files strictly out.
+    const { oldestHistoryId } = historyFloor(app, conv, budget);
+    const related = app.vectors && !app.toolMeaning?.resting ? await app.vectors.related(text).catch(() => []) : [];
+    relatedNotes = related;
+    if (app.people) {
+      try {
+        const sec = app.people.section(text, {
+          conversationId: conv.id,
+          work: false,
+          owner: s.ownerName?.trim() || 'the owner',
+          private: false,
+          maxChars: Math.floor(memCfg.injectBudgetChars * 0.4),
+          today: localDate(now.toISOString(), s.timeZone),
+          ...(opts.roomId !== undefined ? { roomId: opts.roomId } : {}),
+        });
+        if (sec.text) peopleText = sec.text;
+      } catch (err) {
+        console.warn(`people (always-respond): ${(err as Error).message}`);
+      }
+    }
+    injection = selectMemories(app.memory, {
+      related,
+      userText: text,
+      conversationId: conv.id,
+      oldestHistoryId,
+      budgetChars: Math.max(200, memCfg.injectBudgetChars - (peopleText ? peopleText.length + 1 : 0)),
+      policy: decayPolicy(memCfg),
+      today: localDate(now.toISOString(), s.timeZone),
+      extra: [],
+      allow: (m) => {
+        if (m.supersededBy) return false;
+        if (m.conversationId === conv.id) return true;
+        const srcConv = m.conversationId ? store.getConversation(m.conversationId) : undefined;
+        if (srcConv?.private) return false;
+        return m.kind === 'fact' || m.kind === 'self' || m.kind === 'lesson' || m.kind === 'milestone';
+      },
+    });
+    recalled = autoRecall(app, text, { conversationId: conv.id, fromId: oldestHistoryId }, s.ownerName?.trim() || 'the owner', false);
   } else if (app.memory && memCfg.enabled && !conv.partner) {
     const { visible, oldestHistoryId } = historyFloor(app, conv, budget);
     // Phase 38: notes close in meaning, when the embeddings job is set (word search always runs).

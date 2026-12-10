@@ -5,6 +5,19 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 5.0.3 — 2026-12-10
+
+### Fixes & Upgrades
+- **Discord Smartness, Channel Memory & Automatic Model Fallback (`src/turn-memory.ts`, `src/turn-context.ts`, `src/bridges/discord.ts`, `src/chat.ts`):**
+  - Enabled channel-scoped & shared non-private memories (`fact`, `self`, `lesson`, `milestone`), room-people facts, and channel `autoRecall` inside owner-enabled **Always Respond** Discord channels (while keeping private owner chats and private files strictly protected)—so companions remember friends, running jokes, and context instead of replying blind.
+  - Added automatic fallback to the app's default model whenever a Discord `modelOverride` fails (rate limit, timeout, or provider hiccup), eliminating spurious `"Sorry, I can't answer right now."` replies.
+- **Prototype-Faithful Noetrel 5.0 UI & Richer Space Colors (`web/noetrel-50.css`, `web/noetrel-50.js`):**
+  - Removed legacy multi-section sidebar chrome (`Go to / Plan / Making / Work / Life / Layout`) in 5.0 mode (keeping **All places** cleanly at the bottom of the drawer), styled chat rows as clean rounded cards with accent-tinted active borders, and streamlined `#chat-head` to remove duplicate header chrome.
+  - Upgraded the 4 **Space** color dots (*Deep Code · Personal · Homelab Ops · Creative Studio*) with a noticeably richer dual-radial ambient wash and live `--accent` / `--accent-solid` / `--accent-soft` token shifts across the rail, active chat card, Workbench, and composer.
+- **Deliver Finished Research Reports Directly Back Into Chat (`src/research.ts`):** When a background research run finishes, the full report (up to 16,000 chars, with the full markdown also saved in Library) is now always posted directly back into the originating conversation—so the user immediately sees the findings and the companion has the full report in chat context for follow-up questions.
+- **Immediate Feedback on "Check for updates" & `update-nobackup` Status (`web/app.js`, `src/updates.ts`):** Clicking **Check for updates** now shows `"Checking for updates…"` and disables the button immediately (instead of appearing unresponsive while `sara-updater.service` runs), keeps polling reliably while Settings is open, and recognizes `update-nobackup` as a pending `update` rather than `check`.
+- **Backup Manager & "Prune old backups" Feedback (`web/noetrel-49.js`, `src/backup-manager.ts`):** Removed the 50-entry cap inside `pruneOldBackups`, surfaced permission errors cleanly, lowered the prune button target to keep the 5 newest backups, and added a live status line showing exact counts (`Removed old backups: N (M kept)` or `Nothing to prune — already within limit`).
+
 ## 5.0.2 — 2026-12-10
 
 ### Discord Human Voice & Noetrel 5.0 UI Polish

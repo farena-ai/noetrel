@@ -48,18 +48,41 @@ export function createManualBackup(dataDir: string): { ok: boolean; name?: strin
   }
 }
 
-export function pruneOldBackups(dataDir: string, keepCount = 10): { ok: boolean; removed: number; kept: number } {
-  const { dir, backups } = listServerBackups(dataDir);
+export function pruneOldBackups(
+  dataDir: string,
+  keepCount = 10,
+): { ok: boolean; removed: number; kept: number; failed?: number; error?: string } {
+  const dir = backupsDirOf(dataDir);
+  if (!existsSync(dir)) return { ok: true, removed: 0, kept: 0 };
+  const rows: BackupEntry[] = [];
+  for (const name of readdirSync(dir)) {
+    try {
+      const st = statSync(join(dir, name));
+      if (!st.isFile() && !st.isDirectory()) continue;
+      rows.push({ name, sizeBytes: st.size, mtimeIso: st.mtime.toISOString() });
+    } catch {
+      /* skip unreadable entries */
+    }
+  }
+  rows.sort((a, b) => b.mtimeIso.localeCompare(a.mtimeIso));
   const keep = Math.max(1, Math.min(100, Math.round(keepCount)));
-  const toDrop = backups.slice(keep);
+  const toDrop = rows.slice(keep);
   let removed = 0;
+  let failed = 0;
+  let firstErr: string | undefined;
   for (const b of toDrop) {
     try {
       rmSync(join(dir, b.name), { recursive: true, force: true });
       removed++;
-    } catch {
-      /* ignore locked files */
+    } catch (err) {
+      failed++;
+      if (!firstErr) firstErr = (err as Error).message;
     }
   }
-  return { ok: true, removed, kept: Math.min(backups.length, keep) };
+  return {
+    ok: failed === 0,
+    removed,
+    kept: rows.length - removed,
+    ...(failed > 0 ? { failed, error: firstErr } : {}),
+  };
 }

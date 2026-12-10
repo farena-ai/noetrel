@@ -29703,5 +29703,13 @@
 "Change everyday settings without hunting through menus.": "Cambia los ajustes diarios sin buscar entre menús.",
 "e.g. Turn on Sandbox or switch to Personal space": "p. ej., Activar Sandbox o cambiar al espacio Personal",
 "Could not apply that setting.": "No se pudo aplicar ese ajuste.",
-"Open all settings": "Abrir todos los ajustes"
+"Open all settings": "Abrir todos los ajustes",
+"Creating backup…": "Creando copia de seguridad…",
+"Backup created": "Copia de seguridad creada",
+"Backup failed.": "Falló la copia de seguridad.",
+"Pruning old backups…": "Eliminando copias antiguas…",
+"Removed old backups": "Copias antiguas eliminadas",
+"kept": "conservadas",
+"Nothing to prune — already within limit": "Nada que eliminar: ya está dentro del límite",
+"Could not prune backups.": "No se pudieron eliminar las copias antiguas."
 }

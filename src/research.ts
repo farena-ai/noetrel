@@ -1301,14 +1301,22 @@ export class Research {
     this.#ctl.delete(id);
     this.#next();
     audit({ action: 'research.report', role: 'owner', channel: 'web', target: String(id), outcome: status === 'done' ? 'ok' : 'failed' });
-    // S1: he hears when it is done (the run works in the background while he does other things).
+    // 5.0.3: Always deliver the finished research findings directly back into the originating
+    // conversation so the user sees the report immediately and Sara has it in chat context.
     try {
+      const originId = run.conversationId && this.#app.store.getConversation(run.conversationId) ? run.conversationId : undefined;
+      const body = md.trim();
+      if (originId && body) {
+        const maxChars = 16_000;
+        const trimmed = body.length > maxChars ? `${body.slice(0, maxChars)}\n\n…` : body;
+        const header = `${trOwner(en('Your research report is ready'), this.#app.settings.get())}: ${run.question}${status === 'done' ? '' : ` (${status})`}`;
+        this.#app.store.addMessage(originId, 'assistant', `${header}\n\n${trimmed}`, { researchDone: { id, ...(docId ? { docId } : {}) } });
+      }
       void this.#app.push?.notifyOwner(trOwner(en('Your research report is ready'), this.#app.settings.get()), run.question, run.conversationId ?? '', `research-${id}`).catch(() => undefined);
-      // ALERTDEST: a "done" line where the person chose (default: only the notification, as before).
+      // ALERTDEST: external channels or custom destination (skip duplicate post to origin since we delivered the full report above).
       const d = destFor(this.#app, 'research');
       if (d.where !== 'origin' || d.telegram || d.discord) {
-        const from = run.conversationId && this.#app.store.getConversation(run.conversationId) ? run.conversationId : undefined;
-        postAlert(this.#app, 'research', { origin: () => from, role: 'assistant', content: `${trOwner(en('Your research report is ready'), this.#app.settings.get())}: ${run.question}${status === 'done' ? '' : ` (${status})`}`, meta: { researchDone: { id } }, reason: 'reminder' });
+        postAlert(this.#app, 'research', { origin: () => undefined, role: 'assistant', content: `${trOwner(en('Your research report is ready'), this.#app.settings.get())}: ${run.question}${status === 'done' ? '' : ` (${status})`}`, meta: { researchDone: { id } }, reason: 'reminder' });
       }
     } catch {
       /* no notifications here */

@@ -519,6 +519,8 @@ export function initNoetrel49({ getConv, getWorkspace, getInput, openConv } = {}
     acts.append(makeBtn, pruneBtn);
     head.append(acts);
     const list = el('div', 'n49-backup-list small');
+    const statusLine = el('p', 'muted small', '');
+    statusLine.hidden = true;
     const load = async () => {
       const r = await fetch('/api/backups', { credentials: 'same-origin' }).catch(() => null);
       const d = r?.ok ? await r.json() : { backups: [] };
@@ -534,22 +536,33 @@ export function initNoetrel49({ getConv, getWorkspace, getInput, openConv } = {}
     };
     makeBtn.addEventListener('click', async () => {
       makeBtn.disabled = true;
-      await fetch('/api/backups/create', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+      statusLine.hidden = false;
+      statusLine.textContent = t('Creating backup…');
+      const r = await fetch('/api/backups/create', { method: 'POST', credentials: 'same-origin' }).catch(() => null);
+      const d = r?.ok ? await r.json().catch(() => null) : null;
       await load();
+      statusLine.textContent = d?.ok ? `${t('Backup created')}: ${d.name || ''}` : (d?.error || t('Backup failed.'));
       makeBtn.disabled = false;
     });
     pruneBtn.addEventListener('click', async () => {
       pruneBtn.disabled = true;
-      await fetch('/api/backups/prune', {
+      statusLine.hidden = false;
+      statusLine.textContent = t('Pruning old backups…');
+      const r = await fetch('/api/backups/prune', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ keep: 10 }),
-      }).catch(() => {});
+        body: JSON.stringify({ keep: 5 }),
+      }).catch(() => null);
+      const d = r?.ok ? await r.json().catch(() => null) : null;
       await load();
+      if (d?.error) statusLine.textContent = d.error;
+      else if (d && d.removed > 0) statusLine.textContent = `${t('Removed old backups')}: ${d.removed} (${d.kept} ${t('kept')})`;
+      else if (d) statusLine.textContent = `${t('Nothing to prune — already within limit')} (${d.kept} ${t('kept')})`;
+      else statusLine.textContent = t('Could not prune backups.');
       pruneBtn.disabled = false;
     });
-    box.append(head, list);
+    box.append(head, statusLine, list);
     anchor.after(box);
     void load();
   };
