@@ -5,6 +5,11 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 5.0.1 — 2026-12-10
+
+### Hotfix
+- **Fix blank screen on startup (`web/noetrel-50.js`, `test/v5-0-features.test.ts`):** Fixed broken relative ES module import (`./i18n.js` → `./naming.js`) in `web/noetrel-50.js` that prevented `web/app.js` from booting in `5.0.0`, and added an automated regression test verifying every relative ES module import in `web/app.js` and `web/noetrel-*.js` exists on disk.
+
 ## 5.0.0 — 2026-12-10
 
 ### Reimagined Noetrel 5.0 UI & Harness

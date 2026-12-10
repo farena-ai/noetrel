@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { applyNaturalLanguageSetting } from '../src/nl-settings.ts';
 
@@ -53,4 +53,13 @@ test('Noetrel 5.0 — Clean search bar (no Ctrl K badges) and 5.0 UI wiring in w
   assert.ok(js.includes('n50-rail'));
   assert.ok(js.includes('n50-workbench'));
   assert.ok(js.includes('/api/settings/nl-apply'));
+
+  // Regression guard: every relative ES module import in web/noetrel-*.js must resolve to a real file on disk
+  for (const mod of ['noetrel-48.js', 'noetrel-49.js', 'noetrel-50.js', 'app.js']) {
+    const src = readFileSync(join(process.cwd(), 'web', mod), 'utf8');
+    for (const m of src.matchAll(/from\s+['"](\.\/[^'"]+)['"]/g)) {
+      const target = join(process.cwd(), 'web', m[1]);
+      assert.ok(existsSync(target), `${mod} imports missing module ${m[1]}`);
+    }
+  }
 });

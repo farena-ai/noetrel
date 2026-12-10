@@ -1,7 +1,7 @@
 // Noetrel 5.0: Reimagined UI & Harness
 // Slim 56px icon rail · Clean clutter-free search · Adaptive Split-Workbench
 // Quick Controls & Natural-Language Settings · Ambient Space Aura
-import { t } from './i18n.js';
+import { t } from './naming.js';
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
