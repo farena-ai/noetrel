@@ -553,5 +553,15 @@ export function initNoetrel49({ getConv, getWorkspace, getInput, openConv } = {}
     anchor.after(box);
     void load();
   };
+  window.__noetrelDock = Object.assign(window.__noetrelDock || {}, {
+    openLiveMission,
+    openGlobalSearch,
+    openFiles,
+    openStreamShell,
+    openSplitDiff,
+    openIssues,
+    openBenchmark,
+    forkCurrentChat,
+  });
   setTimeout(mountBackupManager, 600);
 }

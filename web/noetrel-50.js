@@ -1,0 +1,551 @@
+// Noetrel 5.0: Reimagined UI & Harness
+// Slim 56px icon rail · Clean clutter-free search · Adaptive Split-Workbench
+// Quick Controls & Natural-Language Settings · Ambient Space Aura
+import { t } from './i18n.js';
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+function svgIcon(pathD) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const s = document.createElementNS(ns, 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('width', '18');
+  s.setAttribute('height', '18');
+  s.setAttribute('fill', 'none');
+  s.setAttribute('stroke', 'currentColor');
+  s.setAttribute('stroke-width', '1.8');
+  s.setAttribute('stroke-linecap', 'round');
+  s.setAttribute('stroke-linejoin', 'round');
+  for (const d of pathD) {
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', d);
+    s.appendChild(p);
+  }
+  return s;
+}
+
+const SPACE_AURAS = {
+  'deep-code': 'radial-gradient(circle at 82% 8%, rgba(124, 92, 252, 0.14), transparent 46%)',
+  personal: 'radial-gradient(circle at 18% 12%, rgba(236, 72, 153, 0.12), transparent 46%)',
+  homelab: 'radial-gradient(circle at 82% 86%, rgba(6, 182, 212, 0.13), transparent 46%)',
+  studio: 'radial-gradient(circle at 50% 8%, rgba(245, 158, 11, 0.14), transparent 46%)',
+};
+
+export function initNoetrel50({ getActiveWorkspace } = {}) {
+  if (document.getElementById('n50-rail')) return;
+  document.body.classList.add('n50-ready');
+
+  const getWs = () => (typeof getActiveWorkspace === 'function' ? getActiveWorkspace() : '') || 'default';
+
+  // 1. Ambient Space Aura
+  const aura = el('div', '');
+  aura.id = 'n50-aura';
+  aura.setAttribute('aria-hidden', 'true');
+  document.body.prepend(aura);
+
+  let activeSpace = 'deep-code';
+  let wbOpen = false;
+  let wbTab = 'canvas';
+  let sandboxOn = false;
+
+  const applySpaceAura = (id) => {
+    activeSpace = SPACE_AURAS[id] ? id : 'deep-code';
+    aura.style.background = SPACE_AURAS[activeSpace];
+    document.querySelectorAll('.n50-sdot').forEach((b) => {
+      b.dataset.active = String(b.dataset.space === activeSpace);
+    });
+  };
+
+  // 2. Slim 56px Left Icon Dock (#n50-rail)
+  const rail = el('nav', '');
+  rail.id = 'n50-rail';
+  rail.setAttribute('aria-label', t('Primary navigation'));
+
+  const topGroup = el('div', 'n50-rail-group');
+  const brand = el('button', 'n50-brand', 'N');
+  brand.type = 'button';
+  brand.title = t('Today');
+  brand.addEventListener('click', () => {
+    document.getElementById('open-today')?.click() || document.getElementById('brand-today')?.click();
+  });
+
+  const div = el('div', 'n50-rail-div');
+
+  const navBtns = [];
+  const makeNav = (id, label, paths, onClick) => {
+    const b = el('button', 'n50-nav-btn');
+    b.type = 'button';
+    b.dataset.nav = id;
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.appendChild(svgIcon(paths));
+    b.addEventListener('click', () => {
+      navBtns.forEach((x) => { x.dataset.active = String(x === b); });
+      onClick();
+    });
+    navBtns.push(b);
+    return b;
+  };
+
+  const bToday = makeNav('today', t('Today'), ['M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6.5h-5V21H4a1 1 0 01-1-1v-9.5z'], () => {
+    document.getElementById('open-today')?.click() || document.getElementById('brand-today')?.click();
+  });
+  const bChats = makeNav('chats', t('Chats & Groups'), ['M8 10h8', 'M8 14h5', 'M4 20l2.5-3H19a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v9a2 2 0 002 2h1v3z'], () => {
+    document.body.classList.toggle('n50-side-collapsed');
+  });
+  bChats.dataset.active = 'true';
+
+  const bWorkspaces = makeNav('workspaces', t('Workspaces'), ['M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z'], () => {
+    openWorkbench('files');
+  });
+
+  const bMemory = makeNav('memory', t('Living memory graph'), ['M12 5a2 2 0 100.01 0', 'M5.5 17a2 2 0 100.01 0', 'M18.5 17a2 2 0 100.01 0', 'M12 12a1.6 1.6 0 100.01 0', 'M12 7v3.4', 'M10.7 13.2L7 15.8', 'M13.3 13.2l3.7 2.6'], () => {
+    void window.__noetrelDock?.openMemoryConstellation?.();
+  });
+
+  const bMission = makeNav('mission', t('Live Mission Control'), ['M13 2L4 14h7l-1 8 9-12h-7l1-8z'], () => {
+    window.__noetrelDock?.openLiveMission?.();
+  });
+  const missionDot = el('span', 'n50-nav-dot');
+  missionDot.hidden = true;
+  bMission.appendChild(missionDot);
+
+  topGroup.append(brand, div, bToday, bChats, bWorkspaces, bMemory, bMission);
+
+  // Bottom group: 4 Space dots + Companion + Quick Controls Gear
+  const botGroup = el('div', 'n50-rail-group');
+  const spaceDots = el('div', 'n50-space-dots');
+  const spaceLabels = [
+    ['deep-code', t('Deep Code')],
+    ['personal', t('Personal')],
+    ['homelab', t('Homelab Ops')],
+    ['studio', t('Creative Studio')],
+  ];
+  for (const [spId, spLabel] of spaceLabels) {
+    const dot = el('button', 'n50-sdot');
+    dot.type = 'button';
+    dot.dataset.space = spId;
+    dot.title = spLabel;
+    dot.setAttribute('aria-label', spLabel);
+    dot.addEventListener('click', async () => {
+      applySpaceAura(spId);
+      await fetch('/api/spaces', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: spId }),
+      }).catch(() => {});
+      if (spId === 'personal') setWorkbench(false);
+    });
+    spaceDots.appendChild(dot);
+  }
+
+  const bComp = el('button', 'n50-nav-btn');
+  bComp.type = 'button';
+  bComp.title = t('Companion');
+  bComp.setAttribute('aria-label', t('Companion'));
+  bComp.appendChild(svgIcon(['M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2', 'M12 11a4 4 0 100-8 4 4 0 000 8z']));
+  bComp.addEventListener('click', () => {
+    const sw = document.getElementById('companion-switch');
+    if (sw && !sw.hidden) sw.click();
+    else document.getElementById('open-sara')?.click();
+  });
+
+  const bQuick = el('button', 'n50-nav-btn');
+  bQuick.type = 'button';
+  bQuick.title = t('Quick Controls');
+  bQuick.setAttribute('aria-label', t('Quick Controls'));
+  bQuick.appendChild(svgIcon(['M12 15a3 3 0 100-6 3 3 0 000 6z', 'M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z']));
+  bQuick.addEventListener('click', () => openQuickDrawer());
+
+  botGroup.append(spaceDots, bComp, bQuick);
+  rail.append(topGroup, botGroup);
+  document.body.appendChild(rail);
+
+  // 3. Calm Top Strip Controls (Live Run Pill + Workbench Toggle + Co-Pilot Orb)
+  const strip = document.getElementById('v4-strip');
+  const runPill = el('button', 'n50-pill');
+  runPill.id = 'n50-run-pill';
+  runPill.type = 'button';
+  runPill.hidden = true;
+  const runDot = el('span', 'n50-live-dot');
+  const runText = el('span', '', '');
+  runPill.append(runDot, runText);
+  runPill.addEventListener('click', () => window.__noetrelDock?.openLiveMission?.());
+
+  const wbBtn = el('button', 'n50-pill');
+  wbBtn.id = 'n50-wb-btn';
+  wbBtn.type = 'button';
+  wbBtn.title = t('Toggle Split Workbench');
+  wbBtn.append(svgIcon(['M3 4h18v16H3z', 'M13 4v16']), el('span', '', t('Workbench')));
+  wbBtn.addEventListener('click', () => setWorkbench(!wbOpen));
+
+  const copilotBtn = el('button', 'n50-pill n50-pill-orb');
+  copilotBtn.id = 'n50-copilot-orb';
+  copilotBtn.type = 'button';
+  copilotBtn.title = t('Co-Pilot');
+  copilotBtn.setAttribute('aria-label', t('Co-Pilot'));
+  copilotBtn.appendChild(svgIcon(['M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3z', 'M17 11a5 5 0 01-10 0', 'M12 16v4', 'M9 20h6']));
+  copilotBtn.addEventListener('click', () => window.__noetrelDock?.startCoPilot?.());
+
+  if (strip) {
+    const themeBtn = document.getElementById('v4-theme');
+    if (themeBtn) strip.insertBefore(runPill, themeBtn);
+    if (themeBtn) strip.insertBefore(wbBtn, themeBtn);
+    if (themeBtn) strip.insertBefore(copilotBtn, themeBtn);
+    else strip.append(runPill, wbBtn, copilotBtn);
+  }
+
+  // 4. Adaptive Split-Workbench (#n50-workbench)
+  const wb = el('aside', '');
+  wb.id = 'n50-workbench';
+  wb.setAttribute('aria-label', t('Workbench'));
+
+  const wbHead = el('div', 'n50-wb-head');
+  const wbTabs = el('div', 'n50-wb-tabs');
+  const tabDefs = [
+    ['canvas', t('Live Canvas')],
+    ['diff', t('Side-by-Side Diff')],
+    ['files', t('Workspace Files')],
+    ['terminal', t('Streaming Terminal')],
+    ['issues', t('GitHub Issues')],
+    ['inspector', t('Live')],
+  ];
+  const tabBtns = new Map();
+  for (const [id, label] of tabDefs) {
+    const tb = el('button', 'n50-wb-tab', label);
+    tb.type = 'button';
+    tb.dataset.tab = id;
+    tb.addEventListener('click', () => void renderWorkbenchTab(id));
+    tabBtns.set(id, tb);
+    wbTabs.appendChild(tb);
+  }
+  const wbClose = el('button', 'ghost small', '✕');
+  wbClose.type = 'button';
+  wbClose.title = t('Close');
+  wbClose.addEventListener('click', () => setWorkbench(false));
+  wbHead.append(wbTabs, wbClose);
+
+  const wbBody = el('div', 'n50-wb-body');
+  wb.append(wbHead, wbBody);
+  document.body.appendChild(wb);
+
+  function setWorkbench(open) {
+    wbOpen = Boolean(open);
+    wb.classList.toggle('open', wbOpen);
+    document.body.classList.toggle('n50-wb-open', wbOpen);
+    wbBtn.dataset.active = String(wbOpen);
+    if (wbOpen) void renderWorkbenchTab(wbTab);
+  }
+
+  function openWorkbench(tab) {
+    if (tab) wbTab = tab;
+    setWorkbench(true);
+  }
+
+  async function renderWorkbenchTab(tab) {
+    wbTab = tab;
+    for (const [id, btn] of tabBtns.entries()) {
+      btn.dataset.active = String(id === tab);
+    }
+    wbBody.replaceChildren();
+    const ws = getWs();
+
+    if (tab === 'canvas') {
+      const top = el('div', 'n50-row');
+      top.append(el('strong', '', t('Live Canvas')));
+      const openFull = el('button', 'ghost small', t('Open canvas'));
+      openFull.type = 'button';
+      openFull.addEventListener('click', () => window.__noetrelDock?.openCanvas?.());
+      top.append(openFull);
+      wbBody.append(top);
+
+      const r = await fetch('/api/canvas', { credentials: 'same-origin' }).catch(() => null);
+      const d = r?.ok ? await r.json() : { docs: [] };
+      const docs = Array.isArray(d.docs) ? d.docs : [];
+      if (!docs.length) {
+        wbBody.append(el('div', 'n50-card muted small', t('No saved canvas documents yet. Click Open canvas to start co-creating HTML, SVG, or code.')));
+        return;
+      }
+      const doc = docs[0];
+      const card = el('div', 'n50-card');
+      const titleRow = el('div', 'n50-row');
+      titleRow.append(el('strong', 'small', doc.title || t('Live Canvas')));
+      const refBtn = el('button', 'ghost small', t('Refine in chat'));
+      refBtn.type = 'button';
+      refBtn.addEventListener('click', () => {
+        const inp = document.getElementById('input');
+        if (inp) {
+          inp.value = `Refine canvas "${doc.title}": `;
+          inp.focus();
+        }
+      });
+      titleRow.append(refBtn);
+      card.append(titleRow);
+      if (doc.kind === 'html' || doc.kind === 'svg') {
+        const frame = document.createElement('iframe');
+        frame.className = 'n50-canvas-frame';
+        frame.setAttribute('sandbox', 'allow-scripts');
+        frame.srcdoc = doc.content || '';
+        card.append(frame);
+      } else {
+        card.append(el('pre', 'n50-term-out', doc.content || ''));
+      }
+      wbBody.append(card);
+      return;
+    }
+
+    if (tab === 'diff') {
+      const r = await fetch(`/api/workspaces/${encodeURIComponent(ws)}/diff-split`, { credentials: 'same-origin' }).catch(() => null);
+      const d = r?.ok ? await r.json() : { files: [] };
+      const files = Array.isArray(d.files) ? d.files : [];
+      if (!files.length) {
+        wbBody.append(el('div', 'n50-card muted small', t('Working tree is clean — no uncommitted diffs.')));
+        return;
+      }
+      for (const f of files.slice(0, 8)) {
+        const card = el('div', 'n50-card');
+        card.append(el('strong', 'small', f.path || f.file || 'diff'));
+        const rows = Array.isArray(f.rows) ? f.rows : [];
+        for (const row of rows.slice(0, 40)) {
+          const text = row.right ?? row.left ?? '';
+          const cls = row.kind === 'add' ? 'n50-diff-line n50-diff-add' : row.kind === 'del' ? 'n50-diff-line n50-diff-del' : 'n50-diff-line n50-diff-ctx';
+          const lineEl = el('div', cls, `${row.kind === 'add' ? '+' : row.kind === 'del' ? '-' : ' '} ${text}`);
+          lineEl.addEventListener('click', () => {
+            const inp = document.getElementById('input');
+            if (inp) {
+              inp.value = `Comment on ${f.path || f.file} (${text.trim().slice(0, 60)}): `;
+              inp.focus();
+            }
+          });
+          card.append(lineEl);
+        }
+        wbBody.append(card);
+      }
+      return;
+    }
+
+    if (tab === 'files') {
+      const r = await fetch(`/api/workspaces/${encodeURIComponent(ws)}/tree`, { credentials: 'same-origin' }).catch(() => null);
+      const d = r?.ok ? await r.json() : { entries: [] };
+      const entries = Array.isArray(d.entries) ? d.entries : [];
+      if (!entries.length) {
+        wbBody.append(el('div', 'n50-card muted small', t('No workspace files found.')));
+        return;
+      }
+      const list = el('div', 'n50-card');
+      for (const entry of entries.slice(0, 60)) {
+        const p = typeof entry === 'string' ? entry : entry.path || entry.name;
+        if (!p) continue;
+        const row = el('div', 'n50-toggle-row');
+        row.append(el('span', 'small', p));
+        const pin = el('button', 'ghost small', t('Pin @file'));
+        pin.type = 'button';
+        pin.addEventListener('click', () => {
+          const inp = document.getElementById('input');
+          if (inp) {
+            inp.value = (`@${p} ${inp.value}`).trim() + ' ';
+            inp.focus();
+          }
+        });
+        row.append(pin);
+        list.append(row);
+      }
+      wbBody.append(list);
+      return;
+    }
+
+    if (tab === 'terminal') {
+      const head = el('div', 'n50-row');
+      head.append(el('strong', 'small', t('Streaming Terminal')));
+      const sbBtn = el('button', 'n50-pill', sandboxOn ? t('Sandbox: ON') : t('Sandbox: OFF'));
+      sbBtn.type = 'button';
+      sbBtn.addEventListener('click', async () => {
+        const rr = await fetch(`/api/workspaces/${encodeURIComponent(ws)}/sandbox`, {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ enabled: !sandboxOn }),
+        }).catch(() => null);
+        const dd = rr?.ok ? await rr.json() : null;
+        if (dd) {
+          sandboxOn = Boolean(dd.enabled);
+          sbBtn.textContent = sandboxOn ? t('Sandbox: ON') : t('Sandbox: OFF');
+        }
+      });
+      head.append(sbBtn);
+      const out = el('pre', 'n50-term-out', t('Ready. Enter a workspace command below.'));
+      const form = el('div', 'n50-nl-row');
+      const cmdIn = document.createElement('input');
+      cmdIn.type = 'text';
+      cmdIn.placeholder = t('Run workspace command…');
+      const runBtn = el('button', 'ghost small', t('Run'));
+      runBtn.type = 'button';
+      const runCmd = async () => {
+        const command = cmdIn.value.trim();
+        if (!command) return;
+        out.textContent += `\n$ ${command}\n`;
+        cmdIn.value = '';
+        const res = await fetch(`/api/workspaces/${encodeURIComponent(ws)}/terminal/stream`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ command }),
+        }).catch(() => null);
+        if (!res?.ok || !res.body) {
+          out.textContent += `${t('Command failed to start.')}\n`;
+          return;
+        }
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          out.textContent += dec.decode(value, { stream: true });
+          out.scrollTop = out.scrollHeight;
+        }
+      };
+      runBtn.addEventListener('click', () => void runCmd());
+      cmdIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') void runCmd(); });
+      form.append(cmdIn, runBtn);
+      wbBody.append(head, out, form);
+      return;
+    }
+
+    if (tab === 'issues') {
+      const r = await fetch(`/api/workspaces/${encodeURIComponent(ws)}/issues`, { credentials: 'same-origin' }).catch(() => null);
+      const d = r?.ok ? await r.json() : { issues: [] };
+      const issues = Array.isArray(d.issues) ? d.issues : [];
+      if (!issues.length) {
+        wbBody.append(el('div', 'n50-card muted small', t('No open GitHub issues found for this workspace.')));
+        return;
+      }
+      for (const iss of issues.slice(0, 15)) {
+        const card = el('div', 'n50-card n50-row');
+        card.append(el('span', 'small', `#${iss.number} · ${iss.title}`));
+        const go = el('button', 'ghost small', t('Work on issue'));
+        go.type = 'button';
+        go.addEventListener('click', async () => {
+          await fetch(`/api/workspaces/${encodeURIComponent(ws)}/issues/${iss.number}/work`, {
+            method: 'POST',
+            credentials: 'same-origin',
+          }).catch(() => {});
+          const inp = document.getElementById('input');
+          if (inp) {
+            inp.value = `Work on GitHub issue #${iss.number}: ${iss.title}`;
+            inp.focus();
+          }
+        });
+        card.append(go);
+        wbBody.append(card);
+      }
+      return;
+    }
+
+    // Inspector tab
+    const r = await fetch('/api/right-panel/live', { credentials: 'same-origin' }).catch(() => null);
+    const d = r?.ok ? await r.json() : null;
+    const card = el('div', 'n50-card');
+    card.append(el('strong', 'small', t('Live context & model')));
+    if (d) {
+      card.append(el('p', 'small muted', `${d.model || 'default'} · ${d.contextPct || 0}% ${t('context used')} · ${d.totalMemories || 0} ${t('Memory')}`));
+    }
+    const memBtn = el('button', 'ghost small', t('Expand memory graph'));
+    memBtn.type = 'button';
+    memBtn.addEventListener('click', () => void window.__noetrelDock?.openMemoryConstellation?.());
+    card.append(memBtn);
+    wbBody.append(card);
+  }
+
+  // 5. Quick Controls & Natural-Language Settings Slide-Over
+  const overlay = el('div', '');
+  overlay.id = 'n50-quick-overlay';
+  overlay.hidden = true;
+  const sheet = el('div', 'n50-quick-sheet');
+  const qHead = el('div', 'n50-quick-head');
+  qHead.append(el('strong', '', t('Quick Controls')));
+  const qClose = el('button', 'ghost small', '✕');
+  qClose.type = 'button';
+  qClose.addEventListener('click', () => { overlay.hidden = true; });
+  qHead.append(qClose);
+
+  const qBody = el('div', 'n50-quick-body');
+
+  // Configure by asking card
+  const nlCard = el('div', 'n50-card');
+  nlCard.append(el('strong', 'small', t('Configure by asking')));
+  nlCard.append(el('p', 'muted small', t('Change everyday settings without hunting through menus.')));
+  const nlRow = el('div', 'n50-nl-row');
+  const nlInput = document.createElement('input');
+  nlInput.type = 'text';
+  nlInput.placeholder = t('e.g. Turn on Sandbox or switch to Personal space');
+  const nlBtn = el('button', 'ghost small', t('Apply'));
+  nlBtn.type = 'button';
+  const nlStatus = el('p', 'small muted', '');
+  nlStatus.hidden = true;
+  const submitNl = async () => {
+    const prompt = nlInput.value.trim();
+    if (!prompt) return;
+    nlBtn.disabled = true;
+    const r = await fetch('/api/settings/nl-apply', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ prompt, ws: getWs() }),
+    }).catch(() => null);
+    const d = r?.ok ? await r.json() : null;
+    nlBtn.disabled = false;
+    nlStatus.hidden = false;
+    nlStatus.textContent = d?.summary || t('Could not apply that setting.');
+    if (d?.space) applySpaceAura(d.space);
+    if (typeof d?.sandbox === 'boolean') sandboxOn = d.sandbox;
+  };
+  nlBtn.addEventListener('click', () => void submitNl());
+  nlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') void submitNl(); });
+  nlRow.append(nlInput, nlBtn);
+  nlCard.append(nlRow, nlStatus);
+
+  // Full Settings jump
+  const allSettingsBtn = el('button', 'ghost small', t('Open all settings'));
+  allSettingsBtn.type = 'button';
+  allSettingsBtn.addEventListener('click', () => {
+    overlay.hidden = true;
+    document.getElementById('open-settings')?.click() || document.getElementById('v4-settings')?.click();
+  });
+
+  qBody.append(nlCard, allSettingsBtn);
+  sheet.append(qHead, qBody);
+  overlay.appendChild(sheet);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.hidden = true; });
+  document.body.appendChild(overlay);
+
+  function openQuickDrawer() {
+    overlay.hidden = false;
+    nlInput.focus();
+  }
+
+  // Register on dock
+  window.__noetrelDock = Object.assign(window.__noetrelDock || {}, {
+    openWorkbench,
+    openQuickDrawer,
+  });
+
+  // Initial sync of active Space + Sandbox + Mission status
+  const syncLive = async () => {
+    const r = await fetch('/api/right-panel/live', { credentials: 'same-origin' }).catch(() => null);
+    const d = r?.ok ? await r.json() : null;
+    if (d?.activeSpace) applySpaceAura(d.activeSpace);
+    else applySpaceAura(activeSpace);
+    const activeRuns = Array.isArray(d?.runs) ? d.runs.filter((x) => x.status === 'running' || x.status === 'paused').length : 0;
+    missionDot.hidden = activeRuns === 0;
+    runPill.hidden = activeRuns === 0;
+    if (activeRuns > 0) runText.textContent = `${activeRuns} ${t('active')}`;
+  };
+  void syncLive();
+  setInterval(() => { if (!document.hidden) void syncLive(); }, 12000);
+}

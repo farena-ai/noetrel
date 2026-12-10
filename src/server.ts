@@ -21,6 +21,7 @@ import { runModelBenchmark } from './model-benchmark.ts';
 import { createManualBackup, listServerBackups, pruneOldBackups } from './backup-manager.ts';
 import { listRepoIssues, startIssueWorktree } from './github-workflow.ts';
 import { globalInstantSearch } from './global-search.ts';
+import { applyNaturalLanguageSetting } from './nl-settings.ts';
 import { archiveConversationsSafely, DELETE_REFUSAL_NOTICE } from './safe-archive.ts';
 import { DEFAULT_SPACES, resolveSpace } from './spaces.ts';
 import { listCanvasDocs, saveCanvasDoc, type CanvasKind } from './canvas-store.ts';
@@ -2396,6 +2397,11 @@ export function createSaraServer(opts: ServerOptions): Server {
       const q = qs.get('q') || '';
       const ws = qs.get('ws') || undefined;
       return send(res, 200, { query: q, hits: globalInstantSearch(app, q, ws) });
+    }
+    if (a === 'settings' && b === 'nl-apply' && !c && method === 'POST' && !opts.demo) {
+      const body = await readJson(req);
+      const out = applyNaturalLanguageSetting(app as any, String(body.prompt || ''), body.ws ? String(body.ws) : undefined);
+      return send(res, 200, out);
     }
 
     // Demo (app review): the reviewer code unlocks live calls for this demo session.

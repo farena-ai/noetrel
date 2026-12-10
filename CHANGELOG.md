@@ -5,6 +5,14 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 5.0.0 — 2026-12-10
+
+### Reimagined Noetrel 5.0 UI & Harness
+- **Slim 56px Left Icon Dock & Collapsible Drawer (`web/noetrel-50.js`, `web/noetrel-50.css`):** Replaced the permanently dense left chrome with a sleek 56px icon rail housing 5 primary destinations (**Today**, **Chats & Groups** drawer toggle, **Workspaces**, **Full-Stage Living Memory Constellation**, and **Live Mission Control** with active-run badge), plus 4 ambient **Space** color dots (*Deep Code · Personal · Homelab Ops · Creative Studio*), Companion switcher, and **Quick Controls** gear.
+- **Clutter-Free Top Bar & Clean Search (`web/index.html`, `web/noetrel-50.css`):** Removed `Ctrl K` shortcut badges from search controls (`#v4-cmd` and `#side-cmd`), hid duplicate header chrome, and unified the right controls into 3 calm pills: **Live Activity Pill** (appears only when runs are active), **Workbench Toggle**, and **Voice / Co-Pilot Orb**.
+- **Adaptive Split-Workbench (`web/noetrel-50.js`, `web/noetrel-50.css`):** Smooth slide-out right Workbench (`44vw` on desktop, full sheet on mobile) organizing **Live Canvas**, **Side-by-Side Diff** (click any diff line to comment in chat), **Workspace Files** (1-click **Pin `@file`**), **Streaming Terminal** (live SSE shell + **Container Sandbox ON/OFF**), **GitHub Issues** (1-click **Work on issue**), and **Live Inspector** into clean tabs instead of stacked overlapping modals.
+- **Quick Controls & "Configure by Asking" (`src/nl-settings.ts`, `POST /api/settings/nl-apply`, `web/noetrel-50.js`):** Slide-over Quick Controls panel featuring a deterministic natural-language settings bar (toggle Sandbox, Discord Always Respond, Auto-Update, Pre-Update Backup, Predictive Response, or switch Spaces in plain English) alongside 1-click access to all 1,438 full settings.
+
 ## 4.9.3 — 2026-12-10
 
 ### UI Redesign & Living Memory Constellation

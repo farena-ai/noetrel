@@ -80,6 +80,7 @@
   <link rel="stylesheet" href="/visual.css">
   <link rel="stylesheet" href="/refresh.css">
   <link rel="stylesheet" href="/settings3.css">
+  <link rel="stylesheet" href="/noetrel-50.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -263,7 +264,7 @@
       <div class="activity-wrap" data-owner-only>
         <button id="activity-btn" class="v4-icon activity-btn" type="button" data-owner-only aria-haspopup="dialog" aria-expanded="false" aria-controls="activity-pop" title="Activity and approvals: waiting cards and running jobs" aria-label="Activity and approvals"><i class="ic" data-icon="bell"></i><span id="activity-count" class="day-count" hidden></span></button>
       </div>
-      <button id="v4-cmd" class="v4-cmd" type="button" title="Jump to any page, setting, chat or project, or ask her (Ctrl+K)"><i class="ic" data-icon="search"></i><span class="v4-cmd-text">Ask or do anything…</span><kbd>Ctrl K</kbd></button>
+      <button id="v4-cmd" class="v4-cmd" type="button" title="Jump to any page, setting, chat or project, or ask her"><i class="ic" data-icon="search"></i><span class="v4-cmd-text">Ask or do anything…</span></button>
       <button id="v4-theme" class="v4-icon" type="button" title="Switch light or dark theme" aria-label="Switch light or dark theme"><i class="ic" data-icon="sun"></i></button>
       <button id="v4-glance-btn" class="v4-icon" type="button" aria-controls="v4-glance" aria-pressed="false" title="At a glance: spend, workers, memory and today" aria-label="At a glance"><i class="ic" data-icon="panel"></i></button>
       <button id="v4-settings" class="v4-icon" type="button" title="Settings (Ctrl+,)" aria-label="Settings"><i class="ic" data-icon="settings"></i></button>
@@ -320,7 +321,7 @@
         <button id="new-offrecord" type="button" class="ghost small" title="A conversation that is never saved: no memory, not in backups, gone when you close it"><i class="ic" data-icon="offrecord"></i>Off the record</button><button id="new-offrecord-more" type="button" class="ghost small" aria-haspopup="menu" aria-label="More private chats" title="More private chats: Never stored">⌄</button>
         <button id="new-group" type="button" class="ghost small" title="A group chat with two to four of your companions" hidden><i class="ic" data-icon="group"></i>Group</button>
       </div>
-      <div class="side-search"><input id="conv-search" type="search" placeholder="Search everything" autocomplete="off" aria-label="Search conversations, memories, notes, to-dos and files"><button id="side-cmd" type="button" class="side-cmd" title="Jump to any page, setting, chat or project (Ctrl+K)" aria-label="Jump to anything"><kbd>Ctrl K</kbd></button></div>
+      <div class="side-search"><input id="conv-search" type="search" placeholder="Search everything" autocomplete="off" aria-label="Search conversations, memories, notes, to-dos and files"><button id="side-cmd" type="button" class="side-cmd" title="Jump to any page, setting, chat or project" aria-label="Jump to anything" hidden></button></div>
       <!-- T209 D: the Chat section: its heading folds the conversations away (web/nav.js); Messages goes here when pinned. -->
       <div id="side-chat" class="side-sec side-sec-chat" data-sec="chat">
         <h3 class="side-sec-head"><button id="side-sec-chat-h" type="button" class="side-sec-btn" aria-expanded="true" aria-controls="conversations side-sec-chat" title="Fold or open this section"><span>Chat</span><i class="ic side-sec-chev" data-icon="chevron-down"></i></button></h3>

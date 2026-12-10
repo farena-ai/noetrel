@@ -1,0 +1,411 @@
+/* ==========================================================================
+   Noetrel 5.0 — Reimagined UI & Harness
+   Slim 56px icon rail · Clean clutter-free search · Adaptive Split-Workbench
+   Quick Controls & Natural-Language Settings · Ambient Space Aura
+   ========================================================================== */
+
+/* Subtle ambient Space aura behind the app */
+#n50-aura {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition: background 0.55s ease;
+  opacity: 0.9;
+}
+
+/* Slim 56px Left Icon Dock (desktop) */
+#n50-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 56px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0 12px;
+  background: var(--panel, #111520);
+  border-right: 1px solid var(--line, rgba(255, 255, 255, 0.08));
+}
+
+body.n50-ready #main {
+  padding-left: 56px;
+}
+
+body.n50-side-collapsed #sidebar {
+  display: none !important;
+}
+
+/* Rail buttons */
+.n50-rail-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.n50-brand {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  border: 0;
+  background: var(--accent, #6366f1);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent, #6366f1) 38%, transparent);
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+.n50-brand:hover { transform: translateY(-1px); opacity: 0.94; }
+
+.n50-rail-div {
+  width: 24px;
+  height: 1px;
+  background: var(--line, rgba(255, 255, 255, 0.1));
+  margin: 4px 0;
+}
+
+.n50-nav-btn {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted, #9ca3af);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.n50-nav-btn:hover {
+  background: color-mix(in srgb, var(--fg, #fff) 7%, transparent);
+  color: var(--fg, #f3f4f6);
+}
+.n50-nav-btn[data-active="true"] {
+  background: color-mix(in srgb, var(--accent, #6366f1) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent, #6366f1) 35%, transparent);
+  color: var(--accent, #818cf8);
+}
+
+.n50-nav-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ok, #10b981);
+  box-shadow: 0 0 8px var(--ok, #10b981);
+}
+
+/* Compact 4-dot Space Switcher on the rail */
+.n50-space-dots {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg, #fff) 4%, transparent);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.09));
+}
+
+.n50-sdot {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.n50-sdot:hover { transform: scale(1.18); }
+.n50-sdot[data-active="true"] {
+  border-color: var(--fg, #fff);
+  box-shadow: 0 0 10px currentColor;
+}
+.n50-sdot[data-space="deep-code"] { background: #7c5cfc; color: #7c5cfc; }
+.n50-sdot[data-space="personal"] { background: #ec4899; color: #ec4899; }
+.n50-sdot[data-space="homelab"] { background: #06b6d4; color: #06b6d4; }
+.n50-sdot[data-space="studio"] { background: #f59e0b; color: #f59e0b; }
+
+/* Hide duplicate / cluttered legacy chrome in 5.0 mode */
+body.n50-ready #v4-cmd kbd,
+body.n50-ready #side-cmd,
+body.n50-ready #chat-head #cmd-open,
+body.n50-ready #chat-head .ai-badge,
+body.n50-ready #n48-spaces,
+body.n50-ready #n48-inspector {
+  display: none !important;
+}
+
+/* Clean Top Strip Enhancements */
+body.n50-ready #v4-strip {
+  gap: 8px;
+  padding-inline: 14px;
+}
+
+body.n50-ready #v4-cmd {
+  border-radius: 999px;
+  padding: 5px 14px;
+  min-width: 210px;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.n50-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.12));
+  background: color-mix(in srgb, var(--panel, #161a24) 86%, transparent);
+  color: var(--fg, #e5e7eb);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.n50-pill:hover {
+  border-color: var(--accent, #6366f1);
+}
+.n50-pill[data-active="true"] {
+  border-color: var(--accent, #6366f1);
+  background: color-mix(in srgb, var(--accent, #6366f1) 16%, transparent);
+  color: var(--accent, #a5b4fc);
+}
+.n50-pill-orb {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+}
+.n50-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ok, #10b981);
+}
+
+/* Adaptive Split-Workbench (Right Pane — Tabs instead of overlapping modals) */
+#n50-workbench {
+  position: fixed;
+  top: 46px;
+  right: 0;
+  bottom: 0;
+  width: min(44vw, 640px);
+  z-index: 38;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg, #0d1017);
+  border-left: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+  box-shadow: -12px 0 36px rgba(0, 0, 0, 0.28);
+  transform: translateX(100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+#n50-workbench.open {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+body.n50-wb-open #chat {
+  padding-right: min(44vw, 640px);
+  transition: padding-right 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.n50-wb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.08));
+  background: var(--panel, #121622);
+}
+
+.n50-wb-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+}
+
+.n50-wb-tab {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted, #9ca3af);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.n50-wb-tab:hover { color: var(--fg, #fff); }
+.n50-wb-tab[data-active="true"] {
+  background: color-mix(in srgb, var(--accent, #6366f1) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent, #6366f1) 38%, transparent);
+  color: var(--accent, #a5b4fc);
+}
+
+.n50-wb-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.n50-card {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--panel, #141824);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.09));
+}
+
+.n50-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.n50-diff-line {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.n50-diff-line:hover { filter: brightness(1.15); }
+.n50-diff-add { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; }
+.n50-diff-del { background: rgba(244, 63, 94, 0.14); color: #fda4af; }
+.n50-diff-ctx { color: var(--muted, #9ca3af); }
+
+.n50-term-out {
+  flex: 1;
+  min-height: 220px;
+  max-height: 55vh;
+  overflow-y: auto;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(5, 8, 15, 0.72);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.09));
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.n50-canvas-frame {
+  width: 100%;
+  min-height: 260px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+  border-radius: 12px;
+  background: #fff;
+}
+
+/* Quick Controls & Configure-by-Asking Slide-Over */
+#n50-quick-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  display: flex;
+  justify-content: flex-end;
+}
+#n50-quick-overlay[hidden] { display: none; }
+
+.n50-quick-sheet {
+  width: min(400px, 94vw);
+  height: 100%;
+  background: var(--panel, #121622);
+  border-left: 1px solid var(--line, rgba(255, 255, 255, 0.12));
+  display: flex;
+  flex-direction: column;
+  box-shadow: -16px 0 42px rgba(0, 0, 0, 0.45);
+}
+
+.n50-quick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.08));
+}
+
+.n50-quick-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.n50-nl-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.n50-nl-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+  background: var(--bg, #0b0e15);
+  color: var(--fg, #f3f4f6);
+  font-size: 12px;
+}
+
+.n50-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.06));
+  font-size: 13px;
+}
+.n50-toggle-row:last-child { border-bottom: 0; }
+
+/* Responsive mobile adaptation */
+@media (max-width: 900px) {
+  #n50-rail {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 52px;
+    flex-direction: row;
+    padding: 0 10px;
+    border-right: 0;
+    border-top: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+  }
+  .n50-rail-group { flex-direction: row; gap: 4px; }
+  .n50-rail-div, .n50-space-dots { display: none; }
+  body.n50-ready #main { padding-left: 0; padding-bottom: 52px; }
+  #n50-workbench { width: 100vw; top: 46px; bottom: 52px; }
+  body.n50-wb-open #chat { padding-right: 0; }
+}
