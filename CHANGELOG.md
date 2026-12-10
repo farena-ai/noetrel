@@ -5,6 +5,18 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 5.0.4 — 2026-12-10
+
+### Fixes & Prototype-Faithful 5.0 Polish
+- **Left Rail Memory Graph & Companion Switcher (`web/noetrel-48.js`, `web/noetrel-50.js`, `web/noetrel-50.css`):**
+  - Fixed the Living Memory Graph button on the left rail (`openExpandedGraph` → `openExpandedMemory`) so clicking it immediately fetches live memories and opens the interactive animated constellation.
+  - Added a dedicated **Companion Popover** beside the Companion icon on the left rail listing all companions from `/api/companions` plus a direct **Open companion page** action.
+  - Fixed desktop **Chats & Groups** sidebar collapse (`grid-template-columns: 0px minmax(0, 1fr)` with zero-width `#sidebar`) so `#chat`, `#today`, and all center views expand cleanly to full width instead of shifting left.
+  - Removed the legacy non-functional `#profile-menu` (*Everything / Creator Studio / Personal / Builder*) floating above the agent's name in 5.0 mode and wired `applyProfile` to dispatch `noetrel:space`.
+- **Grok & ChatGPT Remaining `%` Quota Rings (`web/quota.js`):** Added sensible default weekly soft targets (`300` replies/week, still customizable in the quota popover) for count-only Grok and ChatGPT plans so their top-bar meters display remaining `%` rings alongside Claude and Ollama Cloud.
+- **Research `research_read` Tool (`src/tools/research-tool.ts`):** Added a `research_read` tool so companions can always retrieve the full findings of any completed or active research run on demand (including earlier runs), complementing automatic report delivery back into chat.
+- **Prototype-Faithful Sidebar Filters & Workspace Footer (`web/noetrel-50.js`, `web/noetrel-50.css`):** Added live **All · Direct · Groups · Projects** filter pills above the conversation list and a compact workspace + memory count footer with a 1-click **Graph** button at the bottom of the left drawer.
+
 ## 5.0.3 — 2026-12-10
 
 ### Fixes & Upgrades

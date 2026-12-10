@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 5.0.3, [Temas ao vivo nos Espaços, Grafo real de memória, seletores em grupo, cartões de Hoje e texto preditivo](https://github.com/farena-ai/noetrel/releases/tag/v5.0.3). [Veja o que mudou](#novidades)
+> **Status:** 5.0.4, [Temas ao vivo nos Espaços, Grafo real de memória, seletores em grupo, cartões de Hoje e texto preditivo](https://github.com/farena-ai/noetrel/releases/tag/v5.0.4). [Veja o que mudou](#novidades)
 >
 > Instalador Windows: sem assinatura ([guia do SmartScreen](docs/INSTALL.md)). O processo de publicação do macOS exige downloads assinados e notarizados; cada compilação é verificada separadamente. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [app web na tela inicial](docs/PHONE.md).
 
@@ -167,7 +167,7 @@ Versões recentes · 6 de novembro de 2026. [Histórico completo](CHANGELOG.md) 
 
 | Versão | O que muda para você |
 |---|---|
-| **[5.0.3](https://github.com/farena-ai/noetrel/releases/tag/v5.0.3)** | **Acabamento funcional 4.8:** Troca instantânea de tema nos Espaços, memórias reais com rótulos e inspeção no Grafo vivo, seletores de modelo por bot em grupos, cartões de Hoje aprimorados e herança de texto preditivo. |
+| **[5.0.4](https://github.com/farena-ai/noetrel/releases/tag/v5.0.4)** | **Acabamento funcional 4.8:** Troca instantânea de tema nos Espaços, memórias reais com rótulos e inspeção no Grafo vivo, seletores de modelo por bot em grupos, cartões de Hoje aprimorados e herança de texto preditivo. |
 | **[4.8.0](https://github.com/farena-ai/noetrel/releases/tag/v4.8.0)** | **Canvas ao vivo, Painel direito e Espaços:** Canvas interativo em tela dividida, Inspetor ao vivo (grafo de memória + anel de contexto), Espaços Noetrel, Copiloto tela+voz, modelos por companheiro em grupo (2×2), arquivamento seguro e atualização automática opcional. |
 | **[4.7.0](https://github.com/farena-ai/noetrel/releases/tag/v4.7.0)** | **Respostas preditivas, Discord e precisão de código:** Sugestões confiáveis no navegador/desktop, Modo Personalidade Resposta Contínua no Discord (imagens, PDF, Word), paleta `Ctrl+K`, mapa de símbolos, gate de verificação, compactação contínua e rascunhos de PR. |
 | **[4.6.0](https://github.com/farena-ai/noetrel/releases/tag/v4.6.0)** | **Controle de missão, Terminal e atualizações rápidas:** Backup prévio opcional (`--no-backup`), orçamentos de tokens desativados por padrão, painel de Controle de missão, Terminal do projeto + verificação local, diff colorido + reverter arquivo + worktrees, memória `NOETREL.md`, sandboxes e avaliação de código. |

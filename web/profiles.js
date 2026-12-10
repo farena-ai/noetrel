@@ -70,6 +70,10 @@ export async function applyProfile(id, o = {}) {
   }
   await applyLvl(p.level);
   syncProfileUi();
+  if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+    const map = { personal: 'personal', creator: 'studio', builder: 'deep-code', all: 'homelab' };
+    window.dispatchEvent(new CustomEvent('noetrel:space', { detail: { id: map[p.id] || 'deep-code' } }));
+  }
   return p;
 }
 

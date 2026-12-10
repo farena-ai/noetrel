@@ -173,15 +173,57 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     spaceDots.appendChild(dot);
   }
 
+  const compPop = el('div', '');
+  compPop.id = 'n50-comp-pop';
+  compPop.hidden = true;
+  document.body.appendChild(compPop);
+
+  const openCompPop = async () => {
+    const willOpen = compPop.hidden;
+    if (!willOpen) { compPop.hidden = true; return; }
+    compPop.replaceChildren();
+    const pageBtn = el('button', 'n50-comp-item', t('Open companion page'));
+    pageBtn.type = 'button';
+    pageBtn.addEventListener('click', () => {
+      compPop.hidden = true;
+      document.getElementById('v4-word')?.click();
+    });
+    compPop.appendChild(pageBtn);
+    const r = await fetch('/api/companions', { credentials: 'same-origin' }).catch(() => null);
+    const d = r?.ok ? await r.json().catch(() => null) : null;
+    const list = Array.isArray(d?.companions) ? d.companions : Array.isArray(d) ? d : [];
+    for (const c of list) {
+      const name = c.name || c.id;
+      if (!name) continue;
+      const item = el('button', 'n50-comp-item', name);
+      item.type = 'button';
+      if (c.active) item.appendChild(el('span', 'muted small', '●'));
+      item.addEventListener('click', async () => {
+        compPop.hidden = true;
+        if (c.id && !c.active) {
+          await fetch(`/api/companions/${encodeURIComponent(c.id)}/select`, { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+          window.location.reload();
+        } else {
+          document.getElementById('v4-word')?.click();
+        }
+      });
+      compPop.appendChild(item);
+    }
+    compPop.hidden = false;
+  };
+
+  document.addEventListener('click', (e) => {
+    if (!compPop.hidden && !compPop.contains(e.target) && !bComp.contains(e.target)) compPop.hidden = true;
+  });
+
   const bComp = el('button', 'n50-nav-btn');
   bComp.type = 'button';
   bComp.title = t('Companion');
   bComp.setAttribute('aria-label', t('Companion'));
   bComp.appendChild(svgIcon(['M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2', 'M12 11a4 4 0 100-8 4 4 0 000 8z']));
-  bComp.addEventListener('click', () => {
-    const sw = document.getElementById('companion-switch');
-    if (sw && !sw.hidden) sw.click();
-    else document.getElementById('open-sara')?.click();
+  bComp.addEventListener('click', (e) => {
+    e.stopPropagation();
+    void openCompPop();
   });
 
   const bQuick = el('button', 'n50-nav-btn');
@@ -563,6 +605,63 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     nlInput.focus();
   }
 
+  // Prototype-faithful Filter Pills + Workspace Footer inside #sidebar
+  const convList = document.getElementById('conversations');
+  const sidebarEl = document.getElementById('sidebar');
+  if (convList && sidebarEl && !document.getElementById('n50-side-filters')) {
+    const filters = el('div', '');
+    filters.id = 'n50-side-filters';
+    const filterDefs = [
+      ['all', t('All')],
+      ['direct', t('Direct')],
+      ['group', t('Groups')],
+      ['project', t('Projects')],
+    ];
+    let activeFilter = 'all';
+    const applyFilter = () => {
+      convList.querySelectorAll('a').forEach((a) => {
+        const cls = a.className || '';
+        const txt = (a.textContent || '').toLowerCase();
+        const isGroup = cls.includes('group') || Boolean(a.querySelector('[data-icon="group"]'));
+        const isProj = Boolean(a.closest('.proj-group, .project-group')) || cls.includes('proj');
+        const show = activeFilter === 'all'
+          || (activeFilter === 'group' && isGroup)
+          || (activeFilter === 'project' && isProj)
+          || (activeFilter === 'direct' && !isGroup && !isProj && txt.length > 0);
+        a.hidden = !show;
+      });
+    };
+    const fBtns = [];
+    for (const [fid, flabel] of filterDefs) {
+      const fb = el('button', 'n50-fpill', flabel);
+      fb.type = 'button';
+      fb.dataset.active = String(fid === 'all');
+      fb.addEventListener('click', () => {
+        activeFilter = fid;
+        fBtns.forEach((x) => { x.dataset.active = String(x === fb); });
+        applyFilter();
+      });
+      fBtns.push(fb);
+      filters.appendChild(fb);
+    }
+    convList.before(filters);
+
+    const foot = el('div', '');
+    foot.id = 'n50-side-foot';
+    const footMeta = el('span', '', t('Workspace'));
+    footMeta.id = 'n50-side-foot-meta';
+    const graphBtn = el('button', 'ghost small', t('Graph'));
+    graphBtn.type = 'button';
+    graphBtn.addEventListener('click', () => void window.__noetrelDock?.openMemoryConstellation?.());
+    foot.append(footMeta, graphBtn);
+    sidebarEl.appendChild(foot);
+  }
+
+  window.addEventListener('noetrel:space', (e) => {
+    const id = e?.detail?.id;
+    if (id) applySpaceAura(id);
+  });
+
   // Register on dock
   window.__noetrelDock = Object.assign(window.__noetrelDock || {}, {
     openWorkbench,
@@ -575,6 +674,10 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     const d = r?.ok ? await r.json() : null;
     if (d?.activeSpace) applySpaceAura(d.activeSpace);
     else applySpaceAura(activeSpace);
+    const footMeta = document.getElementById('n50-side-foot-meta');
+    if (footMeta && d) {
+      footMeta.textContent = `${getWs()} · ${d.totalMemories || 0} ${t('Memory')}`;
+    }
     const activeRuns = Array.isArray(d?.runs) ? d.runs.filter((x) => x.status === 'running' || x.status === 'paused').length : 0;
     missionDot.hidden = activeRuns === 0;
     runPill.hidden = activeRuns === 0;

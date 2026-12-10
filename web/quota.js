@@ -244,9 +244,12 @@ function writeSoftTarget(providerId, value) {
   }
 }
 
+const DEFAULT_WEEKLY_TARGETS = { grok: 300, chatgpt: 300 };
+
 function applySoftTarget(v, targets) {
   if (v.left !== null || v.limit === 'reached') return v;
-  const target = Number(targets?.[v.key] || 0);
+  const saved = Number(targets?.[v.key] || 0);
+  const target = saved > 0 ? saved : (DEFAULT_WEEKLY_TARGETS[v.kind] || 0);
   if (!(target > 0)) return v;
   const pct = softTargetPercent(v.usedWeek ?? 0, target);
   if (pct === null) return v;

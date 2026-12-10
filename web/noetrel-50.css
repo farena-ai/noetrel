@@ -43,15 +43,21 @@ body.n50-ready #main > #v4-strip {
   padding-inline: 16px;
 }
 
-/* Fix: when sidebar collapses, update #main CSS grid so #chat stays full-width instead of shifting right panel to center */
+/* Fix: when sidebar collapses, keep 2-column grid with 0px column 1 so #chat, #today, and all grid-column:2 views stay centered & full-width */
 body.n50-ready.n50-side-collapsed #sidebar {
-  display: none !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  border: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 body.n50-ready.n50-side-collapsed #main {
-  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-columns: 0px minmax(0, 1fr) !important;
 }
 body.n50-ready.n50-side-collapsed #main.panel-open:not(.has-preview) {
-  grid-template-columns: minmax(0, 1fr) 320px !important;
+  grid-template-columns: 0px minmax(0, 1fr) 320px !important;
 }
 
 /* When Adaptive Split-Workbench is open, keep #her-panel out of the way */
@@ -62,7 +68,7 @@ body.n50-ready.n50-wb-open #main.panel-open:not(.has-preview) {
   grid-template-columns: 260px minmax(0, 1fr) !important;
 }
 body.n50-ready.n50-wb-open.n50-side-collapsed #main.panel-open:not(.has-preview) {
-  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-columns: 0px minmax(0, 1fr) !important;
 }
 
 /* Rail buttons */
@@ -179,8 +185,93 @@ body.n50-ready #side-nav #side-go-h,
 body.n50-ready #side-nav #side-pinned,
 body.n50-ready #side-nav .side-level-row,
 body.n50-ready #side-nav .side-foot-row,
+body.n50-ready #profile-menu,
+body.n50-ready .profile-menu,
 body.n50-ready #side-chat {
   display: none !important;
+}
+
+/* Prototype-faithful filter pills & workspace footer inside #sidebar */
+#n50-side-filters {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 10px 4px;
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+.n50-fpill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+  background: transparent;
+  color: var(--muted, #9ca3af);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.n50-fpill:hover { color: var(--fg, #fff); }
+.n50-fpill[data-active="true"] {
+  background: var(--accent, #6366f1);
+  border-color: var(--accent, #6366f1);
+  color: #fff;
+}
+
+#n50-side-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line, rgba(255, 255, 255, 0.08));
+  background: color-mix(in srgb, var(--fg, #fff) 3%, transparent);
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+#n50-side-foot-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted, #9ca3af);
+}
+
+/* Companion Switcher Popover beside left rail */
+#n50-comp-pop {
+  position: fixed;
+  left: 64px;
+  bottom: 58px;
+  z-index: 85;
+  width: 220px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--panel, #121622);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.12));
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#n50-comp-pop[hidden] { display: none; }
+.n50-comp-item {
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fg, #f3f4f6);
+  font-size: 12.5px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.n50-comp-item:hover {
+  background: color-mix(in srgb, var(--accent, #6366f1) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent, #6366f1) 35%, transparent);
 }
 
 /* Prototype-faithful sleek Left Drawer (#sidebar) */

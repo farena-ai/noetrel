@@ -41,5 +41,42 @@ export function createResearchTools(getApp: () => AppContext): Tool[] {
         }
       },
     },
+    {
+      defaultPermission: 'auto',
+      isAvailable: () => Boolean(getApp().research),
+      spec: {
+        name: 'research_read',
+        description:
+          'Read the status and full findings/report of a completed or active research run. Call this whenever the owner asks for the results, findings, or summary of a research run (either by run id or the latest run in this conversation).',
+        parameters: {
+          type: 'object',
+          properties: {
+            id: { type: 'number', description: 'Optional research run ID. Omit to read the most recent research run for this conversation (or overall).' },
+          },
+          additionalProperties: false,
+        },
+      },
+      summarize: (a) => (a.id ? `read research run #${a.id}` : 'read latest research findings'),
+      async run(args, ctx) {
+        const app = getApp();
+        if (!app.research) throw new ToolError('Research runs are not available here.');
+        const idNum = typeof args.id === 'number' && Number.isFinite(args.id) ? Math.floor(args.id) : null;
+        let run = idNum ? app.research.get(idNum) : undefined;
+        if (!run) {
+          const all = app.research.list();
+          run = (ctx.conversationId ? all.find((r) => r.conversationId === ctx.conversationId && r.status === 'done') : undefined)
+            ?? (ctx.conversationId ? all.find((r) => r.conversationId === ctx.conversationId) : undefined)
+            ?? all.find((r) => r.status === 'done')
+            ?? all[0];
+        }
+        if (!run) return 'No research runs were found.';
+        if (run.report && run.report.trim()) {
+          const body = run.report.trim();
+          const trimmed = body.length > 16_000 ? `${body.slice(0, 16_000)}\n\n… (truncated; full report is in Library)` : body;
+          return `Research run #${run.id} (${run.status}) — "${run.question}":\n\n${trimmed}`;
+        }
+        return `Research run #${run.id} ("${run.question}") is currently "${run.status}"${run.error ? ` (error: ${run.error})` : ''} and does not have a finished report yet.`;
+      },
+    },
   ];
 }

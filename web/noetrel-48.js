@@ -615,12 +615,10 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
   let lastMemories = [];
   window.__noetrelDock = Object.assign(window.__noetrelDock || {}, {
     openMemoryConstellation: async () => {
-      if (!lastMemories.length) {
-        const r = await fetch('/api/right-panel/live', { credentials: 'same-origin' }).catch(() => null);
-        const d = r?.ok ? await r.json() : null;
-        if (d?.memories?.length) lastMemories = d.memories;
-      }
-      openExpandedGraph();
+      const r = await fetch('/api/right-panel/live', { credentials: 'same-origin' }).catch(() => null);
+      const d = r?.ok ? await r.json() : null;
+      if (d?.memories?.length) lastMemories = d.memories;
+      openExpandedMemory();
     },
   });
   let memFilter = '';

@@ -29711,5 +29711,7 @@
 "Removed old backups": "Anciennes sauvegardes supprimées",
 "kept": "conservées",
 "Nothing to prune — already within limit": "Rien à supprimer — déjà dans la limite",
-"Could not prune backups.": "Impossible de supprimer les sauvegardes."
+"Could not prune backups.": "Impossible de supprimer les sauvegardes.",
+"Open companion page": "Ouvrir la page de la compagne",
+"Graph": "Graphe"
 }
