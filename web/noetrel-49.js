@@ -362,51 +362,146 @@ export function initNoetrel49({ getConv, getWorkspace, getInput, openConv } = {}
     }
   });
 
-  // --- 9. Per-Workspace Sandbox Toggle + Workstation Chips ---
-  const mount49Chips = () => {
+  // --- 9. 4.9.3 Unified Top Bar: 2 clean pills (Search + Studio Dock) — zero clutter, zero lost functions ---
+  let sandboxOn = false;
+  const dockApi = (window.__noetrelDock = window.__noetrelDock || {});
+  dockApi.openFiles = () => void openFiles();
+  dockApi.openStreamShell = () => openStreamShell();
+  dockApi.openSplitDiff = () => void openSplitDiff();
+  dockApi.forkChat = () => void forkCurrentChat();
+  dockApi.openIssues = () => void openIssues();
+  dockApi.openBenchmark = () => void openBenchmark();
+  dockApi.openLiveMission = () => openLiveMission();
+  dockApi.openGlobalSearch = () => openGlobalSearch();
+
+  const mountStudioDock = () => {
     const bar = document.getElementById('coder-workstation-bar') || document.querySelector('#chat-head .chat-head-right, #chat-head');
-    if (!bar || document.getElementById('n49-files-chip')) return;
-    const addChip = (id, label, onClick) => {
-      const b = el('button', 'ghost small coder-git-chip', label);
-      b.type = 'button';
-      b.id = id;
-      b.addEventListener('click', onClick);
-      bar.append(b);
-      return b;
+    if (!bar || document.getElementById('n49-studio-btn')) return;
+
+    const searchBtn = el('button', 'ghost small n49-head-pill', `⌕ ${t('Search')}`);
+    searchBtn.type = 'button';
+    searchBtn.id = 'n49-search-pill';
+    searchBtn.title = `${t('Global Instant Search')} (Ctrl+Shift+F)`;
+    searchBtn.addEventListener('click', () => openGlobalSearch());
+
+    const studioWrap = el('div', 'n49-studio-wrap');
+    const studioBtn = el('button', 'ghost small n49-head-pill n49-studio-btn');
+    studioBtn.type = 'button';
+    studioBtn.id = 'n49-studio-btn';
+    studioBtn.setAttribute('aria-haspopup', 'menu');
+    studioBtn.setAttribute('aria-expanded', 'false');
+    const dot = el('span', 'n49-studio-dot');
+    dot.id = 'n49-studio-dot';
+    dot.hidden = true;
+    studioBtn.append(el('span', 'n49-studio-ico', '✦'), el('span', '', t('Studio')), dot, el('span', 'n49-studio-chev', '▾'));
+
+    const pop = el('div', 'n49-studio-pop');
+    pop.id = 'n49-studio-pop';
+    pop.hidden = true;
+
+    const closePop = () => {
+      pop.hidden = true;
+      studioBtn.setAttribute('aria-expanded', 'false');
     };
-    addChip('n49-files-chip', t('Files'), () => void openFiles());
-    addChip('n49-stream-chip', t('Shell'), () => openStreamShell());
-    addChip('n49-diff-chip', t('Split Diff'), () => void openSplitDiff());
-    addChip('n49-fork-chip', t('Fork'), () => void forkCurrentChat());
-    addChip('n49-issues-chip', t('Issues'), () => void openIssues());
-    addChip('n49-bench-chip', t('Benchmark'), () => void openBenchmark());
-    addChip('n49-live-mc', t('Live Runs'), () => openLiveMission());
-    const sbBtn = addChip('n49-sandbox-chip', t('Sandbox'), async () => {
-      const ws = getWs();
-      const next = sbBtn.dataset.on !== '1';
-      const r = await fetch(`/api/workspaces/${encodeURIComponent(ws)}/sandbox`, {
-        method: 'PUT',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ enabled: next }),
-      }).catch(() => null);
-      const d = r?.ok ? await r.json() : null;
-      if (d) {
-        sbBtn.dataset.on = d.enabled ? '1' : '0';
-        sbBtn.textContent = d.enabled ? t('Sandbox: ON') : t('Sandbox: OFF');
+
+    const addSection = (heading, items) => {
+      const sec = el('div', 'n49-studio-sec');
+      sec.append(el('div', 'n49-studio-hd', heading));
+      for (const it of items) {
+        const b = el('button', 'n49-studio-item');
+        b.type = 'button';
+        if (it.id) b.id = it.id;
+        b.append(el('span', 'n49-si-ico', it.icon));
+        const txt = el('span', 'n49-si-txt');
+        txt.append(el('strong', '', it.label), el('span', 'muted small', it.desc));
+        b.append(txt);
+        if (it.badge) b.append(el('span', 'n49-si-badge', it.badge));
+        b.addEventListener('click', () => {
+          closePop();
+          it.onClick();
+        });
+        sec.append(b);
       }
+      pop.append(sec);
+    };
+
+    const renderPop = () => {
+      pop.replaceChildren();
+      const activeRuns = liveRuns.filter((r) => r.status === 'running' || r.status === 'paused').length;
+      dot.hidden = activeRuns === 0 && !sandboxOn;
+      addSection(t('Create & Co-Pilot'), [
+        { icon: '◫', label: t('Live Canvas'), desc: t('Split-screen HTML, SVG & code'), onClick: () => window.__noetrelDock?.openCanvas?.() },
+        { icon: '◉', label: t('Co-Pilot'), desc: t('Share screen & speak commands'), onClick: () => window.__noetrelDock?.startCoPilot?.() },
+        { icon: '⑂', label: t('Fork'), desc: t('Branch this chat cleanly'), onClick: () => void forkCurrentChat() },
+      ]);
+      addSection(t('Code & Workspace'), [
+        { icon: '▤', label: t('Workspace Files'), desc: t('Browse tree & pin @file'), onClick: () => void openFiles() },
+        { icon: '❯', label: t('Streaming Terminal'), desc: t('Live shell with Cancel'), onClick: () => openStreamShell() },
+        { icon: '⇄', label: t('Side-by-Side Diff'), desc: t('Split diff & inline comments'), onClick: () => void openSplitDiff() },
+        { icon: '◎', label: t('GitHub Issues'), desc: t('Pick an issue & branch'), onClick: () => void openIssues() },
+        {
+          icon: '▣',
+          label: sandboxOn ? t('Sandbox: ON') : t('Sandbox: OFF'),
+          desc: t('Run shell inside container'),
+          badge: sandboxOn ? 'ON' : 'OFF',
+          onClick: async () => {
+            const ws = getWs();
+            const r = await fetch(`/api/workspaces/${encodeURIComponent(ws)}/sandbox`, {
+              method: 'PUT',
+              credentials: 'same-origin',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ enabled: !sandboxOn }),
+            }).catch(() => null);
+            const d = r?.ok ? await r.json() : null;
+            if (d) {
+              sandboxOn = Boolean(d.enabled);
+              renderPop();
+            }
+          },
+        },
+      ]);
+      addSection(t('Autonomy & Models'), [
+        {
+          id: 'n49-live-mc',
+          icon: '⚡',
+          label: t('Live Mission Control'),
+          desc: t('Pause, resume & steer runs'),
+          badge: activeRuns ? String(activeRuns) : '',
+          onClick: () => openLiveMission(),
+        },
+        { icon: '◈', label: t('Benchmark My Models'), desc: t('Run coding evals side-by-side'), onClick: () => void openBenchmark() },
+        { icon: '⌘', label: t('Command Palette'), desc: 'Ctrl+K', onClick: () => window.__noetrelDock?.openPalette?.() },
+      ]);
+    };
+
+    studioBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = pop.hidden;
+      if (willOpen) renderPop();
+      pop.hidden = !willOpen;
+      studioBtn.setAttribute('aria-expanded', String(willOpen));
     });
+    document.addEventListener('click', (e) => {
+      if (!pop.hidden && !studioWrap.contains(e.target)) closePop();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !pop.hidden) closePop();
+    });
+
+    studioWrap.append(studioBtn, pop);
+    bar.append(searchBtn, studioWrap);
+
     void fetch(`/api/workspaces/${encodeURIComponent(getWs())}/sandbox`, { credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d) {
-          sbBtn.dataset.on = d.enabled ? '1' : '0';
-          sbBtn.textContent = d.enabled ? t('Sandbox: ON') : t('Sandbox: OFF');
+          sandboxOn = Boolean(d.enabled);
+          dot.hidden = !sandboxOn && liveRuns.filter((r) => r.status === 'running' || r.status === 'paused').length === 0;
         }
       })
       .catch(() => {});
   };
-  setTimeout(mount49Chips, 450);
+  setTimeout(mountStudioDock, 350);
 
   // --- 10. Backup Manager UI inside Settings → Updates ---
   const mountBackupManager = () => {

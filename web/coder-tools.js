@@ -709,20 +709,19 @@ export function initCoderTools({ getWorkspace, getConvId, getInput, sendText } =
   const barWrap = el('div', 'coder-bar');
   barWrap.id = 'coder-workstation-bar';
 
+  // 4.9.3: keep legacy chips off the top header (unified into the Studio Dock in noetrel-49.js)
+  // while registering clean triggers so zero functionality is lost.
+  const dockApi = (window.__noetrelDock = window.__noetrelDock || {});
+  dockApi.openGit = () => void openGitDrawer();
+  dockApi.openMission = () => missionChip.click();
+  dockApi.openTerminal = () => termChip.click();
+  dockApi.openPalette = () => cmdChip.click();
+
   const mountCoderChips = () => {
     const host = document.querySelector('#chat-head .chat-head-right, #chat-head, .chat-bar');
-    if (host) {
-      if (!barWrap.parentElement) host.append(barWrap);
-      if (chip.parentElement !== barWrap) barWrap.append(chip);
-      if (missionChip.parentElement !== barWrap) barWrap.append(missionChip);
-      if (termChip.parentElement !== barWrap) barWrap.append(termChip);
-      if (cmdChip.parentElement !== barWrap) barWrap.append(cmdChip);
-    }
-    const ws = typeof getWorkspace === 'function' ? getWorkspace() : null;
-    termChip.hidden = !ws;
+    if (host && !barWrap.parentElement) host.append(barWrap);
   };
   mountCoderChips();
-  document.addEventListener('click', () => setTimeout(mountCoderChips, 420));
 
   // --- 4. 1-click "Fix this failure" on failed command/tool receipt cards ---
   const messagesEl = document.getElementById('messages');

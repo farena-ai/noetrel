@@ -229,29 +229,10 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
     }
   };
 
-  // Mount Canvas + Co-Pilot buttons into the Coder Workstation bar
-  const mount48Chips = () => {
-    const bar = document.getElementById('coder-workstation-bar') || document.querySelector('#chat-head .chat-head-right, #chat-head');
-    if (!bar) return;
-    if (!document.getElementById('n48-canvas-chip')) {
-      const b = el('button', 'ghost small coder-git-chip', t('Canvas'));
-      b.type = 'button';
-      b.id = 'n48-canvas-chip';
-      b.title = t('Open Interactive Live Canvas');
-      b.addEventListener('click', () => void openCanvas());
-      bar.append(b);
-    }
-    if (!document.getElementById('n48-copilot-chip')) {
-      const c = el('button', 'ghost small coder-git-chip', t('Co-Pilot'));
-      c.type = 'button';
-      c.id = 'n48-copilot-chip';
-      c.title = t('Share screen & speak a command');
-      c.addEventListener('click', () => void startCoPilot());
-      bar.append(c);
-    }
-  };
-  setTimeout(mount48Chips, 300);
-  document.addEventListener('click', () => setTimeout(mount48Chips, 450));
+  // Register Canvas + Co-Pilot on the unified Studio Dock (no loose top-bar buttons).
+  const dockApi = (window.__noetrelDock = window.__noetrelDock || {});
+  dockApi.openCanvas = () => void openCanvas();
+  dockApi.startCoPilot = () => void startCoPilot();
 
   // --- 4. Per-Companion Model Pickers in Group Chats (inline for 2, 2x2 grid for 3-4, right next to +) ---
   const groupModelBox = el('div', 'n48-group-models');
@@ -347,7 +328,7 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
   setTimeout(() => void refreshGroupModels(), 500);
   document.addEventListener('click', () => setTimeout(() => void refreshGroupModels(), 300));
 
-  // --- 5. Complete Right Panel Rewrite ("Live Command Inspector" with real glowing Living Memory Graph) ---
+  // --- 5. 4.9.3 Living Memory Constellation (Real Animated Force-Directed Canvas) + Tabbed Right Rail ---
   const KIND_COLORS = {
     fact: '#22d3ee',
     preference: '#f472b6',
@@ -356,87 +337,308 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
     rule: '#34d399',
     self: '#60a5fa',
   };
+  const STOP = new Set(['that', 'this', 'with', 'from', 'have', 'your', 'they', 'them', 'were', 'been', 'will', 'about', 'into', 'when', 'what', 'there', 'their', 'always', 'never', 'user', 'sara', 'noetrel']);
+  const tokensOf = (s) => new Set(String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length >= 4 && !STOP.has(w)));
 
-  const renderMemoryGraphSvg = (memories, filterText, onPick) => {
-    const NS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 300 186');
-    svg.setAttribute('class', 'n48-mem-svg');
-    const defs = document.createElementNS(NS, 'defs');
-    defs.innerHTML =
-      '<radialGradient id="n48-nebula" cx="50%" cy="50%" r="60%"><stop offset="0%" stop-color="rgba(124,92,252,0.28)"/><stop offset="65%" stop-color="rgba(15,23,42,0.85)"/><stop offset="100%" stop-color="rgba(9,11,18,0.98)"/></radialGradient>' +
-      '<filter id="n48-glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
-    svg.append(defs);
-    const bg = document.createElementNS(NS, 'rect');
-    bg.setAttribute('width', '300'); bg.setAttribute('height', '186'); bg.setAttribute('fill', 'url(#n48-nebula)');
-    svg.append(bg);
-
-    const cx = 150;
-    const cy = 93;
-    for (const r of [34, 62, 86]) {
-      const ring = document.createElementNS(NS, 'ellipse');
-      ring.setAttribute('cx', String(cx)); ring.setAttribute('cy', String(cy));
-      ring.setAttribute('rx', String(Math.round(r * 1.45))); ring.setAttribute('ry', String(Math.round(r * 0.92)));
-      ring.setAttribute('class', 'n48-mem-orbit');
-      svg.append(ring);
-    }
+  const createMemoryConstellation = (memories, filterText, { width = 280, height = 228, onPick, maxNodes = 26 } = {}) => {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'n48-mem-canvas';
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return canvas;
+    ctx.scale(dpr, dpr);
 
     const q = String(filterText ?? '').trim().toLowerCase();
-    const list = memories.filter((m) => !q || (m.full || m.label).toLowerCase().includes(q) || (m.kind || '').toLowerCase().includes(q)).slice(0, 14);
-    list.forEach((m, i) => {
-      const ang = (i / Math.max(1, list.length)) * Math.PI * 2 - Math.PI / 2;
-      const tier = m.pinned ? 0.56 : i % 2 === 0 ? 0.88 : 0.7;
-      const x = Math.round(cx + Math.cos(ang) * 116 * tier);
-      const y = Math.round(cy + Math.sin(ang) * 74 * tier);
-      const color = KIND_COLORS[m.kind] || '#a78bfa';
+    const list = memories.slice(0, maxNodes);
+    const cx = width / 2;
+    const cy = height / 2;
 
-      const line = document.createElementNS(NS, 'line');
-      line.setAttribute('x1', String(cx)); line.setAttribute('y1', String(cy));
-      line.setAttribute('x2', String(x)); line.setAttribute('y2', String(y));
-      line.setAttribute('stroke', color);
-      line.setAttribute('stroke-opacity', m.pinned ? '0.55' : '0.28');
-      line.setAttribute('stroke-width', m.pinned ? '1.6' : '1');
-      svg.append(line);
-
-      const g = document.createElementNS(NS, 'g');
-      g.setAttribute('class', 'n48-mem-pt');
-      const dot = document.createElementNS(NS, 'circle');
-      dot.setAttribute('cx', String(x)); dot.setAttribute('cy', String(y));
-      dot.setAttribute('r', m.pinned ? '6.5' : '4.8');
-      dot.setAttribute('fill', color);
-      dot.setAttribute('filter', 'url(#n48-glow)');
-      const tip = document.createElementNS(NS, 'title');
-      tip.textContent = `[${m.kind}] ${m.full || m.label}`;
-      dot.append(tip);
-      g.append(dot);
-
-      if (i < 8 || m.pinned) {
-        const lbl = document.createElementNS(NS, 'text');
-        lbl.setAttribute('x', String(x + (x >= cx ? 9 : -9)));
-        lbl.setAttribute('y', String(y + 3));
-        lbl.setAttribute('text-anchor', x >= cx ? 'start' : 'end');
-        lbl.setAttribute('class', 'n48-mem-lbl');
-        lbl.textContent = (m.label || '').slice(0, 16);
-        g.append(lbl);
-      }
-      g.addEventListener('click', () => onPick?.(m));
-      svg.append(g);
+    // Build physics nodes with deterministic seeded initial positions
+    const nodes = list.map((m, i) => {
+      const ang = (i / Math.max(1, list.length)) * Math.PI * 2 + (i % 3) * 0.37;
+      const dist = (m.pinned ? 0.28 : 0.42 + ((i * 29) % 45) / 100) * Math.min(cx, cy) * 0.85;
+      const match = !q || (m.full || m.label || '').toLowerCase().includes(q) || (m.kind || '').toLowerCase().includes(q);
+      return {
+        m,
+        x: cx + Math.cos(ang) * dist,
+        y: cy + Math.sin(ang) * dist,
+        vx: 0,
+        vy: 0,
+        r: m.pinned ? 6.4 : 4.6,
+        color: KIND_COLORS[m.kind] || '#a78bfa',
+        toks: tokensOf(m.full || m.label),
+        phase: i * 1.13,
+        match,
+      };
     });
 
-    const coreHalo = document.createElementNS(NS, 'circle');
-    coreHalo.setAttribute('cx', String(cx)); coreHalo.setAttribute('cy', String(cy)); coreHalo.setAttribute('r', '17');
-    coreHalo.setAttribute('fill', 'rgba(34,211,238,0.18)');
-    const core = document.createElementNS(NS, 'circle');
-    core.setAttribute('cx', String(cx)); core.setAttribute('cy', String(cy)); core.setAttribute('r', '10');
-    core.setAttribute('class', 'n48-mem-core');
-    core.setAttribute('filter', 'url(#n48-glow)');
-    svg.append(coreHalo, core);
-    return svg;
+    // Build real semantic edges (shared keywords or same category cluster)
+    const edges = [];
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        let shared = 0;
+        for (const tk of nodes[i].toks) if (nodes[j].toks.has(tk)) shared++;
+        const sameKind = nodes[i].m.kind && nodes[i].m.kind === nodes[j].m.kind;
+        if (shared > 0 || (sameKind && ((i + j) % 3 === 0))) {
+          edges.push({ a: i, b: j, strength: shared > 0 ? 1 : 0.45, pulse: Math.random(), speed: 0.004 + Math.random() * 0.005 });
+        }
+      }
+    }
+
+    // Subtle background stars
+    const stars = Array.from({ length: 28 }, (_, i) => ({
+      x: ((i * 73.1) % width),
+      y: ((i * 41.7) % height),
+      r: (i % 3 === 0 ? 1.1 : 0.65),
+      a: 0.14 + (i % 5) * 0.05,
+    }));
+
+    let hovered = -1;
+    let selected = -1;
+    let dragging = -1;
+    let rafId = 0;
+    let tick = 0;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    const hitIndex = (mx, my) => {
+      for (let i = nodes.length - 1; i >= 0; i--) {
+        const dx = nodes[i].x - mx;
+        const dy = nodes[i].y - my;
+        if (dx * dx + dy * dy <= (nodes[i].r + 7) ** 2) return i;
+      }
+      return -1;
+    };
+
+    const coords = (ev) => {
+      const rect = canvas.getBoundingClientRect();
+      return { x: ((ev.clientX - rect.left) / Math.max(1, rect.width)) * width, y: ((ev.clientY - rect.top) / Math.max(1, rect.height)) * height };
+    };
+
+    canvas.addEventListener('pointermove', (ev) => {
+      const p = coords(ev);
+      if (dragging >= 0) {
+        nodes[dragging].x = Math.max(14, Math.min(width - 14, p.x));
+        nodes[dragging].y = Math.max(14, Math.min(height - 14, p.y));
+        nodes[dragging].vx = 0;
+        nodes[dragging].vy = 0;
+        return;
+      }
+      hovered = hitIndex(p.x, p.y);
+      canvas.style.cursor = hovered >= 0 ? 'pointer' : 'default';
+    });
+    canvas.addEventListener('pointerdown', (ev) => {
+      const p = coords(ev);
+      const idx = hitIndex(p.x, p.y);
+      if (idx >= 0) {
+        dragging = idx;
+        selected = idx;
+        onPick?.(nodes[idx].m);
+        canvas.setPointerCapture?.(ev.pointerId);
+      }
+    });
+    const endDrag = () => { dragging = -1; };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('pointerleave', () => { if (dragging < 0) hovered = -1; });
+
+    const stepPhysics = () => {
+      const pad = 16;
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        // Soft pull to center
+        a.vx += (cx - a.x) * 0.0022;
+        a.vy += (cy - a.y) * 0.0022;
+        // Organic breathing drift
+        if (!reduced) {
+          a.vx += Math.cos(tick * 0.015 + a.phase) * 0.012;
+          a.vy += Math.sin(tick * 0.013 + a.phase) * 0.012;
+        }
+        // Repulsion
+        for (let j = i + 1; j < nodes.length; j++) {
+          const b = nodes[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const d2 = dx * dx + dy * dy + 28;
+          const f = 140 / d2;
+          const dist = Math.sqrt(d2);
+          const fx = (dx / dist) * f;
+          const fy = (dy / dist) * f;
+          a.vx -= fx; a.vy -= fy;
+          b.vx += fx; b.vy += fy;
+        }
+      }
+      // Spring attraction along real edges
+      for (const e of edges) {
+        const a = nodes[e.a];
+        const b = nodes[e.b];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+        const target = e.strength > 0.7 ? 52 : 76;
+        const f = (dist - target) * 0.0045 * e.strength;
+        const fx = (dx / dist) * f;
+        const fy = (dy / dist) * f;
+        a.vx += fx; a.vy += fy;
+        b.vx -= fx; b.vy -= fy;
+      }
+      for (let i = 0; i < nodes.length; i++) {
+        if (i === dragging) continue;
+        const n = nodes[i];
+        n.vx *= 0.86;
+        n.vy *= 0.86;
+        n.x = Math.max(pad, Math.min(width - pad, n.x + n.vx));
+        n.y = Math.max(pad, Math.min(height - pad, n.y + n.vy));
+      }
+    };
+
+    const draw = () => {
+      if (!canvas.isConnected) {
+        cancelAnimationFrame(rafId);
+        return;
+      }
+      tick++;
+      if (!reduced || tick < 45) stepPhysics();
+
+      // Deep nebula backdrop
+      const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, Math.max(width, height) * 0.68);
+      grad.addColorStop(0, 'rgba(99, 102, 241, 0.22)');
+      grad.addColorStop(0.55, 'rgba(15, 23, 42, 0.90)');
+      grad.addColorStop(1, 'rgba(7, 9, 16, 0.99)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Starfield dust
+      for (const st of stars) {
+        ctx.fillStyle = `rgba(226, 232, 240, ${st.a})`;
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const focus = hovered >= 0 ? hovered : selected;
+      const neighbors = new Set();
+      if (focus >= 0) {
+        neighbors.add(focus);
+        for (const e of edges) {
+          if (e.a === focus) neighbors.add(e.b);
+          else if (e.b === focus) neighbors.add(e.a);
+        }
+      }
+
+      // Draw edges + glowing synaptic pulses
+      for (const e of edges) {
+        const a = nodes[e.a];
+        const b = nodes[e.b];
+        const hi = focus >= 0 && (e.a === focus || e.b === focus);
+        const dim = (focus >= 0 && !hi) || (!a.match && !b.match);
+        ctx.strokeStyle = hi ? a.color : 'rgba(148, 163, 184, 0.45)';
+        ctx.globalAlpha = dim ? 0.08 : hi ? 0.72 : e.strength > 0.7 ? 0.34 : 0.16;
+        ctx.lineWidth = hi ? 1.4 : 0.9;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+
+        // Traveling synaptic pulse
+        if (!reduced && !dim && (hi || e.strength > 0.7)) {
+          e.pulse = (e.pulse + e.speed) % 1;
+          const px = a.x + (b.x - a.x) * e.pulse;
+          const py = a.y + (b.y - a.y) * e.pulse;
+          ctx.globalAlpha = hi ? 0.95 : 0.6;
+          ctx.fillStyle = a.color;
+          ctx.beginPath();
+          ctx.arc(px, py, hi ? 2.2 : 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Draw nodes with glowing halos
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        const isFocus = i === focus;
+        const isNeighbor = neighbors.has(i);
+        const dim = (focus >= 0 && !isNeighbor) || !n.match;
+        const pulseR = n.r + (reduced ? 0 : Math.sin(tick * 0.04 + n.phase) * 0.55);
+
+        ctx.globalAlpha = dim ? 0.16 : 0.24;
+        ctx.fillStyle = n.color;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, pulseR * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = dim ? 0.22 : 1;
+        ctx.fillStyle = n.color;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, isFocus ? pulseR + 1.5 : pulseR, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (isFocus) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, pulseR + 4.5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      // Draw crisp floating label for focused/hovered node or pinned highlights
+      ctx.globalAlpha = 1;
+      ctx.font = '10.5px ui-sans-serif, system-ui, sans-serif';
+      const labelIdx = focus >= 0 ? [focus] : nodes.map((n, i) => (n.m.pinned && n.match ? i : -1)).filter((i) => i >= 0).slice(0, 4);
+      for (const idx of labelIdx) {
+        const n = nodes[idx];
+        const text = (n.m.label || '').slice(0, focus === idx ? 32 : 16);
+        if (!text) continue;
+        const tw = ctx.measureText(text).width + 10;
+        const lx = Math.max(4, Math.min(width - tw - 4, n.x - tw / 2));
+        const ly = n.y - n.r - 20 < 4 ? n.y + n.r + 6 : n.y - n.r - 20;
+        ctx.fillStyle = 'rgba(9, 12, 20, 0.86)';
+        ctx.strokeStyle = n.color;
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.roundRect(lx, ly, tw, 17, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillText(text, lx + 5, ly + 12);
+      }
+
+      if (!reduced) rafId = requestAnimationFrame(draw);
+    };
+
+    rafId = requestAnimationFrame(draw);
+    return canvas;
   };
 
   let lastMemories = [];
   let memFilter = '';
   let pickedMem = null;
+  let activeTab = 'memory';
+
+  const openExpandedMemory = () => {
+    const dlg = document.getElementById('n49-dlg') || canvasDlg;
+    dlg.replaceChildren();
+    const head = el('div', 'n48-card-head');
+    head.append(el('strong', '', `${t('Living memory graph')} (${lastMemories.length})`));
+    const close = el('button', 'ghost small', t('Close'));
+    close.type = 'button';
+    close.addEventListener('click', () => dlg.close());
+    head.append(close);
+    const detail = el('div', 'n48-mem-detail small', pickedMem ? `[${pickedMem.kind}] ${pickedMem.full || pickedMem.label}` : t('Click or drag any node to explore your memory constellation.'));
+    const cvs = createMemoryConstellation(lastMemories, memFilter, {
+      width: 820,
+      height: 460,
+      maxNodes: 48,
+      onPick: (m) => {
+        pickedMem = m;
+        detail.replaceChildren(el('strong', '', `[${m.kind}] `), document.createTextNode(m.full || m.label));
+      },
+    });
+    dlg.append(head, cvs, detail);
+    if (!dlg.open) dlg.showModal();
+  };
 
   const refreshInspector = async () => {
     const host = document.getElementById('n48-inspector');
@@ -451,106 +653,154 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
       if (!r.ok) return;
       const d = await r.json();
       lastMemories = Array.isArray(d.memories) ? d.memories : [];
-      host.replaceChildren();
 
-      // Card A: Live Context Ring + Model Pulse
-      const c1 = el('section', 'n48-card');
-      const pct = Number(d.context?.percentUsed ?? 0);
-      const circ = 100;
-      const ringWrap = el('div', 'n48-ctx-row');
-      const NS = 'http://www.w3.org/2000/svg';
-      const svg = document.createElementNS(NS, 'svg');
-      svg.setAttribute('viewBox', '0 0 36 36');
-      svg.setAttribute('class', 'n48-ring');
-      const bg = document.createElementNS(NS, 'circle');
-      bg.setAttribute('cx', '18'); bg.setAttribute('cy', '18'); bg.setAttribute('r', '15.9'); bg.setAttribute('class', 'n48-ring-bg');
-      const fg = document.createElementNS(NS, 'circle');
-      fg.setAttribute('cx', '18'); fg.setAttribute('cy', '18'); fg.setAttribute('r', '15.9'); fg.setAttribute('class', 'n48-ring-fg');
-      fg.setAttribute('stroke-dasharray', `${pct} ${circ}`);
-      svg.append(bg, fg);
-      const meta = el('div', 'n48-ctx-meta');
-      meta.append(
-        el('strong', '', `${pct}% ${t('context used')}`),
-        el('div', 'muted small', `${(d.context?.usedTokens ?? 0).toLocaleString()} / ${(d.context?.windowTokens ?? 128000).toLocaleString()} tokens`),
-      );
-      if (d.scorecard?.[0]) {
-        meta.append(el('div', 'muted small', `${d.scorecard[0].model} · ${d.scorecard[0].successRate}% ok`));
-      }
-      ringWrap.append(svg, meta);
-      c1.append(el('h4', '', t('Live context & model')), ringWrap);
-
-      // Card B: Interactive Living Memory Graph (Real Memories + Click-to-Inspect)
-      const c2 = el('section', 'n48-card');
-      const mHead = el('div', 'n48-card-head');
-      const countLabel = d.totalMemories ? `${t('Living memory graph')} (${d.totalMemories})` : t('Living memory graph');
-      mHead.append(el('h4', '', countLabel));
-      const mSearch = el('input', 'n48-mem-search');
-      mSearch.type = 'search';
-      mSearch.placeholder = t('Filter nodes…');
-      mSearch.value = memFilter;
-      const graphSlot = el('div', 'n48-mem-graph');
-      const detailSlot = el('div', 'n48-mem-detail small');
-      const drawDetail = () => {
-        if (!pickedMem) {
-          detailSlot.textContent = lastMemories.length
-            ? t('Click any node to inspect a memory.')
-            : t('No saved memories yet.');
-          return;
+      const renderTabs = () => {
+        host.replaceChildren();
+        // Clean 3-pill segmented header so the right panel is never a cluttered wall of boxes
+        const tabs = el('div', 'n48-tabs');
+        const tabDefs = [
+          ['memory', d.totalMemories ? `${t('Memory')} (${d.totalMemories})` : t('Memory')],
+          ['live', t('Live')],
+          ['workspace', t('Workspace')],
+        ];
+        for (const [id, label] of tabDefs) {
+          const b = el('button', `n48-tab${activeTab === id ? ' active' : ''}`, label);
+          b.type = 'button';
+          b.addEventListener('click', () => {
+            activeTab = id;
+            renderTabs();
+          });
+          tabs.append(b);
         }
-        detailSlot.replaceChildren(
-          el('strong', '', `[${pickedMem.kind}] `),
-          document.createTextNode(pickedMem.full || pickedMem.label),
-        );
-      };
-      const drawGraph = () => {
-        graphSlot.replaceChildren(renderMemoryGraphSvg(lastMemories, memFilter, (m) => {
-          pickedMem = m;
+        host.append(tabs);
+
+        if (activeTab === 'memory') {
+          const c2 = el('section', 'n48-card n48-mem-card');
+          const mHead = el('div', 'n48-card-head');
+          mHead.append(el('h4', '', t('Living memory graph')));
+          const expBtn = el('button', 'ghost small', '⤢');
+          expBtn.type = 'button';
+          expBtn.title = t('Expand memory graph');
+          expBtn.addEventListener('click', () => openExpandedMemory());
+          mHead.append(expBtn);
+
+          const mSearch = el('input', 'n48-mem-search');
+          mSearch.type = 'search';
+          mSearch.placeholder = t('Filter nodes…');
+          mSearch.value = memFilter;
+          const graphSlot = el('div', 'n48-mem-graph');
+          const detailSlot = el('div', 'n48-mem-detail small');
+          const drawDetail = () => {
+            if (!pickedMem) {
+              detailSlot.textContent = lastMemories.length
+                ? t('Hover, drag, or click any node to inspect a memory.')
+                : t('No saved memories yet.');
+              return;
+            }
+            detailSlot.replaceChildren(
+              el('strong', '', `[${pickedMem.kind}] `),
+              document.createTextNode(pickedMem.full || pickedMem.label),
+            );
+            const askBtn = el('button', 'ghost small n48-mem-ask', t('Ask about this'));
+            askBtn.type = 'button';
+            askBtn.addEventListener('click', () => {
+              if (!input) return;
+              input.value = `About this memory (${pickedMem.full || pickedMem.label}): `;
+              input.dispatchEvent(new Event('input', { bubbles: true }));
+              input.focus();
+            });
+            detailSlot.append(' ', askBtn);
+          };
+          const drawGraph = () => {
+            graphSlot.replaceChildren(createMemoryConstellation(lastMemories, memFilter, {
+              width: 280,
+              height: 228,
+              onPick: (m) => {
+                pickedMem = m;
+                drawDetail();
+              },
+            }));
+          };
+          mSearch.addEventListener('input', () => {
+            memFilter = mSearch.value;
+            drawGraph();
+          });
+          drawGraph();
           drawDetail();
-        }));
-      };
-      mSearch.addEventListener('input', () => {
-        memFilter = mSearch.value;
-        drawGraph();
-      });
-      drawGraph();
-      drawDetail();
-      c2.append(mHead, mSearch, graphSlot, detailSlot);
+          c2.append(mHead, mSearch, graphSlot, detailSlot);
+          host.append(c2);
+        } else if (activeTab === 'live') {
+          const c1 = el('section', 'n48-card');
+          const pct = Number(d.context?.percentUsed ?? 0);
+          const circ = 100;
+          const ringWrap = el('div', 'n48-ctx-row');
+          const NS = 'http://www.w3.org/2000/svg';
+          const svg = document.createElementNS(NS, 'svg');
+          svg.setAttribute('viewBox', '0 0 36 36');
+          svg.setAttribute('class', 'n48-ring');
+          const bg = document.createElementNS(NS, 'circle');
+          bg.setAttribute('cx', '18'); bg.setAttribute('cy', '18'); bg.setAttribute('r', '15.9'); bg.setAttribute('class', 'n48-ring-bg');
+          const fg = document.createElementNS(NS, 'circle');
+          fg.setAttribute('cx', '18'); fg.setAttribute('cy', '18'); fg.setAttribute('r', '15.9'); fg.setAttribute('class', 'n48-ring-fg');
+          fg.setAttribute('stroke-dasharray', `${pct} ${circ}`);
+          svg.append(bg, fg);
+          const meta = el('div', 'n48-ctx-meta');
+          meta.append(
+            el('strong', '', `${pct}% ${t('context used')}`),
+            el('div', 'muted small', `${(d.context?.usedTokens ?? 0).toLocaleString()} / ${(d.context?.windowTokens ?? 128000).toLocaleString()} tokens`),
+          );
+          if (d.scorecard?.[0]) {
+            meta.append(el('div', 'muted small', `${d.scorecard[0].model} · ${d.scorecard[0].successRate}% ok`));
+          }
+          ringWrap.append(svg, meta);
+          c1.append(el('h4', '', t('Live context & model')), ringWrap);
 
-      // Card C: Live Mission Control & Quick Actions
-      const c3 = el('section', 'n48-card');
-      c3.append(el('h4', '', t('Live mission & workspace')));
-      const runs = Array.isArray(d.runs) ? d.runs : [];
-      if (runs.length) {
-        for (const run of runs.slice(0, 3)) {
-          c3.append(el('div', 'n48-run-pill small', `● [${run.role}] ${run.title} · step ${run.step}`));
+          const cRuns = el('section', 'n48-card');
+          cRuns.append(el('h4', '', t('Live Mission Control')));
+          const runs = Array.isArray(d.runs) ? d.runs : [];
+          if (runs.length) {
+            for (const run of runs.slice(0, 4)) {
+              cRuns.append(el('div', 'n48-run-pill small', `● [${run.role}] ${run.title} · step ${run.step}`));
+            }
+          } else {
+            cRuns.append(el('p', 'muted small', t('Ready — no background runs active.')));
+          }
+          host.append(c1, cRuns);
+        } else {
+          const c3 = el('section', 'n48-card');
+          c3.append(el('h4', '', t('Live mission & workspace')));
+          if (d.git?.branch) {
+            c3.append(el('div', 'n48-ws-pill small', `⎇ ${d.git.branch} (${d.git.dirty?.length ?? 0}) · ${d.sandbox?.source || 'default'}`));
+          }
+          const qActs = el('div', 'n48-quick-acts');
+          const cvBtn = el('button', 'ghost small', t('Open canvas'));
+          cvBtn.type = 'button';
+          cvBtn.addEventListener('click', () => void openCanvas());
+          const filesBtn = el('button', 'ghost small', t('Workspace Files'));
+          filesBtn.type = 'button';
+          filesBtn.addEventListener('click', () => window.__noetrelDock?.openFiles?.());
+          const diffBtn = el('button', 'ghost small', t('Side-by-Side Diff'));
+          diffBtn.type = 'button';
+          diffBtn.addEventListener('click', () => window.__noetrelDock?.openSplitDiff?.());
+          const arBtn = el('button', 'ghost small', t('Archive chat'));
+          arBtn.type = 'button';
+          arBtn.addEventListener('click', async () => {
+            if (!conv?.id) return;
+            const ar = await fetch(`/api/conversations/${encodeURIComponent(conv.id)}/safe-archive`, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ ids: [conv.id] }),
+            });
+            const ad = ar.ok ? await ar.json() : null;
+            if (ad?.message) alert(ad.message);
+          });
+          qActs.append(cvBtn, filesBtn, diffBtn, arBtn);
+          c3.append(qActs);
+          host.append(c3);
         }
-      } else {
-        c3.append(el('p', 'muted small', t('Ready — no background runs active.')));
-      }
-      if (d.git?.branch) {
-        c3.append(el('div', 'n48-ws-pill small', `⎇ ${d.git.branch} (${d.git.dirty?.length ?? 0}) · ${d.sandbox?.source || 'default'}`));
-      }
-      const qActs = el('div', 'n48-quick-acts');
-      const cvBtn = el('button', 'ghost small', t('Open canvas'));
-      cvBtn.type = 'button';
-      cvBtn.addEventListener('click', () => void openCanvas());
-      const arBtn = el('button', 'ghost small', t('Archive chat'));
-      arBtn.type = 'button';
-      arBtn.addEventListener('click', async () => {
-        if (!conv?.id) return;
-        const ar = await fetch(`/api/conversations/${encodeURIComponent(conv.id)}/safe-archive`, {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ ids: [conv.id] }),
-        });
-        const ad = ar.ok ? await ar.json() : null;
-        if (ad?.message) alert(ad.message);
-      });
-      qActs.append(cvBtn, arBtn);
-      c3.append(qActs);
-
-      host.append(c1, c2, c3);
+      };
+      renderTabs();
     } catch {
       // Ignore transient errors.
     }

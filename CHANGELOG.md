@@ -5,6 +5,13 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 4.9.3 — 2026-12-10
+
+### UI Redesign & Living Memory Constellation
+- **De-Cluttered Top Bar & Unified `✦ Studio ▾` Dock (`web/noetrel-49.js`, `web/coder-tools.js`, `web/noetrel-48.js`, `web/v4.css`):** Replaced 14 loose workstation buttons in `#coder-workstation-bar` with two clean pills — **`⌕ Search`** (`Ctrl+Shift+F`) and **`✦ Studio ▾`** (with a live status dot when Mission Control runs or Container Sandbox are active). Clicking **`✦ Studio ▾`** opens a glassmorphic categorized command popover (*Create & Co-Pilot*, *Code & Workspace*, *Autonomy & Models*) exposing every tool with an icon, description, and live status badge, while keeping all keyboard shortcuts (`Ctrl+K`, `Ctrl+J`, `Ctrl+Shift+F`) intact.
+- **Interactive Animated Living Memory Constellation (`web/noetrel-48.js`, `web/v4.css`):** Replaced the static SVG memory graph with a 60fps high-DPI HTML5 `<canvas>` force-directed neural constellation featuring real semantic keyword/category edges, traveling synaptic pulses, mouse hover cluster highlighting, node dragging with live spring physics, click-to-inspect orbiting ring with 1-click **"Ask about this"**, live search spotlighting, `prefers-reduced-motion` support, and a full-screen **Expand (`⤢`)** modal view.
+- **Tabbed Right Inspector & Compact Left Spaces Rail (`web/noetrel-48.js`, `web/v4.css`):** Refactored the right panel into a clean 3-tab segmented rail (**Memory** · **Live** · **Workspace**) instead of a stacked wall of cards, and tightened the left sidebar **Spaces** switcher into a compact 2×2 segmented rail.
+
 ## 4.9.2 — 2026-12-09
 
 ### Security
