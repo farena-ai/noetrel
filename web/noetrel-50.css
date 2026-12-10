@@ -35,8 +35,34 @@ body.n50-ready #main {
   padding-left: 56px;
 }
 
-body.n50-side-collapsed #sidebar {
+/* Fix: offset fixed top strip so #n50-rail never overlaps companion name (#v4-word) */
+body.n50-ready #main > #v4-strip {
+  left: 56px !important;
+  right: 0 !important;
+  gap: 8px;
+  padding-inline: 16px;
+}
+
+/* Fix: when sidebar collapses, update #main CSS grid so #chat stays full-width instead of shifting right panel to center */
+body.n50-ready.n50-side-collapsed #sidebar {
   display: none !important;
+}
+body.n50-ready.n50-side-collapsed #main {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+body.n50-ready.n50-side-collapsed #main.panel-open:not(.has-preview) {
+  grid-template-columns: minmax(0, 1fr) 320px !important;
+}
+
+/* When Adaptive Split-Workbench is open, keep #her-panel out of the way */
+body.n50-ready.n50-wb-open #her-panel {
+  display: none !important;
+}
+body.n50-ready.n50-wb-open #main.panel-open:not(.has-preview) {
+  grid-template-columns: 260px minmax(0, 1fr) !important;
+}
+body.n50-ready.n50-wb-open.n50-side-collapsed #main.panel-open:not(.has-preview) {
+  grid-template-columns: minmax(0, 1fr) !important;
 }
 
 /* Rail buttons */
@@ -143,21 +169,41 @@ body.n50-ready #v4-cmd kbd,
 body.n50-ready #side-cmd,
 body.n50-ready #chat-head #cmd-open,
 body.n50-ready #chat-head .ai-badge,
+body.n50-ready #v4-strip #v4-settings,
 body.n50-ready #n48-spaces,
 body.n50-ready #n48-inspector {
   display: none !important;
 }
 
-/* Clean Top Strip Enhancements */
-body.n50-ready #v4-strip {
-  gap: 8px;
-  padding-inline: 14px;
+/* Prototype-grade calm editorial chat stage & floating composer island */
+body.n50-ready #chat-head {
+  min-height: 44px;
+  padding: 6px 18px;
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.07));
+  background: transparent;
 }
 
+body.n50-ready #messages {
+  max-width: 820px;
+  width: 100%;
+  margin-inline: auto;
+}
+
+body.n50-ready #composer {
+  max-width: 820px;
+  width: calc(100% - 24px);
+  margin: 0 auto 12px;
+  border-radius: 18px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.12));
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+}
+
+/* Clean Top Strip Enhancements */
 body.n50-ready #v4-cmd {
   border-radius: 999px;
-  padding: 5px 14px;
-  min-width: 210px;
+  padding: 5px 16px;
+  min-width: 240px;
+  max-width: 420px;
   justify-content: flex-start;
   gap: 8px;
 }
@@ -406,6 +452,7 @@ body.n50-wb-open #chat {
   .n50-rail-group { flex-direction: row; gap: 4px; }
   .n50-rail-div, .n50-space-dots { display: none; }
   body.n50-ready #main { padding-left: 0; padding-bottom: 52px; }
+  body.n50-ready #main > #v4-strip { left: 0 !important; }
   #n50-workbench { width: 100vw; top: 46px; bottom: 52px; }
   body.n50-wb-open #chat { padding-right: 0; }
 }

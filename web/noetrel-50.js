@@ -96,6 +96,13 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     document.getElementById('open-today')?.click() || document.getElementById('brand-today')?.click();
   });
   const bChats = makeNav('chats', t('Chats & Groups'), ['M8 10h8', 'M8 14h5', 'M4 20l2.5-3H19a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v9a2 2 0 002 2h1v3z'], () => {
+    const chatEl = document.getElementById('chat');
+    if (chatEl && chatEl.hidden) {
+      document.body.classList.remove('n50-side-collapsed');
+      const activeConv = document.querySelector('#conversations a.active') || document.querySelector('#conversations a');
+      if (activeConv) activeConv.click();
+      return;
+    }
     document.body.classList.toggle('n50-side-collapsed');
   });
   bChats.dataset.active = 'true';
@@ -240,7 +247,13 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     wb.classList.toggle('open', wbOpen);
     document.body.classList.toggle('n50-wb-open', wbOpen);
     wbBtn.dataset.active = String(wbOpen);
-    if (wbOpen) void renderWorkbenchTab(wbTab);
+    if (wbOpen) {
+      const mainEl = document.getElementById('main');
+      if (mainEl?.classList.contains('panel-open')) {
+        document.getElementById('panel-toggle')?.click();
+      }
+      void renderWorkbenchTab(wbTab);
+    }
   }
 
   function openWorkbench(tab) {

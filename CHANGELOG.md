@@ -5,6 +5,18 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 5.0.2 — 2026-12-10
+
+### Discord Human Voice & Noetrel 5.0 UI Polish
+- **Natural Human-Like Discord Voice & Adaptive Length (`src/bridges/discord.ts`, `src/chat.ts`):**
+  - Removed the hardcoded *"1–3 short conversational sentences"* clamp in Discord Always Respond so companions vary length naturally—quick banter for casual chat, or clear, thoughtful, detailed answers when someone asks a real question or needs help.
+  - Scoped `BOTS_NOTE` (*"keep it short..."*) strictly to turns where the incoming message is actually from a bot (`isBotLine(text)`), stopping it from leaking onto human turns whenever another bot spoke earlier in the channel.
+  - Applied a natural Discord human-voice cue across all non-work Discord server turns, bringing full personality, warmth, humor, and natural phrasing without stiff helpdesk boilerplate.
+- **Noetrel 5.0 UI Layout Polish (`web/noetrel-50.css`, `web/noetrel-50.js`):**
+  - Offset `#v4-strip` (`left: 56px`) so the slim left icon rail never sits over the companion's name on the top bar.
+  - Fixed `#main` CSS Grid columns when toggling **Chats & Groups** (`n50-side-collapsed`) so `#chat` expands cleanly to full width instead of shifting the right panel into the center.
+  - Auto-closes `#her-panel` when opening the **Adaptive Split-Workbench**, centers the editorial `#messages` column (`max-width: 820px`), and frames `#composer` as a calm floating island.
+
 ## 5.0.1 — 2026-12-10
 
 ### Hotfix

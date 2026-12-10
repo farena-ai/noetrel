@@ -2302,8 +2302,8 @@ function scopeSafetyNotes(app: AppContext, conv: Conversation, text: string, opt
   const work = atWork(app, conv);
   if (work) safetyNotes.push(workProfileNote(app, conv, app.settings.get().ownerName?.trim() || 'the owner'));
   if (conv.partner) {
-    // Phase 47: bots in the chat (recently, or this message) get one more sentence.
-    const bots = isBotLine(text) || app.store.messagesPage(conv.id, { limit: 30 }).messages.some((m) => m.role === 'user' && isBotLine(m.content));
+    // 5.0.2: only attach BOTS_NOTE when the current message is actually from a bot, so human turns aren't forced clipped/short just because a bot spoke earlier in the channel.
+    const bots = isBotLine(text);
     safetyNotes.push(partnerNote(conv.partner, app.settings.get().ownerName?.trim() || 'the owner', conv.channel, adultOn, bots));
     if (committed) safetyNotes.push(committedNote(app.settings.get().ownerName?.trim() || 'the owner', 'partner'));
   }

@@ -1542,16 +1542,21 @@ export class DiscordBridge {
       for (const l of shared.lines) await this.send(msg.channel_id, say(this.#app, lang, l));
       if (shared.readOnce) extra = { ...extra, readOnce: shared.readOnce };
     }
-    if (alwaysPersonality) {
+    if (!isDm && !ownerWork) {
       const explicitMention = Boolean(msg.mentions?.some((u) => u.id === this.#me?.id) || msg.referenced_message?.author?.id === this.#me?.id);
-      const cue = '[Always Respond Personality Mode: you are hanging out in a live Discord channel talking casually like a real person with friends (both people and other bots). Reply naturally in your own voice in 1–3 short conversational sentences. Never narrate internal steps, queues, settings, tools, or status loops, and never announce that you are waiting or staying quiet. React naturally to any shared images, PDFs, or Word documents—especially when asked about them.]';
-      const arModel = alwaysRespondModelFor(cfg, msg.guild_id);
+      const humanCue = [
+        'Discord room voice: you are hanging out in a real Discord channel with friends, not running a helpdesk.',
+        'Bring your full personality, warmth, humor, opinions, and natural human cadence—contractions, real reactions, and conversational flow. Avoid stiff assistant filler ("Certainly!", "Let me know if you need anything else!", rigid bullet dumps for casual chat).',
+        'Vary your length naturally to fit the moment: a quick punchy line or banter when someone is just chatting, a few relaxed sentences for back-and-forth, or a clear, thoughtful, detailed answer when someone asks a real question or genuinely needs help.',
+        'Never narrate internal steps, queues, settings, tools, or status loops, and never announce that you are waiting or staying quiet. React naturally to any shared images, PDFs, or Word documents—especially when asked about them.',
+      ].join(' ');
+      const arModel = alwaysPersonality ? alwaysRespondModelFor(cfg, msg.guild_id) : undefined;
       extra = {
         ...extra,
-        serverRole: [extra.serverRole, cue].filter(Boolean).join('\n\n'),
+        serverRole: [extra.serverRole, humanCue].filter(Boolean).join('\n\n'),
         ...(arModel ? { modelOverride: arModel } : {}),
         // 4.8.4: keep casual Always Respond chatter fast, conversational, and tool-free unless explicitly @mentioned for owner work.
-        ...(!explicitMention || !ownerWork ? { noTools: true } : {}),
+        ...(alwaysPersonality && (!explicitMention || !ownerWork) ? { noTools: true } : {}),
       };
     }
     // T200: no file here, but the message asks about one ("read the PDF Scott posted"): an earlier one in this channel.
