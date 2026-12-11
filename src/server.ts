@@ -26,6 +26,8 @@ import { analyzeChatsForOrganization, applyChatOrganization } from './chat-organ
 import { getSelfImproveOverview, retireSelfLesson, runSelfImproveCycle, setProposalStatus, updateSelfImproveConfig } from './self-improve.ts';
 import { deleteBrandKit, listBrandKits, saveBrandKit, setDefaultBrandKit } from './brand-kit.ts';
 import { probeDataRuntime } from './data-runtime.ts';
+import { listPtySessions, readPtySession, sendPtyInput, startPtySession, stopPtySession } from './pty-sessions.ts';
+import { listRecentSwarmBatches } from './swarm-workers.ts';
 import { archiveConversationsSafely, DELETE_REFUSAL_NOTICE } from './safe-archive.ts';
 import { DEFAULT_SPACES, resolveSpace } from './spaces.ts';
 import { listCanvasDocs, saveCanvasDoc, type CanvasKind } from './canvas-store.ts';
@@ -2466,6 +2468,29 @@ export function createSaraServer(opts: ServerOptions): Server {
       if (b && !c && method === 'DELETE') {
         return send(res, 200, { ok: deleteBrandKit(app, b) });
       }
+    }
+    // 5.4.0 Phase B: Persistent PTY Terminal Sessions & Parallel Swarm Worker batches.
+    if (a === 'pty-sessions' && !opts.demo && !opts.member && !app.member) {
+      if (!b && method === 'GET') return send(res, 200, { sessions: listPtySessions() });
+      if (!b && method === 'POST') {
+        const body = await readJson(req);
+        const wsName = typeof body.workspace === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/i.test(body.workspace) ? body.workspace : 'default';
+        const ws = join(app.dataDir, 'workspaces', wsName);
+        const meta = startPtySession(ws, { command: String(body.command ?? ''), name: body.name ? String(body.name) : undefined });
+        return send(res, 200, { ok: true, session: meta });
+      }
+      if (b && !c && method === 'GET') return send(res, 200, readPtySession(b));
+      if (b && c === 'send' && method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 200, { ok: true, session: sendPtyInput(b, String(body.input ?? '')) });
+      }
+      if (b && c === 'stop' && method === 'POST') {
+        await readJson(req).catch(() => ({}));
+        return send(res, 200, stopPtySession(b));
+      }
+    }
+    if (a === 'swarm-workers' && !b && method === 'GET' && !opts.demo && !opts.member && !app.member) {
+      return send(res, 200, { batches: listRecentSwarmBatches() });
     }
 
     // Demo (app review): the reviewer code unlocks live calls for this demo session.

@@ -18,7 +18,13 @@ import { auditHtmlFormArtifact, buildFillablePdf, validateInlineHtmlScripts } fr
 import { inspectPdfForStamping, stampFlatPdf } from '../src/documents/pdf-stamp.ts';
 import { auditSpreadsheetSpec } from '../src/documents/spreadsheet-audit.ts';
 import { brandKitPromptLine, createBrandKitTool, getDefaultBrandKit, injectBrandKitIntoHtml, saveBrandKit } from '../src/brand-kit.ts';
+import { createServer } from 'node:http';
 import { createDataRuntimeTool, probeDataRuntime, runDataScript } from '../src/data-runtime.ts';
+import { listPtySessions, readPtySession, sendPtyInput, startPtySession, stopAllPtySessions, stopPtySession } from '../src/pty-sessions.ts';
+import { runParallelSwarmWorkers } from '../src/swarm-workers.ts';
+import { runFullStackBrowserQa } from '../src/visual-verify.ts';
+import { createSandboxExecTool } from '../src/project-sandbox.ts';
+import { createGithubWorkflowTool } from '../src/github-workflow.ts';
 import { makeDocument } from '../src/documents/make.ts';
 import { checkRelativeImports } from '../src/post-edit-diag.ts';
 import { maybeAutoVerifyCodingTurn, runDiffSanityAudit } from '../src/verify-gate.ts';
@@ -642,4 +648,98 @@ writeFileSync('summary.csv', 'metric,value\\nrevenue,4200\\n');`,
   const dt = createDataRuntimeTool(() => app as never);
   const probeOut = await dt.run({ action: 'probe' }, { signal: new AbortController().signal, workspaceDir: ws } as never);
   assert.match(probeOut, /Node\.js:/);
+});
+
+test('Noetrel 5.4.0 — Persistent PTY sessions, Parallel Worktree Swarm, Full-Stack Browser QA, Sandbox & LSP pre-warming', async (t) => {
+  const { dir, cleanup } = tempDir();
+  const app = makeApp(dir, { now: new Date('2026-12-11T13:00:00Z') });
+  t.after(() => {
+    stopAllPtySessions();
+    app.store.close();
+    cleanup();
+  });
+
+  // 1. Persistent interactive PTY session: launch Node stdin echoer, send input, read buffered stdout, stop cleanly
+  const ws = join(dir, 'code-ws');
+  mkdirSync(ws, { recursive: true });
+  const scriptPath = join(ws, 'echo-loop.mjs');
+  writeFileSync(scriptPath, "process.stdin.setEncoding('utf8'); process.stdin.on('data', (d) => { process.stdout.write('ECHO:' + d.trim() + '\\n'); if (d.includes('quit')) process.exit(0); }); console.log('READY');\n");
+  const sess = startPtySession(ws, { name: 'test-repl', command: `node "${scriptPath}"` });
+  assert.equal(sess.status, 'running');
+  assert.ok(listPtySessions().some((s) => s.id === sess.id));
+  await new Promise((r) => setTimeout(r, 350));
+  sendPtyInput(sess.id, 'hello-noetrel');
+  await new Promise((r) => setTimeout(r, 350));
+  const read1 = readPtySession(sess.id);
+  assert.match(read1.output, /READY/);
+  assert.match(read1.output, /ECHO:hello-noetrel/);
+  const stopped = stopPtySession(sess.id);
+  assert.equal(stopped.ok, true);
+
+  // 2. Parallel Subagent Swarm in isolated Git worktrees
+  execFileSync('git', ['init'], { cwd: ws, stdio: 'ignore' });
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: ws, stdio: 'ignore' });
+  execFileSync('git', ['config', 'user.name', 'Test'], { cwd: ws, stdio: 'ignore' });
+  execFileSync('git', ['add', '.'], { cwd: ws, stdio: 'ignore' });
+  execFileSync('git', ['commit', '-m', 'init'], { cwd: ws, stdio: 'ignore' });
+
+  const batch = await runParallelSwarmWorkers(
+    app as never,
+    ws,
+    [
+      { id: 'res-1', role: 'researcher', goal: 'Audit repo structure' },
+      { id: 'imp-1', role: 'implementer', goal: 'Add greeting module', isolatedWorktree: true },
+    ],
+    undefined,
+    {
+      executor: async (task, ctx) => {
+        if (task.role === 'implementer') {
+          writeFileSync(join(ctx.cwd, 'greet.ts'), 'export const hi = () => "hello";\n');
+        }
+        return `Completed ${task.role} in ${ctx.branch || 'main'}`;
+      },
+    },
+  );
+  assert.equal(batch.total, 2);
+  assert.equal(batch.succeeded, 2);
+  const imp = batch.workers.find((w) => w.id === 'imp-1')!;
+  assert.ok(imp.branch && imp.branch.includes('imp-1'));
+  assert.ok(imp.changedFiles.includes('greet.ts'));
+
+  // 3. Full-Stack Live Browser QA against a real ephemeral localhost server
+  const srv = createServer((req, res) => {
+    if (req.url === '/broken') {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      res.end('<html><head><title>App</title></head><body><div>Unhandled Runtime Error: TypeError: boom</div></body></html>');
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end('<!doctype html><html><head><title>Noetrel App</title></head><body><main><h1>Dashboard Ready</h1><p>All metrics healthy.</p></main></body></html>');
+  });
+  await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', resolve));
+  const addr = srv.address() as { port: number };
+  try {
+    const okQa = await runFullStackBrowserQa(`http://127.0.0.1:${addr.port}/`, { captureScreenshots: false });
+    assert.equal(okQa.ok, true, okQa.summary);
+    assert.equal(okQa.title, 'Noetrel App');
+
+    const badQa = await runFullStackBrowserQa(`http://127.0.0.1:${addr.port}/broken`, { captureScreenshots: false });
+    assert.equal(badQa.ok, false);
+    assert.ok(badQa.errors.some((e) => /Unhandled runtime error/i.test(e)));
+  } finally {
+    srv.close();
+  }
+
+  // 4. Sandbox inspect tool, GitHub workflow tool, and LSP/Phase-B tool pre-warming on coding turns
+  const sbTool = createSandboxExecTool();
+  const sbInfo = await sbTool.run({ action: 'inspect' }, { signal: new AbortController().signal, workspaceDir: ws } as never);
+  assert.match(sbInfo, /Container sandbox:/);
+
+  const ghTool = createGithubWorkflowTool();
+  assert.equal(ghTool.spec.name, 'github_workflow');
+
+  const codingPlan = buildProactiveTurnPlan('Fix the TypeScript compile error and run tests', { workspaceDir: ws, codingMode: true });
+  for (const name of ['code_diagnostics', 'code_definition', 'code_rename', 'shell_session', 'delegate_workers', 'visual_qa', 'sandbox_exec', 'github_workflow']) {
+    assert.ok(codingPlan.prewarmTools.includes(name), `expected ${name} to be pre-warmed`);
+  }
 });

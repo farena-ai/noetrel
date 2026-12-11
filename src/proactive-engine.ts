@@ -188,7 +188,22 @@ export function buildProactiveTurnPlan(
   }
 
   if (intents.includes('coding') || opts.codingMode) {
-    for (const t of ['read_file', 'edit_file', 'write_file', 'search', 'shell']) prewarm.add(t);
+    for (const t of [
+      'read_file',
+      'edit_file',
+      'write_file',
+      'search',
+      'shell',
+      'shell_session',
+      'code_diagnostics',
+      'code_definition',
+      'code_references',
+      'code_rename',
+      'delegate_workers',
+      'visual_qa',
+      'sandbox_exec',
+      'github_workflow',
+    ]) prewarm.add(t);
     const ground = buildCodingGroundingNote(opts.workspaceDir);
     if (ground) notes.push(ground);
   }

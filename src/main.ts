@@ -21,6 +21,11 @@ import { createSelfImproveTool } from './self-improve.ts';
 import { createBrandKitTool } from './brand-kit.ts';
 import { createPdfStampTool } from './documents/pdf-stamp.ts';
 import { createDataRuntimeTool } from './data-runtime.ts';
+import { createPtySessionTool } from './pty-sessions.ts';
+import { createSwarmWorkersTool } from './swarm-workers.ts';
+import { createVisualQaTool } from './visual-verify.ts';
+import { createSandboxExecTool } from './project-sandbox.ts';
+import { createGithubWorkflowTool } from './github-workflow.ts';
 import { netFetch } from './net-guard.ts';
 import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -1405,6 +1410,12 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     tools.add(createBrandKitTool(() => app));
     tools.add(createPdfStampTool(() => app));
     tools.add(createDataRuntimeTool(() => app));
+    // 5.4.0 Phase B: Autonomous Coding Powerhouse (PTY sessions, Parallel Worktree Swarm, Browser QA, Container Sandbox, GitHub CI-Watch).
+    tools.add(createPtySessionTool());
+    tools.add(createSwarmWorkersTool(() => app));
+    tools.add(createVisualQaTool(() => app));
+    tools.add(createSandboxExecTool());
+    tools.add(createGithubWorkflowTool());
   }
   // Phase 44: her library (documents she keeps), and the tool to look things up in it.
   tools.add(createLibraryTool(() => app));

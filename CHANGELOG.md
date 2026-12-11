@@ -5,6 +5,16 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 5.4.0 — 2026-12-11
+
+### Phase B: Autonomous Coding Powerhouse
+- **Parallel Subagent Swarm in Isolated Git Worktrees (`src/swarm-workers.ts`, `delegate_workers` tool, `GET /api/swarm-workers`):** Spawn 2–5 parallel `researcher`, `implementer`, `tester`, and `reviewer` workers concurrently. Coding and test workers automatically receive isolated Git worktree branches (`src/workspace-git.ts`), stream live status into Mission Control (`src/mission-control.ts`), and return a consolidated report with changed files and branch names.
+- **Persistent Interactive PTY Terminal Sessions (`src/pty-sessions.ts`, `shell_session` tool, `/api/pty-sessions`):** Launch long-running background terminal sessions (dev servers, watchers, REPLs, log tails), keep them alive across agent turns, send stdin lines, read ring-buffered stdout/stderr output, and stop sessions cleanly.
+- **Full-Stack Live Browser QA Loop (`src/visual-verify.ts`, `visual_qa` tool):** Upgraded loopback-only local verification with headless Chromium `--dump-dom` JS execution checks (catching blank SPA roots and runtime/hydration crash overlays), desktop (`1280×800`) and mobile (`390×844`) screenshot capture, and optional Vision UI QA that feeds caught defects into Recursive Self-Improvement.
+- **Per-Project Container Sandbox Execution (`src/project-sandbox.ts`, `sandbox_exec` tool):** Auto-detects `podman` or `docker` and runs build/test/install commands inside a disposable isolated container (`devcontainer.json`, `Dockerfile`, or `node:22-alpine`) with dropped capabilities, read-only root, and `--network=none` by default.
+- **Autonomous GitHub Issue → Branch → PR → CI-Watch Loop (`src/github-workflow.ts`, `github_workflow` tool):** Extended `gh` CLI automation to list open issues, create isolated issue worktrees, open draft/ready PRs, inspect GitHub Actions CI checks (`watch_ci`), and extract failing CI step logs (`failed_log`) for autonomous self-repair.
+- **Turn-1 Semantic LSP & Phase B Tool Pre-Warming (`src/proactive-engine.ts`):** Coding turns automatically pre-warm `code_diagnostics`, `code_definition`, `code_references`, `code_rename`, `shell_session`, `delegate_workers`, `visual_qa`, `sandbox_exec`, and `github_workflow`.
+
 ## 5.3.0 — 2026-12-11
 
 ### Phase A: Business & Creative Powerhouse
