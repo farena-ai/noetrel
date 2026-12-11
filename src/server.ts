@@ -28,6 +28,10 @@ import { deleteBrandKit, listBrandKits, saveBrandKit, setDefaultBrandKit } from 
 import { probeDataRuntime } from './data-runtime.ts';
 import { listPtySessions, readPtySession, sendPtyInput, startPtySession, stopPtySession } from './pty-sessions.ts';
 import { listRecentSwarmBatches } from './swarm-workers.ts';
+import { createOpsTable, deleteOpsTable, listOpsTables, queryOpsRows, summarizeOpsTable, upsertOpsRow } from './business-tables.ts';
+import { advanceTaskFlow, createTaskFlow, listTaskFlows, resolveTaskFlowApproval, signalTaskFlowEvent } from './taskflow.ts';
+import { getHostedForm, listFormSubmissions, listHostedForms, publishHostedForm, recordFormSubmission, renderThankYouHtml, unpublishHostedForm } from './form-host.ts';
+import { addFolderWatch, listFolderWatches, removeFolderWatch, scanWatchedFolders } from './folder-watch.ts';
 import { archiveConversationsSafely, DELETE_REFUSAL_NOTICE } from './safe-archive.ts';
 import { DEFAULT_SPACES, resolveSpace } from './spaces.ts';
 import { listCanvasDocs, saveCanvasDoc, type CanvasKind } from './canvas-store.ts';
@@ -2492,6 +2496,70 @@ export function createSaraServer(opts: ServerOptions): Server {
     if (a === 'swarm-workers' && !b && method === 'GET' && !opts.demo && !opts.member && !app.member) {
       return send(res, 200, { batches: listRecentSwarmBatches() });
     }
+    // 5.5.0 Phase C: Durable TaskFlows, Noetrel Business Tables, Hosted Forms & Folder Watches.
+    if (a === 'taskflows' && !opts.demo && !opts.member && !app.member) {
+      if (!b && method === 'GET') return send(res, 200, { flows: listTaskFlows(app, 30) });
+      if (!b && method === 'POST') {
+        const body = await readJson(req);
+        let f = createTaskFlow(app, body as never);
+        if (body.autoStart !== false) f = await advanceTaskFlow(app, f.id);
+        return send(res, 200, { ok: true, flow: f });
+      }
+      if (b === 'signal' && method === 'POST') {
+        const body = await readJson(req);
+        const resumed = await signalTaskFlowEvent(app, String(body.eventKey ?? ''), (body.payload as Record<string, unknown>) ?? {});
+        return send(res, 200, { ok: true, resumed });
+      }
+      if (b && c === 'approve' && method === 'POST') {
+        const body = (await readJson(req).catch(() => ({}))) as Record<string, unknown>;
+        return send(res, 200, { ok: true, flow: await resolveTaskFlowApproval(app, Number(b), true, String(body.note ?? '')) });
+      }
+      if (b && c === 'reject' && method === 'POST') {
+        const body = (await readJson(req).catch(() => ({}))) as Record<string, unknown>;
+        return send(res, 200, { ok: true, flow: await resolveTaskFlowApproval(app, Number(b), false, String(body.note ?? '')) });
+      }
+      if (b && c === 'advance' && method === 'POST') {
+        await readJson(req).catch(() => ({}));
+        return send(res, 200, { ok: true, flow: await advanceTaskFlow(app, Number(b)) });
+      }
+    }
+    if (a === 'ops-tables' && !opts.demo && !opts.member && !app.member) {
+      if (!b && method === 'GET') return send(res, 200, { tables: listOpsTables(app) });
+      if (!b && method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 200, { ok: true, table: createOpsTable(app, body as never) });
+      }
+      if (b && c === 'rows' && method === 'GET') return send(res, 200, { rows: queryOpsRows(app, b, { limit: 200 }) });
+      if (b && c === 'rows' && method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 200, { ok: true, row: upsertOpsRow(app, b, (body.data as Record<string, unknown>) ?? (body as Record<string, unknown>)) });
+      }
+      if (b && c === 'summary' && method === 'GET') return send(res, 200, summarizeOpsTable(app, b));
+      if (b && !c && method === 'DELETE') return send(res, 200, { ok: deleteOpsTable(app, b) });
+    }
+    if (a === 'hosted-forms' && !opts.demo && !opts.member && !app.member) {
+      if (!b && method === 'GET') return send(res, 200, { forms: listHostedForms(app) });
+      if (!b && method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 200, { ok: true, form: publishHostedForm(app, body as never) });
+      }
+      if (b && c === 'submissions' && method === 'GET') return send(res, 200, { submissions: listFormSubmissions(app, b, 100) });
+      if (b && !c && method === 'DELETE') return send(res, 200, { ok: unpublishHostedForm(app, b) });
+    }
+    if (a === 'folder-watches' && !opts.demo && !opts.member && !app.member) {
+      if (!b && method === 'GET') return send(res, 200, { watches: listFolderWatches(app) });
+      if (!b && method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 200, { ok: true, watch: addFolderWatch(app, body as never) });
+      }
+      if (b === 'scan' && method === 'POST') {
+        const body = (await readJson(req).catch(() => ({}))) as Record<string, unknown>;
+        const wsName = typeof body.workspace === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/i.test(body.workspace) ? body.workspace : 'default';
+        const hits = await scanWatchedFolders(app, join(app.dataDir, 'workspaces', wsName));
+        return send(res, 200, { ok: true, hits });
+      }
+      if (b && !c && method === 'DELETE') return send(res, 200, { ok: removeFolderWatch(app, Number(b)) });
+    }
 
     // Demo (app review): the reviewer code unlocks live calls for this demo session.
     if (a === 'demo' && b === 'call-code' && method === 'POST' && opts.demo) {
@@ -3737,6 +3805,40 @@ export function createSaraServer(opts: ServerOptions): Server {
         if (app.messages && !opts.member && !opts.demo) return await app.messages.handlePeer(req, res, url.pathname);
         await readRaw(req, 64 * 1024).catch(() => undefined);
         return send(res, 404, { error: 'Not found' });
+      }
+      // 5.5.0 Phase C: Public Live Hosted Forms (`/forms/<slug>` & `POST /forms/<slug>/submit`).
+      if (url.pathname.startsWith('/forms/') && !opts.member && !opts.demo && !app.member) {
+        const segs = url.pathname.slice(7).split('/').filter(Boolean);
+        const slug = segs[0] ?? '';
+        const form = slug ? getHostedForm(app, slug) : undefined;
+        if (!form) return send(res, 404, { error: 'Not found' });
+        if (segs.length === 1 && method === 'GET') {
+          res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+          res.end(form.html);
+          return;
+        }
+        if (segs.length === 2 && segs[1] === 'submit' && method === 'POST') {
+          const raw = (await readRaw(req, 128 * 1024)).toString('utf8');
+          const ctype = String(req.headers['content-type'] ?? '').toLowerCase();
+          let payload: Record<string, unknown> = {};
+          if (ctype.includes('application/json')) {
+            try {
+              payload = JSON.parse(raw) as Record<string, unknown>;
+            } catch {
+              payload = {};
+            }
+          } else {
+            const params = new URLSearchParams(raw);
+            for (const [k, v] of params.entries()) payload[k] = v;
+          }
+          const recorded = await recordFormSubmission(app, form.slug, payload);
+          if (ctype.includes('application/json') || String(req.headers.accept ?? '').includes('application/json')) {
+            return send(res, 200, { ok: true, submissionId: recorded.submission.id, message: form.thankYouMessage });
+          }
+          res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+          res.end(renderThankYouHtml(form));
+          return;
+        }
       }
       // Phase 102 (STAPLES §10.2): webhooks. The URL and the signature are the only keys: no cookie,
       // no session, no CSRF token ever counts here. Never on the demo or in a household member's space.

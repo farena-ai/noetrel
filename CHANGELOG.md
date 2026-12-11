@@ -5,6 +5,15 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 5.5.0 — 2026-12-11
+
+### Phase C: Daily Business Operations ("TaskFlow" & Local Airtable)
+- **Durable Multi-Step TaskFlow Engine (`src/taskflow.ts`, `taskflow` tool, `/api/taskflows`):** SQLite-persisted workflow state machine that survives server restarts and updates (with automatic crash recovery via `recoverInterruptedTaskFlows`). Supports `action`, `approval` (pauses in `waiting_approval` until approved/rejected in the Workbench or chat), `wait_event` (wakes automatically on hosted form submissions, folder drops, or webhooks), `table_upsert`, and live Mission Control sync.
+- **Noetrel Business Tables (`src/business-tables.ts`, `ops_table` tool, `/api/ops-tables`):** Built-in local Airtable per Space with typed columns (`text`, `number`, `currency`, `date`, `status`, `email`, `boolean`), `matchKey` upserts, filtered/sorted queries, numeric/currency totals & status summaries, and CSV export.
+- **1-Click Live Hosted Forms & Submission Collector (`src/form-host.ts`, `form_host` tool, `/forms/<slug>` & `POST /forms/<slug>/submit`):** Publish any generated HTML form live to `/forms/<slug>` with automatic SQLite submission storage, linked Business Table mirroring (`targetTable`), and automatic TaskFlow event wakeup (`eventKey`).
+- **Watched Local Folder Drop Triggers (`src/folder-watch.ts`, `folder_watch` tool, `/api/folder-watches`):** Watch workspace folders (e.g. `inbox/receipts/`) for newly dropped files (`.pdf`, `.csv`, `.xlsx`, etc.), deduplicate processed files in SQLite, log new files into a linked Business Table, and wake waiting TaskFlows.
+- **TaskFlow & Ops Workbench Tab (`web/noetrel-50.js` + 5-locale i18n):** Live dashboard tab showing active TaskFlows (with 1-click **Approve** / **Reject** buttons), Business Tables with row counts, and Live Hosted Forms with clickable links and submission counters.
+
 ## 5.4.0 — 2026-12-11
 
 ### Phase B: Autonomous Coding Powerhouse

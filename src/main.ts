@@ -26,6 +26,10 @@ import { createSwarmWorkersTool } from './swarm-workers.ts';
 import { createVisualQaTool } from './visual-verify.ts';
 import { createSandboxExecTool } from './project-sandbox.ts';
 import { createGithubWorkflowTool } from './github-workflow.ts';
+import { createOpsTableTool } from './business-tables.ts';
+import { createTaskFlowTool, recoverInterruptedTaskFlows } from './taskflow.ts';
+import { createFormHostTool } from './form-host.ts';
+import { createFolderWatchTool } from './folder-watch.ts';
 import { netFetch } from './net-guard.ts';
 import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -1416,6 +1420,18 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     tools.add(createVisualQaTool(() => app));
     tools.add(createSandboxExecTool());
     tools.add(createGithubWorkflowTool());
+    // 5.5.0 Phase C: Daily Business Operations (Noetrel Business Tables, Durable TaskFlow Engine, Live Hosted Forms, Watched Folder Triggers).
+    tools.add(createOpsTableTool(() => app));
+    tools.add(createTaskFlowTool(() => app));
+    tools.add(createFormHostTool(() => app));
+    tools.add(createFolderWatchTool(() => app));
+    queueMicrotask(() => {
+      try {
+        recoverInterruptedTaskFlows(app);
+      } catch {
+        /* ignore on partial init */
+      }
+    });
   }
   // Phase 44: her library (documents she keeps), and the tool to look things up in it.
   tools.add(createLibraryTool(() => app));

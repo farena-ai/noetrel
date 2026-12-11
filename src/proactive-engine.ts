@@ -17,6 +17,7 @@ export type ProactiveIntent =
   | 'pdf_document'
   | 'spreadsheet'
   | 'brand_kit'
+  | 'business_ops'
   | 'system_inspect'
   | 'research'
   | 'organize_chats'
@@ -51,6 +52,9 @@ export function detectTurnIntents(text: string): ProactiveIntent[] {
   }
   if (/\b(brand kit|company brand|brand colors|brand palette|promo kit|launch kit|marketing kit|campaign kit|company profile)\b/i.test(s)) {
     intents.push('brand_kit');
+  }
+  if (/\b(taskflow|workflow|track (?:clients|leads|invoices|jobs|inventory|orders)|ops table|business table|crm|publish (?:this |the )?form|host (?:this |the )?form|live form link|watch (?:this |the )?folder|drop folder)\b/i.test(s)) {
+    intents.push('business_ops');
   }
   if (/\b(this computer|this server|(?:computer|server|machine)(?: or (?:computer|server|machine))? (?:you|it|she|sara|noetrel) (?:lives?|runs?) on|hostname|uptime|cpu|ram|memory usage|disk space|server slow|machine specs|system info)\b/i.test(s)) {
     intents.push('system_inspect');
@@ -165,6 +169,10 @@ export function buildProactiveTurnPlan(
 
   if (intents.includes('brand_kit')) {
     for (const t of ['brand_kit', 'make_document', 'image_make']) prewarm.add(t);
+  }
+
+  if (intents.includes('business_ops')) {
+    for (const t of ['taskflow', 'ops_table', 'form_host', 'folder_watch', 'make_document']) prewarm.add(t);
   }
 
   if (

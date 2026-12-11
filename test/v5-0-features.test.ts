@@ -25,6 +25,10 @@ import { runParallelSwarmWorkers } from '../src/swarm-workers.ts';
 import { runFullStackBrowserQa } from '../src/visual-verify.ts';
 import { createSandboxExecTool } from '../src/project-sandbox.ts';
 import { createGithubWorkflowTool } from '../src/github-workflow.ts';
+import { createOpsTable, exportOpsTableCsv, queryOpsRows, summarizeOpsTable, upsertOpsRow } from '../src/business-tables.ts';
+import { advanceTaskFlow, createTaskFlow, recoverInterruptedTaskFlows, resolveTaskFlowApproval, signalTaskFlowEvent } from '../src/taskflow.ts';
+import { publishHostedForm, recordFormSubmission } from '../src/form-host.ts';
+import { addFolderWatch, scanWatchedFolders } from '../src/folder-watch.ts';
 import { makeDocument } from '../src/documents/make.ts';
 import { checkRelativeImports } from '../src/post-edit-diag.ts';
 import { maybeAutoVerifyCodingTurn, runDiffSanityAudit } from '../src/verify-gate.ts';
@@ -742,4 +746,115 @@ test('Noetrel 5.4.0 — Persistent PTY sessions, Parallel Worktree Swarm, Full-S
   for (const name of ['code_diagnostics', 'code_definition', 'code_rename', 'shell_session', 'delegate_workers', 'visual_qa', 'sandbox_exec', 'github_workflow']) {
     assert.ok(codingPlan.prewarmTools.includes(name), `expected ${name} to be pre-warmed`);
   }
+});
+
+test('Noetrel 5.5.0 — Noetrel Business Tables, Durable TaskFlow Engine, Live Hosted Forms, and Watched Folder Drop Triggers', async (t) => {
+  const { dir, cleanup } = tempDir();
+  const app = makeApp(dir, { now: new Date('2026-12-11T14:00:00Z') });
+  t.after(() => {
+    app.store.close();
+    cleanup();
+  });
+
+  // 1. Business Tables: typed columns, matchKey upsert, filtering, currency summary & CSV export
+  const invTable = createOpsTable(app as never, {
+    name: 'Invoices',
+    columns: [
+      { name: 'invoiceNo', type: 'text', required: true },
+      { name: 'client', type: 'text' },
+      { name: 'amount', type: 'currency' },
+      { name: 'status', type: 'status' },
+    ],
+  });
+  assert.equal(invTable.slug, 'invoices');
+  upsertOpsRow(app as never, 'invoices', { invoiceNo: 'BC-101', client: 'Acme', amount: '$1,250.50', status: 'unpaid' });
+  upsertOpsRow(app as never, 'invoices', { invoiceNo: 'BC-102', client: 'Globex', amount: 749.5, status: 'paid' });
+  upsertOpsRow(app as never, 'invoices', { invoiceNo: 'BC-101', status: 'paid' }, { matchKey: 'invoiceNo' });
+
+  const paid = queryOpsRows(app as never, 'invoices', { where: { status: 'paid' } });
+  assert.equal(paid.length, 2);
+  const summary = summarizeOpsTable(app as never, 'invoices');
+  assert.equal(summary.numeric.amount.sum, 2000);
+  assert.equal(summary.statusCounts.status.paid, 2);
+  assert.match(exportOpsTableCsv(app as never, 'invoices'), /BC-101,Acme,1250\.5,paid/);
+
+  // 2. Durable TaskFlow Engine: approval gate, wait_event gate, table_upsert step, and crash recovery
+  const leadsTable = createOpsTable(app as never, {
+    name: 'Leads',
+    columns: [
+      { name: 'name', type: 'text' },
+      { name: 'email', type: 'email' },
+      { name: 'status', type: 'status' },
+    ],
+  });
+  assert.equal(leadsTable.slug, 'leads');
+
+  const flow = createTaskFlow(app as never, {
+    title: 'New Client Onboarding',
+    steps: [
+      { title: 'Wait for intake form', kind: 'wait_event', eventKey: 'intake:submitted' },
+      { title: 'Approve onboarding packet', kind: 'approval', prompt: 'Approve sending welcome kit?' },
+      { title: 'Log approved lead', kind: 'table_upsert', table: 'leads', rowData: { status: 'approved' } },
+    ],
+  });
+  const pausedEvent = await advanceTaskFlow(app as never, flow.id);
+  assert.equal(pausedEvent.status, 'waiting_event');
+
+  // 3. Live Hosted Form submission auto-inserts into linked table AND wakes the waiting TaskFlow -> pauses at approval gate!
+  const hosted = publishHostedForm(app as never, {
+    title: 'Client Intake',
+    slug: 'client-intake',
+    html: '<!doctype html><html><head><title>Intake</title></head><body><form><input name="name"><input name="email"></form></body></html>',
+    targetTable: 'leads',
+    eventKey: 'intake:submitted',
+  });
+  assert.match(hosted.html, /action="\/forms\/client-intake\/submit"/);
+
+  const sub = await recordFormSubmission(app as never, 'client-intake', { name: 'Jane Smith', email: 'jane@acme.test' });
+  assert.ok(sub.tableRowId);
+  assert.equal(sub.taskFlowsResumed, 1);
+
+  // Now approve the TaskFlow -> runs final table_upsert step and finishes cleanly
+  const doneFlow = await resolveTaskFlowApproval(app as never, flow.id, true, 'Ship it');
+  assert.equal(doneFlow.status, 'done');
+  assert.equal(doneFlow.progressPct, 100);
+  assert.equal(recoverInterruptedTaskFlows(app as never), 0);
+
+  // 4. Watched Local Folder Drop Trigger: logs dropped PDF to table + wakes waiting flow + deduplicates second scan
+  const ws = join(dir, 'ops-ws');
+  mkdirSync(join(ws, 'inbox', 'receipts'), { recursive: true });
+  createOpsTable(app as never, {
+    name: 'Receipts',
+    columns: [
+      { name: 'file', type: 'text' },
+      { name: 'status', type: 'status' },
+    ],
+  });
+  addFolderWatch(app as never, {
+    name: 'Receipt Inbox',
+    folder: 'inbox/receipts',
+    extensions: ['.pdf'],
+    targetTable: 'receipts',
+    eventKey: 'receipt:dropped',
+  });
+  const waitReceiptFlow = createTaskFlow(app as never, {
+    title: 'Process Dropped Receipt',
+    steps: [
+      { title: 'Wait for PDF', kind: 'wait_event', eventKey: 'receipt:dropped' },
+      { title: 'Record note', kind: 'note', prompt: 'Receipt archived' },
+    ],
+  });
+  await advanceTaskFlow(app as never, waitReceiptFlow.id);
+
+  writeFileSync(join(ws, 'inbox', 'receipts', 'vendor-001.pdf'), '%PDF-1.4 stub');
+  writeFileSync(join(ws, 'inbox', 'receipts', 'ignore.txt'), 'not a pdf');
+  const hits1 = await scanWatchedFolders(app as never, ws);
+  assert.equal(hits1.length, 1);
+  assert.equal(hits1[0].fileName, 'vendor-001.pdf');
+  assert.ok(hits1[0].tableRowId);
+  assert.equal(hits1[0].taskFlowsResumed, 1);
+
+  // Second scan must deduplicate the already-seen PDF
+  const hits2 = await scanWatchedFolders(app as never, ws);
+  assert.equal(hits2.length, 0);
 });

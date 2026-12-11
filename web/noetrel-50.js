@@ -286,6 +286,7 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     ['issues', t('GitHub Issues')],
     ['improve', t('Self-Improve')],
     ['brand', t('Brand Kit')],
+    ['ops', t('TaskFlow & Ops')],
     ['inspector', t('Live')],
   ];
   const tabBtns = new Map();
@@ -748,6 +749,89 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
         }
       }
       wbBody.append(listCard);
+      return;
+    }
+
+    if (tabId === 'ops') {
+      const [tfRes, tbRes, fmRes] = await Promise.all([
+        fetch('/api/taskflows', { credentials: 'same-origin' }).catch(() => null),
+        fetch('/api/ops-tables', { credentials: 'same-origin' }).catch(() => null),
+        fetch('/api/hosted-forms', { credentials: 'same-origin' }).catch(() => null),
+      ]);
+      if (!tfRes?.ok) {
+        wbBody.append(el('div', 'n50-card muted small', t('Business operations are available to the owner.')));
+        return;
+      }
+      const tfData = await tfRes.json();
+      const tbData = tbRes?.ok ? await tbRes.json() : { tables: [] };
+      const fmData = fmRes?.ok ? await fmRes.json() : { forms: [] };
+
+      const tfCard = el('div', 'n50-card');
+      tfCard.append(el('strong', 'small', t('Durable TaskFlows')));
+      const flows = Array.isArray(tfData.flows) ? tfData.flows : [];
+      if (!flows.length) {
+        tfCard.append(el('p', 'muted small', t('No TaskFlows yet.')));
+      } else {
+        for (const f of flows.slice(0, 8)) {
+          const row = el('div', 'n50-si-item');
+          const top = el('div', 'n50-row');
+          top.append(el('strong', 'small', `#${f.id} ${f.title}`), el('span', 'n50-badge', `${f.status} · ${f.progressPct}%`));
+          row.append(top);
+          if (f.status === 'waiting_approval') {
+            const actRow = el('div', 'n50-row');
+            const appBtn = el('button', 'primary small', t('Approve'));
+            appBtn.type = 'button';
+            appBtn.addEventListener('click', async () => {
+              await fetch(`/api/taskflows/${f.id}/approve`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
+              void renderWorkbenchTab('ops');
+            });
+            const rejBtn = el('button', 'ghost small', t('Reject'));
+            rejBtn.type = 'button';
+            rejBtn.addEventListener('click', async () => {
+              await fetch(`/api/taskflows/${f.id}/reject`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
+              void renderWorkbenchTab('ops');
+            });
+            actRow.append(appBtn, rejBtn);
+            row.append(actRow);
+          }
+          tfCard.append(row);
+        }
+      }
+      wbBody.append(tfCard);
+
+      const tbCard = el('div', 'n50-card');
+      tbCard.append(el('strong', 'small', t('Business Tables')));
+      const tables = Array.isArray(tbData.tables) ? tbData.tables : [];
+      if (!tables.length) {
+        tbCard.append(el('p', 'muted small', t('No business tables created yet.')));
+      } else {
+        for (const tb of tables.slice(0, 10)) {
+          const row = el('div', 'n50-si-item');
+          row.append(el('strong', 'small', tb.name), el('p', 'small muted', t('{n} rows · {cols}', { n: tb.rowCount, cols: (tb.columns || []).map((c) => c.name).join(', ') })));
+          tbCard.append(row);
+        }
+      }
+      wbBody.append(tbCard);
+
+      const fmCard = el('div', 'n50-card');
+      fmCard.append(el('strong', 'small', t('Live Hosted Forms')));
+      const forms = Array.isArray(fmData.forms) ? fmData.forms : [];
+      if (!forms.length) {
+        fmCard.append(el('p', 'muted small', t('No live forms published yet.')));
+      } else {
+        for (const fm of forms.slice(0, 10)) {
+          const row = el('div', 'n50-si-item');
+          const link = document.createElement('a');
+          link.href = fm.urlPath;
+          link.target = '_blank';
+          link.rel = 'noopener';
+          link.className = 'small';
+          link.textContent = `${fm.title} (${fm.urlPath})`;
+          row.append(link, el('p', 'small muted', t('{n} submissions', { n: fm.submissionCount })));
+          fmCard.append(row);
+        }
+      }
+      wbBody.append(fmCard);
       return;
     }
 

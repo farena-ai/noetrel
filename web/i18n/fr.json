@@ -29794,5 +29794,16 @@
 "No Brand Kits saved yet.": "Aucun kit de marque enregistré pour le moment.",
 "Set default": "Définir par défaut",
 "Brand Kit not found.": "Kit de marque introuvable.",
-"Runtime: Node, Python ({py}), ffmpeg ({ff})": "Moteur : Node, Python ({py}), ffmpeg ({ff})"
+"Runtime: Node, Python ({py}), ffmpeg ({ff})": "Moteur : Node, Python ({py}), ffmpeg ({ff})",
+"TaskFlow & Ops": "TaskFlow et Opérations",
+"Business operations are available to the owner.": "Les opérations métier sont réservées au propriétaire.",
+"Durable TaskFlows": "TaskFlows durables",
+"No TaskFlows yet.": "Aucun TaskFlow pour le moment.",
+"Reject": "Refuser",
+"Business Tables": "Tables métier",
+"No business tables created yet.": "Aucune table métier créée pour le moment.",
+"{n} rows · {cols}": "{n} lignes · {cols}",
+"Live Hosted Forms": "Formulaires hébergés",
+"No live forms published yet.": "Aucun formulaire publié pour le moment.",
+"{n} submissions": "{n} réponses"
 }
