@@ -5,6 +5,14 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 5.0.5 — 2026-12-10
+
+### Chat Width, Proactive Execution & Organize Chats
+- **Chat Width Setting (`web/index.html`, `web/noetrel-50.js`, `web/noetrel-50.css`):** Added a live per-device **Chat width** selector (**Cozy 820px · Wide 1120px (default) · Extra wide 1440px · Full width**) in both *Settings → You → Appearance* and **Quick Controls**, widening `#messages`, `.msg`, `.md`, `.tool`, `.approval`, `.next-ask-chip`, and `#composer` smoothly across the screen.
+- **Desktop Titlebar Overlap Fix (`web/noetrel-50.css`):** Offset `#n50-rail` by `top: var(--titlebar, 0px)` (`32px` in `html.shell` desktop app) and aligned `#n50-workbench` cleanly below `--titlebar + --v4-strip-h` so the top-left `Noetrel (version)` titlebar is never covered.
+- **Action-First Proactive Execution (`src/persona.ts`):** Added a clear action-first execution directive so companions immediately inspect the machine/files, make bold creative & technical choices, and deliver finished artifacts (HTML/SVG, images, code, files) on the first turn instead of stalling with clarifying questionnaires.
+- **Proactive "Organize Chats" (`src/chat-organizer.ts`, `GET/POST /api/chats/organize/*`, `organize_chats` tool, `web/noetrel-50.js`):** Clusters related standalone chats into suggested new projects, matches orphan chats to existing projects, and flags stale one-off chats (`> 14` days inactive) for safe archiving (never permanently deletes)—accessible via both the **`Organize`** button at the bottom of the left drawer and the `organize_chats` agent tool.
+
 ## 5.0.4 — 2026-12-10
 
 ### Fixes & Prototype-Faithful 5.0 Polish

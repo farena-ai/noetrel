@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { applyNaturalLanguageSetting } from '../src/nl-settings.ts';
+import { analyzeChatsForOrganization, applyChatOrganization } from '../src/chat-organizer.ts';
 
 test('Noetrel 5.0 — Natural-language settings helper applies safe toggles and rejects unknown prompts', () => {
   let state: Record<string, any> = {
@@ -62,4 +63,62 @@ test('Noetrel 5.0 — Clean search bar (no Ctrl K badges) and 5.0 UI wiring in w
       assert.ok(existsSync(target), `${mod} imports missing module ${m[1]}`);
     }
   }
+});
+
+test('Noetrel 5.0.5 — Organize Chats clusters topics into suggested projects, matches existing projects, and safely archives old one-offs', () => {
+  const now = new Date('2026-12-10T12:00:00Z');
+  const convs: any[] = [
+    { id: 'c1', title: 'Homelab Plex transcoding fix', channel: 'web', projectId: null, archivedAt: null, private: false, partner: null, updatedAt: '2026-12-09T12:00:00Z', createdAt: '2026-12-09T12:00:00Z' },
+    { id: 'c2', title: 'Kubernetes cluster ingress', channel: 'web', projectId: null, archivedAt: null, private: false, partner: null, updatedAt: '2026-12-09T10:00:00Z', createdAt: '2026-12-09T10:00:00Z' },
+    { id: 'c3', title: 'Kubernetes storage volumes', channel: 'web', projectId: null, archivedAt: null, private: false, partner: null, updatedAt: '2026-12-08T10:00:00Z', createdAt: '2026-12-08T10:00:00Z' },
+    { id: 'c4', title: 'Random pancake recipe', channel: 'web', projectId: null, archivedAt: null, private: false, partner: null, updatedAt: '2026-11-01T10:00:00Z', createdAt: '2026-11-01T10:00:00Z' },
+  ];
+  const createdProjects: Array<{ id: number; name: string }> = [{ id: 10, name: 'Homelab', status: 'active', builtin: null } as any];
+  const fakeApp: any = {
+    now: () => now,
+    store: {
+      listConversations: () => convs,
+      getConversation: (id: string) => convs.find((c) => c.id === id),
+      messagesPage: () => ({ messages: [] }),
+      updateConversation: (id: string, patch: any) => {
+        const c = convs.find((x) => x.id === id);
+        if (!c) return undefined;
+        if (patch.projectId !== undefined) c.projectId = patch.projectId;
+        if (patch.archived) c.archivedAt = now.toISOString();
+        return c;
+      },
+    },
+    planner: {
+      projects: () => createdProjects,
+      projectId: (name: string) => {
+        const hit = createdProjects.find((p) => p.name.toLowerCase() === name.toLowerCase());
+        if (hit) return hit.id;
+        const next = { id: createdProjects.length + 11, name };
+        createdProjects.push(next);
+        return next.id;
+      },
+    },
+  };
+
+  const plan = analyzeChatsForOrganization(fakeApp, { staleDays: 14 });
+  assert.equal(plan.moveToExisting.length, 1);
+  assert.equal(plan.moveToExisting[0].projectName, 'Homelab');
+  assert.equal(plan.moveToExisting[0].chats[0].id, 'c1');
+  assert.equal(plan.suggestedProjects.length, 1);
+  assert.equal(plan.suggestedProjects[0].name, 'Kubernetes');
+  assert.equal(plan.suggestedProjects[0].chats.length, 2);
+  assert.equal(plan.staleOneOffs.length, 1);
+  assert.equal(plan.staleOneOffs[0].id, 'c4');
+
+  const applied = applyChatOrganization(fakeApp, {
+    createProjects: [{ name: 'Kubernetes', chatIds: ['c2', 'c3'] }],
+    moveChats: [{ projectId: 10, chatIds: ['c1'] }],
+    archiveIds: ['c4'],
+  });
+  assert.equal(applied.ok, true);
+  assert.equal(applied.createdProjects.length, 1);
+  assert.equal(applied.movedChats, 3);
+  assert.equal(applied.archivedChats, 1);
+  assert.equal(convs.find((c) => c.id === 'c1')?.projectId, 10);
+  assert.ok(convs.find((c) => c.id === 'c4')?.archivedAt);
 });

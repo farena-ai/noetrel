@@ -586,6 +586,50 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
   nlRow.append(nlInput, nlBtn);
   nlCard.append(nlRow, nlStatus);
 
+  // Chat width setting (persisted per device; live in Quick Controls + Settings → Appearance)
+  const WIDTH_KEY = 'noetrel.chatWidth';
+  const WIDTH_MAP = { cozy: '820px', wide: '1120px', xwide: '1440px', full: '100%' };
+  const readChatWidth = () => {
+    try {
+      const v = localStorage.getItem(WIDTH_KEY);
+      return v && WIDTH_MAP[v] ? v : 'wide';
+    } catch {
+      return 'wide';
+    }
+  };
+  const applyChatWidth = (mode) => {
+    const key = WIDTH_MAP[mode] ? mode : 'wide';
+    document.documentElement.style.setProperty('--n50-chat-max', WIDTH_MAP[key]);
+    document.body.dataset.chatWidth = key;
+    try { localStorage.setItem(WIDTH_KEY, key); } catch { /* ignore */ }
+    const apSel = document.getElementById('ap-chat-width');
+    if (apSel && apSel.value !== key) apSel.value = key;
+    if (qWidthSel && qWidthSel.value !== key) qWidthSel.value = key;
+  };
+
+  const widthCard = el('div', 'n50-card');
+  const widthRow = el('div', 'n50-toggle-row');
+  widthRow.append(el('strong', 'small', t('Chat width')));
+  const qWidthSel = document.createElement('select');
+  for (const [val, lbl] of [
+    ['cozy', t('Cozy (820px)')],
+    ['wide', t('Wide (1120px, default)')],
+    ['xwide', t('Extra wide (1440px)')],
+    ['full', t('Full width')],
+  ]) {
+    const opt = document.createElement('option');
+    opt.value = val;
+    opt.textContent = lbl;
+    qWidthSel.appendChild(opt);
+  }
+  qWidthSel.addEventListener('change', () => applyChatWidth(qWidthSel.value));
+  widthRow.append(qWidthSel);
+  widthCard.append(widthRow);
+
+  const apWidthSel = document.getElementById('ap-chat-width');
+  if (apWidthSel) apWidthSel.addEventListener('change', () => applyChatWidth(apWidthSel.value));
+  applyChatWidth(readChatWidth());
+
   // Full Settings jump
   const allSettingsBtn = el('button', 'ghost small', t('Open all settings'));
   allSettingsBtn.type = 'button';
@@ -594,7 +638,7 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     document.getElementById('open-settings')?.click() || document.getElementById('v4-settings')?.click();
   });
 
-  qBody.append(nlCard, allSettingsBtn);
+  qBody.append(nlCard, widthCard, allSettingsBtn);
   sheet.append(qHead, qBody);
   overlay.appendChild(sheet);
   overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.hidden = true; });
@@ -650,11 +694,124 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     foot.id = 'n50-side-foot';
     const footMeta = el('span', '', t('Workspace'));
     footMeta.id = 'n50-side-foot-meta';
+    const footActs = el('div', 'n50-row');
+    const orgBtn = el('button', 'ghost small', t('Organize'));
+    orgBtn.type = 'button';
+    orgBtn.title = t('Organize chats: suggest projects & archive old one-offs');
+    orgBtn.addEventListener('click', () => void openOrganizeModal());
     const graphBtn = el('button', 'ghost small', t('Graph'));
     graphBtn.type = 'button';
     graphBtn.addEventListener('click', () => void window.__noetrelDock?.openMemoryConstellation?.());
-    foot.append(footMeta, graphBtn);
+    footActs.append(orgBtn, graphBtn);
+    foot.append(footMeta, footActs);
     sidebarEl.appendChild(foot);
+  }
+
+  async function openOrganizeModal() {
+    let dlg = document.getElementById('n50-org-dlg');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'n50-org-dlg';
+      dlg.className = 'n49-dlg';
+      document.body.appendChild(dlg);
+    }
+    dlg.replaceChildren();
+    const head = el('div', 'n50-row');
+    head.append(el('strong', '', t('Organize chats')));
+    const closeBtn = el('button', 'ghost small', t('Close'));
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', () => dlg.close());
+    head.append(closeBtn);
+    const body = el('div', 'n50-quick-body');
+    body.append(el('p', 'muted small', t('Scanning your chats for related topics and old one-offs…')));
+    dlg.append(head, body);
+    if (!dlg.open) dlg.showModal();
+
+    const r = await fetch('/api/chats/organize/plan', { credentials: 'same-origin' }).catch(() => null);
+    const plan = r?.ok ? await r.json().catch(() => null) : null;
+    body.replaceChildren();
+    if (!plan) {
+      body.append(el('p', 'muted small', t('Could not analyze chats right now.')));
+      return;
+    }
+    body.append(el('p', 'small', plan.summary));
+
+    const newProjChecks = [];
+    const moveChecks = [];
+    const archChecks = [];
+
+    if (plan.suggestedProjects?.length) {
+      const card = el('div', 'n50-card');
+      card.append(el('strong', 'small', t('Suggested new projects')));
+      for (const p of plan.suggestedProjects) {
+        const lbl = el('label', 'n50-toggle-row');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = true;
+        newProjChecks.push({ cb, name: p.name, chatIds: p.chats.map((c) => c.id) });
+        lbl.append(el('span', 'small', `${p.name} (${p.chats.length}) — ${p.chats.map((c) => c.title).slice(0, 3).join(', ')}`), cb);
+        card.append(lbl);
+      }
+      body.append(card);
+    }
+
+    if (plan.moveToExisting?.length) {
+      const card = el('div', 'n50-card');
+      card.append(el('strong', 'small', t('Move to existing projects')));
+      for (const m of plan.moveToExisting) {
+        const lbl = el('label', 'n50-toggle-row');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = true;
+        moveChecks.push({ cb, projectId: m.projectId, chatIds: m.chats.map((c) => c.id) });
+        lbl.append(el('span', 'small', `${m.projectName} (+${m.chats.length}): ${m.chats.map((c) => c.title).slice(0, 3).join(', ')}`), cb);
+        card.append(lbl);
+      }
+      body.append(card);
+    }
+
+    if (plan.staleOneOffs?.length) {
+      const card = el('div', 'n50-card');
+      card.append(el('strong', 'small', t('Old one-off chats to archive')));
+      for (const c of plan.staleOneOffs.slice(0, 20)) {
+        const lbl = el('label', 'n50-toggle-row');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = true;
+        archChecks.push({ cb, id: c.id });
+        lbl.append(el('span', 'small', `${c.title} (${c.ageDays}d)`), cb);
+        card.append(lbl);
+      }
+      body.append(card);
+    }
+
+    const total = newProjChecks.length + moveChecks.length + archChecks.length;
+    if (total > 0) {
+      const applyBtn = el('button', 'ghost small', t('Apply selected'));
+      applyBtn.type = 'button';
+      const status = el('p', 'muted small', '');
+      status.hidden = true;
+      applyBtn.addEventListener('click', async () => {
+        applyBtn.disabled = true;
+        status.hidden = false;
+        status.textContent = t('Organizing chats…');
+        const res = await fetch('/api/chats/organize/apply', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            createProjects: newProjChecks.filter((x) => x.cb.checked).map((x) => ({ name: x.name, chatIds: x.chatIds })),
+            moveChats: moveChecks.filter((x) => x.cb.checked).map((x) => ({ projectId: x.projectId, chatIds: x.chatIds })),
+            archiveIds: archChecks.filter((x) => x.cb.checked).map((x) => x.id),
+          }),
+        }).catch(() => null);
+        const out = res?.ok ? await res.json().catch(() => null) : null;
+        status.textContent = out?.summary || t('Could not apply changes.');
+        applyBtn.disabled = false;
+        if (out?.ok) setTimeout(() => window.location.reload(), 900);
+      });
+      body.append(applyBtn, status);
+    }
   }
 
   window.addEventListener('noetrel:space', (e) => {

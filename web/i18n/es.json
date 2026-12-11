@@ -29713,5 +29713,22 @@
 "Nothing to prune — already within limit": "Nada que eliminar: ya está dentro del límite",
 "Could not prune backups.": "No se pudieron eliminar las copias antiguas.",
 "Open companion page": "Abrir página de la compañera",
-"Graph": "Grafo"
+"Graph": "Grafo",
+"Chat width": "Ancho del chat",
+"How wide the conversation and message box stretch across the screen on this device. Wide fits most desktops; Full width uses the entire window.": "Qué tanto se extiende la conversación y el cuadro de mensajes en este dispositivo. Ancho sirve para la mayoría de escritorios; Ancho completo usa toda la ventana.",
+"Cozy (820px)": "Compacto (820px)",
+"Wide (1120px, default)": "Ancho (1120px, predeterminado)",
+"Extra wide (1440px)": "Extra ancho (1440px)",
+"Full width": "Ancho completo",
+"Organize": "Organizar",
+"Organize chats: suggest projects & archive old one-offs": "Organizar chats: sugerir proyectos y archivar chats sueltos antiguos",
+"Organize chats": "Organizar chats",
+"Scanning your chats for related topics and old one-offs…": "Analizando tus chats en busca de temas relacionados y chats sueltos antiguos…",
+"Could not analyze chats right now.": "No se pudieron analizar los chats en este momento.",
+"Suggested new projects": "Nuevos proyectos sugeridos",
+"Move to existing projects": "Mover a proyectos existentes",
+"Old one-off chats to archive": "Chats sueltos antiguos para archivar",
+"Apply selected": "Aplicar seleccionados",
+"Organizing chats…": "Organizando chats…",
+"Could not apply changes.": "No se pudieron aplicar los cambios."
 }

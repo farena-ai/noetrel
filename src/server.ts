@@ -22,6 +22,7 @@ import { createManualBackup, listServerBackups, pruneOldBackups } from './backup
 import { listRepoIssues, startIssueWorktree } from './github-workflow.ts';
 import { globalInstantSearch } from './global-search.ts';
 import { applyNaturalLanguageSetting } from './nl-settings.ts';
+import { analyzeChatsForOrganization, applyChatOrganization } from './chat-organizer.ts';
 import { archiveConversationsSafely, DELETE_REFUSAL_NOTICE } from './safe-archive.ts';
 import { DEFAULT_SPACES, resolveSpace } from './spaces.ts';
 import { listCanvasDocs, saveCanvasDoc, type CanvasKind } from './canvas-store.ts';
@@ -2401,6 +2402,20 @@ export function createSaraServer(opts: ServerOptions): Server {
     if (a === 'settings' && b === 'nl-apply' && !c && method === 'POST' && !opts.demo) {
       const body = await readJson(req);
       const out = applyNaturalLanguageSetting(app as any, String(body.prompt || ''), body.ws ? String(body.ws) : undefined);
+      return send(res, 200, out);
+    }
+    if (a === 'chats' && b === 'organize' && c === 'plan' && method === 'GET' && !opts.demo) {
+      const qs = new URL(req.url ?? '/', 'http://local.invalid').searchParams;
+      const staleDays = Number(qs.get('staleDays') || 14);
+      return send(res, 200, analyzeChatsForOrganization(app, { staleDays }));
+    }
+    if (a === 'chats' && b === 'organize' && c === 'apply' && method === 'POST' && !opts.demo) {
+      const body = await readJson(req);
+      const out = applyChatOrganization(app, {
+        createProjects: Array.isArray(body.createProjects) ? body.createProjects : [],
+        moveChats: Array.isArray(body.moveChats) ? body.moveChats : [],
+        archiveIds: Array.isArray(body.archiveIds) ? body.archiveIds : [],
+      });
       return send(res, 200, out);
     }
 

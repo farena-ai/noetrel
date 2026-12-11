@@ -14,10 +14,10 @@
   opacity: 0.9;
 }
 
-/* Slim 56px Left Icon Dock (desktop) */
+/* Slim 56px Left Icon Dock (desktop) — sits below desktop app titlebar (#shell-drag) so Noetrel + version is never covered */
 #n50-rail {
   position: fixed;
-  top: 0;
+  top: var(--titlebar, 0px);
   left: 0;
   bottom: 0;
   width: 56px;
@@ -29,6 +29,9 @@
   padding: 10px 0 12px;
   background: var(--panel, #111520);
   border-right: 1px solid var(--line, rgba(255, 255, 255, 0.08));
+}
+html.shell #n50-rail {
+  top: var(--titlebar, 32px);
 }
 
 body.n50-ready #main {
@@ -324,18 +327,46 @@ body.n50-ready #chat-head h2 {
 }
 
 body.n50-ready #messages {
-  max-width: 820px;
+  max-width: var(--n50-chat-max, 1120px) !important;
   width: 100%;
   margin-inline: auto;
 }
 
-body.n50-ready #composer {
-  max-width: 820px;
+body.n50-ready #composer,
+body.n50-ready .next-ask-chip {
+  max-width: var(--n50-chat-max, 1120px) !important;
   width: calc(100% - 24px);
   margin: 0 auto 12px;
+}
+
+body.n50-ready #composer {
   border-radius: 18px;
   border: 1px solid color-mix(in srgb, var(--accent, #6366f1) 24%, var(--line, rgba(255, 255, 255, 0.12)));
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+}
+
+body.n50-ready .msg,
+body.n50-ready .tool,
+body.n50-ready .approval {
+  max-width: min(94%, var(--n50-chat-max, 1120px)) !important;
+}
+
+body.n50-ready #messages > .msg.assistant > .md {
+  max-width: none !important;
+}
+
+body.n50-ready[data-chat-width="full"] #messages,
+body.n50-ready[data-chat-width="full"] #composer,
+body.n50-ready[data-chat-width="full"] .next-ask-chip,
+body.n50-ready[data-chat-width="full"] .msg,
+body.n50-ready[data-chat-width="full"] .tool,
+body.n50-ready[data-chat-width="full"] .approval {
+  max-width: none !important;
+}
+
+body.n50-ready[data-chat-width="full"] #messages,
+body.n50-ready[data-chat-width="full"] #composer {
+  padding-inline: 18px;
 }
 
 /* Clean Top Strip Enhancements */
@@ -387,7 +418,7 @@ body.n50-ready #v4-cmd {
 /* Adaptive Split-Workbench (Right Pane — Tabs instead of overlapping modals) */
 #n50-workbench {
   position: fixed;
-  top: 46px;
+  top: calc(var(--safe-t, 0px) + var(--titlebar, 0px) + var(--v4-strip-h, 46px));
   right: 0;
   bottom: 0;
   width: min(44vw, 640px);
