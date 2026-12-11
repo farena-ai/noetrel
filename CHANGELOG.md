@@ -5,6 +5,14 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 5.1.1 — 2026-12-11
+
+### Clean Single-Deliverable Image Generation & Polish
+- **Stopped Duplicate Image Sends (`src/tools/imaging.ts`):** `image_make` now explicitly reports `"Image attached to your reply (already displayed directly in chat — do NOT call send_file or image_make again for this request)"` so companions never double-send an earlier library draft via `send_file`.
+- **Cleaner Vision Self-Critique Output (`src/tools/imaging.ts`):** When Vision Self-Critique automatically refines a first draft, `image_make` reports the verified result cleanly without echoing the discarded draft's old critique complaints (preventing unnecessary second `image_make` calls).
+- **Single-Deliverable Visual Direction (`src/proactive-engine.ts`):** Locked visual design turns to ONE medium and ONE best finished piece (`count: 1` unless multiple variations are requested) instead of producing both an HTML document and multiple images in the same turn.
+- **Graceful Descriptive `style` Handling (`src/tools/imaging.ts`):** When no custom style presets are saved yet, passing a descriptive style word like `"vintage"` folds smoothly into the art prompt instead of failing with `There is no style "vintage"`.
+
 ## 5.1.0 — 2026-12-11
 
 ### Recursive Self-Improvement, Universal Multi-Engine Image Studio & Graphical Live Updater

@@ -367,3 +367,27 @@ test('Noetrel 5.1.0 — Suppresses For-the-Brief popups on empty briefs/hostname
   const stOut = await siTool.run({ action: 'status' }, { signal: new AbortController().signal, workspaceDir: '' } as never);
   assert.match(stOut, /Self-Improvement \(ON\)/);
 });
+
+test('Noetrel 5.1.1 — Single-deliverable visual direction and graceful descriptive style fallback in image_make', async (t) => {
+  mockDefaultComfyOffline(t);
+  const { dir, cleanup } = tempDir();
+  const app = makeApp(dir, { now: new Date('2026-12-11T09:15:00Z') });
+  t.after(() => {
+    app.store.close();
+    cleanup();
+  });
+
+  // 1. Silent studio direction explicitly locks to ONE medium & ONE single deliverable (no duplicate send_file / image_make).
+  const plan = buildProactiveTurnPlan('design a vintage travel postcard from this server');
+  assert.ok(plan.notes.some((n) => /Pick ONE medium only/.test(n) && /do NOT call send_file or image_make again|without calling image_make again or calling send_file/i.test(n)));
+
+  // 2. Passing descriptive style ("vintage") when no custom style presets exist must NOT throw "There is no style".
+  const tools = createImagingTools(() => app as never);
+  const imgTool = tools.find((x) => x.spec.name === 'image_make')!;
+  const out = await imgTool.run(
+    { prompt: 'A travel postcard from a Linux server', style: 'vintage' },
+    { signal: new AbortController().signal, workspaceDir: '' } as never,
+  );
+  assert.doesNotMatch(out, /There is no style/i);
+  assert.match(out, /No GPU host|HTML\+SVG/i);
+});

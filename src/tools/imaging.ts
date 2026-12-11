@@ -149,14 +149,23 @@ export function createImagingTools(getApp: () => AppContext): Tool[] {
       async run(args, ctx) {
         const s = need();
         const app = getApp();
-        const style = byName(s.store.styles(), args.style);
-        if (args.style && !style) throw new ToolError(`There is no style "${String(args.style)}". Styles: ${s.store.styles().map((x) => x.name).join(', ') || 'none yet'}.`);
+        const savedStyles = s.store.styles();
+        const style = byName(savedStyles, args.style);
+        let styleAdjective = '';
+        if (args.style && !style) {
+          if (savedStyles.length > 0) {
+            throw new ToolError(`There is no style "${String(args.style)}". Styles: ${savedStyles.map((x) => x.name).join(', ')}.`);
+          }
+          // 5.1.1: When no custom style presets are saved yet, fold descriptive words like "vintage" into the prompt instead of failing.
+          styleAdjective = String(args.style).trim().slice(0, 80);
+        }
         const character = byName(s.store.characters(), args.character);
         if (args.character && !character) throw new ToolError(`There is no character "${String(args.character)}". Characters: ${s.store.characters().map((x) => x.name).join(', ') || 'none yet'}.`);
         const workflow = byName(s.store.workflows(), args.workflow);
         if (args.workflow && !workflow) throw new ToolError(`There is no workflow "${String(args.workflow)}" in the library.`);
         const project = args.project ? await guard(() => findProject(app, args.project, ctx.conversationId)) : undefined;
-        const promptText = String(args.prompt ?? '');
+        const rawPrompt = String(args.prompt ?? '').trim();
+        const promptText = styleAdjective && !rawPrompt.toLowerCase().includes(styleAdjective.toLowerCase()) ? `${styleAdjective} style, ${rawPrompt}` : rawPrompt;
         const makeOpts = {
           prompt: promptText,
           ...(style ? { styleId: style.id } : {}),
@@ -213,26 +222,34 @@ export function createImagingTools(getApp: () => AppContext): Tool[] {
                   if (second.job.status === 'done' && second.job.libraryIds.length) {
                     finalJob = second.job;
                     finalText = second.text;
-                    verifyNote = ` (Auto-verified & refined via ${retryEngine} after initial critique: ${audit.issues || 'quality upgrade'})`;
+                    verifyNote = ` (Vision-verified and automatically refined via ${retryEngine} — ready to present.)`;
                   }
                 }
               } catch {
                 /* keep first image if retry fails */
               }
             } else if (audit?.ok) {
-              verifyNote = ` (Vision-verified ${audit.score}/10 via ${finalJob.engine})`;
+              verifyNote = ` (Vision-verified ${audit.score}/10 via ${finalJob.engine} — ready to present.)`;
             }
           }
         }
 
+        let attachedCount = 0;
         if (finalJob.status === 'done' && ctx.saveImage && ctx.attachImage) {
           for (const id of finalJob.libraryIds.slice(0, 4)) {
             const doc = app.library?.get(id);
             const b = doc ? app.library!.file(doc) : undefined;
-            if (b) ctx.attachImage(ctx.saveImage(b));
+            if (b) {
+              ctx.attachImage(ctx.saveImage(b));
+              attachedCount++;
+            }
           }
         }
-        return `${finalText}${verifyNote}`;
+        const attachedLine =
+          attachedCount > 0
+            ? ' Image attached to your reply (already displayed directly in chat — do NOT call send_file or image_make again for this request, and do not add markdown image links).'
+            : '';
+        return `${finalText}${verifyNote}${attachedLine}`;
       },
     },
     {

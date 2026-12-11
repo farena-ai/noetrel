@@ -88,7 +88,7 @@ export function buildProactiveTurnPlan(text: string, opts: { partner?: boolean; 
   if (intents.includes('visual_design')) {
     for (const t of ['image_make', 'make_document', 'system_info', 'write_file']) prewarm.add(t);
     notes.push(
-      '[Silent studio direction: this is a visual design request. Deliver a real visual image via image_make (with rich art-directed prompt) OR a bespoke, self-contained HTML/SVG visual (make_document with format "html" using layered inline SVG, gradients, paper/linen texture, and cohesive typography). Never output a plain text PDF unless explicitly asked, and do not stall with questions.]',
+      '[Silent studio direction: this is a visual design request. Pick ONE medium only (never generate both an HTML document and images in the same turn) and deliver ONE single best finished piece (count: 1 unless the user explicitly asks for multiple variations). Prefer image_make for illustrations, postcards, posters, logos, and artwork; use make_document (format "html") only for interactive layouts/forms or if no image generator is configured. Once image_make says "Image attached to your reply", present it briefly without calling image_make again or calling send_file. Never output a plain text PDF unless explicitly asked, and do not stall with questions.]',
     );
   }
 
