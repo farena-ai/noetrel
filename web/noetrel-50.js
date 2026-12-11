@@ -287,6 +287,7 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     ['improve', t('Self-Improve')],
     ['brand', t('Brand Kit')],
     ['ops', t('TaskFlow & Ops')],
+    ['blueprints', t('Blueprints')],
     ['inspector', t('Live')],
   ];
   const tabBtns = new Map();
@@ -832,6 +833,89 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
         }
       }
       wbBody.append(fmCard);
+      return;
+    }
+
+    if (tabId === 'blueprints') {
+      const r = await fetch('/api/blueprints', { credentials: 'same-origin' }).catch(() => null);
+      const d = r?.ok ? await r.json() : null;
+      if (!d) {
+        wbBody.append(el('div', 'n50-card muted small', t('Blueprints are available to the owner.')));
+        return;
+      }
+
+      const archCard = el('div', 'n50-card');
+      archCard.append(el('strong', 'small', t('Natural-Language Blueprint Architect')));
+      const descIn = el('input', 'n50-input');
+      descIn.placeholder = t('Describe your business or workflow to build a full Space…');
+      const buildBtn = el('button', 'primary small', t('Build Workspace'));
+      buildBtn.type = 'button';
+      const statusMsg = el('p', 'small muted');
+      buildBtn.addEventListener('click', async () => {
+        if (descIn.value.trim().length < 8) {
+          statusMsg.textContent = t('Describe your workflow in a short sentence first.');
+          return;
+        }
+        statusMsg.textContent = t('Scaffolding Space, tables, Brand Kit, and playbook…');
+        const ar = await fetch('/api/blueprints/architect', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ description: descIn.value.trim() }),
+        }).catch(() => null);
+        if (ar?.ok) void renderWorkbenchTab('blueprints');
+      });
+      archCard.append(descIn, buildBtn, statusMsg);
+      wbBody.append(archCard);
+
+      const memCard = el('div', 'n50-card');
+      memCard.append(el('strong', 'small', t('Transparent MEMORY.md Sync')));
+      const memRow = el('div', 'n50-row');
+      const expBtn = el('button', 'ghost small', t('Export MEMORY.md'));
+      expBtn.type = 'button';
+      const impBtn = el('button', 'ghost small', t('Import edits'));
+      impBtn.type = 'button';
+      const memMsg = el('p', 'small muted');
+      expBtn.addEventListener('click', async () => {
+        const er = await fetch('/api/memory-markdown/export', { method: 'POST', credentials: 'same-origin' }).catch(() => null);
+        if (er?.ok) {
+          const j = await er.json();
+          memMsg.textContent = t('Exported {n} memories to MEMORY.md.', { n: j.exportedCount || 0 });
+        }
+      });
+      impBtn.addEventListener('click', async () => {
+        const ir = await fetch('/api/memory-markdown/import', { method: 'POST', credentials: 'same-origin' }).catch(() => null);
+        if (ir?.ok) {
+          const j = await ir.json();
+          memMsg.textContent = t('Imported {n} new memories from MEMORY.md.', { n: j.importedCount || 0 });
+        }
+      });
+      memRow.append(expBtn, impBtn);
+      memCard.append(memRow, memMsg);
+      wbBody.append(memCard);
+
+      const catCard = el('div', 'n50-card');
+      catCard.append(el('strong', 'small', t('Vertical Blueprint Packs')));
+      for (const bp of Array.isArray(d.catalog) ? d.catalog : []) {
+        const row = el('div', 'n50-si-item');
+        const top = el('div', 'n50-row');
+        top.append(el('strong', 'small', bp.name));
+        const instBtn = el('button', 'ghost small', t('Install'));
+        instBtn.type = 'button';
+        instBtn.addEventListener('click', async () => {
+          await fetch('/api/blueprints/install', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ blueprintId: bp.id }),
+          }).catch(() => {});
+          void renderWorkbenchTab('blueprints');
+        });
+        top.append(instBtn);
+        row.append(top, el('p', 'small muted', bp.description));
+        catCard.append(row);
+      }
+      wbBody.append(catCard);
       return;
     }
 

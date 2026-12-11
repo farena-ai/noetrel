@@ -30,6 +30,9 @@ import { createOpsTableTool } from './business-tables.ts';
 import { createTaskFlowTool, recoverInterruptedTaskFlows } from './taskflow.ts';
 import { createFormHostTool } from './form-host.ts';
 import { createFolderWatchTool } from './folder-watch.ts';
+import { createBlueprintTool } from './blueprints.ts';
+import { createMemoryMarkdownTool } from './memory-markdown.ts';
+import { createSkillScannerTool } from './skill-scanner.ts';
 import { netFetch } from './net-guard.ts';
 import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -1425,6 +1428,10 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     tools.add(createTaskFlowTool(() => app));
     tools.add(createFormHostTool(() => app));
     tools.add(createFolderWatchTool(() => app));
+    // 5.6.0 Phase D: Vertical Blueprints, Per-Space Isolation, Transparent MEMORY.md Sync & Static Skill Security Scanner.
+    tools.add(createBlueprintTool(() => app));
+    tools.add(createMemoryMarkdownTool(() => app));
+    tools.add(createSkillScannerTool());
     queueMicrotask(() => {
       try {
         recoverInterruptedTaskFlows(app);

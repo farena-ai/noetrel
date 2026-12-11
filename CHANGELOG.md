@@ -5,6 +5,15 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 5.6.0 — 2026-12-11
+
+### Phase D: Steer Into Any Use Case ("Vertical Blueprints & Transparent Memory")
+- **Installable Vertical Blueprint Packs (`src/blueprints.ts`, `blueprint` tool, `/api/blueprints`, Workbench `Blueprints` tab):** Ships 7 built-in 1-click vertical Blueprint Packs (*Software Agency / Dev Shop*, *Consulting & Freelance Ops*, *E-Commerce Operations*, *Real Estate & Property Mgmt*, *Homelab & DevOps SRE*, *Creative & Marketing Studio*, *Personal Executive Assistant*) that atomically scaffold a dedicated isolated Space profile, SOP `PLAYBOOK.md`, Company Brand Kit, Business Tables, Live Hosted Forms, Watched Folder Triggers, and starter TaskFlows—plus portable `.noetrel-pack` export.
+- **Natural-Language Blueprint Architect (`src/blueprints.ts`, `POST /api/blueprints/architect`):** Describe any business or workflow in plain English and Noetrel scaffolds the full Space, Brand Kit, typed Business Tables, optional Hosted Intake Form, Folder Watch, and SOP Playbook automatically.
+- **Strict Per-Space Isolation & SOP Playbooks (`src/spaces.ts`, `src/blueprints.ts`, `src/chat.ts`, `src/proactive-engine.ts`):** Every Space persists its own autonomy mode (`copilot` | `ask-external` | `autonomous`), memory scope (`isolated` | `shared`), Brand Kit, model matrix, and SOP `PLAYBOOK.md` injected automatically when active.
+- **Transparent Hybrid `MEMORY.md` + Daily Logs Sync (`src/memory-markdown.ts`, `memory_markdown` tool, `/api/memory-markdown`):** Bidirectional sync between SQLite memory and human-readable, editable `<dataDir>/memory-md/MEMORY.md` + `memory/YYYY-MM-DD.md` daily logs (preserving user `## Custom Notes` and deduplicating manual imports).
+- **Static Skill & Blueprint Security Scanner (`src/skill-scanner.ts`, `skill_scan` tool, `POST /api/skill-scan`):** Audits third-party `SKILL.md` files, scripts, and imported Blueprints before install—blocking critical pipe-to-shell RCE, destructive wipes, credential/SSH exfiltration, obfuscated eval, and safety-guardrail tampering.
+
 ## 5.5.0 — 2026-12-11
 
 ### Phase C: Daily Business Operations ("TaskFlow" & Local Airtable)

@@ -10,7 +10,7 @@ import { maybeAutoVerifyCodingTurn } from './verify-gate.ts';
 import { readProjectMemory } from './project-memory.ts';
 import { buildRepoMap } from './repo-map.ts';
 import { compactToolHistory } from './long-run-guard.ts';
-import { resolveSpace } from './spaces.ts';
+import { lookupSpaceProfile, resolveSpace } from './spaces.ts';
 import { DELETE_REFUSAL_NOTICE } from './safe-archive.ts';
 import { afterEmptyReply, afterFailedCall, type EmptyState } from './turn-failure.ts';
 import { lateNotes, stepContext, stepSystem, type StepSystemInput, type TurnContextState } from './turn-context.ts';
@@ -3063,7 +3063,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     outside: Boolean(opts.outside),
     workspaceDir: wsDir,
     codingMode: conv.mode === 'coding',
-    ...(!conv.partner && !opts.outside && !app.member && !app.demo ? { activeBrandKit: getDefaultBrandKit(app) } : {}),
+    ...(!conv.partner && !opts.outside && !app.member && !app.demo ? { activeBrandKit: getDefaultBrandKit(app), activeSpaceProfile: lookupSpaceProfile(app.store.db, (app.settings.get() as { activeSpace?: string }).activeSpace) } : {}),
     ...(prevUserMsg?.content ? { recentUserText: prevUserMsg.content } : {}),
   });
   if (proactive.prewarmTools.length && turnTools.lean) turnTools.add(proactive.prewarmTools, 'meant');

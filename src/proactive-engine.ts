@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { buildRepoMap } from './repo-map.ts';
 import { detectVerifyCommand } from './verify-gate.ts';
 import { brandKitPromptLine, type CompanyBrandKit } from './brand-kit.ts';
+import { spaceProfilePromptLine, type SpaceProfile } from './spaces.ts';
 
 export type ProactiveIntent =
   | 'visual_design'
@@ -18,6 +19,7 @@ export type ProactiveIntent =
   | 'spreadsheet'
   | 'brand_kit'
   | 'business_ops'
+  | 'blueprint'
   | 'system_inspect'
   | 'research'
   | 'organize_chats'
@@ -55,6 +57,9 @@ export function detectTurnIntents(text: string): ProactiveIntent[] {
   }
   if (/\b(taskflow|workflow|track (?:clients|leads|invoices|jobs|inventory|orders)|ops table|business table|crm|publish (?:this |the )?form|host (?:this |the )?form|live form link|watch (?:this |the )?folder|drop folder)\b/i.test(s)) {
     intents.push('business_ops');
+  }
+  if (/\b(blueprint|set up a (?:space|workspace) to run|vertical pack|industry pack|memory\.md|sync memory|scan (?:this |the )?skill|space isolation)\b/i.test(s)) {
+    intents.push('blueprint');
   }
   if (/\b(this computer|this server|(?:computer|server|machine)(?: or (?:computer|server|machine))? (?:you|it|she|sara|noetrel) (?:lives?|runs?) on|hostname|uptime|cpu|ram|memory usage|disk space|server slow|machine specs|system info)\b/i.test(s)) {
     intents.push('system_inspect');
@@ -116,7 +121,7 @@ export function buildCodingGroundingNote(workspaceDir: string | undefined): stri
 
 export function buildProactiveTurnPlan(
   text: string,
-  opts: { partner?: boolean; outside?: boolean; recentUserText?: string; workspaceDir?: string; codingMode?: boolean; activeBrandKit?: CompanyBrandKit } = {},
+  opts: { partner?: boolean; outside?: boolean; recentUserText?: string; workspaceDir?: string; codingMode?: boolean; activeBrandKit?: CompanyBrandKit; activeSpaceProfile?: SpaceProfile } = {},
 ): ProactiveTurnPlan {
   let intents = detectTurnIntents(text);
   const prewarm = new Set<string>();
@@ -173,6 +178,14 @@ export function buildProactiveTurnPlan(
 
   if (intents.includes('business_ops')) {
     for (const t of ['taskflow', 'ops_table', 'form_host', 'folder_watch', 'make_document']) prewarm.add(t);
+  }
+
+  if (intents.includes('blueprint')) {
+    for (const t of ['blueprint', 'memory_markdown', 'skill_scan', 'ops_table', 'brand_kit']) prewarm.add(t);
+  }
+
+  if (opts.activeSpaceProfile) {
+    notes.push(spaceProfilePromptLine(opts.activeSpaceProfile));
   }
 
   if (

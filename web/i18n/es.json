@@ -29805,5 +29805,18 @@
 "{n} rows · {cols}": "{n} filas · {cols}",
 "Live Hosted Forms": "Formularios en vivo",
 "No live forms published yet.": "Aún no hay formularios publicados.",
-"{n} submissions": "{n} envíos"
+"{n} submissions": "{n} envíos",
+"Blueprints": "Planos",
+"Blueprints are available to the owner.": "Los planos están disponibles para el propietario.",
+"Natural-Language Blueprint Architect": "Arquitecto de planos en lenguaje natural",
+"Describe your business or workflow to build a full Space…": "Describe tu negocio o flujo de trabajo para crear un Espacio completo…",
+"Build Workspace": "Crear espacio de trabajo",
+"Describe your workflow in a short sentence first.": "Describe primero tu flujo de trabajo en una frase corta.",
+"Scaffolding Space, tables, Brand Kit, and playbook…": "Creando Espacio, tablas, Kit de marca y guía…",
+"Transparent MEMORY.md Sync": "Sincronización transparente de MEMORY.md",
+"Export MEMORY.md": "Exportar MEMORY.md",
+"Import edits": "Importar cambios",
+"Exported {n} memories to MEMORY.md.": "Se exportaron {n} recuerdos a MEMORY.md.",
+"Imported {n} new memories from MEMORY.md.": "Se importaron {n} nuevos recuerdos desde MEMORY.md.",
+"Vertical Blueprint Packs": "Paquetes de planos verticales"
 }

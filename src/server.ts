@@ -32,6 +32,9 @@ import { createOpsTable, deleteOpsTable, listOpsTables, queryOpsRows, summarizeO
 import { advanceTaskFlow, createTaskFlow, listTaskFlows, resolveTaskFlowApproval, signalTaskFlowEvent } from './taskflow.ts';
 import { getHostedForm, listFormSubmissions, listHostedForms, publishHostedForm, recordFormSubmission, renderThankYouHtml, unpublishHostedForm } from './form-host.ts';
 import { addFolderWatch, listFolderWatches, removeFolderWatch, scanWatchedFolders } from './folder-watch.ts';
+import { architectBlueprintFromDescription, BUILTIN_BLUEPRINTS, exportBlueprintPack, installBlueprint, listSpaceProfiles, saveSpaceProfile } from './blueprints.ts';
+import { appendDailyMemoryLog, importMarkdownToMemory, syncMemoryToMarkdown } from './memory-markdown.ts';
+import { scanContentForRisks } from './skill-scanner.ts';
 import { archiveConversationsSafely, DELETE_REFUSAL_NOTICE } from './safe-archive.ts';
 import { DEFAULT_SPACES, resolveSpace } from './spaces.ts';
 import { listCanvasDocs, saveCanvasDoc, type CanvasKind } from './canvas-store.ts';
@@ -2559,6 +2562,50 @@ export function createSaraServer(opts: ServerOptions): Server {
         return send(res, 200, { ok: true, hits });
       }
       if (b && !c && method === 'DELETE') return send(res, 200, { ok: removeFolderWatch(app, Number(b)) });
+    }
+    // 5.6.0 Phase D: Vertical Blueprints, Per-Space Profiles, Transparent MEMORY.md Sync & Skill Security Scanner.
+    if (a === 'blueprints' && !opts.demo && !opts.member && !app.member) {
+      if (!b && method === 'GET') {
+        return send(res, 200, {
+          catalog: BUILTIN_BLUEPRINTS.map((bp) => ({ id: bp.id, name: bp.name, category: bp.category, description: bp.description, accent: bp.accent, autonomy: bp.autonomy, memoryScope: bp.memoryScope })),
+          installed: listSpaceProfiles(app),
+        });
+      }
+      if (b === 'install' && method === 'POST') {
+        const body = await readJson(req);
+        const resOut = installBlueprint(app, String(body.blueprintId ?? ''), { activate: body.activate !== false });
+        return send(res, 200, { ok: true, result: resOut });
+      }
+      if (b === 'architect' && method === 'POST') {
+        const body = await readJson(req);
+        const resOut = architectBlueprintFromDescription(app, String(body.description ?? ''), { name: body.name ? String(body.name) : undefined, activate: body.activate !== false });
+        return send(res, 200, { ok: true, result: resOut });
+      }
+      if (b === 'space-policy' && method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 200, { ok: true, profile: saveSpaceProfile(app, body as never) });
+      }
+      if (b && c === 'export' && method === 'GET') {
+        return send(res, 200, exportBlueprintPack(app, b));
+      }
+    }
+    if (a === 'memory-markdown' && !opts.demo && !opts.member && !app.member) {
+      if (b === 'export' && method === 'POST') {
+        await readJson(req).catch(() => ({}));
+        return send(res, 200, { ok: true, ...syncMemoryToMarkdown(app) });
+      }
+      if (b === 'import' && method === 'POST') {
+        await readJson(req).catch(() => ({}));
+        return send(res, 200, { ok: true, ...importMarkdownToMemory(app) });
+      }
+      if (b === 'daily' && method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 200, { ok: true, ...appendDailyMemoryLog(app, String(body.entry ?? '')) });
+      }
+    }
+    if (a === 'skill-scan' && !b && method === 'POST' && !opts.demo && !opts.member && !app.member) {
+      const body = await readJson(req);
+      return send(res, 200, scanContentForRisks(String(body.content ?? '')));
     }
 
     // Demo (app review): the reviewer code unlocks live calls for this demo session.
