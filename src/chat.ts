@@ -4,7 +4,8 @@ import { runCodeCall, runToolCall, type ToolCallEnv } from './tool-call.ts';
 import { clearTurnCheckpoint, saveTurnCheckpoint } from './turn-checkpoints.ts';
 import { consumeSteerNotes, upsertMissionRun, waitWhilePaused } from './mission-control.ts';
 import { buildProactiveTurnPlan, isTaskFocused } from './proactive-engine.ts';
-import { observeTurnForSelfImprovement, selectLessonsForTurn } from './self-improve.ts';
+import { observeTurnForSelfImprovement, recordVerificationCatch, selectLessonsForTurn } from './self-improve.ts';
+import { maybeAutoVerifyCodingTurn } from './verify-gate.ts';
 import { readProjectMemory } from './project-memory.ts';
 import { buildRepoMap } from './repo-map.ts';
 import { compactToolHistory } from './long-run-guard.ts';
@@ -3056,7 +3057,13 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   const { turnTools, writeLoads } = lean;
   // 5.0.6 / 5.0.7: Invisible Intelligence — silently pre-warm exact tools & inject verified host grounding / studio direction (carried across short follow-ups).
   const prevUserMsg = store.messages(conv.id).filter((m) => m.role === 'user' && (!userMsg || m.id < userMsg.id)).at(-1);
-  const proactive = buildProactiveTurnPlan(text, { partner: Boolean(conv.partner), outside: Boolean(opts.outside), ...(prevUserMsg?.content ? { recentUserText: prevUserMsg.content } : {}) });
+  const proactive = buildProactiveTurnPlan(text, {
+    partner: Boolean(conv.partner),
+    outside: Boolean(opts.outside),
+    workspaceDir: wsDir,
+    codingMode: conv.mode === 'coding',
+    ...(prevUserMsg?.content ? { recentUserText: prevUserMsg.content } : {}),
+  });
   if (proactive.prewarmTools.length && turnTools.lean) turnTools.add(proactive.prewarmTools, 'meant');
   if (proactive.notes.length) pluginNotes.push(...proactive.notes);
   // 5.1.0: Recursive Self-Improvement — inject at most 3 high-confidence domain-matched lessons (never unrelated noise).
@@ -3096,6 +3103,8 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   const docsFirst = !opts.noTools && !opts.replay && tools.length && preciseSettings(app).checks.docsFirst ? new DocsFirstTurn(wsDir) : undefined;
   /** Phase 120 (§4.7): the nudge's note for the next step (never stored). */
   let checkNote: string | undefined;
+  /** 5.2.0: Cap silent automatic Verify-Before-Done self-repair bounces to 1 per turn. */
+  let autoVerifyBounces = 0;
   // T55: in a coding conversation the turn does not end on files changed after the last test run.
   const doneGate = conv.mode === 'coding' && !opts.replay && !opts.group && !conv.partner && preciseSettings(app).checks.doneGate ? new DoneGate() : undefined;
   // T137: a bug fix in a project with tests: reproduce it first (a short note on each step, src/repro-criteria.ts).
@@ -3473,6 +3482,31 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
           checkNote = end.note;
           if (end.takeOver) ({ provider, model, chain, ci } = takeOverChain(chain, ci, end.takeOver));
           continue;
+        }
+        // 5.2.0: Mandatory Automatic Verify-Before-Done Gate + Silent Diff Sanity Audit (works in all owner turns with code edits).
+        const canAutoVerify =
+          autoVerifyBounces < 1 &&
+          process.env.NOETREL_SKIP_AUTO_VERIFY !== '1' &&
+          !opts.replay &&
+          !opts.outside &&
+          !conv.partner &&
+          !opts.group &&
+          !opts.noTools &&
+          !app.member &&
+          !app.demo &&
+          Boolean(wsDir) &&
+          step < maxSteps - 1 &&
+          !meter?.final &&
+          stage !== 'summarize-stop' &&
+          stage !== 'reached';
+        if (canAutoVerify) {
+          const av = await maybeAutoVerifyCodingTurn(wsDir, receipts);
+          if (!av.ok && av.note) {
+            autoVerifyBounces++;
+            recordVerificationCatch(app, { domain: 'coding', tool: 'verify_gate', issue: av.summary || 'verification failed after code edit' });
+            checkNote = av.note;
+            continue;
+          }
         }
         // G18: "When she's done run …": one more step that runs it (through the normal approval).
         if (projectHooks?.queueDone(calls, receipts, step < maxSteps - 1 && !meter?.final && stage !== 'summarize-stop' && stage !== 'reached')) break noCalls;

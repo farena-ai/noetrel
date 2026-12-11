@@ -5,6 +5,17 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 5.2.0 — 2026-12-11
+
+### Studio Forms & Fillable PDFs + Autonomous Verified Coding
+- **Headless Chromium HTML→PDF Studio Renderer (`src/documents/studio-pdf.ts`, `src/documents/make.ts`, `src/tools/make-document.ts`):** `make_document(format: "pdf")` now accepts full print-styled HTML/CSS/SVG (`<!doctype html>`) and renders crisp studio-grade vector PDFs via headless Chromium (`--print-to-pdf`) with automatic `@page` print CSS and clean text fallback when Chromium is absent.
+- **Native Fillable AcroForm PDF 1.7 Builder (`src/documents/studio-pdf.ts`, `src/documents/make.ts`, `src/tools/make-document.ts`):** Added a zero-dependency pure-TypeScript AcroForm PDF 1.7 engine (`make_document(format: "pdf", fields: [...])`) generating genuine interactive PDF forms with fillable text boxes, multi-line textareas, clickable checkboxes, date boxes, signature lines, branded header bands, and automatic multi-page pagination.
+- **Closed-Loop HTML/Form Runtime & Vision Self-Critique (`src/documents/studio-pdf.ts`, `src/tools/make-document.ts`):** Interactive HTML documents and forms are now automatically audited for inline `<script>` JavaScript syntax errors (`vm.Script`), missing form controls, placeholder leftovers, and optional headless Chromium screenshot Vision Self-Critique before finishing.
+- **Cross-File `tsc` Diagnostics, Instant ES Import Checker & Inline HTML `<script>` Check (`src/post-edit-diag.ts`, `src/tools/multi-edit.ts`):** Every `write_file`, `edit_file`, and multi-file edit now validates relative ES module imports in <2 ms (including TypeScript `.js` → `.ts` resolution), validates inline `<script>` blocks in `.html` files, and surfaces up to 5 `[cross-file]` TypeScript errors alongside same-file diagnostics.
+- **Turn-1 Codebase Grounding (`src/proactive-engine.ts`, `src/chat.ts`):** Coding turns automatically receive a compact live snapshot on step 1 containing the workspace Symbol Repo Map, `git status -sb`, and auto-detected verification command (`npm run typecheck` / `npm test` / `cargo check` / `go vet` / `pytest`).
+- **Mandatory Automatic Verify-Before-Done Gate & Silent Diff Sanity Audit (`src/verify-gate.ts`, `src/chat.ts`):** Before finishing any owner turn that modified code files, Noetrel silently checks `git diff` for unresolved conflict markers/stubs and automatically runs the workspace verification command if untested edits remain—auto-bouncing once on failure so she fixes her own bugs before replying.
+- **Verification-to-Self-Improvement Feedback Loop (`src/self-improve.ts`, `src/chat.ts`, `src/tools/make-document.ts`):** Real verification catches from the Verify-Before-Done Gate, post-edit diagnostics, and HTML/PDF visual audits now feed directly into `self_lessons` (including the new `pdf_document` domain) so Noetrel learns from every caught mistake.
+
 ## 5.1.1 — 2026-12-11
 
 ### Clean Single-Deliverable Image Generation & Polish

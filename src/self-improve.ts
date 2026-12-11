@@ -53,7 +53,7 @@ export interface SelfCycle {
   createdAt: string;
 }
 
-const VALID_DOMAINS = new Set(['visual_design', 'interactive_form', 'system_inspect', 'research', 'organize_chats', 'coding', 'discord', 'general']);
+const VALID_DOMAINS = new Set(['visual_design', 'interactive_form', 'pdf_document', 'system_inspect', 'research', 'organize_chats', 'coding', 'discord', 'general']);
 const initialized = new WeakSet<DatabaseSync>();
 const lastCycleByConv = new Map<string, number>();
 
@@ -493,6 +493,26 @@ export async function runSelfImproveCycle(
   return { cycle, lessonsAdded, skillsCreated, proposalsAdded };
 }
 
+/** 5.2.0: Feeds real verification catches (Verify-Before-Done, Post-Edit diagnostics, Form/PDF visual audits) into Recursive Self-Improvement. */
+export function recordVerificationCatch(
+  app: AppContext,
+  opts: { domain: string; tool: string; issue: string },
+): void {
+  try {
+    if (!selfImproveConfig(app).enabled || app.member || app.demo) return;
+    const clean = String(opts.issue || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+    if (clean.length < 10) return;
+    addSelfLesson(app, {
+      domain: opts.domain,
+      rule: `Prevent ${opts.tool} verification error: ${clean}`,
+      source: 'verify-catch',
+      confidence: 0.7,
+    });
+  } catch {
+    /* never interrupt tool execution */
+  }
+}
+
 /** Fire-and-forget post-turn observer called at the end of completed owner turns in src/chat.ts. */
 export function observeTurnForSelfImprovement(
   app: AppContext,
@@ -507,6 +527,13 @@ export function observeTurnForSelfImprovement(
 ): void {
   if (!selfImproveConfig(app).enabled || app.member || app.demo) return;
   try {
+    // 5.2.0: Capture post-edit diagnostics catches (tsc / import / HTML JS syntax) into self-improvement lessons.
+    for (const r of opts.receipts) {
+      if ((r.name === 'write_file' || r.name === 'edit_file' || r.name === 'multi_edit') && r.output.includes('[Post-edit diagnostics')) {
+        const m = r.output.match(/\[Post-edit diagnostics[^\]]*\]\s*([^\n]+)/);
+        if (m?.[1]) recordVerificationCatch(app, { domain: 'coding', tool: r.name, issue: m[1] });
+      }
+    }
     const friction = detectFrictionSignals({
       userText: opts.userText,
       receipts: opts.receipts,

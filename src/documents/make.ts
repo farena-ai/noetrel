@@ -10,8 +10,9 @@ import { makeDocx } from './docx.ts';
 import { makeHtml, previewHtml } from './html.ts';
 import { measure } from './images.ts';
 import { lettersPdfCantShow, makePdf } from './pdf.ts';
+import { buildFillablePdf, renderHtmlToPdf, type FillableFieldSpec } from './studio-pdf.ts';
 import { makePptx } from './pptx.ts';
-import { cleanSpec, DocError, type DocFormat, type DocSpec, fileName, type ImageLookup, LIMITS, MIME, type Picture } from './spec.ts';
+import { cleanSpec, DocError, type DocFormat, type DocSpec, fileName, type ImageLookup, isHtmlPage, LIMITS, MIME, type Picture } from './spec.ts';
 import { makeCsv, makeXlsx } from './xlsx.ts';
 import { defineSchema, ensureSchema } from '../db-schema.ts';
 import { enf } from '../i18n.ts';
@@ -163,6 +164,68 @@ export function makeDocument(app: AppContext, args: Record<string, unknown>, o: 
   if (args.basedOn !== undefined && args.basedOn !== null && args.basedOn !== '' && !base) throw new DocError(enf('There is no document #{basedOn} here.', { basedOn: String(args.basedOn) }));
   if (base?.spec.filled) throw new DocError(enf('Document #{id} is the person\'s own form, filled in with fill_document; remaking it here would lose its layout. To change it, call fill_document again on the original form "{fromName}" with all the values (the corrected ones too).', { id: base.id, fromName: base.spec.filled.fromName }));
   if (base?.spec.edited) throw new DocError(`Document #${base.id} is a Word file kept exactly as it is (${base.spec.edited.kind === 'sign' ? 'made ready to sign' : 'filled from a template or revised with tracked changes'}); remaking it here would lose its own formatting. Change it with doc_revise (tracked changes), or doc_to_sign for the PDF.`);
+  // 5.2.0: Native Fillable AcroForm PDF 1.7 when `fields` array is provided with format "pdf".
+  const rawFields = Array.isArray(args.fields) ? (args.fields as Record<string, unknown>[]) : [];
+  if (args.format === 'pdf' && rawFields.length > 0) {
+    const title = String(args.title ?? base?.title ?? 'Fillable Form').trim().slice(0, LIMITS.titleChars) || 'Fillable Form';
+    const fields: FillableFieldSpec[] = rawFields
+      .slice(0, 80)
+      .map((f, idx) => {
+        const rawType = String(f?.type ?? 'text').toLowerCase();
+        const type: FillableFieldSpec['type'] =
+          rawType === 'multiline' || rawType === 'textarea'
+            ? 'multiline'
+            : rawType === 'checkbox' || rawType === 'check' || rawType === 'boolean'
+              ? 'checkbox'
+              : rawType === 'date'
+                ? 'date'
+                : rawType === 'signature' || rawType === 'sign'
+                  ? 'signature'
+                  : 'text';
+        const label = String(f?.label ?? f?.name ?? `Field ${idx + 1}`).trim().slice(0, 120);
+        const name = String(f?.name ?? label).trim().slice(0, 60) || `field_${idx + 1}`;
+        return {
+          name,
+          label,
+          type,
+          ...(typeof f?.section === 'string' && f.section.trim() ? { section: f.section.trim().slice(0, 80) } : {}),
+          ...(f?.required === true ? { required: true } : {}),
+          ...(f?.defaultValue !== undefined ? { defaultValue: typeof f.defaultValue === 'boolean' ? f.defaultValue : String(f.defaultValue).slice(0, 200) } : {}),
+        };
+      })
+      .filter((f) => Boolean(f.label));
+    if (!fields.length) throw new DocError('Provide at least one valid field in fields for a fillable PDF form.');
+    const subtitle = typeof args.content === 'string' && args.content.trim() ? args.content.replace(/[#*_`>\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 110) : undefined;
+    const brand = base?.spec.brand ?? brandForConversation(app, o.conversationId, 'sites');
+    const accentHex = brand ? ('accent' in brand ? brand.accent : brandTheme(brand).accent) : undefined;
+    const data = buildFillablePdf({ title, ...(subtitle ? { subtitle } : {}), ...(accentHex ? { accentHex } : {}), fields });
+    const summaryMd = `# ${title}\n\n${subtitle ? `${subtitle}\n\n` : ''}${fields.map((f) => `- **${f.label}** (${f.type}${f.required ? ', required' : ''})`).join('\n')}`;
+    const spec: DocSpec = { format: 'pdf', title, template: 'plain', content: summaryMd };
+    const made = keepMade(app, { spec, data, family: base?.family, conversationId: o.conversationId, keep: o.keep });
+    return { made, data, mime: MIME.pdf };
+  }
+
+  // 5.2.0: Studio HTML-to-PDF vector rendering via headless Chromium when full HTML/CSS is passed with format "pdf".
+  const rawContent = typeof args.content === 'string' ? args.content : '';
+  if (args.format === 'pdf' && isHtmlPage(rawContent)) {
+    const title = String(args.title ?? base?.title ?? 'Document').trim().slice(0, LIMITS.titleChars) || 'Document';
+    const pdfBuf = renderHtmlToPdf(rawContent);
+    if (pdfBuf) {
+      if (pdfBuf.length > LIMITS.outBytes) throw new DocError(enf('That document came out at {value} MB; documents can be up to {value2} MB. Use fewer or smaller pictures, or split it.', { value: Math.round(pdfBuf.length / 1048576), value2: LIMITS.outBytes / 1048576 }));
+      const spec: DocSpec = { format: 'pdf', title, template: 'plain', content: rawContent, rawHtml: true };
+      const made = keepMade(app, { spec, data: pdfBuf, family: base?.family, conversationId: o.conversationId, keep: o.keep });
+      return { made, data: pdfBuf, mime: MIME.pdf };
+    }
+    // Graceful fallback if Chromium isn't installed: strip tags to clean text so PDF still renders.
+    const fallbackText = rawContent
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<[^>]+>/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim() || title;
+    args = { ...args, content: `# ${title}\n\n${fallbackText}` };
+  }
+
   const spec = cleanSpec({ ...args, format: args.format ?? base?.format, title: args.title ?? base?.title, template: args.template ?? base?.spec.template });
   // T212 D (I5): slides and web pages made in a chat of a project with a brand kit take its colours and logo.
   const brand = base?.spec.brand ?? (spec.format === 'pptx' ? brandForConversation(app, o.conversationId, 'slides') : spec.format === 'html' ? brandForConversation(app, o.conversationId, 'sites') : undefined);

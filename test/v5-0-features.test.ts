@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { applyNaturalLanguageSetting } from '../src/nl-settings.ts';
 import { analyzeChatsForOrganization, applyChatOrganization } from '../src/chat-organizer.ts';
@@ -12,7 +13,11 @@ import { createImagingTools } from '../src/tools/imaging.ts';
 import { intentAfterTurn } from '../src/intent/turn.ts';
 import { newTerms } from '../src/intent/checks.ts';
 import { CLOUD_COMFY_VAULT, ImageStudio, needsCrispText } from '../src/imaging/studio.ts';
-import { addSelfLesson, addSelfProposal, createSelfImproveTool, detectFrictionSignals, getSelfImproveOverview, recordLessonOutcomes, runSelfImproveCycle, selectLessonsForTurn, synthesizeSkillFile } from '../src/self-improve.ts';
+import { addSelfLesson, addSelfProposal, createSelfImproveTool, detectFrictionSignals, getSelfImproveOverview, recordLessonOutcomes, recordVerificationCatch, runSelfImproveCycle, selectLessonsForTurn, synthesizeSkillFile } from '../src/self-improve.ts';
+import { auditHtmlFormArtifact, buildFillablePdf, validateInlineHtmlScripts } from '../src/documents/studio-pdf.ts';
+import { makeDocument } from '../src/documents/make.ts';
+import { checkRelativeImports } from '../src/post-edit-diag.ts';
+import { maybeAutoVerifyCodingTurn, runDiffSanityAudit } from '../src/verify-gate.ts';
 import { makeApp, mockDefaultComfyOffline, tempDir } from './helpers.ts';
 
 test('Noetrel 5.0 — Natural-language settings helper applies safe toggles and rejects unknown prompts', () => {
@@ -390,4 +395,110 @@ test('Noetrel 5.1.1 — Single-deliverable visual direction and graceful descrip
   );
   assert.doesNotMatch(out, /There is no style/i);
   assert.match(out, /No GPU host|HTML\+SVG/i);
+});
+
+test('Noetrel 5.2.0 — Native fillable AcroForm PDF builder & makeDocument fields integration', async (t) => {
+  const { dir, cleanup } = tempDir();
+  const app = makeApp(dir, { now: new Date('2026-12-11T10:00:00Z') });
+  t.after(() => {
+    app.store.close();
+    cleanup();
+  });
+
+  // 1. Direct AcroForm PDF 1.7 generation with multi-page pagination, text, multiline, date, checkbox, signature
+  const manyFields = [
+    { name: 'full_name', label: 'Full Name', type: 'text' as const, required: true, value: 'Jane Doe' },
+    { name: 'visit_date', label: 'Visit Date', type: 'date' as const },
+    { name: 'notes', label: 'Project Notes', type: 'multiline' as const },
+    { name: 'agree_terms', label: 'I accept the service terms', type: 'checkbox' as const },
+    { name: 'client_sig', label: 'Client Signature', type: 'signature' as const },
+    ...Array.from({ length: 14 }, (_, i) => ({ name: `extra_${i}`, label: `Additional Field ${i + 1}`, type: 'text' as const })),
+  ];
+  const pdf = buildFillablePdf({ title: 'Client Intake Form', subtitle: 'Confidential Onboarding Packet', fields: manyFields });
+  const text = pdf.toString('latin1');
+  assert.ok(text.startsWith('%PDF-1.7'));
+  assert.match(text, /\/AcroForm/);
+  assert.match(text, /\/NeedAppearances true/);
+  assert.match(text, /\/FT \/Tx/);
+  assert.match(text, /\/FT \/Btn/);
+  assert.match(text, /\/Count 2/);
+
+  // 2. End-to-end makeDocument with format: 'pdf' + fields produces a real fillable AcroForm PDF file
+  const doc = await makeDocument(app as never, {
+    format: 'pdf',
+    title: 'Vendor Onboarding',
+    fields: [
+      { name: 'company', label: 'Company Name', type: 'text', required: true },
+      { name: 'w9_attached', label: 'W-9 Attached', type: 'checkbox' },
+    ],
+  });
+  assert.equal(doc.made.format, 'pdf');
+  const saved = doc.data.toString('latin1');
+  assert.ok(saved.startsWith('%PDF-1.7'));
+  assert.match(saved, /\/AcroForm/);
+});
+
+test('Noetrel 5.2.0 — HTML/Form inline JS syntax validation and structural audit', () => {
+  const brokenHtml = `<!doctype html><html><head><style>body{font:16px sans-serif}</style></head><body><main><h1>Form</h1><script>function calc( { return 1; }</script></main></body></html>`;
+  const jsErrors = validateInlineHtmlScripts(brokenHtml);
+  assert.ok(jsErrors.length >= 1, 'must catch inline script syntax error');
+
+  const badAudit = auditHtmlFormArtifact(brokenHtml, { captureScreenshot: false, isForm: true });
+  assert.equal(badAudit.ok, false);
+  assert.ok(badAudit.errors.some((i) => /syntax error/i.test(i)));
+  assert.ok(badAudit.errors.some((i) => /no <input>, <select>, or <textarea> controls/i.test(i)));
+
+  const goodHtml = `<!doctype html><html><head><style>body{font:16px system-ui;padding:24px;color:#111;background:#fafafa}form{max-width:640px;margin:0 auto;display:grid;gap:12px}</style></head><body><main><h1>Service Estimate Form</h1><form id="f"><label>Hours <input id="h" type="number" value="4"></label><label>Rate <input id="r" type="number" value="125"></label><output id="out">$500</output><button type="submit">Calculate</button></form><script>const h=document.getElementById('h'),r=document.getElementById('r'),o=document.getElementById('out');const upd=()=>{o.textContent='$'+(Number(h.value||0)*Number(r.value||0));};h.addEventListener('input',upd);r.addEventListener('input',upd);</script></main></body></html>`;
+  const goodAudit = auditHtmlFormArtifact(goodHtml, { captureScreenshot: false, isForm: true });
+  assert.equal(goodAudit.ok, true, `unexpected errors: ${goodAudit.errors.join('; ')}`);
+});
+
+test('Noetrel 5.2.0 — Relative ES import checker, diff sanity audit, auto-verify gate, Turn-1 coding grounding, and self-improve catch loop', async (t) => {
+  const { dir, cleanup } = tempDir();
+  const app = makeApp(dir, { now: new Date('2026-12-11T10:15:00Z') });
+  t.after(() => {
+    app.store.close();
+    cleanup();
+  });
+
+  // 1. Relative ES module import checker resolves .js -> .ts and flags missing modules
+  const ws = join(dir, 'proj');
+  mkdirSync(join(ws, 'src'), { recursive: true });
+  writeFileSync(join(ws, 'src', 'helper.ts'), 'export const greet = (n: string) => `Hi ${n}`;\n');
+  writeFileSync(join(ws, 'src', 'index.ts'), "import { greet } from './helper.js';\nimport { ghost } from './missing-module.js';\nconsole.log(greet('Noetrel'), ghost);\n");
+  const missing = checkRelativeImports(ws, join(ws, 'src', 'index.ts'));
+  assert.equal(missing.length, 1);
+  assert.match(missing[0], /missing-module\.js/);
+
+  // 2. Turn-1 coding grounding + PDF document intent detection
+  const pdfPlan = buildProactiveTurnPlan('Create a fillable PDF intake form for new clients');
+  assert.ok(pdfPlan.intents.includes('pdf_document'));
+  assert.ok(pdfPlan.prewarmTools.includes('make_document'));
+  assert.ok(pdfPlan.notes.some((n) => /AcroForm PDF/i.test(n)));
+
+  const codePlan = buildProactiveTurnPlan('Refactor the greet helper function', { workspaceDir: ws, codingMode: true });
+  assert.ok(codePlan.intents.includes('coding'));
+  assert.ok(codePlan.notes.some((n) => /Turn-1 workspace codebase grounding/i.test(n) && /greet/.test(n)));
+
+  // 3. Git diff sanity audit & maybeAutoVerifyCodingTurn catch conflict markers automatically
+  execFileSync('git', ['init'], { cwd: ws, stdio: 'ignore' });
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: ws, stdio: 'ignore' });
+  execFileSync('git', ['config', 'user.name', 'Test'], { cwd: ws, stdio: 'ignore' });
+  execFileSync('git', ['add', '.'], { cwd: ws, stdio: 'ignore' });
+  execFileSync('git', ['commit', '-m', 'init'], { cwd: ws, stdio: 'ignore' });
+  writeFileSync(join(ws, 'src', 'helper.ts'), '<<<<<<< HEAD\nexport const greet = () => "a";\n=======\nexport const greet = () => "b";\n>>>>>>> branch\n');
+  const diffRes = runDiffSanityAudit(ws);
+  assert.equal(diffRes.ok, false);
+  assert.ok(diffRes.critical.some((c) => /conflict marker/i.test(c)));
+
+  const gateRes = await maybeAutoVerifyCodingTurn(ws, [
+    { name: 'edit_file', status: 'ok', args: { path: 'src/helper.ts' }, output: 'Edited src/helper.ts' },
+  ]);
+  assert.equal(gateRes.ok, false);
+  assert.match(gateRes.note ?? '', /Automatic Verify-Before-Done Gate FAILED/);
+
+  // 4. Verification catch feeds directly into Recursive Self-Improvement lessons
+  recordVerificationCatch(app as never, { domain: 'coding', tool: 'verify_gate', issue: 'unresolved git conflict marker in src/helper.ts' });
+  const ov = getSelfImproveOverview(app as never);
+  assert.ok(ov.lessons.some((l) => l.domain === 'coding' && /conflict marker/i.test(l.rule)));
 });

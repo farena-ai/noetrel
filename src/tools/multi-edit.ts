@@ -12,6 +12,7 @@
 import { readFile, writeFile } from './workspace-fs.ts';
 import { unifiedDiff } from '../run-diff.ts';
 import { assertFresh, noteSeen, syntaxNote } from './edit-guard.ts';
+import { formatPostEditDiagnostics } from '../post-edit-diag.ts';
 import { ToolError, type ToolContext } from './types.ts';
 import { assertWritable, displayPath, resolveInside } from './workspace.ts';
 
@@ -144,9 +145,11 @@ export async function runEdits(args: Record<string, unknown>, ctx: ToolContext):
     throw new ToolError(`Could not write ${list[written.length]?.shown ?? 'a file'} (${(err as Error).message}). The files already written were put back: nothing was changed.`);
   }
   let notes = '';
-  for (const f of list) {
+  for (let i = 0; i < list.length; i++) {
+    const f = list[i];
     await noteSeen(ctx, f.abs);
     notes += await syntaxNote(f.abs, f.after);
+    if (i < 3) notes += await formatPostEditDiagnostics(ctx.workspaceDir, f.abs);
   }
   const total = list.reduce((n, f) => n + f.count, 0);
   const head = list.length === 1

@@ -7,9 +7,13 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AppContext } from '../chat.ts';
+import { resolveProvider } from '../chat.ts';
+import { seesPictures } from '../providers/types.ts';
 import { fileQuotaHit, recordShared, sha256, sharedDir } from '../bridges/media.ts';
 import { DocError, FORMAT_LABEL, madeDocs, makeDocument } from '../documents/make.ts';
+import { auditHtmlFormArtifact } from '../documents/studio-pdf.ts';
 import { FORMATS, isHtmlPage, TEMPLATES } from '../documents/spec.ts';
+import { recordVerificationCatch } from '../self-improve.ts';
 import { humanize, isAssignment, isChild, proseWords, writingFor, type WritingStyle } from '../humanize.ts';
 import { minorSexualMatch } from '../safety.ts';
 import { humanSize } from './send-file.ts';
@@ -24,13 +28,18 @@ export function createMakeDocumentTool(getApp: () => AppContext): Tool {
     spec: {
       name: MAKE_DOCUMENT,
       description:
-        'Make a real file the owner can download and open: a Word document (docx), PDF, Excel spreadsheet (xlsx), PowerPoint presentation (pptx), Markdown (md), CSV or web page (html). Use it whenever they ask for a document, report, letter, resume/CV, invoice, table, spreadsheet, slides or any file: you CAN make these, so never say you can\'t. Make it right away: if details are missing (a resume for someone you know little about), write a good first draft with [placeholders] to fill in, then say what to fill in. Write content as Markdown: # title, ## headings, paragraphs, **bold**, *italic*, - bullets, 1. numbers, | tables |, > quotes, a line [page break], and pictures from their uploads or library as ![caption](upload:ID) or ![caption](library:ID). Spreadsheets: each Markdown table becomes a sheet (cells starting with = are formulas). Slides: each # or ## heading starts a slide; its bullets are the slide; a line "Notes: …" is the speaker notes. For an interactive web page (a game, an animation, WebGL, a chart with scripts), use format html and put the whole self-contained page in content, starting with <!doctype html>: inline scripts and styles, no outside files (the page runs in a sandbox with no internet unless the owner allows it). The file arrives in the chat with Download and Open buttons, opens beside the chat, and is kept in the Library. To change a document, call it with basedOn (its number) and the whole new content; call with only basedOn to read its current content first.',
+        'Make a real file the owner can download and open: a Word document (docx), Studio PDF (pdf), Excel spreadsheet (xlsx), PowerPoint presentation (pptx), Markdown (md), CSV or interactive web page/form (html). Use it whenever they ask for a document, form, report, letter, resume/CV, invoice, table, spreadsheet, slides or any file: you CAN make these, so never say you can\'t. THREE STUDIO MODES: (1) Fillable PDF form: pass format "pdf" + fields array ([{name, label, type:"text"|"multiline"|"checkbox"|"date"|"signature", section?, required?, defaultValue?}]) to create a genuine interactive AcroForm PDF with clickable checkboxes, text boxes, and signature fields. (2) Studio Styled PDF: pass format "pdf" + full print-styled <!doctype html> in content (with CSS grid/flexbox, typography, tables, brand colors, @page rules) to render a crisp agency-grade vector PDF via Chromium (or Markdown for simple documents). (3) Interactive HTML Form / App / Visual: pass format "html" + a complete self-contained <!doctype html> page in content (inline CSS & JS, validation, live calculations, @media print + Print/Save PDF button). HTML forms are automatically verified for JS syntax and layout before delivery. For spreadsheets: each Markdown table becomes a sheet (cells starting with = are formulas). For slides: each # or ## heading starts a slide. To change a document, call it with basedOn (its number) and the whole new content; call with only basedOn to read its current content first.',
       parameters: {
         type: 'object',
         properties: {
-          format: { type: 'string', enum: [...FORMATS], description: 'docx (Word), pdf, xlsx (Excel), pptx (PowerPoint), md, csv or html.' },
+          format: { type: 'string', enum: [...FORMATS], description: 'docx (Word), pdf (Studio HTML→PDF, Fillable AcroForm PDF via fields, or Markdown PDF), xlsx (Excel), pptx (PowerPoint), md, csv or html.' },
           title: { type: 'string', description: 'The document title (also its file name).' },
-          content: { type: 'string', description: 'The whole document as Markdown (for an interactive html page: the whole page, starting with <!doctype html>).' },
+          content: { type: 'string', description: 'Document content: Markdown, OR full self-contained <!doctype html> (for interactive html pages OR Studio Styled PDFs with format "pdf"), OR optional subtitle when using fillable PDF fields.' },
+          fields: {
+            type: 'array',
+            description: 'Optional for format "pdf": creates a genuine interactive Fillable AcroForm PDF with editable text boxes, checkboxes, date boxes, and signature fields. Each item: {name, label, type: "text"|"multiline"|"checkbox"|"date"|"signature", section?, required?, defaultValue?}.',
+            items: { type: 'object' },
+          },
           template: { type: 'string', enum: [...TEMPLATES], description: 'Optional look: report, letter, resume or plain. Picked from the request when left out.' },
           basedOn: { type: 'number', description: 'Optional: the number of a document you made, to make a new version of it.' },
           style: { type: 'string', enum: ['natural', 'as-written'], description: 'Optional (S11): natural rewrites the prose in plain, human words first (facts kept exactly); as-written keeps your words. Left out: the person\'s default in Settings.' },
@@ -48,7 +57,7 @@ export function createMakeDocumentTool(getApp: () => AppContext): Tool {
       if (conv?.partner) throw new ToolError("Documents can't be made in this chat (a chat with another companion or person): ask the owner to ask for it in their own chat with you.");
       const has = (k: string) => args[k] !== undefined && args[k] !== null && args[k] !== '' && !(Array.isArray(args[k]) && !(args[k] as unknown[]).length);
       // Read a document's content first (to change it).
-      if (has('basedOn') && !has('content') && !has('sheets') && !has('slides')) {
+      if (has('basedOn') && !has('content') && !has('sheets') && !has('slides') && !has('fields')) {
         const m = madeDocs(app).get(Number(args.basedOn));
         if (!m) throw new ToolError(`There is no document #${String(args.basedOn)} here.`);
         const extra = m.spec.sheets ? `\nSheets (JSON): ${JSON.stringify(m.spec.sheets).slice(0, 20_000)}` : m.spec.slides ? `\nSlides (JSON): ${JSON.stringify(m.spec.slides).slice(0, 20_000)}` : '';
@@ -64,7 +73,7 @@ export function createMakeDocumentTool(getApp: () => AppContext): Tool {
       // S11: "Make it sound human" as a style option (prose formats; the person's default when left out).
       let styled = '';
       const style: WritingStyle = args.style === 'natural' || args.style === 'as-written' ? args.style : writingFor(app).get().style;
-      if (style === 'natural' && !isChild(app) && ['docx', 'pdf', 'md', 'html'].includes(String(args.format ?? '')) && String(args.content ?? '').split(/\s+/).length >= 12 && !has('sheets') && !has('slides') && !isHtmlPage(String(args.content ?? ''))) {
+      if (style === 'natural' && !isChild(app) && ['docx', 'pdf', 'md', 'html'].includes(String(args.format ?? '')) && String(args.content ?? '').split(/\s+/).length >= 12 && !has('sheets') && !has('slides') && !has('fields') && !isHtmlPage(String(args.content ?? ''))) {
         try {
           const r = await humanize(app, String(args.content), { voice: Boolean(writingFor(app).get().card), ...(conv ? { conv } : {}), ...(ctx.signal ? { signal: ctx.signal } : {}) });
           if (r.kept !== 'original') {
@@ -83,9 +92,65 @@ export function createMakeDocumentTool(getApp: () => AppContext): Tool {
         throw err;
       }
       const { made, data, mime } = out;
+      // 5.2.0: Closed-loop HTML/Form Runtime Syntax + Chromium Screenshot + Vision Self-Critique.
+      let verifyNote = '';
+      if (made.format === 'html' && made.spec.rawHtml && typeof args.content === 'string') {
+        const isForm = /<form\b|<input\b|<select\b|<textarea\b/i.test(args.content);
+        const audit = auditHtmlFormArtifact(args.content, { isForm, captureScreenshot: !conv?.private && !app.member && !app.demo });
+        if (!audit.ok) {
+          recordVerificationCatch(app, { domain: isForm ? 'interactive_form' : 'visual_design', tool: 'make_document', issue: audit.errors.join('; ') });
+          verifyNote = ` [Form/HTML verification FAILED — call make_document with basedOn: ${made.id} to fix immediately before finishing: ${audit.errors.join(' | ')}]`;
+        } else if (audit.screenshot && !ctx.signal.aborted) {
+          try {
+            const st = app.settings.get();
+            const route = st.routes?.vision ?? (st.defaultProviderId ? { providerId: st.defaultProviderId, model: st.defaultModel } : undefined);
+            if (route?.providerId) {
+              const resolved = resolveProvider(app, route.providerId, route.model ?? null, { purpose: 'form-vision-audit' });
+              if (seesPictures(resolved.provider.config)) {
+                let raw = '';
+                const stream = resolved.provider.stream({
+                  model: resolved.model,
+                  maxTokens: 220,
+                  temperature: 0,
+                  reasoning: 'none',
+                  signal: AbortSignal.any([AbortSignal.timeout(20_000), ctx.signal]),
+                  messages: [
+                    {
+                      role: 'system',
+                      content:
+                        'You audit a rendered HTML form/document screenshot. Reply ONLY with compact JSON: {"score":1-10,"ok":true|false,"issues":"brief concrete layout/contrast/clipping bugs or none"}. Mark ok:false only if layout is visibly broken, unreadable, blank, or missing requested fields.',
+                    },
+                    {
+                      role: 'user',
+                      content: `Audit rendered "${made.title}" (${isForm ? 'interactive form' : 'HTML visual'}).`,
+                      images: [{ mime: 'image/png', data: audit.screenshot.toString('base64') }],
+                    },
+                  ],
+                });
+                for await (const ev of stream) if (ev.type === 'text') raw += ev.text;
+                const a = raw.indexOf('{');
+                const z = raw.lastIndexOf('}');
+                if (a >= 0 && z > a) {
+                  const p = JSON.parse(raw.slice(a, z + 1)) as { score?: number; ok?: boolean; issues?: string };
+                  const score = Math.max(1, Math.min(10, Number(p.score) || 8));
+                  if (p.ok === false || score < 7) {
+                    const issues = String(p.issues || 'layout needs polish').slice(0, 220);
+                    recordVerificationCatch(app, { domain: isForm ? 'interactive_form' : 'visual_design', tool: 'make_document', issue: `Visual audit ${score}/10: ${issues}` });
+                    verifyNote = ` [Visual layout audit flagged (${score}/10): ${issues} — call make_document with basedOn: ${made.id} to fix this cleanly before answering.]`;
+                  } else {
+                    verifyNote = ` (Runtime & visual layout verified ${score}/10.)`;
+                  }
+                }
+              }
+            }
+          } catch {
+            /* best-effort vision audit */
+          }
+        }
+      }
       const shared = shareMade(app, ctx, conv, made, data, mime);
       const where = [shared ? (made.spec.rawHtml ? 'it is in the chat and opens beside it, running in a sandbox (no internet unless the owner allows it)' : 'it is in the chat with Download, Open and Make changes buttons') : '', made.libraryId ? `it is saved in the Library (document ${made.libraryId})` : ''].filter(Boolean).join(', and ');
-      return `Made “${made.title}” as a ${FORMAT_LABEL[made.format]} (${made.name}, ${humanSize(data.length)}), document #${made.id}${made.version > 1 ? `, version ${made.version}` : ''}.${where ? ` ${where[0].toUpperCase()}${where.slice(1)}.` : ''}${styled} Tell the owner in a sentence; don't paste the content again. To change it later, call make_document with basedOn: ${made.id}.`;
+      return `Made “${made.title}” as a ${FORMAT_LABEL[made.format]} (${made.name}, ${humanSize(data.length)}), document #${made.id}${made.version > 1 ? `, version ${made.version}` : ''}.${where ? ` ${where[0].toUpperCase()}${where.slice(1)}.` : ''}${styled}${verifyNote} Tell the owner in a sentence; don't paste the content again. To change it later, call make_document with basedOn: ${made.id}.`;
     },
   };
 }

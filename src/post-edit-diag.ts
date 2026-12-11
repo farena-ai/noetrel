@@ -3,8 +3,49 @@
 // concise line/column diagnostics in the same tool result so fix loops finish in half the turns.
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { extname, join, relative } from 'node:path';
+import { dirname, extname, join, relative, resolve } from 'node:path';
 import { validateVisualArtifact } from './proactive-engine.ts';
+import { validateInlineHtmlScripts } from './documents/studio-pdf.ts';
+
+/** 5.2.0: Fast static relative ES module import checker (< 2ms) — catches missing ./foo.js imports before runtime. */
+export function checkRelativeImports(workspaceDir: string, absFile: string): string[] {
+  const issues: string[] = [];
+  let src = '';
+  try {
+    src = readFileSync(absFile, 'utf8');
+  } catch {
+    return issues;
+  }
+  const dir = dirname(absFile);
+  const rel = relative(workspaceDir, absFile).replace(/\\/g, '/');
+  const seen = new Set<string>();
+  const re = /(?:from\s+|import\s*\(\s*)['"](\.\.?\/[^'"?#]+)['"]/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(src)) !== null) {
+    const spec = m[1]!;
+    if (seen.has(spec)) continue;
+    seen.add(spec);
+    const base = resolve(dir, spec);
+    const candidates = [
+      base,
+      `${base}.ts`,
+      `${base}.tsx`,
+      `${base}.js`,
+      `${base}.mjs`,
+      `${base}.cjs`,
+      join(base, 'index.ts'),
+      join(base, 'index.tsx'),
+      join(base, 'index.js'),
+      join(base, 'index.mjs'),
+    ];
+    // Handle TypeScript NodeNext pattern where .js maps to .ts on disk
+    if (spec.endsWith('.js')) candidates.push(base.replace(/\.js$/, '.ts'), base.replace(/\.js$/, '.tsx'));
+    if (!candidates.some((p) => existsSync(p))) {
+      issues.push(`${rel}: broken relative import "${spec}" (target file does not exist)`);
+    }
+  }
+  return issues.slice(0, 8);
+}
 
 export interface PostEditDiagResult {
   tool: string;
@@ -36,8 +77,11 @@ export async function runPostEditDiagnostics(workspaceDir: string, absFile: stri
 
   if (ext === '.js' || ext === '.mjs' || ext === '.cjs') {
     const r = await runCheck(process.execPath, ['--check', absFile], workspaceDir, 5000);
-    if (r.code === 0) return { tool: 'node --check', ok: true, lines: [] };
-    return { tool: 'node --check', ok: false, lines: r.out.split(/\r?\n/).filter(Boolean).slice(0, 6) };
+    const syntaxLines = r.code === 0 ? [] : r.out.split(/\r?\n/).filter(Boolean).slice(0, 6);
+    const importLines = checkRelativeImports(workspaceDir, absFile);
+    const lines = [...syntaxLines, ...importLines];
+    if (!lines.length) return { tool: 'node --check', ok: true, lines: [] };
+    return { tool: 'node --check + imports', ok: false, lines };
   }
 
   if (ext === '.py') {
@@ -48,25 +92,31 @@ export async function runPostEditDiagnostics(workspaceDir: string, absFile: stri
   }
 
   if (ext === '.ts' || ext === '.tsx') {
+    const importLines = checkRelativeImports(workspaceDir, absFile);
     const tscBin = join(workspaceDir, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
     if (existsSync(join(workspaceDir, 'tsconfig.json')) && existsSync(tscBin)) {
-      const r = await runCheck(tscBin, ['--noEmit', '--pretty', 'false'], workspaceDir, 12_000);
-      if (r.code === 0) return { tool: 'tsc', ok: true, lines: [] };
+      const r = await runCheck(tscBin, ['--noEmit', '--pretty', 'false'], workspaceDir, 15_000);
+      if (r.code === 0 && !importLines.length) return { tool: 'tsc', ok: true, lines: [] };
+      const allErrors = r.out.split(/\r?\n/).filter((l) => /error TS\d+:/i.test(l));
       const relLower = rel.toLowerCase();
-      const matching = r.out
-        .split(/\r?\n/)
-        .filter((l) => l.replace(/\\/g, '/').toLowerCase().includes(relLower))
-        .slice(0, 8);
-      if (matching.length) return { tool: 'tsc', ok: false, lines: matching };
+      const sameFile = allErrors.filter((l) => l.replace(/\\/g, '/').toLowerCase().includes(relLower)).slice(0, 8);
+      // 5.2.0: Also surface cross-file type breakages introduced in callers across other files!
+      const crossFile = allErrors.filter((l) => !l.replace(/\\/g, '/').toLowerCase().includes(relLower)).slice(0, 5);
+      const lines = [...importLines, ...sameFile, ...crossFile.map((l) => `[cross-file] ${l}`)];
+      if (lines.length) return { tool: 'tsc', ok: false, lines };
       return { tool: 'tsc', ok: true, lines: [] };
     }
+    if (importLines.length) return { tool: 'imports', ok: false, lines: importLines };
   }
 
   if (ext === '.html' || ext === '.htm' || ext === '.svg') {
     try {
-      const check = validateVisualArtifact(readFileSync(absFile, 'utf8'), ext);
-      if (check.ok) return { tool: 'visual-check', ok: true, lines: [] };
-      return { tool: 'visual-check', ok: false, lines: check.issues.map((m) => `${rel}: ${m}`) };
+      const raw = readFileSync(absFile, 'utf8');
+      const check = validateVisualArtifact(raw, ext);
+      const scriptIssues = ext === '.svg' ? [] : validateInlineHtmlScripts(raw);
+      const lines = [...check.issues, ...scriptIssues].map((m) => `${rel}: ${m}`);
+      if (!lines.length) return { tool: 'visual-check', ok: true, lines: [] };
+      return { tool: 'visual-check', ok: false, lines };
     } catch {
       return null;
     }
