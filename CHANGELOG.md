@@ -5,6 +5,19 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 5.0.6 — 2026-12-11
+
+### Invisible Intelligence, Studio Craftsmanship & Popup Cleanup
+- **Invisible Intelligence Engine (`src/proactive-engine.ts`, `src/chat.ts`, `src/post-edit-diag.ts`, `web/noetrel-50.js`):**
+  1. **Silent Intent & Tool Pre-Warming:** Fast 1ms pre-turn classifier detects visual design, interactive form/app, system inspection, research, chat cleanup, and coding intents and automatically pre-warms the exact right tools (`image_make`, `make_document`, `system_info`, `research_start`, `organize_chats`, etc.) on turn 1—zero `find_tools` friction.
+  2. **Automatic Ambient Grounding:** When a prompt references the computer or server she lives on, silently injects a live read-only `node:os` host snapshot (hostname, OS, CPU, RAM, uptime) directly into context—zero tool call, zero approval popup.
+  3. **Invisible Visual Self-Critique:** Extended post-edit diagnostics to validate `.html`/`.htm`/`.svg` artifacts for balanced `<svg>`/`<script>` tags and unfinished `TODO` / `Lorem ipsum` placeholders before delivery.
+  4. **Quiet Momentum:** Added a subtle count badge on the left-drawer **`Organize`** button whenever suggested projects or stale one-off chats are ready—zero nagging popups.
+  5. **Adaptive Effort & Studio Craftsmanship (`src/persona.ts`, `src/tools/imaging.ts`):** Art-directed `image_make` prompt expansion + bespoke HTML/SVG visual & interactive form standards (never outputting plain text PDFs for visual design or interactive form requests unless asked).
+- **Built-In Read-Only `system_info` Tool (`src/tools/builtin.ts`):** Instant `defaultPermission: 'auto'` host inspection with no shell approval popup.
+- **Persistent "Back up before updating" Checkbox (`web/noetrel-48.js`):** Persists `#up-backup` to both `localStorage` and `/api/updates/auto-config` so turning it off stays off permanently until re-enabled.
+- **Stopped False-Positive `"Interrupted at step 1"` Banner (`web/coder-tools.js`):** Suppresses checkpoint resume banner while a turn is actively running or waiting on approval, and ignores step-1 / `< 60s` fresh checkpoints.
+
 ## 5.0.5 — 2026-12-10
 
 ### Chat Width, Proactive Execution & Organize Chats

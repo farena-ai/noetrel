@@ -696,6 +696,7 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     footMeta.id = 'n50-side-foot-meta';
     const footActs = el('div', 'n50-row');
     const orgBtn = el('button', 'ghost small', t('Organize'));
+    orgBtn.id = 'n50-org-btn';
     orgBtn.type = 'button';
     orgBtn.title = t('Organize chats: suggest projects & archive old one-offs');
     orgBtn.addEventListener('click', () => void openOrganizeModal());
@@ -825,7 +826,8 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     openQuickDrawer,
   });
 
-  // Initial sync of active Space + Sandbox + Mission status
+  // Initial sync of active Space + Sandbox + Mission status + quiet Organize momentum badge
+  let orgChecked = false;
   const syncLive = async () => {
     const r = await fetch('/api/right-panel/live', { credentials: 'same-origin' }).catch(() => null);
     const d = r?.ok ? await r.json() : null;
@@ -839,6 +841,16 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     missionDot.hidden = activeRuns === 0;
     runPill.hidden = activeRuns === 0;
     if (activeRuns > 0) runText.textContent = `${activeRuns} ${t('active')}`;
+    if (!orgChecked) {
+      orgChecked = true;
+      const orgBtn = document.getElementById('n50-org-btn');
+      if (orgBtn) {
+        const pr = await fetch('/api/chats/organize/plan', { credentials: 'same-origin' }).catch(() => null);
+        const plan = pr?.ok ? await pr.json().catch(() => null) : null;
+        const count = (plan?.suggestedProjects?.length || 0) + (plan?.moveToExisting?.length || 0) + (plan?.staleOneOffs?.length ? 1 : 0);
+        if (count > 0) orgBtn.textContent = `${t('Organize')} (${count})`;
+      }
+    }
   };
   void syncLive();
   setInterval(() => { if (!document.hidden) void syncLive(); }, 12000);

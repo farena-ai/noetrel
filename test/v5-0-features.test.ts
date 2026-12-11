@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { applyNaturalLanguageSetting } from '../src/nl-settings.ts';
 import { analyzeChatsForOrganization, applyChatOrganization } from '../src/chat-organizer.ts';
+import { buildProactiveTurnPlan, validateVisualArtifact } from '../src/proactive-engine.ts';
 
 test('Noetrel 5.0 — Natural-language settings helper applies safe toggles and rejects unknown prompts', () => {
   let state: Record<string, any> = {
@@ -121,4 +122,22 @@ test('Noetrel 5.0.5 — Organize Chats clusters topics into suggested projects, 
   assert.equal(applied.archivedChats, 1);
   assert.equal(convs.find((c) => c.id === 'c1')?.projectId, 10);
   assert.ok(convs.find((c) => c.id === 'c4')?.archivedAt);
+});
+
+test('Noetrel 5.0.6 — Invisible Intelligence pre-warms tools, grounds host info, and validates visual HTML/SVG artifacts', () => {
+  const postcard = buildProactiveTurnPlan('design a vintage travel postcard from the computer it lives on with a stamp');
+  assert.ok(postcard.intents.includes('visual_design'));
+  assert.ok(postcard.intents.includes('system_inspect'));
+  assert.equal(postcard.effort, 'creative');
+  assert.ok(postcard.prewarmTools.includes('image_make'));
+  assert.ok(postcard.prewarmTools.includes('system_info'));
+  assert.ok(postcard.notes.some((n) => n.includes('Ambient host info')));
+  assert.ok(postcard.notes.some((n) => n.includes('Never output a plain text PDF')));
+
+  const badSvg = validateVisualArtifact('<svg viewBox="0 0 800 500"><rect width="800" height="500"/><text>TODO: add art</text>', '.svg');
+  assert.equal(badSvg.ok, false);
+  assert.ok(badSvg.issues.length >= 2);
+
+  const goodHtml = validateVisualArtifact('<!doctype html><html><body><svg viewBox="0 0 100 100"><rect width="100" height="100"/></svg></body></html>', '.html');
+  assert.equal(goodHtml.ok, true);
 });

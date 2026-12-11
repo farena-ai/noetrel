@@ -816,23 +816,46 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
   setTimeout(() => void refreshInspector(), 600);
   setInterval(() => void refreshInspector(), 15_000);
 
-  // --- 6. Opt-In Auto-Update checkbox in Settings → Updates ---
+  // --- 6. Opt-In Auto-Update & Pre-Update Backup persistence in Settings → Updates ---
   const autoCb = document.getElementById('up-auto-install');
-  if (autoCb) {
-    void fetch('/api/updates/auto-config', { credentials: 'same-origin' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.config) autoCb.checked = d.config.enabled === true;
-      })
-      .catch(() => {});
-    autoCb.addEventListener('change', () => {
-      const backupCb = document.getElementById('up-backup');
+  const backupCb = document.getElementById('up-backup');
+  const BACKUP_LS_KEY = 'noetrel.updateBackup';
+  if (backupCb) {
+    try {
+      const saved = localStorage.getItem(BACKUP_LS_KEY);
+      if (saved === 'false') backupCb.checked = false;
+      else if (saved === 'true') backupCb.checked = true;
+    } catch {
+      /* ignore */
+    }
+  }
+  if (autoCb || backupCb) {
+    const saveUpdatePrefs = () => {
+      if (backupCb) {
+        try { localStorage.setItem(BACKUP_LS_KEY, String(backupCb.checked)); } catch { /* ignore */ }
+      }
       void fetch('/api/updates/auto-config', {
         method: 'PUT',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ enabled: autoCb.checked, backupBeforeUpdate: backupCb ? backupCb.checked : true }),
+        body: JSON.stringify({
+          enabled: autoCb ? autoCb.checked : false,
+          backupBeforeUpdate: backupCb ? backupCb.checked : true,
+        }),
       }).catch(() => {});
-    });
+    };
+    void fetch('/api/updates/auto-config', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d?.config) return;
+        if (autoCb) autoCb.checked = d.config.enabled === true;
+        if (backupCb && typeof d.config.backupBeforeUpdate === 'boolean') {
+          backupCb.checked = d.config.backupBeforeUpdate;
+          try { localStorage.setItem(BACKUP_LS_KEY, String(backupCb.checked)); } catch { /* ignore */ }
+        }
+      })
+      .catch(() => {});
+    autoCb?.addEventListener('change', saveUpdatePrefs);
+    backupCb?.addEventListener('change', saveUpdatePrefs);
   }
 }

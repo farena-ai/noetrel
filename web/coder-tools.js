@@ -318,13 +318,21 @@ export function initCoderTools({ getWorkspace, getConvId, getInput, sendText } =
   let lastCpConv = '';
   const refreshCheckpoint = async () => {
     const cid = typeof getConvId === 'function' ? getConvId() : null;
-    if (!cid || cid === lastCpConv) return;
+    if (!cid) return;
+    // 5.0.6: Never flash "Interrupted" while a turn is actively running or waiting on approval.
+    const act = document.getElementById('activity');
+    if (act && !act.hidden) {
+      cpBanner.hidden = true;
+      return;
+    }
+    if (cid === lastCpConv) return;
     lastCpConv = cid;
     try {
       const r = await fetch('/api/checkpoints', { credentials: 'same-origin' });
-      const d = r.ok ? await r.json() : null;
+      const d = r?.ok ? await r.json() : null;
       const hit = Array.isArray(d?.checkpoints) ? d.checkpoints.find((c) => c.conversationId === cid) : null;
-      if (!hit) {
+      const ageMs = hit ? Date.now() - Date.parse(hit.updatedAt || hit.at || '') : 0;
+      if (!hit || hit.step <= 1 || !Number.isFinite(ageMs) || ageMs < 60_000) {
         cpBanner.hidden = true;
         return;
       }

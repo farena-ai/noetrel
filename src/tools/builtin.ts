@@ -7,6 +7,7 @@ import { maskValues } from '../platform/secrets.ts';
 import { editSummary, isMultiEdit, runEdits } from './multi-edit.ts';
 import { findFilesTool } from './find-files.ts';
 import { BRAND, gitAuthorName } from '../identity.ts';
+import os from 'node:os';
 import { lookup } from 'node:dns/promises';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
@@ -483,4 +484,35 @@ export const webFetchTool: Tool = {
   },
 };
 
-export const BUILTIN_TOOLS: readonly Tool[] = [listDir, readFileTool, writeFileTool, editFileTool, searchTool, shellTool, webFetchTool, notebookEditTool, runNotebookTool, findFilesTool];
+export const systemInfoTool: Tool = {
+  spec: {
+    name: 'system_info',
+    description:
+      'Read-only inspection of the computer or server Noetrel lives on: hostname, OS platform/release, CPU model/cores, RAM, uptime, Node version, and local time. Runs instantly with no approval popup.',
+    parameters: obj({}),
+  },
+  defaultPermission: 'auto',
+  summarize: () => 'inspect host system info',
+  async run() {
+    const cpus = os.cpus();
+    return JSON.stringify(
+      {
+        hostname: os.hostname(),
+        platform: os.platform(),
+        arch: os.arch(),
+        release: os.release(),
+        cpuModel: cpus[0]?.model ?? 'unknown',
+        cpuCores: cpus.length,
+        totalMemGb: Number((os.totalmem() / 1024 ** 3).toFixed(1)),
+        freeMemGb: Number((os.freemem() / 1024 ** 3).toFixed(1)),
+        uptimeHours: Number((os.uptime() / 3600).toFixed(1)),
+        nodeVersion: process.version,
+        time: new Date().toISOString(),
+      },
+      null,
+      2,
+    );
+  },
+};
+
+export const BUILTIN_TOOLS: readonly Tool[] = [listDir, readFileTool, writeFileTool, editFileTool, searchTool, shellTool, webFetchTool, notebookEditTool, runNotebookTool, findFilesTool, systemInfoTool];

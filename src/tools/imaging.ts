@@ -72,7 +72,11 @@ export function createImagingTools(getApp: () => AppContext): Tool[] {
         parameters: {
           type: 'object',
           properties: {
-            prompt: { type: 'string', description: 'What the picture shows.' },
+            prompt: {
+              type: 'string',
+              description:
+                'Rich, art-directed visual description: specify medium/style & era (e.g. 1950s screen-printed linen travel poster, editorial photography, watercolor), composition & focal subject, lighting & cohesive color palette, surface texture (paper grain, ink, lighting), and authentic fine details (exact text/postmarks if needed). Never pass a bare 5-word literal prompt.',
+            },
             style: { type: 'string', description: 'A style preset name or id (image_studio lists them).' },
             character: { type: 'string', description: 'A character name or id.' },
             project: { type: 'string', description: 'A project name or id: its brand kit colours go in.' },

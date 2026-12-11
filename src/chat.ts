@@ -3,6 +3,7 @@
 import { runCodeCall, runToolCall, type ToolCallEnv } from './tool-call.ts';
 import { clearTurnCheckpoint, saveTurnCheckpoint } from './turn-checkpoints.ts';
 import { consumeSteerNotes, upsertMissionRun, waitWhilePaused } from './mission-control.ts';
+import { buildProactiveTurnPlan } from './proactive-engine.ts';
 import { readProjectMemory } from './project-memory.ts';
 import { buildRepoMap } from './repo-map.ts';
 import { compactToolHistory } from './long-run-guard.ts';
@@ -3052,6 +3053,10 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   // run gate below keeps checking `tools` (the eligible list), so nothing about permissions changes.
   const lean = await turnToolsFor(app, conv, opts, { text, userMsg, tools, provider, model, external, small: promptFit !== undefined });
   const { turnTools, writeLoads } = lean;
+  // 5.0.6: Invisible Intelligence — silently pre-warm exact tools & inject ambient host grounding / studio direction.
+  const proactive = buildProactiveTurnPlan(text, { partner: Boolean(conv.partner), outside: Boolean(opts.outside) });
+  if (proactive.prewarmTools.length && turnTools.lean) turnTools.add(proactive.prewarmTools, 'meant');
+  if (proactive.notes.length) pluginNotes.push(...proactive.notes);
   // G3: Plan first offers and runs only the tools that read (src/work-plan.ts); Go and other turns as before.
   // T208 A: a big request is restated first: only the reading tools (and restate) in that reply, like Plan first.
   tools = planFirstTools(planMode(conv, opts) ?? (intent?.restate ? 'first' : undefined), lean.tools, turnTools);

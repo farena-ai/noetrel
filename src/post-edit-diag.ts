@@ -4,6 +4,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
+import { validateVisualArtifact } from './proactive-engine.ts';
 
 export interface PostEditDiagResult {
   tool: string;
@@ -58,6 +59,16 @@ export async function runPostEditDiagnostics(workspaceDir: string, absFile: stri
         .slice(0, 8);
       if (matching.length) return { tool: 'tsc', ok: false, lines: matching };
       return { tool: 'tsc', ok: true, lines: [] };
+    }
+  }
+
+  if (ext === '.html' || ext === '.htm' || ext === '.svg') {
+    try {
+      const check = validateVisualArtifact(readFileSync(absFile, 'utf8'), ext);
+      if (check.ok) return { tool: 'visual-check', ok: true, lines: [] };
+      return { tool: 'visual-check', ok: false, lines: check.issues.map((m) => `${rel}: ${m}`) };
+    } catch {
+      return null;
     }
   }
 

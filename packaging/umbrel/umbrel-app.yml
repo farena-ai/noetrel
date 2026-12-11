@@ -7,7 +7,7 @@ storage:
   dataRoot: data
 category: ai
 name: Noetrel
-version: "5.0.4"
+version: "5.0.5"
 tagline: A self-hosted AI companion harness and coding partner
 description: >-
   First start: open Noetrel and click "Set up Noetrel". Umbrel has already checked it's you, so one
