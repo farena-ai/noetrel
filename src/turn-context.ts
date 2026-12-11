@@ -294,14 +294,15 @@ export async function* stepContext(cx: TurnContextState, e: StepContextEnv): Asy
  * approvals and waits): follow-ups, cues, how to work with him, writing style, the starter pack, who is
  * linked. They stay out of the saved base persona and the dialogue.
  */
-export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions, messages: ChatMessage[], o: { directOwnerInput: boolean; appSafe: ((m: { conversationId: string | null; id?: number; content?: string }) => boolean) | undefined }): void {
+export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions, messages: ChatMessage[], o: { directOwnerInput: boolean; appSafe: ((m: { conversationId: string | null; id?: number; content?: string }) => boolean) | undefined; taskFocused?: boolean }): void {
   const { store } = app;
-  const { directOwnerInput, appSafe } = o;
+  const { directOwnerInput, appSafe, taskFocused } = o;
   const currentSettings = app.settings.get();
   const cue = directOwnerInput ? ownerCueNote(app, conv.id, opts) : undefined;
   // Qualification/matching uses full current sources. Only this display is bounded so the
   // whole generated note fits the recorder's existing 4000-character extra-note limit.
-  const followUp = directOwnerInput && app.memory && currentSettings.memory?.enabled !== false
+  // 5.0.7: Suppress unrelated past-event follow-ups during focused creative/engineering/system tasks so they never derail execution.
+  const followUp = directOwnerInput && !taskFocused && app.memory && currentSettings.memory?.enabled !== false
     ? followUpsNote(followUps(app, conv.id, localDate(app.now().toISOString(), currentSettings.timeZone), opts)
       .filter((f) => !appSafe || appSafe(f.memory)).slice(0, 6)
       .map((f) => ({ ...f, memory: { ...f.memory, content: f.memory.content.length > 500 ? `${f.memory.content.slice(0, 499)}…` : f.memory.content } })),

@@ -24,6 +24,7 @@ import { chatProject, clip, intentDb, intentSettings, postIntentNotice, type Int
 import { addOffer, offerDecision, type Offer } from './offers.ts';
 import { markAsked, questionsAddedSince } from './questions.ts';
 import { shapeNote, shapeView } from './shape.ts';
+import { detectTurnIntents } from '../proactive-engine.ts';
 
 /** The turn options the helpers look at (a subset of src/chat.ts TurnOptions). */
 export interface IntentTurnOpts {
@@ -63,12 +64,20 @@ export function queueIntentCard(conversationId: string, card: IntentCard): boole
   return true;
 }
 
-/** Restate before work: does this request need it? (shape it running, Go, or a short message: no) */
-function needsRestate(app: AppContext, conv: Conversation, opts: IntentTurnOpts, text: string, projectId: number): boolean {
+/** Restate before work: does this request need it? (shape it running, Go, empty brief, standalone visual design, or a short message: no) */
+function needsRestate(app: AppContext, conv: Conversation, opts: IntentTurnOpts, text: string, projectId: number, brief?: ProjectBrief): boolean {
   if (opts.planGo || opts.noTools) return false;
   const shape = shapeView(app, projectId);
   if (shape?.status === 'active' && shape.conversationId === conv.id) return false;
-  return looksBig(text, intentSettings(app).restateWords);
+  const b = brief ?? getBrief(app, projectId);
+  // 5.0.7: General/empty-brief project folders (like "Chat Only") should never strip write/create tools behind a restate wall.
+  if (isBriefEmpty(b)) return false;
+  const limit = intentSettings(app).restateWords;
+  const wordCount = text.trim().split(/\s+/).filter(Boolean).length;
+  // 5.0.7: Standalone creative/visual requests under the word threshold should execute immediately instead of stalling on restate.
+  const intents = detectTurnIntents(text);
+  if (intents.includes('visual_design') && !intents.includes('coding') && (!limit || wordCount < limit)) return false;
+  return looksBig(text, limit);
 }
 
 /** The tools her lean list should offer in this turn (src/turn-sections.ts pins). */
@@ -79,7 +88,7 @@ export function intentPins(app: AppContext, conv: Conversation, opts: IntentTurn
     const out = ['project_brief', 'project_brief_item'];
     const shape = shapeView(app, p.id);
     if (shape?.status === 'active') out.push('shape_it');
-    if (needsRestate(app, conv, opts, text, p.id)) out.push('restate');
+    if (needsRestate(app, conv, opts, text, p.id, getBrief(app, p.id))) out.push('restate');
     if (checkinState(app, p.id).due) out.push('check_in');
     return out;
   } catch {
@@ -125,7 +134,7 @@ function seenThen(app: AppContext, conversationId: string, projectId: number, ve
 
 /** How she works with the brief in a project chat (short; with the glossary's meanings). */
 export function habitsNote(b: ProjectBrief, owner: string): string {
-  const out = [`[Note from the app: in this project, when a question for ${owner} doesn't block the work, don't stop to ask: add it with project_brief_item (list "questions", with why; blocking true only when you can't go on without the answer) and go on with a sensible guess. Record each guess you build on as an assumption (list "assumptions"). Questions reach ${owner} together after your reply.`];
+  const out = [`[Note from the app: in this project, when a genuine, material question for ${owner} doesn't block the work, don't stop to ask: add it with project_brief_item (list "questions", with why; blocking true only when you can't go on without the answer) and go on with a sensible guess. Record material project guesses as assumptions (list "assumptions"). Only log a question or assumption when it genuinely matters for ongoing project work—do NOT invent trivia questions (like asking if they also want a PDF) or log routine creative/styling choices for standalone tasks. Questions reach ${owner} together after your reply.`];
   if (b.glossary.length) {
     let g = '';
     for (const e of b.glossary) {
@@ -167,7 +176,7 @@ export function intentTurn(app: AppContext, conv: Conversation, opts: IntentTurn
   const project = p;
   const s = intentSettings(app);
   const owner = app.settings.get().ownerName?.trim() || 'the owner';
-  const restate = needsRestate(app, conv, opts, text, project.id);
+  const restate = needsRestate(app, conv, opts, text, project.id, b);
   TURNS.set(conv.id, { projectId: project.id, startVersion: b.version, restate, cards: [] });
   return {
     projectId: project.id,

@@ -467,7 +467,7 @@ export function followUps(app: AppContext, conversationId: string, today: string
 
 export function followUpsNote(items: { memory: Memory; daysAgo: number; date: string }[], owner: string): string | undefined {
   if (!items.length) return undefined;
-  return `${items.map((p) => `- ${p.daysAgo === 1 ? 'Yesterday' : `${p.daysAgo} days ago`}: ${p.memory.content}`).join('\n')}\nNo clear outcome was found in eligible recent messages. Ask only if still relevant, in your own words (one at a time if there are several); do not repeat if answered here or if ${owner} brings up something urgent.`;
+  return `${items.map((p) => `- ${p.daysAgo === 1 ? 'Yesterday' : `${p.daysAgo} days ago`}: ${p.memory.content}`).join('\n')}\nNo clear outcome was found in eligible recent messages. Ask only if still relevant, in your own words (one at a time if there are several); do not repeat if answered here, if ${owner} brings up something urgent, or if ${owner} is focused on a specific task or creative/technical request.`;
 }
 
 // ---- per-turn selection (3.4) ----

@@ -6,7 +6,7 @@
 # there; restart the app for a new code.
 services:
   sara:
-    image: ghcr.io/farena-ai/sara:5.0.5
+    image: ghcr.io/farena-ai/sara:5.0.6
     restart: unless-stopped
     ports:
       - "7860:7860"

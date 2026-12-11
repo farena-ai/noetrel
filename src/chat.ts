@@ -3,7 +3,7 @@
 import { runCodeCall, runToolCall, type ToolCallEnv } from './tool-call.ts';
 import { clearTurnCheckpoint, saveTurnCheckpoint } from './turn-checkpoints.ts';
 import { consumeSteerNotes, upsertMissionRun, waitWhilePaused } from './mission-control.ts';
-import { buildProactiveTurnPlan } from './proactive-engine.ts';
+import { buildProactiveTurnPlan, isTaskFocused } from './proactive-engine.ts';
 import { readProjectMemory } from './project-memory.ts';
 import { buildRepoMap } from './repo-map.ts';
 import { compactToolHistory } from './long-run-guard.ts';
@@ -3053,8 +3053,9 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   // run gate below keeps checking `tools` (the eligible list), so nothing about permissions changes.
   const lean = await turnToolsFor(app, conv, opts, { text, userMsg, tools, provider, model, external, small: promptFit !== undefined });
   const { turnTools, writeLoads } = lean;
-  // 5.0.6: Invisible Intelligence — silently pre-warm exact tools & inject ambient host grounding / studio direction.
-  const proactive = buildProactiveTurnPlan(text, { partner: Boolean(conv.partner), outside: Boolean(opts.outside) });
+  // 5.0.6 / 5.0.7: Invisible Intelligence — silently pre-warm exact tools & inject verified host grounding / studio direction (carried across short follow-ups).
+  const prevUserMsg = store.messages(conv.id).filter((m) => m.role === 'user' && (!userMsg || m.id < userMsg.id)).at(-1);
+  const proactive = buildProactiveTurnPlan(text, { partner: Boolean(conv.partner), outside: Boolean(opts.outside), ...(prevUserMsg?.content ? { recentUserText: prevUserMsg.content } : {}) });
   if (proactive.prewarmTools.length && turnTools.lean) turnTools.add(proactive.prewarmTools, 'meant');
   if (proactive.notes.length) pluginNotes.push(...proactive.notes);
   // G3: Plan first offers and runs only the tools that read (src/work-plan.ts); Go and other turns as before.
@@ -3295,7 +3296,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     }
     // E2: source-derived notes are resolved after awaited hooks/approvals, at the actual
     // provider boundary (lateNotes in src/turn-context.ts).
-    lateNotes(app, conv, opts, messages, { directOwnerInput, appSafe });
+    lateNotes(app, conv, opts, messages, { directOwnerInput, appSafe, taskFocused: isTaskFocused(proactive) });
     // C7: every wait of this step is behind us; nothing removed meanwhile goes out.
     ctx.fresh();
     // The recorder opened its existing step before the caller's hook. Refresh that step,

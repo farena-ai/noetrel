@@ -68,7 +68,7 @@ export function createImagingTools(getApp: () => AppContext): Tool[] {
       spec: {
         name: 'image_make',
         description:
-          'Make a picture in the Image studio on the GPU host the owner connected (ComfyUI), or with OpenAI images for words-only pictures (engine "openai"). Can use a style preset (style), a saved character so the same face and outfit stay (character), a project whose brand colours to use (project), or a ComfyUI workflow from his library (workflow). Saved in the Library and Image studio → History. Never anything sexual involving minors; explicit only where adult mode allows it, and never from a real photo.',
+          'Make a picture in the Image studio on the GPU host the owner connected (ComfyUI, default — leave engine unset). Only pass engine "openai" if OpenAI images is configured; if OpenAI is not set up, this tool automatically falls back to the connected ComfyUI GPU host. Can use a style preset (style), a saved character so the same face and outfit stay (character), a project whose brand colours to use (project), or a ComfyUI workflow from his library (workflow). Saved in the Library and Image studio → History. Never anything sexual involving minors; explicit only where adult mode allows it, and never from a real photo.',
         parameters: {
           type: 'object',
           properties: {
@@ -83,7 +83,7 @@ export function createImagingTools(getApp: () => AppContext): Tool[] {
             workflow: { type: 'string', description: 'A library workflow name or id to draw with.' },
             size: { type: 'string', enum: SIZE_NAMES },
             count: { type: 'number', description: '1-4 pictures.' },
-            engine: { type: 'string', enum: ['comfyui', 'openai'] },
+            engine: { type: 'string', enum: ['comfyui', 'openai'], description: 'Leave unset for the connected ComfyUI GPU host (recommended). Only set "openai" when OpenAI is configured.' },
           },
           required: ['prompt'],
         },
@@ -101,8 +101,39 @@ export function createImagingTools(getApp: () => AppContext): Tool[] {
         const workflow = byName(s.store.workflows(), args.workflow);
         if (args.workflow && !workflow) throw new ToolError(`There is no workflow "${String(args.workflow)}" in the library.`);
         const project = args.project ? await guard(() => findProject(app, args.project, ctx.conversationId)) : undefined;
-        const r = await s.make({ prompt: String(args.prompt ?? ''), engine: args.engine === 'openai' ? 'openai' : 'comfyui', ...(style ? { styleId: style.id } : {}), ...(character ? { characterId: character.id } : {}), ...(workflow ? { workflowId: workflow.id } : {}), ...(project ? { projectId: project.id } : {}), ...((SIZE_NAMES as string[]).includes(String(args.size)) ? { size: args.size as never } : {}), ...(args.count ? { count: Number(args.count) } : {}), ...(ctx.conversationId ? { conversationId: ctx.conversationId } : {}) });
-        if ('gpu' in r) return `${r.gpu.message} Connect it in Settings → Models & usage → GPU (remote ComfyUI). Words-only pictures can also be made with OpenAI images (engine "openai") when an OpenAI key is set.`;
+        const makeOpts = {
+          prompt: String(args.prompt ?? ''),
+          ...(style ? { styleId: style.id } : {}),
+          ...(character ? { characterId: character.id } : {}),
+          ...(workflow ? { workflowId: workflow.id } : {}),
+          ...(project ? { projectId: project.id } : {}),
+          ...((SIZE_NAMES as string[]).includes(String(args.size)) ? { size: args.size as never } : {}),
+          ...(args.count ? { count: Number(args.count) } : {}),
+          ...(ctx.conversationId ? { conversationId: ctx.conversationId } : {}),
+        };
+        // 5.0.7: Smart automatic engine fallback — if the model asked for "openai" without an OpenAI key,
+        // seamlessly use the connected ComfyUI GPU host instead of erroring out; and if ComfyUI isn't
+        // connected for a words-only prompt but OpenAI IS configured, seamlessly use OpenAI.
+        let requestedEngine: 'comfyui' | 'openai' = args.engine === 'openai' ? 'openai' : 'comfyui';
+        const st = await s.status().catch(() => undefined);
+        const wordsOnly = !workflow && !style?.lora && (!character || character.method === 'words');
+        if (requestedEngine === 'openai' && st && !st.openai && !st.gpu) {
+          requestedEngine = 'comfyui';
+        } else if (requestedEngine === 'comfyui' && st && st.gpu && st.openai && wordsOnly) {
+          requestedEngine = 'openai';
+        }
+        let r: Awaited<ReturnType<typeof s.make>>;
+        try {
+          r = await s.make({ ...makeOpts, engine: requestedEngine });
+        } catch (err) {
+          // Last-chance fallback if OpenAI key is missing: try ComfyUI before failing.
+          if (requestedEngine === 'openai' && err instanceof ToolError && /No OpenAI key/i.test(err.message)) {
+            r = await s.make({ ...makeOpts, engine: 'comfyui' });
+          } else {
+            throw err;
+          }
+        }
+        if ('gpu' in r) return `${r.gpu.message} Connect it in Settings → Models & usage → GPU (remote ComfyUI). Words-only pictures can also be made with OpenAI images (engine "openai") when an OpenAI key is set. If no image generator is connected right now, you can still deliver a rich, self-contained HTML+SVG visual via make_document (format "html") instead of stalling.`;
         return finish(r, ctx, 4 * 60_000);
       },
     },

@@ -5,6 +5,16 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 5.0.7 — 2026-12-11
+
+### Accuracy, Anti-Drift & Autonomous Execution Hardening
+- **Eliminated False-Positive Fuzzy Contradiction Hijacks (`src/contradict.ts`):** Restricted fuzzy keyword contradiction flags to explicit `decision` memories only (never unrelated medical/HR/general `fact` memories), excluded creative and brief-bookkeeping tools (`image_make`, `make_document`, `project_brief_item`, etc.), ignored pure years/numbers and generic everyday verbs, fixed `readsAsRule` to ignore descriptive clinical negations (e.g., `"no acute abnormality"`), and updated fuzzy flag notes so unrelated keyword overlaps are ignored completely instead of interrupting the reply.
+- **Task-Lock & Anti-Drift Guardrails (`src/persona.ts`, `src/turn-context.ts`, `src/memory.ts`, `src/chat.ts`):** Added an explicit strict-relevance directive in the memory prompt block and suppressed unrelated past-event `followUps` during focused creative, engineering, or system-inspection turns.
+- **Proactive Continuity & Stronger Live Host Grounding (`src/proactive-engine.ts`, `src/chat.ts`):** Broadened visual design intent detection (e.g., `"create a high res image"`), carried active task intents and verified live host facts across short follow-up turns (`"Yes, go ahead."`), and explicitly warned against inventing placeholder hostnames.
+- **Stopped `restate` Tool Holdbacks & Brief Trivia Spam (`src/intent/turn.ts`):** Bypassed the `restate` gate for empty-brief project folders (such as general `"Chat Only"` folders) and standalone visual design requests, and tightened `habitsNote` so only genuine, material project ambiguities are logged.
+- **Automatic `image_make` Engine Fallback (`src/tools/imaging.ts`):** Automatically falls back between OpenAI images and a connected ComfyUI GPU host when the requested engine is unconfigured (preventing `No OpenAI key` failures when ComfyUI is ready), with a clean HTML+SVG visual fallback guidance when neither image backend is configured.
+- **Security Maintenance (`tools/developer-mcp-mongodb/`):** Upgraded `mongodb` `7.8.0` → `7.9.0` (Dependabot alert `#79`, 0 vulnerabilities).
+
 ## 5.0.6 — 2026-12-11
 
 ### Invisible Intelligence, Studio Craftsmanship & Popup Cleanup

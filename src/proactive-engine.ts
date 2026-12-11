@@ -28,7 +28,7 @@ export function detectTurnIntents(text: string): ProactiveIntent[] {
   if (!s) return ['casual'];
   const intents: ProactiveIntent[] = [];
 
-  if (/\b(postcard|poster|logo|artwork|illustrat\w*|paint|draw|banner|greeting card|vintage|visual design|make (?:me )?an? (?:image|picture|graphic))\b/i.test(s)) {
+  if (/\b(postcard|poster|logo|artwork|illustrat\w*|paint|draw|banner|greeting card|vintage|visual design|(?:make|create|generate|render|produce) (?:me )?(?:a |an )?(?:high[- ]?res(?:olution)? |detailed |custom |vintage |new )?(?:image|picture|photo|graphic|artwork|visual|illustration))\b/i.test(s)) {
     intents.push('visual_design');
   }
   if (/\b(form|intake|survey|calculator|tracker|dashboard|checklist|interactive (?:page|widget|app|tool)|mini[- ]?app)\b/i.test(s) && /\b(design|build|make|create|generate)\b/i.test(s)) {
@@ -55,16 +55,34 @@ export function buildHostGroundingLine(): string {
   const totalGb = (os.totalmem() / 1024 ** 3).toFixed(1);
   const freeGb = (os.freemem() / 1024 ** 3).toFixed(1);
   const upHrs = (os.uptime() / 3600).toFixed(1);
-  return `[Ambient host info (read-only, live): hostname=${os.hostname()}, os=${os.platform()} ${os.release()} (${os.arch()}), cpu=${cpus[0]?.model ?? 'unknown'} (${cpus.length} cores), ram=${freeGb}/${totalGb} GB free, uptime=${upHrs}h, node=${process.version}]`;
+  return `[Ambient host info (verified live facts from this machine right now — use these real values directly and NEVER invent placeholder hostnames like SARA-SERVER-01): hostname=${os.hostname()}, os=${os.platform()} ${os.release()} (${os.arch()}), cpu=${cpus[0]?.model ?? 'unknown'} (${cpus.length} cores), ram=${freeGb}/${totalGb} GB free, uptime=${upHrs}h, node=${process.version}]`;
 }
 
-export function buildProactiveTurnPlan(text: string, opts: { partner?: boolean; outside?: boolean } = {}): ProactiveTurnPlan {
-  const intents = detectTurnIntents(text);
+/** 5.0.7: True when the turn is an active creative, engineering, or system-action task (suppress unrelated follow-up noise). */
+export function isTaskFocused(plan: ProactiveTurnPlan): boolean {
+  return plan.effort !== 'casual' || plan.intents.some((i) => i !== 'casual');
+}
+
+export function buildProactiveTurnPlan(text: string, opts: { partner?: boolean; outside?: boolean; recentUserText?: string } = {}): ProactiveTurnPlan {
+  let intents = detectTurnIntents(text);
   const prewarm = new Set<string>();
   const notes: string[] = [];
 
   if (opts.partner || opts.outside) {
     return { intents: ['casual'], effort: 'casual', prewarmTools: [], notes: [] };
+  }
+
+  // 5.0.7: Carry active task context across short follow-ups ("Yes, go ahead", "Can you create a high res image", "Make it darker").
+  const trimmed = String(text || '').trim();
+  if (opts.recentUserText && trimmed.length > 0 && trimmed.length < 140) {
+    const prev = detectTurnIntents(opts.recentUserText).filter((i) => i !== 'casual');
+    if (prev.length) {
+      const merged = new Set<ProactiveIntent>(intents.filter((i) => i !== 'casual'));
+      if (merged.size === 0 || (merged.has('visual_design') && prev.includes('system_inspect'))) {
+        for (const p of prev) merged.add(p);
+        intents = [...merged];
+      }
+    }
   }
 
   if (intents.includes('visual_design')) {

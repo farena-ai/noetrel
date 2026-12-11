@@ -216,11 +216,16 @@ export function parseRules(textIn: string): BindingRule[] {
 /** The binding words of a rule-like note (for the fuzzy check): only notes that read as rules. */
 const RULE_CUE = /\b(?:always|only|must|should\s+(?:always|never)|make\s+sure|has\s+to|have\s+to|rule|policy)\b/;
 const NEG_CUE = new RegExp(String.raw`\b${NEG}\b((?:\s+[\w'-]+){0,3})`, 'g');
-/** A note that reads as a rule: "always / only / must …", or a negation that isn't "doesn't mind …". */
+/** 5.0.7: Descriptive clinical/factual negations ("no acute abnormality", "no issues", "not exceeding") are facts, not user rules. */
+const DESCRIPTIVE_NEG = /\b(?:acute|abnormal\w*|evidence|sign|signs|finding|findings|significant|longer|issues?|problems?|exceed\w*|related|available|found|detected|change|changes|disease|pain|fever|mass|lesion|fracture|bleed\w*|fluid|effusion)\b/;
+/** A note that reads as a rule: "always / only / must …", or a negation that isn't "doesn't mind …" or a descriptive fact. */
 export function readsAsRule(text: string): boolean {
   const t = norm(text);
   if (RULE_CUE.test(t)) return true;
-  for (const m of t.matchAll(NEG_CUE)) if (!NOT_A_RULE.test(m[1] ?? '')) return true;
+  for (const m of t.matchAll(NEG_CUE)) {
+    const tail = m[1] ?? '';
+    if (!NOT_A_RULE.test(tail) && !DESCRIPTIVE_NEG.test(tail)) return true;
+  }
   return false;
 }
 
@@ -704,7 +709,27 @@ export interface CheckInput {
 export type CheckSource = RankSource & { list(opts: { kind?: MemoryKind; limit?: number }): Memory[] };
 
 /** Words that say nothing about a plan (fuzzy check). */
-const FUZZY_SKIP = new Set(['alex', 'sara', 'wants', 'want', 'decided', 'agreed', 'together', 'always', 'never', 'only', 'should', 'must', 'make', 'sure', 'use', 'using', 'run', 'running', 'file', 'files', 'code', 'change', 'changes', 'thing', 'things', 'work', 'workspace', 'project', 'git', 'shell', 'command', 'commands', 'new', 'old', 'first', 'before', 'after', 'every', 'each', 'time', 'times', 'without', 'write', 'edit', 'read', 'add', 'test', 'tests', 'the', 'and', 'for']);
+const FUZZY_SKIP = new Set([
+  'alex', 'sara', 'noetrel', 'owner', 'user', 'wants', 'want', 'decided', 'agreed', 'together',
+  'always', 'never', 'only', 'should', 'must', 'make', 'sure', 'use', 'using', 'run', 'running',
+  'file', 'files', 'code', 'change', 'changes', 'thing', 'things', 'work', 'workspace', 'project',
+  'git', 'shell', 'command', 'commands', 'new', 'old', 'first', 'before', 'after', 'every', 'each',
+  'time', 'times', 'without', 'write', 'edit', 'read', 'add', 'test', 'tests', 'the', 'and', 'for',
+  // 5.0.7: Prevent everyday verbs/nouns (e.g. "showing" + "2026", "request" + "answer") from false-positive fuzzy flags.
+  'show', 'showing', 'showed', 'shown', 'request', 'requests', 'requested', 'answer', 'answers', 'answered',
+  'create', 'created', 'creating', 'design', 'designed', 'designing', 'image', 'images', 'picture', 'pictures',
+  'note', 'notes', 'send', 'sent', 'get', 'set', 'list', 'update', 'updated', 'check', 'checked', 'look', 'looking',
+  'said', 'told', 'asked', 'give', 'take', 'keep', 'build', 'page', 'html', 'text', 'line', 'lines',
+  'date', 'dated', 'today', 'year', 'years', 'day', 'days', 'month', 'months', 'week', 'weeks',
+  'short', 'long', 'high', 'low', 'good', 'best', 'real', 'live', 'server', 'computer', 'machine',
+]);
+
+/** 5.0.7: Creative, document, and brief-bookkeeping tools never trigger low-confidence fuzzy keyword flags. */
+const FUZZY_SKIP_TOOLS = new Set([
+  'image_make', 'make_document', 'project_brief', 'project_brief_item', 'restate', 'shape_it',
+  'check_in', 'system_info', 'organize_chats', 'archive_conversations', 'share_photo', 'send_file',
+  'note', 'remember', 'canvas_create', 'canvas_update',
+]);
 
 /**
  * Checks one planned tool call against the stored decisions (and rule-like facts). Pure apart from
@@ -738,10 +763,11 @@ export function checkPlan(mem: CheckSource, input: CheckInput): Contradiction[] 
     let clear = hit?.clear ?? false;
     let matched = hit?.matched ?? '';
     if (!hit) {
-      // Fuzzy: a rule-like note (negation / always / only) that shares two or more real words with
-      // the call, and has no shape code could check. Flag only.
+      // Fuzzy: a rule-like DECISION note (never random medical/HR/general facts!) that shares two or more
+      // specific non-numeric words with an actionable engineering/tool call, and has no shape code could check. Flag only.
+      if (m.kind !== 'decision' || FUZZY_SKIP_TOOLS.has(input.tool)) continue;
       if (!pick || pick.standing || rules.length || !readsAsRule(m.content)) continue;
-      const shared = queryWords(m.content).filter((w) => !FUZZY_SKIP.has(w) && planWords.has(stem(w)));
+      const shared = queryWords(m.content).filter((w) => !FUZZY_SKIP.has(w) && !/^\d+$/.test(w) && planWords.has(stem(w)));
       if (new Set(shared.map(stem)).size < 2) continue;
       shape = 'fuzzy';
       clear = false;
@@ -863,7 +889,12 @@ export const cardOf = (c: Contradiction, others: Contradiction[] = []): Contradi
 export function contradictionNote(c: Contradiction, owner: string): string {
   const said = c.quote ? ` (${owner}'s words: "${c.quote}")` : '';
   const head = `[Note from the app: your planned action (${c.summary}) may go against what ${owner} decided on ${c.decidedOn}: "${c.note}"${said} ${c.bracket}.`;
-  if (c.act === 'flag') return `${head} It was not stopped. Mention this to ${owner} briefly and plainly in your reply, quoting the note, and ask whether it still holds. Don't invent anything about the note.]`;
+  if (c.act === 'flag') {
+    if (c.rule === 'fuzzy') {
+      return `${head} It was not stopped (low-confidence keyword match only). ONLY mention this if the note genuinely conflicts with what you are doing right now; if the note is about an unrelated topic, ignore it completely and stay focused on ${owner}'s request.]`;
+    }
+    return `${head} It was not stopped. Mention this to ${owner} briefly and plainly in your reply, quoting the note, and ask whether it still holds. Don't invent anything about the note.]`;
+  }
   if (c.answer === 'override') return `${head} ${owner} saw this and chose to do it anyway, so it ran. No need to bring it up again.]`;
   if (c.answer === 'update') return `${head} ${owner} stopped it to update the note first. Don't try it again in another way; wait for ${owner}.]`;
   return `${head} ${owner} said don't, so it did not run. Don't try the same thing another way; say what you'll do instead or ask.]`;

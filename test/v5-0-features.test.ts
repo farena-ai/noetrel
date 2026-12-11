@@ -4,7 +4,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { applyNaturalLanguageSetting } from '../src/nl-settings.ts';
 import { analyzeChatsForOrganization, applyChatOrganization } from '../src/chat-organizer.ts';
-import { buildProactiveTurnPlan, validateVisualArtifact } from '../src/proactive-engine.ts';
+import { buildProactiveTurnPlan, isTaskFocused, validateVisualArtifact } from '../src/proactive-engine.ts';
+import { checkPlan, contradictionNote, readsAsRule } from '../src/contradict.ts';
+import { intentTurn } from '../src/intent/turn.ts';
+import { buildSystemPrompt } from '../src/persona.ts';
+import { createImagingTools } from '../src/tools/imaging.ts';
+import { makeApp, mockDefaultComfyOffline, tempDir } from './helpers.ts';
 
 test('Noetrel 5.0 — Natural-language settings helper applies safe toggles and rejects unknown prompts', () => {
   let state: Record<string, any> = {
@@ -140,4 +145,119 @@ test('Noetrel 5.0.6 — Invisible Intelligence pre-warms tools, grounds host inf
 
   const goodHtml = validateVisualArtifact('<!doctype html><html><body><svg viewBox="0 0 100 100"><rect width="100" height="100"/></svg></body></html>', '.html');
   assert.equal(goodHtml.ok, true);
+});
+
+test('Noetrel 5.0.7 — Anti-drift: unrelated medical/HR facts never hijack image_make or brief tools via fuzzy contradictions', (t) => {
+  const { dir, cleanup } = tempDir();
+  const app = makeApp(dir, { now: new Date('2026-12-11T07:00:00Z') });
+  t.after(() => {
+    app.store.close();
+    cleanup();
+  });
+  const mem = app.memory!;
+  mem.add({ kind: 'fact', content: "Alex's January 24, 2026 chest X-ray for chest pain showed no acute abnormality.", evidence: 'No acute abnormality.', conversationId: null, sourceMessageId: null, happenedOn: '2026-11-11' });
+  mem.add({ kind: 'fact', content: 'A short leave request (not exceeding one month) must be answered in writing within 5 days; longer requests within 10 days.', evidence: null, conversationId: null, sourceMessageId: null, happenedOn: '2026-11-04' });
+
+  // Descriptive clinical negation is NOT a behavioral rule.
+  assert.equal(readsAsRule("Alex's January 24, 2026 chest X-ray for chest pain showed no acute abnormality."), false);
+
+  // Neither image_make nor project_brief_item should ever trigger fuzzy flags from unrelated facts.
+  const imgFlags = checkPlan(mem, {
+    tool: 'image_make',
+    args: { prompt: 'A vintage sepia-toned 4x6 travel postcard showing a brass server dated 2026' },
+    callId: 'c1',
+    summary: 'Make a picture: A vintage sepia-toned 4x6 travel postcard showing a brass server dated 2026',
+    conversationId: 'conv-1',
+  });
+  assert.deepEqual(imgFlags, []);
+
+  const briefFlags = checkPlan(mem, {
+    tool: 'project_brief_item',
+    args: { list: 'assumptions', action: 'add', text: 'Assume Alex wants HTML unless they request a PDF answer.' },
+    callId: 'c2',
+    summary: 'brief assumptions: add',
+    conversationId: 'conv-1',
+  });
+  assert.deepEqual(briefFlags, []);
+
+  // Even if a fuzzy contradiction ever fires on a real decision, its prompt note instructs ignoring unrelated topics.
+  const fuzzyNote = contradictionNote(
+    {
+      source: 'contradiction',
+      memoryId: 99,
+      kind: 'decision',
+      note: 'Always run migrations cleanly.',
+      quote: null,
+      decidedOn: '2026-11-01',
+      rule: 'fuzzy',
+      target: ['migrations'],
+      words: ['migrations'],
+      clear: false,
+      matched: 'migrations',
+      tool: 'shell',
+      callId: 'c3',
+      summary: '$ migrate',
+      why: ['words "migrations"'],
+      sure: 'low',
+      bracket: '[why: words "migrations"; sure: low]',
+      policyId: 'p1',
+      act: 'flag',
+      severity: 'low',
+      title: 'May go against a note',
+      advice: 'She mentions it; nothing was stopped.',
+      status: 'flagged',
+      at: '2026-12-11T07:00:00Z',
+    },
+    'Alex',
+  );
+  assert.match(fuzzyNote, /ignore it completely and stay focused on Alex's request/i);
+});
+
+test('Noetrel 5.0.7 — Proactive continuity, empty-brief restate bypass, persona anti-drift, and image_make OpenAI fallback', async (t) => {
+  mockDefaultComfyOffline(t);
+  const { dir, cleanup } = tempDir();
+  const app = makeApp(dir, { now: new Date('2026-12-11T07:00:00Z') });
+  t.after(() => {
+    app.store.close();
+    cleanup();
+  });
+
+  // 1. Short follow-up inherits visual_design + system_inspect from previous user turn, and "high res image" triggers visual_design directly.
+  const followUp = buildProactiveTurnPlan('Yes, go ahead.', {
+    recentUserText: 'design a vintage travel postcard from the computer it lives on',
+  });
+  assert.ok(followUp.intents.includes('visual_design'));
+  assert.ok(followUp.intents.includes('system_inspect'));
+  assert.equal(isTaskFocused(followUp), true);
+
+  const hiRes = buildProactiveTurnPlan('Can you create a high res image');
+  assert.ok(hiRes.intents.includes('visual_design'));
+  assert.ok(hiRes.prewarmTools.includes('image_make'));
+
+  const casual = buildProactiveTurnPlan('Hey, how was your morning?');
+  assert.equal(isTaskFocused(casual), false);
+
+  // 2. Empty-brief project folder ("Chat Only") must NOT hold back tools behind a restate wall.
+  const pid = app.planner!.projectId('Chat Only')!;
+  const conv = app.store.createConversation({ title: 'Postcard', projectId: pid });
+  const turn = intentTurn(
+    app,
+    conv,
+    {},
+    'design a vintage travel postcard from the computer or server it lives on, with a postage stamp, a postmark for the machine, and a 2-line wish you were here note from inside it',
+  )!;
+  assert.equal(turn.restate, false);
+
+  // 3. Persona system prompt includes the strict relevance & anti-drift instruction.
+  const sys = buildSystemPrompt(app.persona, { now: new Date('2026-12-11T07:00:00Z'), ownerName: 'Alex', memories: '- [2026-11-01] Some old note' });
+  assert.match(sys, /Stay 100% locked onto what Alex actually asked right now/);
+
+  // 4. image_make with engine: "openai" and no OpenAI key falls back cleanly without throwing "No OpenAI key".
+  const tools = createImagingTools(() => app as never);
+  const imgTool = tools.find((x) => x.spec.name === 'image_make')!;
+  const out = await imgTool.run(
+    { prompt: 'A vintage sepia travel postcard from a Linux server', engine: 'openai' },
+    { signal: new AbortController().signal, workspaceDir: '' } as never,
+  );
+  assert.match(out, /HTML\+SVG visual via make_document/i);
 });
