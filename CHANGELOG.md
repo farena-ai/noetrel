@@ -5,6 +5,15 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 6.0.0 — 2026-12-11
+
+### Phase E: Noetrel 6.0 — Full Autonomous AI OS
+- **Grounded Browser & Computer-Use Operator (`src/browser-operator.ts`, `browser_operator` tool, `/api/browser-operator/*`):** Persistent authenticated browser profiles per workspace/space (`<dataDir>/browser-profiles/<name>`), numbered Set-of-Mark (SoM) interactive element extraction for accurate grounding, and hard financial/destructive/external-publish guardrails that require explicit owner confirmation before checkout, payment, account deletion, or live broadcasts.
+- **Procedural Skill Compiler & Overnight Self-Eval (`src/procedural-skills.ts`, `compile_skill` tool, `/api/procedural-skills/*`):** Compile proven multi-step workflows into parameterized deterministic macros + reusable `<dataDir>/skills/macro-<slug>/SKILL.md` skills (audited by the static security scanner before save) and run Overnight Self-Eval passes that promote proven lessons, retire weak heuristics, and analyze 30-day Model Scorecard reliability and speed.
+- **Unified Omnichannel Session Bus & Mobile Camera/Voice-to-Action Intake (`src/omnichannel-bus.ts`, `omnichannel` tool, `/api/omnichannel/*`):** Shared SQLite continuity feed across Web, Desktop, Discord, Telegram, WhatsApp, Email, Voice, and Mobile Camera—plus instant receipt, whiteboard, voice-memo, and error-photo ingestion that logs directly into Noetrel Business Tables and spawns Durable TaskFlows.
+- **Step-by-Step Time-Travel Replay & Action Rollback Ledger (`src/time-travel.ts`, `time_travel` tool, `/api/time-travel/*`):** Persisted before/after snapshot ledger supporting 1-click verified file rollback (workspace-scoped), Business Table row restoration, and clean TaskFlow forking from any historical checkpoint.
+- **Workbench `6.0 OS` Tab (`web/noetrel-50.js` + 5-locale i18n):** Unified autonomous OS control pane featuring 1-click Overnight Eval, Compiled Macros, Time-Travel Replay & Rollback buttons, Browser Profiles counter, and live Omnichannel Continuity feed.
+
 ## 5.6.0 — 2026-12-11
 
 ### Phase D: Steer Into Any Use Case ("Vertical Blueprints & Transparent Memory")

@@ -33,6 +33,10 @@ import { createFolderWatchTool } from './folder-watch.ts';
 import { createBlueprintTool } from './blueprints.ts';
 import { createMemoryMarkdownTool } from './memory-markdown.ts';
 import { createSkillScannerTool } from './skill-scanner.ts';
+import { createBrowserOperatorTool } from './browser-operator.ts';
+import { createProceduralSkillTool } from './procedural-skills.ts';
+import { createOmnichannelTool } from './omnichannel-bus.ts';
+import { createTimeTravelTool } from './time-travel.ts';
 import { netFetch } from './net-guard.ts';
 import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -1432,6 +1436,11 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     tools.add(createBlueprintTool(() => app));
     tools.add(createMemoryMarkdownTool(() => app));
     tools.add(createSkillScannerTool());
+    // 6.0.0 Phase E: Full Autonomous AI OS (Grounded Browser Operator, Procedural Skill Compiler, Omnichannel Bus, Time-Travel Rollback).
+    tools.add(createBrowserOperatorTool(() => app));
+    tools.add(createProceduralSkillTool(() => app));
+    tools.add(createOmnichannelTool(() => app));
+    tools.add(createTimeTravelTool(() => app));
     queueMicrotask(() => {
       try {
         recoverInterruptedTaskFlows(app);

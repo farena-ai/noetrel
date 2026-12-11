@@ -29818,5 +29818,17 @@
 "Import edits": "Änderungen importieren",
 "Exported {n} memories to MEMORY.md.": "{n} Erinnerungen nach MEMORY.md exportiert.",
 "Imported {n} new memories from MEMORY.md.": "{n} neue Erinnerungen aus MEMORY.md importiert.",
-"Vertical Blueprint Packs": "Branchen-Vorlagenpakete"
+"Vertical Blueprint Packs": "Branchen-Vorlagenpakete",
+"6.0 OS": "OS 6.0",
+"Autonomous OS controls are available to the owner.": "Autonome OS-Steuerungen sind für den Eigentümer verfügbar.",
+"Compiled Macros & Self-Eval": "Kompilierte Makros & Selbstbewertung",
+"Run Overnight Eval": "Nacht-Auswertung starten",
+"Overnight evaluation finished.": "Nacht-Auswertung abgeschlossen.",
+"No compiled macro skills yet.": "Noch keine kompilierten Makro-Fähigkeiten.",
+"Time-Travel Replay & Rollback": "Zeitreise-Wiedergabe & Rückgängig",
+"No action snapshots recorded yet.": "Noch keine Aktions-Schnappschüsse aufgezeichnet.",
+"Rollback": "Zurücksetzen",
+"Omnichannel Continuity & Browser Profiles": "Omnichannel-Kontinuität & Browser-Profile",
+"Browser profiles: {n}": "Browser-Profile: {n}",
+"No omnichannel events yet.": "Noch keine Omnichannel-Ereignisse."
 }

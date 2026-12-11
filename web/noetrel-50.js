@@ -288,6 +288,7 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     ['brand', t('Brand Kit')],
     ['ops', t('TaskFlow & Ops')],
     ['blueprints', t('Blueprints')],
+    ['os6', t('6.0 OS')],
     ['inspector', t('Live')],
   ];
   const tabBtns = new Map();
@@ -916,6 +917,89 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
         catCard.append(row);
       }
       wbBody.append(catCard);
+      return;
+    }
+
+    if (tabId === 'os6') {
+      const [ttRes, psRes, ocRes, bpRes] = await Promise.all([
+        fetch('/api/time-travel', { credentials: 'same-origin' }).catch(() => null),
+        fetch('/api/procedural-skills', { credentials: 'same-origin' }).catch(() => null),
+        fetch('/api/omnichannel', { credentials: 'same-origin' }).catch(() => null),
+        fetch('/api/browser-operator/profiles', { credentials: 'same-origin' }).catch(() => null),
+      ]);
+      if (!ttRes?.ok) {
+        wbBody.append(el('div', 'n50-card muted small', t('Autonomous OS controls are available to the owner.')));
+        return;
+      }
+      const ttData = await ttRes.json();
+      const psData = psRes?.ok ? await psRes.json() : { macros: [], evals: [] };
+      const ocData = ocRes?.ok ? await ocRes.json() : { events: [] };
+      const bpData = bpRes?.ok ? await bpRes.json() : { profiles: [] };
+
+      const evalCard = el('div', 'n50-card');
+      const evalTop = el('div', 'n50-row');
+      evalTop.append(el('strong', 'small', t('Compiled Macros & Self-Eval')));
+      const evalBtn = el('button', 'primary small', t('Run Overnight Eval'));
+      evalBtn.type = 'button';
+      const evalMsg = el('p', 'small muted');
+      evalBtn.addEventListener('click', async () => {
+        const er = await fetch('/api/procedural-skills/overnight-eval', { method: 'POST', credentials: 'same-origin' }).catch(() => null);
+        if (er?.ok) {
+          const j = await er.json();
+          evalMsg.textContent = j.report?.summary || t('Overnight evaluation finished.');
+          void renderWorkbenchTab('os6');
+        }
+      });
+      evalTop.append(evalBtn);
+      evalCard.append(evalTop, evalMsg);
+      const macros = Array.isArray(psData.macros) ? psData.macros : [];
+      if (!macros.length) {
+        evalCard.append(el('p', 'muted small', t('No compiled macro skills yet.')));
+      } else {
+        for (const m of macros.slice(0, 6)) {
+          evalCard.append(el('p', 'small', `${m.name} (${t('{n} steps', { n: (m.steps || []).length })})`));
+        }
+      }
+      wbBody.append(evalCard);
+
+      const ttCard = el('div', 'n50-card');
+      ttCard.append(el('strong', 'small', t('Time-Travel Replay & Rollback')));
+      const timeline = Array.isArray(ttData.timeline) ? ttData.timeline : [];
+      if (!timeline.length) {
+        ttCard.append(el('p', 'muted small', t('No action snapshots recorded yet.')));
+      } else {
+        for (const s of timeline.slice(0, 8)) {
+          const row = el('div', 'n50-si-item');
+          const top = el('div', 'n50-row');
+          top.append(el('strong', 'small', `#${s.id} ${s.label}`), el('span', 'n50-badge', s.status));
+          if (s.status === 'applied') {
+            const rbBtn = el('button', 'ghost small', t('Rollback'));
+            rbBtn.type = 'button';
+            rbBtn.addEventListener('click', async () => {
+              await fetch(`/api/time-travel/${s.id}/rollback`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
+              void renderWorkbenchTab('os6');
+            });
+            top.append(rbBtn);
+          }
+          row.append(top);
+          ttCard.append(row);
+        }
+      }
+      wbBody.append(ttCard);
+
+      const ocCard = el('div', 'n50-card');
+      ocCard.append(el('strong', 'small', t('Omnichannel Continuity & Browser Profiles')));
+      const profs = Array.isArray(bpData.profiles) ? bpData.profiles : [];
+      ocCard.append(el('p', 'small muted', t('Browser profiles: {n}', { n: profs.length })));
+      const events = Array.isArray(ocData.events) ? ocData.events : [];
+      if (!events.length) {
+        ocCard.append(el('p', 'muted small', t('No omnichannel events yet.')));
+      } else {
+        for (const ev of events.slice(0, 6)) {
+          ocCard.append(el('p', 'small', `[${ev.channel}] ${ev.summary}`));
+        }
+      }
+      wbBody.append(ocCard);
       return;
     }
 

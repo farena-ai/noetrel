@@ -32,6 +32,10 @@ import { addFolderWatch, scanWatchedFolders } from '../src/folder-watch.ts';
 import { architectBlueprintFromDescription, exportBlueprintPack, getActiveSpaceProfile, installBlueprint } from '../src/blueprints.ts';
 import { appendDailyMemoryLog, importMarkdownToMemory, memoryMarkdownPaths, syncMemoryToMarkdown } from '../src/memory-markdown.ts';
 import { scanContentForRisks } from '../src/skill-scanner.ts';
+import { checkBrowserActionGuard, ensureBrowserProfile, extractSetOfMarkElements, listBrowserProfiles } from '../src/browser-operator.ts';
+import { compileProceduralSkill, instantiateMacro, runOvernightSelfEval } from '../src/procedural-skills.ts';
+import { ingestMobileCapture, listOmnichannelFeed } from '../src/omnichannel-bus.ts';
+import { forkFromSnapshot, listActionTimeline, recordActionSnapshot, rollbackActionSnapshot } from '../src/time-travel.ts';
 import { makeDocument } from '../src/documents/make.ts';
 import { checkRelativeImports } from '../src/post-edit-diag.ts';
 import { maybeAutoVerifyCodingTurn, runDiffSanityAudit } from '../src/verify-gate.ts';
@@ -921,4 +925,88 @@ test('Noetrel 5.6.0 — Vertical Blueprint Packs, NL Architect, Per-Space Isolat
   assert.equal(evilScan.safe, false);
   assert.equal(evilScan.risk, 'critical');
   assert.ok(evilScan.findings.length >= 2);
+});
+
+test('Noetrel 6.0.0 — Grounded Browser Operator, Procedural Skill Compiler, Overnight Self-Eval, Omnichannel Capture & Time-Travel Rollback', (t) => {
+  const { dir, cleanup } = tempDir();
+  const app = makeApp(dir, { now: new Date('2026-12-11T16:00:00Z') });
+  t.after(() => {
+    app.store.close();
+    cleanup();
+  });
+
+  // 1. Grounded Browser Operator: persistent profiles + Set-of-Mark element extraction + financial/destructive guardrails
+  const prof = ensureBrowserProfile(app as never, 'vendor-portal');
+  assert.equal(prof.name, 'vendor-portal');
+  assert.ok(listBrowserProfiles(app as never).some((p) => p.name === 'vendor-portal'));
+
+  const som = extractSetOfMarkElements(
+    '<html><head><title>Portal</title></head><body><button>Download Invoice</button><button>Pay Now</button><button>Delete Account</button><input name="email" placeholder="Email"></body></html>',
+  );
+  assert.equal(som.title, 'Portal');
+  assert.equal(som.marks.length, 4);
+  assert.equal(som.marks[0].requiresApproval, false);
+  assert.equal(som.marks[1].requiresApproval, true);
+  assert.equal(som.marks[2].requiresApproval, true);
+  assert.equal(checkBrowserActionGuard('Complete Purchase').risk, 'financial');
+  assert.equal(checkBrowserActionGuard('Permanently Delete').risk, 'destructive');
+
+  // 2. Procedural Skill Compiler + Overnight Self-Eval
+  const macro = compileProceduralSkill(app as never, {
+    name: 'Monthly Client Report',
+    steps: [
+      { tool: 'ops_table', summary: 'Query unpaid invoices for {{client}}', argsTemplate: { action: 'query_rows', table: 'invoices', where: { client: '{{client}}' } } },
+      { tool: 'make_document', summary: 'Render branded PDF report for {{client}} ({{month}})' },
+    ],
+  });
+  assert.ok(existsSync(macro.skillPath));
+  assert.ok(macro.parameters.includes('client'));
+  assert.ok(macro.parameters.includes('month'));
+  const inst = instantiateMacro(app as never, macro.slug, { client: 'Acme', month: 'December' });
+  assert.match(inst.steps[0].summary, /Acme/);
+  assert.match(inst.steps[1].summary, /December/);
+
+  const evalRep = runOvernightSelfEval(app as never);
+  assert.match(evalRep.summary, /Overnight Self-Eval complete/);
+
+  // 3. Unified Omnichannel Session Bus + Mobile Camera Receipt & Whiteboard-to-Action Capture
+  const receiptCap = ingestMobileCapture(app as never, {
+    kind: 'receipt',
+    text: 'Receipt from Home Depot $142.85 for copper fittings',
+  });
+  assert.equal(receiptCap.extracted.vendor, 'Home Depot');
+  assert.equal(receiptCap.extracted.amount, 142.85);
+  assert.equal(receiptCap.tableRowIds.length, 1);
+
+  const wbCap = ingestMobileCapture(app as never, {
+    kind: 'whiteboard',
+    text: '1. Fix checkout latency\n2. Add Stripe webhook\n3. Ship 6.0',
+    createFlow: true,
+  });
+  assert.equal(wbCap.tableRowIds.length, 3);
+  assert.ok(wbCap.taskFlowId);
+  assert.ok(listOmnichannelFeed(app as never).length >= 2);
+
+  // 4. Step-by-Step Time-Travel Replay, Verified File Rollback & Run Forking
+  const ws = join(dir, 'tt-ws');
+  mkdirSync(ws, { recursive: true });
+  const targetFile = join(ws, 'config.json');
+  writeFileSync(targetFile, '{"mode":"v1"}\n', 'utf8');
+  const snap = recordActionSnapshot(app as never, {
+    kind: 'file_edit',
+    label: 'Switch config to v2',
+    target: 'config.json',
+    beforeState: { existed: true, content: '{"mode":"v1"}\n' },
+    afterState: { content: '{"mode":"v2"}\n' },
+  });
+  writeFileSync(targetFile, '{"mode":"v2"}\n', 'utf8');
+  assert.ok(listActionTimeline(app as never).some((s) => s.id === snap.id));
+
+  const rb = rollbackActionSnapshot(app as never, snap.id, { workspaceDir: ws });
+  assert.equal(rb.ok, true);
+  assert.equal(rb.snapshot.status, 'rolled_back');
+  assert.equal(readFileSync(targetFile, 'utf8'), '{"mode":"v1"}\n');
+
+  const forked = forkFromSnapshot(app as never, snap.id, 'Try alternative v2 config with feature flags');
+  assert.ok(forked.flowId > 0);
 });

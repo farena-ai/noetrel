@@ -176,12 +176,11 @@ export function buildProactiveTurnPlan(
     for (const t of ['brand_kit', 'make_document', 'image_make']) prewarm.add(t);
   }
 
-  if (intents.includes('business_ops')) {
-    for (const t of ['taskflow', 'ops_table', 'form_host', 'folder_watch', 'make_document']) prewarm.add(t);
-  }
-
   if (intents.includes('blueprint')) {
-    for (const t of ['blueprint', 'memory_markdown', 'skill_scan', 'ops_table', 'brand_kit']) prewarm.add(t);
+    for (const t of ['blueprint', 'memory_markdown', 'skill_scan', 'ops_table', 'brand_kit', 'compile_skill', 'time_travel']) prewarm.add(t);
+  }
+  if (intents.includes('business_ops')) {
+    for (const t of ['taskflow', 'ops_table', 'form_host', 'folder_watch', 'make_document', 'omnichannel', 'browser_operator', 'compile_skill', 'time_travel']) prewarm.add(t);
   }
 
   if (opts.activeSpaceProfile) {

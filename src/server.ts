@@ -35,6 +35,10 @@ import { addFolderWatch, listFolderWatches, removeFolderWatch, scanWatchedFolder
 import { architectBlueprintFromDescription, BUILTIN_BLUEPRINTS, exportBlueprintPack, installBlueprint, listSpaceProfiles, saveSpaceProfile } from './blueprints.ts';
 import { appendDailyMemoryLog, importMarkdownToMemory, syncMemoryToMarkdown } from './memory-markdown.ts';
 import { scanContentForRisks } from './skill-scanner.ts';
+import { checkBrowserActionGuard, deleteBrowserProfile, ensureBrowserProfile, inspectPageWithProfile, listBrowserProfiles } from './browser-operator.ts';
+import { compileProceduralSkill, instantiateMacro, listCompiledMacros, listOvernightEvals, runOvernightSelfEval } from './procedural-skills.ts';
+import { ingestMobileCapture, listOmnichannelFeed, publishOmnichannelEvent } from './omnichannel-bus.ts';
+import { forkFromSnapshot, listActionTimeline, recordActionSnapshot, rollbackActionSnapshot } from './time-travel.ts';
 import { archiveConversationsSafely, DELETE_REFUSAL_NOTICE } from './safe-archive.ts';
 import { DEFAULT_SPACES, resolveSpace } from './spaces.ts';
 import { listCanvasDocs, saveCanvasDoc, type CanvasKind } from './canvas-store.ts';
@@ -2606,6 +2610,65 @@ export function createSaraServer(opts: ServerOptions): Server {
     if (a === 'skill-scan' && !b && method === 'POST' && !opts.demo && !opts.member && !app.member) {
       const body = await readJson(req);
       return send(res, 200, scanContentForRisks(String(body.content ?? '')));
+    }
+    // 6.0.0 Phase E: Grounded Browser Operator, Procedural Skill Compiler, Omnichannel Bus & Time-Travel Replay.
+    if (a === 'browser-operator' && !opts.demo && !opts.member && !app.member) {
+      if (b === 'profiles' && method === 'GET') return send(res, 200, { profiles: listBrowserProfiles(app) });
+      if (b === 'profiles' && method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 200, { ok: true, profile: ensureBrowserProfile(app, String(body.profile ?? 'default')) });
+      }
+      if (b === 'profiles' && c && method === 'DELETE') return send(res, 200, { ok: deleteBrowserProfile(app, c) });
+      if (b === 'inspect' && method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 200, await inspectPageWithProfile(app, String(body.url ?? ''), String(body.profile ?? 'default')));
+      }
+      if (b === 'guard' && method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 200, checkBrowserActionGuard(String(body.label ?? ''), String(body.action ?? '')));
+      }
+    }
+    if (a === 'procedural-skills' && !opts.demo && !opts.member && !app.member) {
+      if (!b && method === 'GET') return send(res, 200, { macros: listCompiledMacros(app), evals: listOvernightEvals(app, 8) });
+      if (b === 'compile' && method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 200, { ok: true, macro: compileProceduralSkill(app, body as never) });
+      }
+      if (b === 'instantiate' && method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 200, { ok: true, ...instantiateMacro(app, String(body.slug ?? ''), (body.values as Record<string, unknown>) ?? {}) });
+      }
+      if (b === 'overnight-eval' && method === 'POST') {
+        await readJson(req).catch(() => ({}));
+        return send(res, 200, { ok: true, report: runOvernightSelfEval(app) });
+      }
+    }
+    if (a === 'omnichannel' && !opts.demo && !opts.member && !app.member) {
+      if (!b && method === 'GET') return send(res, 200, { events: listOmnichannelFeed(app, { limit: 40 }) });
+      if (b === 'publish' && method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 200, { ok: true, event: publishOmnichannelEvent(app, body as never) });
+      }
+      if (b === 'capture' && method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 200, { ok: true, ...ingestMobileCapture(app, body as never) });
+      }
+    }
+    if (a === 'time-travel' && !opts.demo && !opts.member && !app.member) {
+      if (!b && method === 'GET') return send(res, 200, { timeline: listActionTimeline(app, { limit: 40 }) });
+      if (b === 'record' && method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 200, { ok: true, snapshot: recordActionSnapshot(app, body as never) });
+      }
+      if (b && c === 'rollback' && method === 'POST') {
+        const body = (await readJson(req).catch(() => ({}))) as Record<string, unknown>;
+        const wsName = typeof body.workspace === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/i.test(body.workspace) ? body.workspace : 'default';
+        return send(res, 200, rollbackActionSnapshot(app, Number(b), { workspaceDir: join(app.dataDir, 'workspaces', wsName) }));
+      }
+      if (b && c === 'fork' && method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 200, { ok: true, ...forkFromSnapshot(app, Number(b), String(body.instruction ?? '')) });
+      }
     }
 
     // Demo (app review): the reviewer code unlocks live calls for this demo session.
