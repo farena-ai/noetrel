@@ -248,18 +248,108 @@ export async function toolPhoto(d: EngineDeps, e: ToolEngine, prompt: string, o:
   return got.images[0];
 }
 
-export async function openaiPhoto(d: EngineDeps, prompt: string, model: string | undefined, o: RunOpts): Promise<Buffer> {
+export async function openaiPhoto(
+  d: EngineDeps,
+  prompt: string,
+  model: string | undefined,
+  o: RunOpts & { size?: 'square' | 'portrait' | 'landscape' | 'wide' },
+): Promise<Buffer> {
   const key = d.openaiKey?.();
   if (!key) throw new ToolError('No OpenAI key: add OpenAI in Settings → Models to make pictures with it.');
+  const sizeMap: Record<string, string> = {
+    square: '1024x1024',
+    portrait: '1024x1536',
+    landscape: '1536x1024',
+    wide: '1536x1024',
+  };
   const res = await (d.fetch ?? netFetch)('https://api.openai.com/v1/images/generations', {
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ model: model || OPENAI_IMAGE_MODEL, prompt: prompt.slice(0, 1200), size: '1024x1024', quality: 'medium', n: 1 }),
+    body: JSON.stringify({ model: model || OPENAI_IMAGE_MODEL, prompt: prompt.slice(0, 2000), size: sizeMap[o.size ?? 'square'] ?? '1024x1024', quality: 'high', n: 1 }),
     signal: AbortSignal.any([AbortSignal.timeout(180_000), ...(o.signal ? [o.signal] : [])]),
   });
   const text = await res.text();
   if (!res.ok) throw new ToolError(`OpenAI said ${res.status}: ${text.slice(0, 200)}`);
-  const b64 = (JSON.parse(text) as { data?: { b64_json?: string }[] }).data?.[0]?.b64_json;
-  if (!b64) throw new ToolError('OpenAI returned no image.');
-  return Buffer.from(b64, 'base64');
+  const item = (JSON.parse(text) as { data?: { b64_json?: string; url?: string }[] }).data?.[0];
+  if (item?.b64_json) return Buffer.from(item.b64_json, 'base64');
+  if (item?.url) {
+    const imgRes = await (d.fetch ?? netFetch)(item.url, { signal: AbortSignal.any([AbortSignal.timeout(60_000), ...(o.signal ? [o.signal] : [])]) });
+    if (imgRes.ok) return Buffer.from(await imgRes.arrayBuffer());
+  }
+  throw new ToolError('OpenAI returned no image.');
+}
+
+/** 5.1.0: Grok Imagine (xAI API key or signed-in Grok subscription). */
+export async function grokPhoto(
+  d: { key: () => Promise<string | undefined> | string | undefined; fetch?: EngineDeps['fetch'] },
+  prompt: string,
+  model: string | undefined,
+  o: RunOpts & { size?: 'square' | 'portrait' | 'landscape' | 'wide' },
+): Promise<Buffer> {
+  const key = await d.key();
+  if (!key) throw new ToolError('No Grok / xAI key: sign in to Grok or add an xAI API key in Settings → Models to make pictures with Grok.');
+  const aspectMap: Record<string, string> = {
+    square: '1:1',
+    portrait: '3:4',
+    landscape: '4:3',
+    wide: '16:9',
+  };
+  const models = [model || 'grok-imagine-image', 'grok-2-image'];
+  let lastErr = '';
+  for (const m of [...new Set(models)]) {
+    const res = await (d.fetch ?? netFetch)('https://api.x.ai/v1/images/generations', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ model: m, prompt: prompt.slice(0, 2000), response_format: 'b64_json', aspect_ratio: aspectMap[o.size ?? 'square'] ?? '1:1', n: 1 }),
+      signal: AbortSignal.any([AbortSignal.timeout(180_000), ...(o.signal ? [o.signal] : [])]),
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      lastErr = `Grok said ${res.status}: ${text.slice(0, 200)}`;
+      if (res.status === 404 || res.status === 400) continue;
+      throw new ToolError(lastErr);
+    }
+    const item = (JSON.parse(text) as { data?: { b64_json?: string; url?: string }[] }).data?.[0];
+    if (item?.b64_json) return Buffer.from(item.b64_json, 'base64');
+    if (item?.url) {
+      const imgRes = await (d.fetch ?? netFetch)(item.url, { signal: AbortSignal.any([AbortSignal.timeout(60_000), ...(o.signal ? [o.signal] : [])]) });
+      if (imgRes.ok) return Buffer.from(await imgRes.arrayBuffer());
+    }
+    throw new ToolError('Grok returned no image.');
+  }
+  throw new ToolError(lastErr || 'Grok image generation failed.');
+}
+
+/** 5.1.0: Generic OpenAI-compatible image generation for any user-declared image-capable provider. */
+export async function providerPhoto(
+  d: { baseUrl: string; key?: string; model?: string; label: string; fetch?: EngineDeps['fetch'] },
+  prompt: string,
+  o: RunOpts & { size?: 'square' | 'portrait' | 'landscape' | 'wide' },
+): Promise<Buffer> {
+  const base = d.baseUrl.replace(/\/+$/, '');
+  const url = base.endsWith('/images/generations') ? base : `${base}/images/generations`;
+  const sizeMap: Record<string, string> = { square: '1024x1024', portrait: '1024x1536', landscape: '1536x1024', wide: '1536x1024' };
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (d.key) headers.authorization = `Bearer ${d.key}`;
+  const res = await (d.fetch ?? netFetch)(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      ...(d.model ? { model: d.model } : {}),
+      prompt: prompt.slice(0, 2000),
+      size: sizeMap[o.size ?? 'square'] ?? '1024x1024',
+      response_format: 'b64_json',
+      n: 1,
+    }),
+    signal: AbortSignal.any([AbortSignal.timeout(180_000), ...(o.signal ? [o.signal] : [])]),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new ToolError(`${d.label} images said ${res.status}: ${text.slice(0, 200)}`);
+  const item = (JSON.parse(text) as { data?: { b64_json?: string; url?: string }[] }).data?.[0];
+  if (item?.b64_json) return Buffer.from(item.b64_json, 'base64');
+  if (item?.url) {
+    const imgRes = await (d.fetch ?? netFetch)(item.url, { signal: AbortSignal.any([AbortSignal.timeout(60_000), ...(o.signal ? [o.signal] : [])]) });
+    if (imgRes.ok) return Buffer.from(await imgRes.arrayBuffer());
+  }
+  throw new ToolError(`${d.label} returned no image.`);
 }

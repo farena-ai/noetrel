@@ -5,6 +5,24 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 5.1.0 — 2026-12-11
+
+### Recursive Self-Improvement, Universal Multi-Engine Image Studio & Graphical Live Updater
+- **Graphical Live Update Progress Tracker (`deploy/sara`, `src/updates.ts`, `web/app.js`, `web/noetrel-50.js`, `web/noetrel-50.css`):**
+  - Added granular real-time progress stages (`check`, `backup`, `download`, `install`, `verify`, `done`) with live percentage and streaming download byte progress across both Linux server updates and Windows/macOS release updates.
+  - Added an animated visual progress card in *Settings → Updates* featuring a gradient progress bar, 5-step visual stepper (`Check → Backup → Download → Install & Restart → Verified`, clearly showing `Backup skipped` when unchecked), live elapsed timer, reconnect heartbeat while the server restarts, and a timestamped live activity log so updates never appear stalled.
+- **Eliminated Confusing `"For the Brief"` Popups (`src/intent/turn.ts`, `src/intent/checks.ts`):**
+  - Suppressed glossary and decision offer cards on empty-brief project folders (such as general `"Chat Only"` folders) and standalone visual design turns, and filtered out hostnames, domains, and filenames (e.g. `gnome.projectbackstage.com`, `postcard.png`) from glossary suggestions.
+- **Universal Multi-Engine Image Studio, Cloud ComfyUI & Vision Self-Critique (`src/imaging/studio.ts`, `src/imaging/comfy.ts`, `src/image-engines.ts`, `src/routes/imaging.ts`, `src/tools/imaging.ts`, `src/providers/types.ts`, `web/noetrel-50.js`):**
+  - Added a dedicated **Image generation engines & Cloud ComfyUI** configuration panel in *Settings → Models & usage → GPU (remote ComfyUI)* with a **Default image engine** selector (`Smart Auto`, `Local / Remote ComfyUI`, `Cloud ComfyUI`, `OpenAI (gpt-image-1)`, `Grok Imagine (xAI)`, and any custom image-capable provider).
+  - Added first-class **Cloud ComfyUI** support (endpoint URL + encrypted Vault API key sent as `X-API-Key` / Bearer), **Grok Imagine** support (via signed-in Grok subscription or xAI key), and per-provider **`Image-capable`** toggles with optional image model names.
+  - Added **Smart Text-Aware Auto-Routing** (`needsCrispText`): automatically routes typography-heavy designs (postcards with postmarks & notes, posters, logos, signage) to text-accurate cloud engines (`OpenAI` / `Grok` / image-capable providers) when available, while using ComfyUI for local art, LoRAs, characters, and workflows.
+  - Added **Automatic Vision Self-Critique & 1× Auto-Refine Loop** inside `image_make`: inspects generated images with a vision-capable model, catches garbled text or missing elements, refines the art direction (and auto-upgrades to a text-accurate engine if needed), and retries once before delivering the verified result.
+- **Recursive Self-Improvement Engine (`src/self-improve.ts`, `src/chat.ts`, `src/main.ts`, `src/server.ts`, `web/noetrel-50.js`):**
+  - Built a closed-loop self-improvement engine backed by SQLite (`self_lessons`, `self_proposals`, `self_cycles`) that detects tool errors, user corrections, and capability gaps automatically after owner turns with zero extra LLM cost on clean turns.
+  - Synthesizes domain-scoped operational rules (injected only into matching task domains to prevent drift), auto-authors reusable Agent Skills (`<dataDir>/skills/learned-<slug>/SKILL.md`), logs structured harness-improvement proposals, and recursively verifies outcomes—auto-promoting proven rules and auto-retiring ineffective ones (strictly preserving `src/safety.ts`, vault, and approval gates).
+  - Added the `self_improve` agent tool, `/api/self-improve/*` endpoints, and a live **`Self-Improve`** tab in the 5.0 Adaptive Split-Workbench with KPI metrics, toggles, manual reflection cycle trigger, learned rules management, and harness proposals.
+
 ## 5.0.7 — 2026-12-11
 
 ### Accuracy, Anti-Drift & Autonomous Execution Hardening

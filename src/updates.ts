@@ -53,6 +53,11 @@ export interface UpdateStatus {
   autoWhy?: string;
   /** Windows service install: what Update needs ('service-task' = the Sara Update task installs it; 'service-setup' = that task isn't set up yet). */
   via?: 'service-task' | 'service-setup';
+  /** 5.1.0: Granular graphical progress stage & telemetry. */
+  stage?: string;
+  pct?: number;
+  bytesDone?: number;
+  bytesTotal?: number;
 }
 
 /** The Windows service install's update task (\Sara\Update, run as SYSTEM; src/update-service.ts). */
@@ -163,6 +168,8 @@ export class Updater {
         ...(raw.latest ? { latest: String(raw.latest) } : {}),
         ...(raw.behind !== undefined ? { behind: Number(raw.behind) } : {}),
         ...(raw.changes ? { changes: String(raw.changes).split('\n').filter(Boolean).slice(0, 12) } : {}),
+        ...(raw.stage ? { stage: String(raw.stage) } : {}),
+        ...(raw.pct !== undefined && Number.isFinite(Number(raw.pct)) ? { pct: Math.max(0, Math.min(100, Number(raw.pct))) } : {}),
         ...this.#noticeInfo(raw.latest ? String(raw.latest) : undefined),
       };
     } catch {
@@ -258,7 +265,7 @@ export class Updater {
     if (s.state === 'available' && s.auto && this.#notice) {
       if (this.#bg) return { ...this.#last };
       const p = this.#notice;
-      this.#last = { ...s, state: 'downloading', message: `Downloading ${BRAND} ${p.version}…`, at: now.toISOString() };
+      this.#last = { ...s, state: 'downloading', stage: 'download', pct: 12, message: `Downloading ${BRAND} ${p.version}…`, at: now.toISOString() };
       this.#bg = this.#prepare(p)
         .catch((err: Error) => {
           this.#last = { ...s, state: 'failed', auto: false, message: err.message, at: new Date().toISOString() };
@@ -363,12 +370,32 @@ export class Updater {
   }
 
   /** Downloads a file and checks its SHA-256; nothing is left behind when it doesn't match. */
-  async #fetchFile(url: string, dest: string, expect: string | (() => Promise<string>)): Promise<void> {
+  async #fetchFile(url: string, dest: string, expect: string | (() => Promise<string>), onProgress?: (done: number, total: number) => void): Promise<void> {
     const f = this.#o.fetch ?? netFetch;
     mkdirSync(dirname(dest), { recursive: true });
     const res = await f(url, { headers: { 'user-agent': `${BRAND}/${this.#o.version ?? '0.0.0'}` }, signal: AbortSignal.timeout(30 * 60_000) });
     if (!res.ok) throw new Error(`Couldn't download ${url.split('/').pop()} (HTTP ${res.status}). Nothing was installed.`);
-    writeFileSync(`${dest}.part`, Buffer.from(await res.arrayBuffer()));
+    const total = Number(res.headers?.get?.('content-length') ?? 0) || 0;
+    let buf: Buffer;
+    if (onProgress && res.body && typeof res.body.getReader === 'function') {
+      const reader = res.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let done = 0;
+      for (;;) {
+        const next = await reader.read();
+        if (next.done) break;
+        if (next.value) {
+          chunks.push(next.value);
+          done += next.value.byteLength;
+          onProgress(done, total);
+        }
+      }
+      buf = Buffer.concat(chunks.map((c) => Buffer.from(c.buffer, c.byteOffset, c.byteLength)));
+    } else {
+      buf = Buffer.from(await res.arrayBuffer());
+      if (onProgress) onProgress(buf.byteLength, total || buf.byteLength);
+    }
+    writeFileSync(`${dest}.part`, buf);
     const want = typeof expect === 'string' ? expect : await expect();
     if (sha256(`${dest}.part`) !== want) {
       rmSync(`${dest}.part`, { force: true });
@@ -401,7 +428,13 @@ export class Updater {
     const dl = join(this.#dir, 'download');
     const keep = join(this.#dir, 'keep');
     const installer = join(dl, asset.name);
-    await this.#fetchFile(asset.url, installer, asset.sha256);
+    await this.#fetchFile(asset.url, installer, asset.sha256, (bytesDone, bytesTotal) => {
+      const pct = bytesTotal > 0 ? Math.min(68, 12 + Math.round((bytesDone / bytesTotal) * 56)) : 35;
+      const mb = (bytesDone / 1048576).toFixed(1);
+      const totMb = bytesTotal > 0 ? ` / ${(bytesTotal / 1048576).toFixed(1)} MB` : ' MB';
+      this.#last = { ...this.#last, state: 'downloading', stage: 'download', pct, bytesDone, ...(bytesTotal ? { bytesTotal } : {}), message: `Downloading ${BRAND} ${p.version} (${mb}${totMb})…`, at: new Date().toISOString() };
+    });
+    this.#last = { ...this.#last, state: 'updating', stage: 'verify', pct: 74, message: `Verified SHA-256 signature for ${BRAND} ${p.version}. Preparing install…`, at: new Date().toISOString() };
     if (plat === 'win32' && this.#isService()) {
       // The service account can't install: it leaves the signed notice and the download for the
       // Sara Update task (SYSTEM), which checks both again, keeps its own previous installer and runs it.
@@ -411,7 +444,7 @@ export class Updater {
         rmSync(join(this.#dir, REQUEST_FILE), { force: true });
         throw err;
       });
-      this.#last = { ...this.#last, state: 'updating', via: 'service-task', message: `Windows is installing ${BRAND} ${p.version} for its Windows service. ${BRAND} restarts in a minute or two; if it doesn't start properly it goes back to ${from}.`, at: new Date().toISOString() };
+      this.#last = { ...this.#last, state: 'updating', stage: 'install', pct: 88, via: 'service-task', message: `Windows is installing ${BRAND} ${p.version} for its Windows service. ${BRAND} restarts in a minute or two; if it doesn't start properly it goes back to ${from}.`, at: new Date().toISOString() };
       return;
     }
     let previous = join(keep, 'Sara.app');
@@ -450,7 +483,7 @@ export class Updater {
     const planFile = join(this.#dir, 'plan.json');
     writeFileSync(planFile, `${JSON.stringify(plan, null, 2)}\n`);
     await (this.#o.launch ?? ((f) => launchRunner(node!, join(runner, 'update-apply.ts'), f)))(planFile);
-    this.#last = { ...this.#last, state: 'updating', message: `Installing ${BRAND} ${p.version}. ${BRAND} restarts in about a minute; if it doesn't start properly it goes back to ${from}.`, at: new Date().toISOString() };
+    this.#last = { ...this.#last, state: 'updating', stage: 'install', pct: 88, message: `Installing ${BRAND} ${p.version}. ${BRAND} restarts in about a minute; if it doesn't start properly it goes back to ${from}.`, at: new Date().toISOString() };
   }
 
   /** Release mode: the runner's last outcome (after the restart) when it is newer than the last check. */

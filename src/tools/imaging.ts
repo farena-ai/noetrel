@@ -10,6 +10,8 @@
 //   brand_kit         a project's brand kit: read, change, write brand/ into the workspace
 //   app_assets        icons in every size, splash screens, store screenshots, sprite sheets
 import type { AppContext } from '../chat.ts';
+import { resolveProvider } from '../chat.ts';
+import { seesPictures } from '../providers/types.ts';
 import { assetRuns, assetsText, ICON_SETS, makeIcons, makeScreenshots, makeSplash, makeSpriteSheet, SPLASH_SIZES, type IconSet, type SplashSize } from '../imaging/assets.ts';
 import { brandText, getBrand, saveBrand, writeBrandFiles } from '../imaging/brand.ts';
 import { characterLine, companionCharacter, saveCharacter } from '../imaging/characters.ts';
@@ -48,27 +50,79 @@ export function createImagingTools(getApp: () => AppContext): Tool[] {
       throw err;
     }
   };
-  /** Waits a while, shows the pictures in the chat, and says where they are. */
-  const finish = async (job: StudioJob, ctx: ToolContext, ms: number) => {
+  /** 5.1.0: Optional vision self-critique — inspects the generated image against the prompt and suggests an art-director retry if it missed the mark. */
+  const critiqueImage = async (
+    app: AppContext,
+    prompt: string,
+    bytes: Buffer,
+    signal?: AbortSignal,
+  ): Promise<{ ok: boolean; score: number; issues: string; refinedPrompt?: string; needsTextEngine?: boolean } | undefined> => {
+    try {
+      const s = app.settings.get();
+      const route = s.routes?.vision ?? (s.defaultProviderId ? { providerId: s.defaultProviderId, model: s.defaultModel } : undefined);
+      if (!route?.providerId) return undefined;
+      const resolved = resolveProvider(app, route.providerId, route.model ?? null, { purpose: 'vision-critique' });
+      if (!seesPictures(resolved.provider.config)) return undefined;
+      let out = '';
+      const stream = resolved.provider.stream({
+        model: resolved.model,
+        maxTokens: 320,
+        temperature: 0,
+        reasoning: 'none',
+        signal: AbortSignal.any([AbortSignal.timeout(25_000), ...(signal ? [signal] : [])]),
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are a strict art director auditing a newly generated image against the requested prompt. Reply ONLY with compact JSON: {"score":1-10,"ok":true|false,"issues":"brief issues or none","needsTextEngine":true|false,"refinedPrompt":"improved prompt if score < 7 else empty"}. Mark ok:false and score<7 if requested text/postmarks/stamps are garbled or missing, key requested objects are absent, or composition is visibly broken. Set needsTextEngine:true if legible text was mangled.',
+          },
+          {
+            role: 'user',
+            content: `Requested prompt:\n${prompt.slice(0, 1200)}\n\nAudit this generated image strictly.`,
+            images: [{ mime: 'image/png', data: bytes.toString('base64') }],
+          },
+        ],
+      });
+      for await (const ev of stream) {
+        if (ev.type === 'text') out += ev.text;
+      }
+      const a = out.indexOf('{');
+      const z = out.lastIndexOf('}');
+      if (a < 0 || z <= a) return undefined;
+      const parsed = JSON.parse(out.slice(a, z + 1)) as Record<string, unknown>;
+      const score = Math.max(1, Math.min(10, Number(parsed.score) || 7));
+      return {
+        ok: parsed.ok === false ? false : score >= 7,
+        score,
+        issues: String(parsed.issues ?? '').slice(0, 240),
+        ...(typeof parsed.refinedPrompt === 'string' && parsed.refinedPrompt.trim().length > 20 ? { refinedPrompt: parsed.refinedPrompt.trim().slice(0, 1500) } : {}),
+        needsTextEngine: Boolean(parsed.needsTextEngine),
+      };
+    } catch {
+      return undefined;
+    }
+  };
+  /** Waits a while, optionally runs vision self-critique, shows the pictures in the chat, and says where they are. */
+  const finish = async (job: StudioJob, ctx: ToolContext, ms: number, attachNow = true) => {
     const s = need();
     const j = await s.wait(job.id, ms, ctx.signal);
     const text = s.jobText(j);
     const app = getApp();
-    if (j.status === 'done' && ctx.saveImage && ctx.attachImage) {
+    if (attachNow && j.status === 'done' && ctx.saveImage && ctx.attachImage) {
       for (const id of j.libraryIds.slice(0, 4)) {
         const doc = app.library?.get(id);
         const b = doc ? app.library!.file(doc) : undefined;
         if (b) ctx.attachImage(ctx.saveImage(b));
       }
     }
-    return text;
+    return { job: j, text };
   };
   return [
     {
       spec: {
         name: 'image_make',
         description:
-          'Make a picture in the Image studio on the GPU host the owner connected (ComfyUI, default — leave engine unset). Only pass engine "openai" if OpenAI images is configured; if OpenAI is not set up, this tool automatically falls back to the connected ComfyUI GPU host. Can use a style preset (style), a saved character so the same face and outfit stay (character), a project whose brand colours to use (project), or a ComfyUI workflow from his library (workflow). Saved in the Library and Image studio → History. Never anything sexual involving minors; explicit only where adult mode allows it, and never from a real photo.',
+          'Make a high-quality picture in the Image studio using the owner’s best available image engine (Smart Auto by default — leave engine unset so it automatically routes text-heavy designs like postcards/posters/logos to OpenAI or Grok when configured, and uses Local/Cloud ComfyUI for art, LoRAs, characters, or workflows). Automatically runs vision self-critique when enabled to verify quality and refine once if needed. Saved in the Library and Image studio → History. Never anything sexual involving minors; explicit only where adult mode allows it, and never from a real photo.',
         parameters: {
           type: 'object',
           properties: {
@@ -83,7 +137,8 @@ export function createImagingTools(getApp: () => AppContext): Tool[] {
             workflow: { type: 'string', description: 'A library workflow name or id to draw with.' },
             size: { type: 'string', enum: SIZE_NAMES },
             count: { type: 'number', description: '1-4 pictures.' },
-            engine: { type: 'string', enum: ['comfyui', 'openai'], description: 'Leave unset for the connected ComfyUI GPU host (recommended). Only set "openai" when OpenAI is configured.' },
+            engine: { type: 'string', enum: ['auto', 'comfyui', 'comfyui-cloud', 'openai', 'grok', 'provider'], description: 'Leave unset or "auto" (recommended) to honor the owner’s default image engine and smart text-accuracy routing.' },
+            providerId: { type: 'string', description: 'Optional provider id when engine is "provider".' },
           },
           required: ['prompt'],
         },
@@ -101,8 +156,9 @@ export function createImagingTools(getApp: () => AppContext): Tool[] {
         const workflow = byName(s.store.workflows(), args.workflow);
         if (args.workflow && !workflow) throw new ToolError(`There is no workflow "${String(args.workflow)}" in the library.`);
         const project = args.project ? await guard(() => findProject(app, args.project, ctx.conversationId)) : undefined;
+        const promptText = String(args.prompt ?? '');
         const makeOpts = {
-          prompt: String(args.prompt ?? ''),
+          prompt: promptText,
           ...(style ? { styleId: style.id } : {}),
           ...(character ? { characterId: character.id } : {}),
           ...(workflow ? { workflowId: workflow.id } : {}),
@@ -111,30 +167,72 @@ export function createImagingTools(getApp: () => AppContext): Tool[] {
           ...(args.count ? { count: Number(args.count) } : {}),
           ...(ctx.conversationId ? { conversationId: ctx.conversationId } : {}),
         };
-        // 5.0.7: Smart automatic engine fallback — if the model asked for "openai" without an OpenAI key,
-        // seamlessly use the connected ComfyUI GPU host instead of erroring out; and if ComfyUI isn't
-        // connected for a words-only prompt but OpenAI IS configured, seamlessly use OpenAI.
-        let requestedEngine: 'comfyui' | 'openai' = args.engine === 'openai' ? 'openai' : 'comfyui';
-        const st = await s.status().catch(() => undefined);
         const wordsOnly = !workflow && !style?.lora && (!character || character.method === 'words');
-        if (requestedEngine === 'openai' && st && !st.openai && !st.gpu) {
-          requestedEngine = 'comfyui';
-        } else if (requestedEngine === 'comfyui' && st && st.gpu && st.openai && wordsOnly) {
-          requestedEngine = 'openai';
-        }
+        const resolved = await s.resolveEngine({
+          prompt: promptText,
+          engine: typeof args.engine === 'string' ? args.engine : 'auto',
+          providerId: typeof args.providerId === 'string' ? args.providerId : undefined,
+          wordsOnly,
+        });
         let r: Awaited<ReturnType<typeof s.make>>;
         try {
-          r = await s.make({ ...makeOpts, engine: requestedEngine });
+          r = await s.make({ ...makeOpts, engine: resolved.engine, ...(resolved.providerId ? { providerId: resolved.providerId } : {}) });
         } catch (err) {
-          // Last-chance fallback if OpenAI key is missing: try ComfyUI before failing.
-          if (requestedEngine === 'openai' && err instanceof ToolError && /No OpenAI key/i.test(err.message)) {
+          // Last-chance fallback if requested cloud engine fails with missing key: try ComfyUI before failing.
+          if (resolved.engine !== 'comfyui' && err instanceof ToolError && /No (?:OpenAI|Grok|image-capable)/i.test(err.message)) {
             r = await s.make({ ...makeOpts, engine: 'comfyui' });
           } else {
             throw err;
           }
         }
-        if ('gpu' in r) return `${r.gpu.message} Connect it in Settings → Models & usage → GPU (remote ComfyUI). Words-only pictures can also be made with OpenAI images (engine "openai") when an OpenAI key is set. If no image generator is connected right now, you can still deliver a rich, self-contained HTML+SVG visual via make_document (format "html") instead of stalling.`;
-        return finish(r, ctx, 4 * 60_000);
+        if ('gpu' in r) return `${r.gpu.message} Connect it in Settings → Models & usage → GPU (remote ComfyUI), or configure Cloud ComfyUI, OpenAI, Grok, or an image-capable provider there. If no image generator is connected right now, you can still deliver a rich, self-contained HTML+SVG visual via make_document (format "html") instead of stalling.`;
+        const first = await finish(r, ctx, 4 * 60_000, false);
+        let finalJob = first.job;
+        let finalText = first.text;
+        let verifyNote = '';
+
+        // 5.1.0: Automatic Vision Self-Critique & 1x Auto-Refine Loop (when enabled & single-image make succeeded).
+        if (finalJob.status === 'done' && finalJob.libraryIds.length === 1 && s.prefs().visionVerify !== false && !ctx.signal.aborted) {
+          const doc = app.library?.get(finalJob.libraryIds[0]);
+          const bytes = doc ? app.library!.file(doc) : undefined;
+          if (bytes) {
+            const audit = await critiqueImage(app, promptText, bytes, ctx.signal);
+            if (audit && !audit.ok && audit.score < 7 && audit.refinedPrompt) {
+              // If text was mangled on local ComfyUI and a text-accurate cloud engine is ready, automatically upgrade the retry!
+              const st = await s.status();
+              let retryEngine = finalJob.engine;
+              let retryProvId = resolved.providerId;
+              if (audit.needsTextEngine && wordsOnly && (retryEngine === 'comfyui' || retryEngine === 'comfyui-cloud')) {
+                if (st.openai) retryEngine = 'openai';
+                else if (st.grok) retryEngine = 'grok';
+              }
+              try {
+                const retryStarted = await s.make({ ...makeOpts, prompt: audit.refinedPrompt, engine: retryEngine, ...(retryProvId && retryEngine === 'provider' ? { providerId: retryProvId } : {}) });
+                if (!('gpu' in retryStarted)) {
+                  const second = await finish(retryStarted, ctx, 4 * 60_000, false);
+                  if (second.job.status === 'done' && second.job.libraryIds.length) {
+                    finalJob = second.job;
+                    finalText = second.text;
+                    verifyNote = ` (Auto-verified & refined via ${retryEngine} after initial critique: ${audit.issues || 'quality upgrade'})`;
+                  }
+                }
+              } catch {
+                /* keep first image if retry fails */
+              }
+            } else if (audit?.ok) {
+              verifyNote = ` (Vision-verified ${audit.score}/10 via ${finalJob.engine})`;
+            }
+          }
+        }
+
+        if (finalJob.status === 'done' && ctx.saveImage && ctx.attachImage) {
+          for (const id of finalJob.libraryIds.slice(0, 4)) {
+            const doc = app.library?.get(id);
+            const b = doc ? app.library!.file(doc) : undefined;
+            if (b) ctx.attachImage(ctx.saveImage(b));
+          }
+        }
+        return `${finalText}${verifyNote}`;
       },
     },
     {
@@ -216,7 +314,7 @@ export function createImagingTools(getApp: () => AppContext): Tool[] {
         if (!c) throw new ToolError(`There is no character "${String(args.character)}".`);
         const r = await s.sheet(c.id);
         if ('gpu' in r) return `${r.gpu.message} Connect it in Settings → Models & usage → GPU (remote ComfyUI).`;
-        return finish(r, ctx, 4 * 60_000);
+        return (await finish(r, ctx, 4 * 60_000)).text;
       },
     },
     {

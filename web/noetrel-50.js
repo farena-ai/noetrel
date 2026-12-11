@@ -284,6 +284,7 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     ['files', t('Workspace Files')],
     ['terminal', t('Streaming Terminal')],
     ['issues', t('GitHub Issues')],
+    ['improve', t('Self-Improve')],
     ['inspector', t('Live')],
   ];
   const tabBtns = new Map();
@@ -520,6 +521,130 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
         card.append(go);
         wbBody.append(card);
       }
+      return;
+    }
+
+    if (tab === 'improve') {
+      const r = await fetch('/api/self-improve', { credentials: 'same-origin' }).catch(() => null);
+      const d = r?.ok ? await r.json().catch(() => null) : null;
+      if (!d) {
+        wbBody.append(el('div', 'n50-card muted small', t('Self-improvement is available to the owner.')));
+        return;
+      }
+      const headCard = el('div', 'n50-card');
+      const topRow = el('div', 'n50-row');
+      topRow.append(el('strong', 'small', t('Recursive Self-Improvement')));
+      const runBtn = el('button', 'ghost small', t('Run reflection cycle'));
+      runBtn.type = 'button';
+      topRow.append(runBtn);
+      headCard.append(topRow);
+      const st = d.stats || {};
+      const metrics = el('div', 'n50-si-metrics');
+      for (const [val, lbl] of [
+        [String(st.promotedLessons ?? 0), t('Promoted')],
+        [String(st.activeLessons ?? 0), t('Active rules')],
+        [String(st.skillsCreated ?? 0), t('Skills')],
+        [String(st.openProposals ?? 0), t('Proposals')],
+        [`${st.successRate ?? 100}%`, t('Verified')],
+      ]) {
+        const box = el('div', 'n50-si-metric');
+        box.append(el('strong', '', val), el('span', 'muted small', lbl));
+        metrics.append(box);
+      }
+      headCard.append(metrics);
+      const statusMsg = el('p', 'muted small', '');
+      statusMsg.hidden = true;
+      runBtn.addEventListener('click', async () => {
+        runBtn.disabled = true;
+        statusMsg.hidden = false;
+        statusMsg.textContent = t('Running self-improvement reflection…');
+        const cr = await fetch('/api/self-improve/cycle', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ domain: 'general' }),
+        }).catch(() => null);
+        const co = cr?.ok ? await cr.json().catch(() => null) : null;
+        statusMsg.textContent = co?.cycle?.summary || t('Reflection cycle finished.');
+        runBtn.disabled = false;
+        setTimeout(() => void renderWorkbenchTab('improve'), 500);
+      });
+      headCard.append(statusMsg);
+
+      const cfg = d.config || { enabled: true, autoSkills: true, autoPropose: true };
+      const saveCfg = async (patch) => {
+        await fetch('/api/self-improve/config', {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(patch),
+        }).catch(() => {});
+      };
+      for (const [key, label] of [
+        ['enabled', t('Auto-learn from mistakes and corrections')],
+        ['autoSkills', t('Auto-create reusable skills for gaps')],
+        ['autoPropose', t('Auto-log harness improvement proposals')],
+      ]) {
+        const row = el('label', 'n50-toggle-row');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = cfg[key] !== false;
+        cb.addEventListener('change', () => void saveCfg({ [key]: cb.checked }));
+        row.append(el('span', 'small', label), cb);
+        headCard.append(row);
+      }
+      wbBody.append(headCard);
+
+      const lessonsCard = el('div', 'n50-card');
+      lessonsCard.append(el('strong', 'small', t('Learned rules')));
+      const liveLessons = (d.lessons || []).filter((l) => l.status !== 'retired');
+      if (!liveLessons.length) {
+        lessonsCard.append(el('p', 'muted small', t('No learned rules yet. Noetrel records and verifies lessons automatically whenever she catches a mistake or correction.')));
+      } else {
+        for (const l of liveLessons.slice(0, 15)) {
+          const row = el('div', 'n50-si-item');
+          const meta = el('div', 'n50-row');
+          meta.append(el('span', 'n50-si-badge', `${l.domain} · ${l.status} · ${Math.round((l.confidence || 0) * 100)}%`));
+          const ret = el('button', 'ghost small', t('Retire'));
+          ret.type = 'button';
+          ret.addEventListener('click', async () => {
+            await fetch(`/api/self-improve/lessons/${l.id}/retire`, { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+            void renderWorkbenchTab('improve');
+          });
+          meta.append(ret);
+          row.append(meta, el('p', 'small', l.rule));
+          lessonsCard.append(row);
+        }
+      }
+      wbBody.append(lessonsCard);
+
+      const propsCard = el('div', 'n50-card');
+      propsCard.append(el('strong', 'small', t('Harness proposals')));
+      const openProps = (d.proposals || []).filter((p) => p.status === 'open');
+      if (!openProps.length) {
+        propsCard.append(el('p', 'muted small', t('No open harness proposals right now.')));
+      } else {
+        for (const p of openProps.slice(0, 10)) {
+          const row = el('div', 'n50-si-item');
+          const top = el('div', 'n50-row');
+          top.append(el('strong', 'small', p.title));
+          const dismiss = el('button', 'ghost small', t('Dismiss'));
+          dismiss.type = 'button';
+          dismiss.addEventListener('click', async () => {
+            await fetch(`/api/self-improve/proposals/${p.id}/status`, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ status: 'dismissed' }),
+            }).catch(() => {});
+            void renderWorkbenchTab('improve');
+          });
+          top.append(dismiss);
+          row.append(top, el('p', 'small muted', p.suggestedAction || p.symptom));
+          propsCard.append(row);
+        }
+      }
+      wbBody.append(propsCard);
       return;
     }
 
@@ -814,6 +939,330 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
       body.append(applyBtn, status);
     }
   }
+
+  // 5.1.0: Graphical Live Update Progress Tracker (#n50-up-tracker)
+  (() => {
+    const upMsg = document.getElementById('up-message');
+    if (!upMsg || document.getElementById('n50-up-tracker')) return;
+    const tracker = el('div', 'n50-up-tracker');
+    tracker.id = 'n50-up-tracker';
+    tracker.hidden = true;
+
+    const head = el('div', 'n50-up-head');
+    const titleWrap = el('div', 'n50-up-title-wrap');
+    const pulse = el('span', 'n50-up-pulse');
+    const title = el('strong', 'small', t('Update progress'));
+    titleWrap.append(pulse, title);
+    const meta = el('span', 'muted small', '');
+    head.append(titleWrap, meta);
+
+    const barTrack = el('div', 'n50-up-track');
+    const barFill = el('div', 'n50-up-fill');
+    barTrack.append(barFill);
+
+    const stepper = el('div', 'n50-up-steps');
+    const stepDefs = [
+      ['check', t('Check')],
+      ['backup', t('Backup')],
+      ['download', t('Download')],
+      ['install', t('Install & Restart')],
+      ['done', t('Verified')],
+    ];
+    const stepNodes = new Map();
+    for (const [id, lbl] of stepDefs) {
+      const s = el('div', 'n50-up-step');
+      s.dataset.step = id;
+      const dot = el('span', 'n50-up-dot', '○');
+      const txt = el('span', 'small', lbl);
+      s.append(dot, txt);
+      stepNodes.set(id, { s, dot, txt, baseLabel: lbl });
+      stepper.append(s);
+    }
+
+    const logList = el('ul', 'n50-up-log');
+    tracker.append(head, barTrack, stepper, logList);
+    upMsg.insertAdjacentElement('afterend', tracker);
+
+    let startedAt = 0;
+    let tickTimer = null;
+    let lastLog = '';
+    const pushLog = (line) => {
+      const clean = String(line || '').trim();
+      if (!clean || clean === lastLog) return;
+      lastLog = clean;
+      const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const li = el('li', 'small muted', `${ts} — ${clean}`);
+      logList.prepend(li);
+      while (logList.children.length > 8) logList.lastChild?.remove();
+    };
+    const updateClock = () => {
+      if (!startedAt) return;
+      const sec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+      const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+      const ss = String(sec % 60).padStart(2, '0');
+      meta.dataset.elapsed = `${mm}:${ss}`;
+      if (meta.dataset.pct) meta.textContent = `${meta.dataset.pct}% · ${mm}:${ss}`;
+    };
+
+    const setStageIndex = (activeIdx, opts = {}) => {
+      const ids = ['check', 'backup', 'download', 'install', 'done'];
+      ids.forEach((id, idx) => {
+        const node = stepNodes.get(id);
+        if (!node) return;
+        node.s.classList.remove('done', 'active', 'skipped', 'error');
+        if (id === 'backup' && opts.skipBackup && activeIdx >= 1) {
+          node.s.classList.add('skipped');
+          node.dot.textContent = '–';
+          node.txt.textContent = t('Backup skipped');
+          return;
+        }
+        node.txt.textContent = node.baseLabel;
+        if (opts.failed && idx === activeIdx) {
+          node.s.classList.add('error');
+          node.dot.textContent = '!';
+        } else if (idx < activeIdx || (opts.allDone && idx <= activeIdx)) {
+          node.s.classList.add('done');
+          node.dot.textContent = '✓';
+        } else if (idx === activeIdx) {
+          node.s.classList.add('active');
+          node.dot.textContent = '●';
+        } else {
+          node.dot.textContent = '○';
+        }
+      });
+    };
+
+    window.addEventListener('noetrel:update-status', (ev) => {
+      const d = ev?.detail || {};
+      const st = d.status || {};
+      const skipBackup = d.backup === false;
+
+      if (d.starting) {
+        tracker.hidden = false;
+        tracker.classList.add('is-busy');
+        tracker.classList.remove('is-done', 'is-error');
+        startedAt = Date.now();
+        if (!tickTimer) tickTimer = setInterval(updateClock, 1000);
+        const pct = d.action === 'update' ? 10 : 20;
+        barFill.style.width = `${pct}%`;
+        meta.dataset.pct = String(pct);
+        updateClock();
+        title.textContent = d.action === 'update' ? t('Updating Noetrel…') : t('Checking for updates…');
+        setStageIndex(d.action === 'update' ? (skipBackup ? 2 : 1) : 0, { skipBackup });
+        pushLog(d.action === 'update' ? t('Update requested — handing off to updater…') : t('Contacting release server…'));
+        return;
+      }
+
+      if (d.restarting) {
+        tracker.hidden = false;
+        tracker.classList.add('is-busy');
+        if (!startedAt) startedAt = Date.now();
+        if (!tickTimer) tickTimer = setInterval(updateClock, 1000);
+        barFill.style.width = '88%';
+        meta.dataset.pct = '88';
+        updateClock();
+        title.textContent = t('Restarting server & waiting for reconnect…');
+        setStageIndex(3, { skipBackup });
+        pushLog(t('Server is restarting — polling health endpoint automatically…'));
+        return;
+      }
+
+      const active = Boolean(d.busy) || ['updated', 'failed', 'rolledback'].includes(st.state);
+      if (!active && !startedAt) {
+        tracker.hidden = true;
+        return;
+      }
+      tracker.hidden = false;
+      const isBusy = Boolean(d.busy);
+      tracker.classList.toggle('is-busy', isBusy);
+      tracker.classList.toggle('is-done', st.state === 'updated' || st.state === 'current' || st.state === 'available');
+      tracker.classList.toggle('is-error', st.state === 'failed' || st.state === 'rolledback');
+
+      if (isBusy) {
+        if (!startedAt) startedAt = Date.now();
+        if (!tickTimer) tickTimer = setInterval(updateClock, 1000);
+      } else if (tickTimer) {
+        clearInterval(tickTimer);
+        tickTimer = null;
+      }
+
+      let pct = typeof st.pct === 'number' ? st.pct : 0;
+      let idx = 0;
+      if (st.stage === 'backup' || /backing up|backup snapshot/i.test(st.message || '')) {
+        idx = 1;
+        pct = pct || 22;
+      } else if (st.stage === 'download' || st.state === 'downloading' || /download|getting the new|pulling/i.test(st.message || '')) {
+        idx = 2;
+        pct = pct || 48;
+      } else if (st.stage === 'install' || st.stage === 'verify' || /installing|restarting|verifying/i.test(st.message || '')) {
+        idx = 3;
+        pct = pct || 78;
+      } else if (st.state === 'updated') {
+        idx = 4;
+        pct = 100;
+      } else if (st.state === 'available' || st.state === 'current') {
+        idx = 0;
+        pct = 100;
+      } else if (st.state === 'checking' || st.pending === 'check') {
+        idx = 0;
+        pct = pct || 25;
+      } else if (st.pending === 'update' || st.state === 'updating') {
+        idx = skipBackup ? 2 : 1;
+        pct = pct || 30;
+      }
+
+      barFill.style.width = `${Math.max(8, Math.min(100, pct))}%`;
+      meta.dataset.pct = String(pct);
+      meta.textContent = meta.dataset.elapsed ? `${pct}% · ${meta.dataset.elapsed}` : `${pct}%`;
+      title.textContent = st.message || (isBusy ? t('Updating Noetrel…') : t('Update progress'));
+      setStageIndex(idx, {
+        skipBackup,
+        allDone: st.state === 'updated' || st.state === 'current' || st.state === 'available',
+        failed: st.state === 'failed' || st.state === 'rolledback',
+      });
+      if (st.message) pushLog(st.message);
+    });
+  })();
+
+  // 5.1.0: Universal Image Generation Engines & Cloud ComfyUI Panel (#n50-img-engines)
+  (() => {
+    const gpuPage = document.querySelector('section.settings-page[data-page="models-gpu"]');
+    if (!gpuPage || document.getElementById('n50-img-engines')) return;
+    const card = el('div', 'pl-card n50-img-engines');
+    card.id = 'n50-img-engines';
+    card.setAttribute('data-noauto', '');
+    card.setAttribute('data-nodirty', '');
+
+    const h = el('h3', '', t('Image generation engines & Cloud ComfyUI'));
+    const lead = el('p', 'muted small', t('Pick your default engine for generated images, add Cloud ComfyUI, or mark any API provider as image-capable. Smart Auto routes text-heavy designs (postcards, posters, logos) to OpenAI or Grok when available and uses ComfyUI for local art, characters, and workflows.'));
+
+    const defRow = el('label', 'n50-ie-field');
+    defRow.append(el('span', 'small', t('Default image engine')));
+    const defSel = document.createElement('select');
+    defSel.id = 'n50-ie-default';
+    defRow.append(defSel);
+
+    const verifyRow = el('label', 'n50-toggle-row');
+    const verifyCb = document.createElement('input');
+    verifyCb.type = 'checkbox';
+    verifyCb.id = 'n50-ie-verify';
+    verifyCb.checked = true;
+    verifyRow.append(el('span', 'small', t('Auto-verify generated images (Vision Self-Critique)')), verifyCb);
+
+    const cloudUrlRow = el('label', 'n50-ie-field');
+    cloudUrlRow.append(el('span', 'small', t('Cloud ComfyUI URL')));
+    const cloudUrlInp = document.createElement('input');
+    cloudUrlInp.type = 'url';
+    cloudUrlInp.id = 'n50-ie-cloud-url';
+    cloudUrlInp.placeholder = 'https://cloud.comfy.org';
+    cloudUrlRow.append(cloudUrlInp);
+
+    const cloudKeyRow = el('label', 'n50-ie-field');
+    const cloudKeyLbl = el('span', 'small', t('Cloud ComfyUI API key'));
+    const cloudKeyInp = document.createElement('input');
+    cloudKeyInp.type = 'password';
+    cloudKeyInp.id = 'n50-ie-cloud-key';
+    cloudKeyInp.autocomplete = 'off';
+    cloudKeyInp.placeholder = t('Stored encrypted in vault');
+    cloudKeyRow.append(cloudKeyLbl, cloudKeyInp);
+
+    const provHead = el('strong', 'small', t('Image-capable API providers'));
+    const provList = el('div', 'n50-ie-provs');
+
+    const actions = el('p', 'actions-left');
+    const saveBtn = el('button', '', t('Save image engines'));
+    saveBtn.type = 'button';
+    const saveMsg = el('span', 'muted small', '');
+    actions.append(saveBtn, saveMsg);
+
+    card.append(h, lead, defRow, verifyRow, cloudUrlRow, cloudKeyRow, provHead, provList, actions);
+    const gpuCard = gpuPage.querySelector('.gpu-card');
+    if (gpuCard) gpuCard.insertAdjacentElement('afterend', card);
+    else gpuPage.append(card);
+
+    let provControls = [];
+    const loadEngines = async () => {
+      const r = await fetch('/api/studio/engines', { credentials: 'same-origin' }).catch(() => null);
+      const d = r?.ok ? await r.json().catch(() => null) : null;
+      if (!d) return;
+      const st = d.status || {};
+      const prefs = d.prefs || {};
+      const opts = [
+        ['auto', t('Smart Auto (text-aware routing)')],
+        ['comfyui', `${t('Local / Remote ComfyUI')}${st.comfyui ? ` (${t('ready')})` : ''}`],
+        ['comfyui-cloud', `${t('Cloud ComfyUI')}${st.comfyuiCloud ? ` (${t('configured')})` : ''}`],
+        ['openai', `${t('OpenAI (gpt-image-1)')}${st.openai ? ` (${t('ready')})` : ''}`],
+        ['grok', `${t('Grok Imagine (xAI)')}${st.grok ? ` (${t('ready')})` : ''}`],
+      ];
+      for (const p of d.providers || []) {
+        if (p.imageCapable) opts.push([`provider:${p.id}`, `${p.label}${p.imageModel ? ` (${p.imageModel})` : ''}`]);
+      }
+      defSel.replaceChildren(
+        ...opts.map(([val, text]) => {
+          const o = document.createElement('option');
+          o.value = val;
+          o.textContent = text;
+          return o;
+        }),
+      );
+      defSel.value = prefs.defaultEngine || 'auto';
+      verifyCb.checked = prefs.visionVerify !== false;
+      cloudUrlInp.value = prefs.cloudComfyUrl || '';
+      cloudKeyInp.value = '';
+      cloudKeyInp.placeholder = d.cloudComfyHasKey ? t('Saved in vault — enter new key to replace') : t('Stored encrypted in vault');
+
+      provControls = [];
+      provList.replaceChildren();
+      if (!(d.providers || []).length) {
+        provList.append(el('p', 'muted small', t('Add an OpenAI-compatible provider in Models first to enable it for image generation.')));
+      } else {
+        for (const p of d.providers) {
+          const row = el('div', 'n50-ie-prov-row');
+          const lbl = el('label', 'n50-ie-prov-chk');
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = Boolean(p.imageCapable);
+          lbl.append(cb, el('span', 'small', p.label));
+          const mod = document.createElement('input');
+          mod.type = 'text';
+          mod.className = 'n50-ie-model';
+          mod.value = p.imageModel || '';
+          mod.placeholder = t('Optional image model');
+          row.append(lbl, mod);
+          provControls.push({ id: p.id, cb, mod });
+          provList.append(row);
+        }
+      }
+    };
+
+    saveBtn.addEventListener('click', async () => {
+      saveBtn.disabled = true;
+      saveMsg.textContent = t('Saving…');
+      const payload = {
+        defaultEngine: defSel.value,
+        visionVerify: verifyCb.checked,
+        cloudComfyUrl: cloudUrlInp.value.trim(),
+        providers: provControls.map((x) => ({ id: x.id, imageCapable: x.cb.checked, imageModel: x.mod.value.trim() })),
+      };
+      if (cloudKeyInp.value.trim()) payload.cloudComfyKey = cloudKeyInp.value.trim();
+      const r = await fetch('/api/studio/engines', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch(() => null);
+      saveBtn.disabled = false;
+      saveMsg.textContent = r?.ok ? t('Image engine settings saved.') : t('Could not save image engines.');
+      if (r?.ok) void loadEngines();
+    });
+
+    // Load whenever GPU settings page opens
+    const obs = new MutationObserver(() => {
+      if (!gpuPage.hidden) void loadEngines();
+    });
+    obs.observe(gpuPage, { attributes: true, attributeFilter: ['hidden'] });
+    if (!gpuPage.hidden) void loadEngines();
+  })();
 
   window.addEventListener('noetrel:space', (e) => {
     const id = e?.detail?.id;

@@ -236,14 +236,16 @@ export function intentAfterTurn(app: AppContext, conversationId: string, o: { us
     }
     const offers: Offer[] = [];
     const s = intentSettings(app);
-    if (s.decisions) {
+    const b = getBrief(app, p.id);
+    const turnIntents = detectTurnIntents(o.userText);
+    const skipOffers = isBriefEmpty(b) || (turnIntents.includes('visual_design') && !turnIntents.includes('coding'));
+    if (!skipOffers && s.decisions) {
       const said = decisionIn(o.userText);
       const d = said ? offerDecision(app, p.id, conversationId, said) : undefined;
       if (d) offers.push(d);
     }
     const reply = o.replyId ? app.store.messageById(o.replyId) : undefined;
-    if (reply?.role === 'assistant' && reply.content.trim() && !reply.meta?.blocked) {
-      const b = getBrief(app, p.id);
+    if (!skipOffers && reply?.role === 'assistant' && reply.content.trim() && !reply.meta?.blocked) {
       const recent = app.store.messages(conversationId).filter((m) => m.role === 'assistant' && m.content.trim()).slice(-8).map((m) => m.content);
       for (const term of newTerms(reply.content, recent, b.glossary.map((g) => g.term), p.name)) {
         const off = addOffer(app, p.id, conversationId, 'glossary', { term, meaning: sentenceWith(reply.content, term) });

@@ -162,6 +162,10 @@ export interface ProviderConfig {
   local?: boolean;
   /** Whether this provider needs an API key to work. */
   needsKey?: boolean;
+  /** 5.1.0: Owner-declared image generation capability (OpenAI-compatible /images/generations). */
+  imageCapable?: boolean;
+  /** 5.1.0: Optional default image generation model for this provider (e.g. gpt-image-1, grok-imagine-image, flux). */
+  imageModel?: string;
 }
 
 export interface Provider {

@@ -23,6 +23,7 @@ import { listRepoIssues, startIssueWorktree } from './github-workflow.ts';
 import { globalInstantSearch } from './global-search.ts';
 import { applyNaturalLanguageSetting } from './nl-settings.ts';
 import { analyzeChatsForOrganization, applyChatOrganization } from './chat-organizer.ts';
+import { getSelfImproveOverview, retireSelfLesson, runSelfImproveCycle, setProposalStatus, updateSelfImproveConfig } from './self-improve.ts';
 import { archiveConversationsSafely, DELETE_REFUSAL_NOTICE } from './safe-archive.ts';
 import { DEFAULT_SPACES, resolveSpace } from './spaces.ts';
 import { listCanvasDocs, saveCanvasDoc, type CanvasKind } from './canvas-store.ts';
@@ -2417,6 +2418,34 @@ export function createSaraServer(opts: ServerOptions): Server {
         archiveIds: Array.isArray(body.archiveIds) ? body.archiveIds : [],
       });
       return send(res, 200, out);
+    }
+    if (a === 'self-improve' && !opts.demo && !opts.member && !app.member) {
+      const p4 = parts[3];
+      if (!b && method === 'GET') return send(res, 200, getSelfImproveOverview(app));
+      if (b === 'config' && method === 'PUT') {
+        const body = await readJson(req);
+        return send(res, 200, { ok: true, config: updateSelfImproveConfig(app, body as never) });
+      }
+      if (b === 'cycle' && method === 'POST') {
+        const body = (await readJson(req).catch(() => ({}))) as Record<string, unknown>;
+        const out = await runSelfImproveCycle(app, {
+          triggerKind: 'manual',
+          domain: typeof body.domain === 'string' ? body.domain : 'general',
+          focus: typeof body.focus === 'string' ? body.focus : undefined,
+        });
+        return send(res, 200, { ok: true, ...out });
+      }
+      if (b === 'lessons' && c && p4 === 'retire' && method === 'POST') {
+        await readJson(req).catch(() => ({}));
+        return send(res, 200, { ok: retireSelfLesson(app, Number(c)) });
+      }
+      if (b === 'proposals' && c && p4 === 'status' && method === 'POST') {
+        const body = await readJson(req);
+        const st = String(body.status || 'dismissed');
+        const valid = ['open', 'researched', 'implemented', 'dismissed'] as const;
+        if (!(valid as readonly string[]).includes(st)) throw new HttpError(400, 'Invalid proposal status.');
+        return send(res, 200, { ok: setProposalStatus(app, Number(c), st as (typeof valid)[number]) });
+      }
     }
 
     // Demo (app review): the reviewer code unlocks live calls for this demo session.

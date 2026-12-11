@@ -30,7 +30,7 @@ import { assetRuns, ICON_SETS, makeIcons, makeScreenshots, makeSplash, makeSprit
 import { getBrand, saveBrand, writeBrandFiles } from '../imaging/brand.ts';
 import { companionCharacter, saveCharacter } from '../imaging/characters.ts';
 import { SIZE_NAMES } from '../imaging/recipes.ts';
-import { studioFor } from '../imaging/studio.ts';
+import { CLOUD_COMFY_VAULT, studioFor } from '../imaging/studio.ts';
 import { CONSENT_TEXT, CONSENT_VERSION, ownPictures, prepareTraining, TRAIN_LIMITS } from '../imaging/train.ts';
 import { importShare, saveStyle, saveWorkflow, shareFile, WORKFLOW_KINDS } from '../imaging/workflows.ts';
 import { mediaFor } from '../media-studio.ts';
@@ -75,9 +75,71 @@ export function createImagingRoutes(ctx: RouteCtx): RouteHandler {
     if (!b && method === 'GET') return send(res, 200, { status: await s.status(q.get('fresh') === '1'), jobs: s.jobs(), prefs: s.prefs(), sizes: SIZE_NAMES, styles: s.store.styles(), characters: s.store.characters(), workflows: s.store.workflows().map(lightWorkflow), projects: projects() });
     if (b === 'status' && method === 'GET') return send(res, 200, { status: await s.status(q.get('fresh') === '1') });
     if (b === 'prefs' && method === 'PUT') return send(res, 200, { prefs: s.setPrefs((await body()) as never) });
+    if (b === 'engines') {
+      if (method === 'GET') {
+        const st = await s.status(q.get('fresh') === '1');
+        const providers = (app.settings.get().providers ?? [])
+          .filter((p) => p.kind === 'openai-compatible')
+          .map((p) => ({
+            id: p.id,
+            label: p.label,
+            baseUrl: p.baseUrl,
+            imageCapable: Boolean(p.imageCapable),
+            imageModel: p.imageModel ?? '',
+          }));
+        return send(res, 200, {
+          prefs: s.prefs(),
+          cloudComfyHasKey: app.vault.has(CLOUD_COMFY_VAULT),
+          status: {
+            comfyui: !st.gpu && !st.why,
+            comfyuiCloud: Boolean(st.cloudComfy?.configured),
+            openai: Boolean(st.openai),
+            grok: Boolean(st.grok),
+            imageProviders: st.imageProviders ?? [],
+          },
+          providers,
+        });
+      }
+      if (method === 'PUT') {
+        const x = await body();
+        const patch: Record<string, unknown> = {};
+        if (x.defaultEngine !== undefined) patch.defaultEngine = String(x.defaultEngine);
+        if (x.cloudComfyUrl !== undefined) patch.cloudComfyUrl = String(x.cloudComfyUrl || '');
+        if (x.visionVerify !== undefined) patch.visionVerify = Boolean(x.visionVerify);
+        const prefs = s.setPrefs(patch as never);
+        if (typeof x.cloudComfyKey === 'string') s.setCloudComfyKey(x.cloudComfyKey);
+        if (x.cloudComfyKey === null) s.setCloudComfyKey(null);
+        if (Array.isArray(x.providers)) {
+          const byId = new Map<string, { imageCapable?: boolean; imageModel?: string }>();
+          for (const item of x.providers as Record<string, unknown>[]) {
+            if (item && typeof item.id === 'string') {
+              byId.set(item.id, {
+                imageCapable: Boolean(item.imageCapable),
+                imageModel: typeof item.imageModel === 'string' ? item.imageModel.trim().slice(0, 120) : '',
+              });
+            }
+          }
+          const cur = app.settings.get().providers ?? [];
+          const next = cur.map((p) => {
+            const upd = byId.get(p.id);
+            if (!upd) return p;
+            const copy = { ...p, imageCapable: upd.imageCapable };
+            if (upd.imageModel) copy.imageModel = upd.imageModel;
+            else delete copy.imageModel;
+            return copy;
+          });
+          app.settings.update({ providers: next });
+        }
+        return send(res, 200, { ok: true, prefs, cloudComfyHasKey: app.vault.has(CLOUD_COMFY_VAULT) });
+      }
+    }
     if (b === 'make' && method === 'POST') {
       const x = await body();
-      const r = await wrap(() => s.make({ prompt: String(x.prompt ?? ''), engine: x.engine === 'openai' ? 'openai' : 'comfyui', ...(id(x.styleId) ? { styleId: id(x.styleId) } : {}), ...(id(x.characterId) ? { characterId: id(x.characterId) } : {}), ...(id(x.projectId) ? { projectId: id(x.projectId) } : {}), ...(id(x.workflowId) ? { workflowId: id(x.workflowId) } : {}), ...(typeof x.size === 'string' ? { size: x.size as never } : {}), ...(x.count ? { count: Number(x.count) } : {}), ...(id(x.parent) ? { parent: id(x.parent) } : {}), ...(x.seed !== undefined && x.seed !== '' ? { seed: Number(x.seed) } : {}) }));
+      const rawEng = String(x.engine ?? 'auto');
+      const allowedEng = ['auto', 'comfyui', 'comfyui-cloud', 'openai', 'grok', 'provider'] as const;
+      const eng = (allowedEng as readonly string[]).includes(rawEng) ? (rawEng as (typeof allowedEng)[number]) : 'comfyui';
+      const resolved = eng === 'auto' ? await s.resolveEngine({ prompt: String(x.prompt ?? ''), wordsOnly: !id(x.workflowId) && !id(x.characterId) }) : { engine: eng, providerId: typeof x.providerId === 'string' ? x.providerId : undefined };
+      const r = await wrap(() => s.make({ prompt: String(x.prompt ?? ''), engine: resolved.engine, ...(resolved.providerId ? { providerId: resolved.providerId } : {}), ...(id(x.styleId) ? { styleId: id(x.styleId) } : {}), ...(id(x.characterId) ? { characterId: id(x.characterId) } : {}), ...(id(x.projectId) ? { projectId: id(x.projectId) } : {}), ...(id(x.workflowId) ? { workflowId: id(x.workflowId) } : {}), ...(typeof x.size === 'string' ? { size: x.size as never } : {}), ...(x.count ? { count: Number(x.count) } : {}), ...(id(x.parent) ? { parent: id(x.parent) } : {}), ...(x.seed !== undefined && x.seed !== '' ? { seed: Number(x.seed) } : {}) }));
       return send(res, 200, 'gpu' in r ? { gpu: r.gpu } : { job: r });
     }
     if (b === 'jobs' && c) {

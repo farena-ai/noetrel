@@ -175,7 +175,9 @@ export function newTerms(reply: string, recent: string[], glossary: string[], pr
   const found = new Map<string, string>();
   const add = (t: string) => {
     const v = t.trim().replace(/[.,:;!?]+$/, '');
-    if (v.length < 3 || v.length > 40 || /^\d/.test(v) || /[/\\(){}=<>]/.test(v) || v.split(/\s+/).length > 3) return;
+    if (v.length < 3 || v.length > 40 || /^\d/.test(v) || /[/\\(){}=<>@:]/.test(v) || v.split(/\s+/).length > 3) return;
+    // 5.1.0: Ignore hostnames, domains, and filenames (e.g. "gnome.projectbackstage.com", "postcard.png") in glossary offers.
+    if (/\.[a-z0-9]{2,10}$/i.test(v)) return;
     const k = v.toLowerCase();
     if (have.has(k) || COMMON.has(k) || found.has(k)) return;
     found.set(k, v);

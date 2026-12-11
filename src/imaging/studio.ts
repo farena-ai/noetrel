@@ -16,7 +16,9 @@ import { creationsFor } from '../creating/creations.ts';
 import { measure } from '../documents/images.ts';
 import { gpuGate, GpuQueueError, type GpuGate, type GpuSlot } from '../gpu-queue.ts';
 import type { GpuConnectState } from '../gpu-host.ts';
-import { openaiPhoto } from '../image-engines.ts';
+import { cleanGpuUrl } from '../gpu-host.ts';
+import { grokPhoto, openaiPhoto, providerPhoto } from '../image-engines.ts';
+import { PHOTO_KEY_VAULT, xaiImageKey } from '../photos.ts';
 import { mediaAskProblem } from '../media-studio.ts';
 import { isLoopbackHost, privateLocalOn } from '../net-guard.ts';
 import { ToolError } from '../tools/types.ts';
@@ -42,10 +44,14 @@ export interface StudioDeps {
   openaiFetch?: FetchLike;
 }
 
-export type StudioEngine = 'comfyui' | 'openai';
+export const CLOUD_COMFY_VAULT = 'studio:cloud-comfy-key';
+
+export type StudioEngine = 'comfyui' | 'comfyui-cloud' | 'openai' | 'grok' | 'provider';
 export interface MakeAsk {
   prompt: string;
-  engine?: StudioEngine;
+  engine?: StudioEngine | 'auto';
+  /** 5.1.0: Specific provider id when engine === 'provider'. */
+  providerId?: string;
   styleId?: number;
   characterId?: number;
   /** A project whose brand kit colours go into the picture. */
@@ -94,6 +100,15 @@ export interface StudioStatus {
   training: boolean;
   /** OpenAI images can make words-only pictures. */
   openai: boolean;
+  /** 5.1.0: Grok Imagine (xAI key or signed-in Grok subscription) is available. */
+  grok?: boolean;
+  /** 5.1.0: Cloud ComfyUI endpoint status. */
+  cloudComfy?: { configured: boolean; url?: string };
+  /** 5.1.0: Owner-declared image-capable OpenAI-compatible providers. */
+  imageProviders?: { id: string; label: string; imageModel?: string }[];
+  /** 5.1.0: Active default engine preference & vision self-critique toggle. */
+  defaultEngine?: string;
+  visionVerify?: boolean;
   checkpoint?: string;
 }
 
@@ -101,6 +116,18 @@ export interface StudioStatus {
 export interface StudioPrefs {
   checkpoint?: string;
   size?: SizeName;
+  /** 5.1.0: 'auto' | 'comfyui' | 'comfyui-cloud' | 'openai' | 'grok' | 'provider:<id>' */
+  defaultEngine?: string;
+  /** 5.1.0: Cloud ComfyUI URL (e.g. https://cloud.comfy.org or hosted ComfyUI endpoint). */
+  cloudComfyUrl?: string;
+  /** 5.1.0: Automatically inspect & auto-refine generated images with a vision model (default true). */
+  visionVerify?: boolean;
+}
+
+/** 5.1.0: True when the prompt explicitly asks for legible typography, postmarks, stamps, quotes, or signage. */
+export function needsCrispText(prompt: string): boolean {
+  const s = String(prompt || '');
+  return /\b(postcard|postmark|postage stamp|reading\s+["'“]|says\s+["'“]|text\s+["'“]|title|headline|logo|poster|invitation|flyer|banner|signage|label|certificate|diagram|infographic|typography|lettering|wish you were here|2-line|two-line|caption|quote)\b/i.test(s) || /["“][^"”]{3,60}["”]/.test(s);
 }
 
 const LIVE_LIMIT = 3;
@@ -123,15 +150,35 @@ export class ImageStudio {
   }
 
   prefs(): StudioPrefs {
-    return { size: 'square', ...((this.#app.settings.get() as { imageStudio?: StudioPrefs }).imageStudio ?? {}) };
+    return { size: 'square', defaultEngine: 'auto', visionVerify: true, ...((this.#app.settings.get() as { imageStudio?: StudioPrefs }).imageStudio ?? {}) };
   }
 
   setPrefs(p: Partial<StudioPrefs>): StudioPrefs {
     const next: StudioPrefs = { ...this.prefs() };
     if (p.checkpoint !== undefined) next.checkpoint = String(p.checkpoint).slice(0, 300) || undefined;
     if (p.size !== undefined && p.size in SIZES) next.size = p.size;
+    if (p.defaultEngine !== undefined) {
+      const v = String(p.defaultEngine).trim().slice(0, 80);
+      if (['auto', 'comfyui', 'comfyui-cloud', 'openai', 'grok'].includes(v) || v.startsWith('provider:')) next.defaultEngine = v;
+    }
+    if (p.cloudComfyUrl !== undefined) {
+      const cleaned = p.cloudComfyUrl ? cleanGpuUrl(p.cloudComfyUrl) : undefined;
+      next.cloudComfyUrl = cleaned;
+    }
+    if (p.visionVerify !== undefined) next.visionVerify = Boolean(p.visionVerify);
     this.#app.settings.update({ imageStudio: next } as never);
+    this.#status = undefined;
     return next;
+  }
+
+  setCloudComfyKey(key: string | null | undefined): void {
+    if (key && key.trim()) this.#app.vault.set(CLOUD_COMFY_VAULT, key.trim());
+    else if (key === '' || key === null) this.#app.vault.delete(CLOUD_COMFY_VAULT);
+    this.#status = undefined;
+  }
+
+  #cloudComfyKey(): string | undefined {
+    return this.#app.vault.get(CLOUD_COMFY_VAULT);
   }
 
   #openaiKey(): string | undefined {
@@ -140,8 +187,91 @@ export class ImageStudio {
     return p ? this.#app.vault.get(vaultKeyFor(p.id)) : undefined;
   }
 
-  #host(base: string): ComfyHost {
-    return { base, ...(this.#deps.fetch ? { fetch: this.#deps.fetch } : {}), ...(this.#deps.sleep ? { sleep: this.#deps.sleep } : {}), ...(this.#deps.pollMs ? { pollMs: this.#deps.pollMs } : {}) };
+  #xaiProviderKey(): string | undefined {
+    const p = this.#app.settings.get().providers?.find((x) => /api\.x\.ai/i.test(x.baseUrl) && x.kind === 'openai-compatible');
+    return p ? this.#app.vault.get(vaultKeyFor(p.id)) : undefined;
+  }
+
+  #hasGrokSync(): boolean {
+    return Boolean(this.#app.vault.get(PHOTO_KEY_VAULT) || this.#app.subscriptions?.grokStatus?.().signedIn || this.#xaiProviderKey());
+  }
+
+  async #grokKey(): Promise<string | undefined> {
+    return xaiImageKey({
+      vault: this.#app.vault,
+      xaiProviderKey: () => this.#xaiProviderKey(),
+      grokToken: async () => (await this.#app.subscriptions?.grokAccessToken?.()) ?? undefined,
+    });
+  }
+
+  imageProviders(): { id: string; label: string; baseUrl: string; imageModel?: string; hasKey: boolean }[] {
+    return (this.#app.settings.get().providers ?? [])
+      .filter((p) => p.kind === 'openai-compatible' && p.imageCapable === true && Boolean(p.baseUrl))
+      .map((p) => ({
+        id: p.id,
+        label: p.label,
+        baseUrl: p.baseUrl,
+        ...(p.imageModel ? { imageModel: p.imageModel } : {}),
+        hasKey: Boolean(!p.needsKey || this.#app.vault.get(vaultKeyFor(p.id))),
+      }));
+  }
+
+  #host(base: string, apiKey?: string): ComfyHost {
+    return { base, ...(apiKey ? { apiKey } : {}), ...(this.#deps.fetch ? { fetch: this.#deps.fetch } : {}), ...(this.#deps.sleep ? { sleep: this.#deps.sleep } : {}), ...(this.#deps.pollMs ? { pollMs: this.#deps.pollMs } : {}) };
+  }
+
+  /** 5.1.0: Smart engine resolver honoring explicit requests, user's defaultEngine setting, and text-accuracy auto-routing. */
+  async resolveEngine(ask: { prompt?: string; engine?: string; providerId?: string; wordsOnly?: boolean }): Promise<{ engine: StudioEngine; providerId?: string; reason: string }> {
+    const st = await this.status();
+    const prefs = this.prefs();
+    const wordsOnly = ask.wordsOnly !== false;
+    const localReady = !st.gpu && !st.why;
+    const cloudReady = Boolean(st.cloudComfy?.configured);
+    const openaiReady = Boolean(st.openai);
+    const grokReady = Boolean(st.grok);
+    const readyProviders = this.imageProviders().filter((p) => p.hasKey);
+
+    const pickIfReady = (spec: string | undefined, pid?: string): { engine: StudioEngine; providerId?: string; reason: string } | undefined => {
+      if (!spec || spec === 'auto') return undefined;
+      if (spec.startsWith('provider:')) {
+        const id = spec.slice('provider:'.length);
+        const found = readyProviders.find((p) => p.id === id);
+        if (found && wordsOnly) return { engine: 'provider', providerId: found.id, reason: `provider:${found.label}` };
+        return undefined;
+      }
+      if (spec === 'provider') {
+        const found = (pid ? readyProviders.find((p) => p.id === pid) : readyProviders[0]);
+        if (found && wordsOnly) return { engine: 'provider', providerId: found.id, reason: `provider:${found.label}` };
+        return undefined;
+      }
+      if (spec === 'openai' && openaiReady && wordsOnly) return { engine: 'openai', reason: 'openai' };
+      if (spec === 'grok' && grokReady && wordsOnly) return { engine: 'grok', reason: 'grok' };
+      if (spec === 'comfyui-cloud' && cloudReady) return { engine: 'comfyui-cloud', reason: 'comfyui-cloud' };
+      if (spec === 'comfyui' && localReady) return { engine: 'comfyui', reason: 'comfyui' };
+      return undefined;
+    };
+
+    // 1. Explicit request
+    const explicit = pickIfReady(ask.engine, ask.providerId);
+    if (explicit) return explicit;
+    // 2. Owner's configured default engine
+    const prefPick = pickIfReady(prefs.defaultEngine);
+    if (prefPick) return prefPick;
+    // 3. Smart auto-routing: text/typography/postcards strongly prefer text-accurate cloud engines when available.
+    if (wordsOnly && needsCrispText(ask.prompt ?? '')) {
+      if (openaiReady) return { engine: 'openai', reason: 'auto-text:openai' };
+      if (grokReady) return { engine: 'grok', reason: 'auto-text:grok' };
+      if (readyProviders.length) return { engine: 'provider', providerId: readyProviders[0].id, reason: `auto-text:${readyProviders[0].label}` };
+      if (cloudReady) return { engine: 'comfyui-cloud', reason: 'auto-text:comfyui-cloud' };
+      if (localReady) return { engine: 'comfyui', reason: 'auto-text:comfyui' };
+    } else {
+      if (localReady) return { engine: 'comfyui', reason: 'auto:comfyui' };
+      if (cloudReady) return { engine: 'comfyui-cloud', reason: 'auto:comfyui-cloud' };
+      if (wordsOnly && grokReady) return { engine: 'grok', reason: 'auto:grok' };
+      if (wordsOnly && openaiReady) return { engine: 'openai', reason: 'auto:openai' };
+      if (wordsOnly && readyProviders.length) return { engine: 'provider', providerId: readyProviders[0].id, reason: `auto:${readyProviders[0].label}` };
+    }
+    return { engine: 'comfyui', reason: 'fallback:comfyui' };
   }
 
   /** "Nothing leaves this computer" is on and the GPU host is another computer. */
@@ -159,7 +289,11 @@ export class ImageStudio {
     // A ready host's answer is kept a minute; "not connected" is always asked again (it may just have been set up).
     if (!fresh && this.#status && !this.#status.s.gpu && Date.now() - this.#status.at < 60_000) return this.#status.s;
     const openai = Boolean(this.#openaiKey());
-    const base: StudioStatus = { checkpoints: [], loras: [], ipadapter: false, training: false, openai };
+    const grok = this.#hasGrokSync();
+    const p = this.prefs();
+    const cloudComfy = { configured: Boolean(p.cloudComfyUrl), ...(p.cloudComfyUrl ? { url: p.cloudComfyUrl } : {}) };
+    const imageProviders = this.imageProviders().filter((x) => x.hasKey).map(({ id, label, imageModel }) => ({ id, label, ...(imageModel ? { imageModel } : {}) }));
+    const base: StudioStatus = { checkpoints: [], loras: [], ipadapter: false, training: false, openai, grok, cloudComfy, imageProviders, defaultEngine: p.defaultEngine ?? 'auto', visionVerify: p.visionVerify !== false };
     const ready = await this.#gate.ready('image');
     let s: StudioStatus;
     if (!ready.ok) s = { ...base, gpu: ready.state };
@@ -315,7 +449,7 @@ export class ImageStudio {
     const ref = character?.method === 'reference' ? mainReference(character) : undefined;
     const why = mediaAskProblem(this.#app, `${raw} ${styled.prompt}`, { fromPicture: Boolean(ref) });
     if (why) throw new ToolError(why);
-    const engine: StudioEngine = a.engine === 'openai' ? 'openai' : 'comfyui';
+    const engine: StudioEngine = a.engine && a.engine !== 'auto' ? a.engine : 'comfyui';
     const count = Math.min(4, Math.max(1, Math.round(Number(a.count) || 1)));
     const size: SizeName = a.size && a.size in SIZES ? a.size : (this.prefs().size ?? 'square');
     const params = { kind: 'make', size, ...(style ? { styleId: style.id } : {}), ...(character ? { characterId: character.id } : {}), ...(project ? { projectId: project.id } : {}), ...(workflow ? { workflowId: workflow.id } : {}), ...(a.parent ? { parent: Number(a.parent) } : {}) };
@@ -328,9 +462,93 @@ export class ImageStudio {
       void (async () => {
         try {
           for (let i = 0; i < count && !j.ctl.signal.aborted; i++) {
-            const bytes = await openaiPhoto({ openaiKey: () => key, ...(this.#deps.openaiFetch ? { fetch: this.#deps.openaiFetch } : {}) }, styled.prompt, undefined, { signal: j.ctl.signal });
+            const bytes = await openaiPhoto({ openaiKey: () => key, ...(this.#deps.openaiFetch ? { fetch: this.#deps.openaiFetch } : {}) }, styled.prompt, undefined, { signal: j.ctl.signal, size });
             j.phase = 'saving';
             j.libraryIds.push(this.#keep(bytes, { name: (raw || character?.name || 'picture').slice(0, 60), prompt: styled.prompt, engine: 'openai', model: 'gpt-image-1', params, ...(a.conversationId ? { conversationId: a.conversationId } : {}) }));
+          }
+          this.#end(j, j.ctl.signal.aborted ? new Error('cancelled') : undefined);
+        } catch (err) {
+          this.#end(j, err);
+        }
+      })();
+      return this.job(j.id)!;
+    }
+    if (engine === 'grok') {
+      if (character && character.method !== 'words') throw new ToolError('Grok Imagine makes pictures from words only; a character held by a reference picture or a LoRA needs ComfyUI.');
+      if (workflow || style?.lora) throw new ToolError('Workflows and LoRA styles run on ComfyUI only.');
+      const key = await this.#grokKey();
+      if (!key) throw new ToolError('No Grok / xAI key: sign in to Grok or add an xAI API key in Settings → Models.');
+      const j = this.#newJob('make', 'grok', styled.prompt);
+      void (async () => {
+        try {
+          for (let i = 0; i < count && !j.ctl.signal.aborted; i++) {
+            const bytes = await grokPhoto({ key: () => key, ...(this.#deps.openaiFetch ? { fetch: this.#deps.openaiFetch } : {}) }, styled.prompt, undefined, { signal: j.ctl.signal, size });
+            j.phase = 'saving';
+            j.libraryIds.push(this.#keep(bytes, { name: (raw || character?.name || 'picture').slice(0, 60), prompt: styled.prompt, engine: 'grok', model: 'grok-imagine-image', params, ...(a.conversationId ? { conversationId: a.conversationId } : {}) }));
+          }
+          this.#end(j, j.ctl.signal.aborted ? new Error('cancelled') : undefined);
+        } catch (err) {
+          this.#end(j, err);
+        }
+      })();
+      return this.job(j.id)!;
+    }
+    if (engine === 'provider') {
+      const prov = (a.providerId ? this.imageProviders().find((p) => p.id === a.providerId) : this.imageProviders().find((p) => p.hasKey));
+      if (!prov) throw new ToolError('No image-capable provider is configured. Mark a provider as image-capable in Settings → Models & usage → GPU & Image Engines.');
+      const key = this.#app.vault.get(vaultKeyFor(prov.id));
+      const j = this.#newJob('make', 'provider', styled.prompt);
+      void (async () => {
+        try {
+          for (let i = 0; i < count && !j.ctl.signal.aborted; i++) {
+            const bytes = await providerPhoto({ baseUrl: prov.baseUrl, key, model: prov.imageModel, label: prov.label, ...(this.#deps.openaiFetch ? { fetch: this.#deps.openaiFetch } : {}) }, styled.prompt, { signal: j.ctl.signal, size });
+            j.phase = 'saving';
+            j.libraryIds.push(this.#keep(bytes, { name: (raw || character?.name || 'picture').slice(0, 60), prompt: styled.prompt, engine: 'provider', model: prov.imageModel || prov.label, params: { ...params, providerId: prov.id }, ...(a.conversationId ? { conversationId: a.conversationId } : {}) }));
+          }
+          this.#end(j, j.ctl.signal.aborted ? new Error('cancelled') : undefined);
+        } catch (err) {
+          this.#end(j, err);
+        }
+      })();
+      return this.job(j.id)!;
+    }
+    if (engine === 'comfyui-cloud') {
+      const cloudUrl = this.prefs().cloudComfyUrl;
+      if (!cloudUrl) throw new ToolError('Cloud ComfyUI is not configured yet. Add your Cloud ComfyUI URL and API key in Settings → Models & usage → GPU & Image Engines.');
+      if (this.#privateBlocks(cloudUrl)) throw new ToolError('"Nothing leaves this computer" is on, so Cloud ComfyUI cannot be used.');
+      const seed = this.#seed(character?.seed ?? a.seed);
+      const j = this.#newJob('make', 'comfyui-cloud', styled.prompt, { seed, ...(character ? { characterId: character.id } : {}) });
+      const h = this.#host(cloudUrl, this.#cloudComfyKey());
+      void (async () => {
+        try {
+          j.phase = 'sending';
+          const info = await objectInfo(h, j.ctl.signal);
+          let wf;
+          let model: string;
+          if (workflow) {
+            wf = fillSaved(workflow, styled.prompt, seed);
+            model = workflow.name;
+          } else {
+            const checkpoint = pickCheckpoint(info, style?.checkpoint || this.prefs().checkpoint);
+            if (!checkpoint) throw new ToolError('No checkpoint model found on your Cloud ComfyUI endpoint.');
+            const loras: LoraUse[] = [];
+            if (style?.lora) loras.push({ name: style.lora, strength: style.loraStrength });
+            if (character?.method === 'lora' && character.lora) loras.push({ name: character.lora, strength: character.loraStrength });
+            const [width, height] = SIZES[size];
+            wf = txt2img({ checkpoint, prompt: styled.prompt, ...(styled.negative ? { negative: styled.negative } : {}), width, height, seed, loras, batch: count, prefix: 'sara-studio/make' });
+            model = checkpoint;
+          }
+          const c = checkWorkflow(info, wf);
+          if (!c.ok) throw new ToolError(checkText(c));
+          const pid = await queuePrompt(h, c.workflow, j.ctl.signal);
+          j.phase = 'working';
+          const files = await waitRun(h, pid, j.ctl.signal);
+          j.phase = 'saving';
+          const pics = files.filter((f) => /\.(png|jpe?g|webp)$/i.test(f.filename) && f.type === 'output').slice(0, count);
+          if (!pics.length) throw new ToolError('Cloud ComfyUI finished but saved no picture.');
+          for (const f of pics) {
+            const bytes = await fetchPicture(h, [f], j.ctl.signal);
+            j.libraryIds.push(this.#keep(bytes, { name: (raw || character?.name || workflow?.name || 'picture').slice(0, 60), prompt: styled.prompt, engine: 'comfyui-cloud', model, seed, params, ...(a.conversationId ? { conversationId: a.conversationId } : {}) }));
           }
           this.#end(j, j.ctl.signal.aborted ? new Error('cancelled') : undefined);
         } catch (err) {

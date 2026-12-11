@@ -4,6 +4,7 @@ import { runCodeCall, runToolCall, type ToolCallEnv } from './tool-call.ts';
 import { clearTurnCheckpoint, saveTurnCheckpoint } from './turn-checkpoints.ts';
 import { consumeSteerNotes, upsertMissionRun, waitWhilePaused } from './mission-control.ts';
 import { buildProactiveTurnPlan, isTaskFocused } from './proactive-engine.ts';
+import { observeTurnForSelfImprovement, selectLessonsForTurn } from './self-improve.ts';
 import { readProjectMemory } from './project-memory.ts';
 import { buildRepoMap } from './repo-map.ts';
 import { compactToolHistory } from './long-run-guard.ts';
@@ -3058,6 +3059,11 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   const proactive = buildProactiveTurnPlan(text, { partner: Boolean(conv.partner), outside: Boolean(opts.outside), ...(prevUserMsg?.content ? { recentUserText: prevUserMsg.content } : {}) });
   if (proactive.prewarmTools.length && turnTools.lean) turnTools.add(proactive.prewarmTools, 'meant');
   if (proactive.notes.length) pluginNotes.push(...proactive.notes);
+  // 5.1.0: Recursive Self-Improvement — inject at most 3 high-confidence domain-matched lessons (never unrelated noise).
+  const selfLessons = !conv.partner && !opts.outside && !opts.replay && !opts.group && !app.member && !app.demo
+    ? selectLessonsForTurn(app, proactive.intents)
+    : { ids: [] as number[], note: undefined };
+  if (selfLessons.note) pluginNotes.push(selfLessons.note);
   // G3: Plan first offers and runs only the tools that read (src/work-plan.ts); Go and other turns as before.
   // T208 A: a big request is restated first: only the reading tools (and restate) in that reply, like Plan first.
   tools = planFirstTools(planMode(conv, opts) ?? (intent?.restate ? 'first' : undefined), lean.tools, turnTools);
@@ -3624,6 +3630,17 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   }
   // C1: what goes on her last message when the turn ends (src/turn-steps.ts), then done.
   lastAssistantId = yield* finishTurn({ app, store, conv, opts, rec, s, text, userMsg, signal, meter, nudge, autoSkill, mentionHits, pluginSteps, checks, memMark, model, provider, lastAssistantId, pendingAttachments: Boolean(pendingImages.length || pendingProof.length || pendingFiles.length), takeImages, addAssistantMessage });
+  if (!conv.partner && !opts.outside && !opts.replay && !opts.group && !app.member && !app.demo) {
+    const finalMsg = lastAssistantId ? store.messageById(lastAssistantId) : undefined;
+    observeTurnForSelfImprovement(app, {
+      conversationId: conv.id,
+      userText: text,
+      replyText: finalMsg?.content ?? '',
+      intents: proactive.intents,
+      appliedLessonIds: selfLessons.ids,
+      receipts: receipts.map((r) => ({ name: r.name, status: r.status, output: r.output })),
+    });
+  }
   yield { type: 'done', messageId: lastAssistantId };
   } finally {
     gateClosed = true;

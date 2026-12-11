@@ -300,14 +300,14 @@ lock_src() {
   exec 9>"$1/.git/sara-update.lock"
   flock -w 900 9 || die "Another update is still running in $1; try again in a few minutes."
 }
-check_updates() {
+  check_updates() {
   local SRC_DIR behind changes base
   SRC_DIR="$(src_dir)"
-  write_status checking "Checking for updates…"
+  write_status checking "Checking for updates…" ",\"stage\":\"check\",\"pct\":20"
   local err
   err="$(mktemp)"
   if ! git -C "$SRC_DIR" fetch -q 2>"$err"; then
-    write_status failed "Couldn't reach the update server: $(head -c 300 "$err")"
+    write_status failed "Couldn't reach the update server: $(head -c 300 "$err")" ",\"stage\":\"failed\",\"pct\":0"
     rm -f "$err"
     die "git fetch failed"
   fi
@@ -319,10 +319,10 @@ check_updates() {
     changes="$(git -C "$SRC_DIR" log --no-merges --format='%s' -n 12 "$base..@{u}")"
     current="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$APP_DIR/package.json" | head -1)"
     if [[ -n "$latest" && "$latest" != "$current" ]]; then msg="Sara $latest is available."; else msg="An update is available ($behind change$([[ $behind -eq 1 ]] || echo s))."; fi
-    write_status available "$msg" ",\"latest\":\"$(json_str "${latest:-}")\",\"behind\":$behind,\"changes\":\"$(json_str "$changes")\""
+    write_status available "$msg" ",\"latest\":\"$(json_str "${latest:-}")\",\"behind\":$behind,\"changes\":\"$(json_str "$changes")\",\"stage\":\"available\",\"pct\":100"
     log "Update available: ${latest:-newer} ($behind changes)."
   else
-    write_status current "Sara is up to date."
+    write_status current "Sara is up to date." ",\"stage\":\"current\",\"pct\":100"
     log "Up to date."
   fi
 }
@@ -337,42 +337,43 @@ do_update() {
   SRC_DIR="$(src_dir)"
   lock_src "$SRC_DIR"
   if [[ $skip_backup -eq 0 ]]; then
-    write_status updating "Backing up first…"
+    write_status updating "Creating pre-update backup snapshot…" ",\"stage\":\"backup\",\"pct\":20"
     log "Backing up first..."
-    if ! as_sara --backup --no-workspaces; then write_status failed "The backup failed, so nothing was changed."; die "Backup failed; not updating."; fi
+    if ! as_sara --backup --no-workspaces; then write_status failed "The backup failed, so nothing was changed." ",\"stage\":\"failed\",\"pct\":0"; die "Backup failed; not updating."; fi
   else
-    write_status updating "Skipping backup, getting the new version…"
+    write_status updating "Backup skipped — downloading the new version…" ",\"stage\":\"download\",\"pct\":35"
     log "Skipping pre-update backup (--no-backup)."
   fi
   before="$(installed_rev "$SRC_DIR")"
-  write_status updating "Getting the new version…"
+  write_status updating "Downloading the latest release…" ",\"stage\":\"download\",\"pct\":45"
   log "Pulling the latest code in $SRC_DIR..."
-  if ! git -C "$SRC_DIR" pull --ff-only -q; then write_status failed "Couldn't download the update; nothing was changed."; die "git pull failed"; fi
+  if ! git -C "$SRC_DIR" pull --ff-only -q; then write_status failed "Couldn't download the update; nothing was changed." ",\"stage\":\"failed\",\"pct\":0"; die "git pull failed"; fi
   after="$(git -C "$SRC_DIR" rev-parse HEAD)"
   if [[ "$before" == "$after" && $force -eq 0 ]]; then
-    write_status current "Sara is up to date."
+    write_status current "Sara is up to date." ",\"stage\":\"current\",\"pct\":100"
     log "Already up to date (${after:0:7})."
     return 0
   fi
-  write_status updating "Installing and restarting (about a minute)…"
-  if run_install "$SRC_DIR" && healthy; then
+  write_status updating "Installing files and restarting service…" ",\"stage\":\"install\",\"pct\":75"
+  if run_install "$SRC_DIR" && (write_status updating "Verifying new version health…" ",\"stage\":\"verify\",\"pct\":92" && healthy); then
     selfcode_reapply
     # The demo server (if installed) runs the default Sara's code; other instances leave it alone.
     if [[ "$NAME" == sara ]] && systemctl list-unit-files sara-demo.service >/dev/null 2>&1 && systemctl is-enabled sara-demo >/dev/null 2>&1; then
       systemctl restart sara-demo && log "Restarted the demo server too."
     fi
-    write_status updated "Updated to Sara $(app_version)." ",\"from\":\"${before:0:7}\",\"to\":\"${after:0:7}\""
+    write_status updated "Updated to Sara $(app_version)." ",\"from\":\"${before:0:7}\",\"to\":\"${after:0:7}\",\"stage\":\"done\",\"pct\":100"
     log "Updated ${before:0:7} → ${after:0:7}."
   else
     log "The new version didn't start properly. Going back to ${before:0:7}..."
+    write_status updating "Health check failed — rolling back safely…" ",\"stage\":\"rollback\",\"pct\":85"
     git -C "$SRC_DIR" reset -q --hard "$before"
     run_install "$SRC_DIR" || true
     healthy && selfcode_reapply
     if healthy; then
-      write_status rolledback "The update didn't start properly, so Sara went back to the version she had. Nothing was lost." ",\"from\":\"${before:0:7}\",\"tried\":\"${after:0:7}\""
+      write_status rolledback "The update didn't start properly, so Sara went back to the version she had. Nothing was lost." ",\"from\":\"${before:0:7}\",\"tried\":\"${after:0:7}\",\"stage\":\"rolledback\",\"pct\":100"
       die "Update failed; rolled back to ${before:0:7}."
     fi
-    write_status failed "The update failed and going back didn't start either. On the server run: sudo $NAME status (and sudo $NAME restore <latest backup> if needed)."
+    write_status failed "The update failed and going back didn't start either. On the server run: sudo $NAME status (and sudo $NAME restore <latest backup> if needed)." ",\"stage\":\"failed\",\"pct\":0"
     die "Update failed and the rollback didn't start. Check: journalctl -u $SVC -n 50"
   fi
 }

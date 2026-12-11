@@ -13023,7 +13023,8 @@ async function loadUpdates() {
     u = await api('/update');
   } catch {
     // Restarting after an update: try again shortly.
-    upTimer = setTimeout(loadUpdates, 3000);
+    window.dispatchEvent(new CustomEvent('noetrel:update-status', { detail: { restarting: true, backup: $('#up-backup')?.checked !== false } }));
+    upTimer = setTimeout(loadUpdates, 2000);
     return;
   }
   $('#up-version').textContent = `${t('{brand}')} ${u.version}${u.revision ? ` (${u.revision})` : ''}`;
@@ -13038,6 +13039,7 @@ async function loadUpdates() {
   if (upWait && (Date.now() > upWait.until || (st.at ?? '') !== upWait.at || st.state !== upWait.state)) upWait = null;
   if (upWait && !st.pending && st.state !== 'checking' && st.state !== 'updating') st.pending = upWait.action;
   const busy = Boolean(st.pending) || st.state === 'checking' || st.state === 'updating' || st.state === 'downloading';
+  window.dispatchEvent(new CustomEvent('noetrel:update-status', { detail: { version: u.version, how: u.how, status: st, busy, backup: $('#up-backup')?.checked !== false } }));
   $('#up-check').disabled = busy;
   $('#up-go').hidden = !u.available || st.state !== 'available';
   $('#up-go').disabled = busy;
@@ -13057,12 +13059,13 @@ async function loadUpdates() {
   $('#up-download').textContent = st.state === 'available' && st.latest ? t('Download {brand} {latest}', { latest: st.latest }) : t('Open the download page');
   $('#up-changes').hidden = st.state !== 'available' || !st.changes?.length;
   $('#up-changes').replaceChildren(...(st.changes ?? []).map((c) => el('li', '', c)));
-  if (busy && ($('#settings')?.open || !$('#settings')?.hidden)) upTimer = setTimeout(loadUpdates, 2500);
+  if (busy && ($('#settings')?.open || !$('#settings')?.hidden)) upTimer = setTimeout(loadUpdates, 1500);
 }
 async function requestUpdate(action, extra = {}) {
   $('#up-check').disabled = true;
   $('#up-go').disabled = true;
   $('#up-message').textContent = action === 'update' ? t('Starting the update…') : t('Checking for updates…');
+  window.dispatchEvent(new CustomEvent('noetrel:update-status', { detail: { action, starting: true, backup: extra.backup !== false } }));
   try {
     const before = await api('/update').catch(() => null);
     const r = await api('/update', { method: 'POST', body: { action, ...extra } });

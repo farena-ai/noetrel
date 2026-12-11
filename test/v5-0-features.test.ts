@@ -9,6 +9,10 @@ import { checkPlan, contradictionNote, readsAsRule } from '../src/contradict.ts'
 import { intentTurn } from '../src/intent/turn.ts';
 import { buildSystemPrompt } from '../src/persona.ts';
 import { createImagingTools } from '../src/tools/imaging.ts';
+import { intentAfterTurn } from '../src/intent/turn.ts';
+import { newTerms } from '../src/intent/checks.ts';
+import { CLOUD_COMFY_VAULT, ImageStudio, needsCrispText } from '../src/imaging/studio.ts';
+import { addSelfLesson, addSelfProposal, createSelfImproveTool, detectFrictionSignals, getSelfImproveOverview, recordLessonOutcomes, runSelfImproveCycle, selectLessonsForTurn, synthesizeSkillFile } from '../src/self-improve.ts';
 import { makeApp, mockDefaultComfyOffline, tempDir } from './helpers.ts';
 
 test('Noetrel 5.0 — Natural-language settings helper applies safe toggles and rejects unknown prompts', () => {
@@ -260,4 +264,106 @@ test('Noetrel 5.0.7 — Proactive continuity, empty-brief restate bypass, person
     { signal: new AbortController().signal, workspaceDir: '' } as never,
   );
   assert.match(out, /HTML\+SVG visual via make_document/i);
+});
+
+test('Noetrel 5.1.0 — Suppresses For-the-Brief popups on empty briefs/hostnames, Smart Multi-Engine Image routing, and Recursive Self-Improvement', async (t) => {
+  mockDefaultComfyOffline(t);
+  const { dir, cleanup } = tempDir();
+  const app = makeApp(dir, { now: new Date('2026-12-11T08:00:00Z') });
+  t.after(() => {
+    app.store.close();
+    cleanup();
+  });
+
+  // 1. Hostnames/filenames never trigger glossary offers, and empty-brief folders ("Chat Only") never pop "For the brief" offer cards.
+  const hostReply = 'Here is the postcard from **gnome.projectbackstage.com** (postcard.png).';
+  assert.deepEqual(newTerms(hostReply, [hostReply, hostReply], [], 'Chat Only'), []);
+  const pid = app.planner!.projectId('Chat Only')!;
+  const conv = app.store.createConversation({ title: 'Postcard', projectId: pid });
+  const turn = intentTurn(app, conv, {}, 'design a vintage travel postcard from the server')!;
+  await turn.notes();
+  const reply = app.store.addMessage(conv.id, 'assistant', 'Done! **Vintage Postcard** ready. **Vintage Postcard** looks crisp.');
+  intentAfterTurn(app, conv.id, { userText: 'design a vintage travel postcard from the server', replyId: reply.id });
+  const offerNotices = app.store.messages(conv.id).filter((m) => m.role === 'notice' && (m.meta?.intent as { kind?: string } | undefined)?.kind === 'offers');
+  assert.equal(offerNotices.length, 0);
+
+  // 2. Smart Auto Image Studio: text-heavy prompts detect crisp text & route to OpenAI/Grok/Provider/Cloud ComfyUI, respecting defaultEngine.
+  assert.equal(needsCrispText('A vintage postcard with a postmark reading "gnome.projectbackstage.com" and a 2-line note'), true);
+  assert.equal(needsCrispText('A serene misty pine forest at dawn in watercolor'), false);
+  const studio = new ImageStudio(app as never);
+  studio.setPrefs({ defaultEngine: 'auto', cloudComfyUrl: 'https://cloud.comfy.org', visionVerify: true });
+  studio.setCloudComfyKey('sk-comfy-test');
+  assert.equal(app.vault.get(CLOUD_COMFY_VAULT), 'sk-comfy-test');
+  // Add an image-capable OpenAI-compatible provider & xAI key -> Smart Auto prefers Grok for text-heavy prompt.
+  app.settings.update({
+    providers: [
+      { id: 'custom-img', label: 'Flux Cloud', kind: 'openai-compatible', baseUrl: 'https://flux.example/v1', imageCapable: true, imageModel: 'flux-pro', needsKey: false },
+    ],
+  });
+  app.vault.set('images:xai', 'xai-test-key');
+  const textPick = await studio.resolveEngine({ prompt: 'A vintage postcard with postmark reading "gnome.projectbackstage.com"', wordsOnly: true });
+  assert.equal(textPick.engine, 'grok');
+  studio.setPrefs({ defaultEngine: 'provider:custom-img' });
+  const customPick = await studio.resolveEngine({ prompt: 'A forest landscape', wordsOnly: true });
+  assert.equal(customPick.engine, 'provider');
+  assert.equal(customPick.providerId, 'custom-img');
+  studio.setPrefs({ defaultEngine: 'comfyui-cloud' });
+  const cloudPick = await studio.resolveEngine({ prompt: 'A forest landscape', wordsOnly: true });
+  assert.equal(cloudPick.engine, 'comfyui-cloud');
+
+  // 3. Recursive Self-Improvement: friction detection, domain-scoped lesson injection, auto-promote & auto-retire, skill synthesis, proposals, tool.
+  const fric = detectFrictionSignals({
+    userText: "Wait, that's wrong and missed the postmark.",
+    receipts: [{ name: 'image_make', status: 'error', output: 'No OpenAI key' }],
+    replyText: 'Sorry, not configured.',
+  });
+  assert.equal(fric.hasFriction, true);
+  assert.equal(fric.userCorrected, true);
+  assert.equal(fric.toolErrors.length, 1);
+
+  const l1 = addSelfLesson(app, { domain: 'visual_design', rule: 'Prefer text-accurate engines for postcards with postmarks.', confidence: 0.72 });
+  const pickedVisual = selectLessonsForTurn(app, ['visual_design']);
+  assert.deepEqual(pickedVisual.ids, [l1.id]);
+  assert.match(pickedVisual.note ?? '', /postcards with postmarks/);
+  // Never leaks into unrelated coding turns!
+  const pickedCoding = selectLessonsForTurn(app, ['coding']);
+  assert.deepEqual(pickedCoding.ids, []);
+  // Recursive promotion after 2 verified successes:
+  recordLessonOutcomes(app, [l1.id], true);
+  recordLessonOutcomes(app, [l1.id], true);
+  assert.equal(getSelfImproveOverview(app).lessons.find((x) => x.id === l1.id)?.status, 'promoted');
+  // Recursive auto-retirement after repeated failures:
+  const l2 = addSelfLesson(app, { domain: 'coding', rule: 'Temporary bad heuristic.', confidence: 0.5 });
+  recordLessonOutcomes(app, [l2.id], false);
+  recordLessonOutcomes(app, [l2.id], false);
+  assert.equal(getSelfImproveOverview(app).lessons.find((x) => x.id === l2.id)?.status, 'retired');
+
+  // Synthesize a valid SKILL.md & log proposal + run deterministic cycle:
+  const sk = synthesizeSkillFile(dir, {
+    name: 'vintage-postcard-art',
+    description: 'Compose crisp vintage travel postcards with authentic stamps and legible postmarks.',
+    instructions: '# Vintage Postcard Art\n1. Ground real server details.\n2. Route text-rich cards to text-accurate image engines.',
+  });
+  assert.ok(existsSync(sk.path));
+  assert.match(readFileSync(sk.path, 'utf8'), /name: learned-vintage-postcard-art/);
+
+  const prop = addSelfProposal(app, {
+    title: 'Prefer text-accurate engine for signage',
+    symptom: 'SDXL garbled hostname text on postcard',
+    rootCause: 'Defaulted to local SDXL for typography-heavy art',
+    suggestedAction: 'Route text-rich prompts to OpenAI/Grok automatically',
+  });
+  assert.equal(prop.status, 'open');
+
+  const cyc = await runSelfImproveCycle(app, {
+    triggerKind: 'tool-error',
+    domain: 'visual_design',
+    toolErrors: [{ name: 'image_make', output: 'No OpenAI key' }],
+  });
+  assert.ok(cyc.cycle.id > 0);
+  assert.ok(cyc.lessonsAdded.length >= 1);
+
+  const siTool = createSelfImproveTool(() => app as never);
+  const stOut = await siTool.run({ action: 'status' }, { signal: new AbortController().signal, workspaceDir: '' } as never);
+  assert.match(stOut, /Self-Improvement \(ON\)/);
 });

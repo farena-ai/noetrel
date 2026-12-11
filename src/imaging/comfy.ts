@@ -16,8 +16,10 @@ import { ToolError } from '../tools/types.ts';
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 export interface ComfyHost {
-  /** The GPU host's ComfyUI address (the queue slot's `host`). */
+  /** The GPU host's ComfyUI address (the queue slot's `host`, or a Cloud ComfyUI URL). */
   base: string;
+  /** 5.1.0: Optional API key for Cloud ComfyUI or authenticated remote ComfyUI (sent as X-API-Key & Bearer). */
+  apiKey?: string;
   fetch?: FetchLike;
   sleep?: (ms: number) => Promise<void>;
   pollMs?: number;
@@ -31,8 +33,13 @@ export interface ComfyFile {
 
 async function call(h: ComfyHost, path: string, init: RequestInit = {}, ms = 30_000, signal?: AbortSignal): Promise<Response> {
   const base = cleanBase(h.base);
+  const headers = new Headers(init.headers ?? undefined);
+  if (h.apiKey) {
+    headers.set('X-API-Key', h.apiKey);
+    if (!headers.has('authorization')) headers.set('authorization', `Bearer ${h.apiKey}`);
+  }
   try {
-    return await (h.fetch ?? netFetch)(`${base}${path}`, { ...init, signal: AbortSignal.any([AbortSignal.timeout(ms), ...(signal ? [signal] : [])]) });
+    return await (h.fetch ?? netFetch)(`${base}${path}`, { ...init, headers, signal: AbortSignal.any([AbortSignal.timeout(ms), ...(signal ? [signal] : [])]) });
   } catch (err) {
     if (signal?.aborted) throw new ToolError('Stopped.');
     throw new ToolError(`The GPU host did not answer (${(err as Error).message.slice(0, 120)}). Is that computer on, with ComfyUI running?`);

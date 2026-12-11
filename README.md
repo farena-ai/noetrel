@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/farena-ai/noetrel/releases/latest"><img src="https://img.shields.io/badge/Download%20v5.0.7-7C5CFC?style=for-the-badge&logo=github&logoColor=white" alt="Download latest"></a>
+  <a href="https://github.com/farena-ai/noetrel/releases/latest"><img src="https://img.shields.io/badge/Download%20v5.1.0-7C5CFC?style=for-the-badge&logo=github&logoColor=white" alt="Download latest"></a>
   <a href="docs/INSTALL.md"><img src="https://img.shields.io/badge/60--Second%20Install-1F6F78?style=for-the-badge&logo=docker&logoColor=white" alt="Install guide"></a>
   <a href="https://github.com/farena-ai/noetrel"><img src="https://img.shields.io/badge/%E2%98%85%20Star%20on%20GitHub-B4690E?style=for-the-badge" alt="★ Star on GitHub"></a>
   <a href="https://noetrel.com"><img src="https://img.shields.io/badge/noetrel.com-2B314A?style=for-the-badge" alt="noetrel.com"></a>
@@ -42,9 +42,9 @@
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 5.0.7, [Live Spaces Theming, Real Glowing Living Memory Graph, Group Chat Model Pickers, Today Tile Visuals & Companion Predictive Text](https://github.com/farena-ai/noetrel/releases/tag/v5.0.7). Makes Spaces immediately transform live theme accents, wires real `app.memory` nodes with labels & click-to-inspect into the Living Memory Graph, populates per-companion Group Chat model pickers via `/api/models/available`, upgrades `#today .td-tile` visual craft, and inherits predictive responses across secondary companions. [See what changed](#whats-new)
+> **Status:** 5.1.0, [Live Spaces Theming, Real Glowing Living Memory Graph, Group Chat Model Pickers, Today Tile Visuals & Companion Predictive Text](https://github.com/farena-ai/noetrel/releases/tag/v5.1.0). Makes Spaces immediately transform live theme accents, wires real `app.memory` nodes with labels & click-to-inspect into the Living Memory Graph, populates per-companion Group Chat model pickers via `/api/models/available`, upgrades `#today .td-tile` visual craft, and inherits predictive responses across secondary companions. [See what changed](#whats-new)
 >
-> Signed Windows installer (`Sara-Setup-5.0.7.exe`), Linux one-liner & Docker (`ghcr.io/farena-ai/noetrel:5.0.7`), VS Code extension (`.vsix`), [Android on Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara), and [iPhone home-screen web app](docs/PHONE.md). The macOS release process requires signed and notarized builds; each macOS release is qualified separately.
+> Signed Windows installer (`Sara-Setup-5.1.0.exe`), Linux one-liner & Docker (`ghcr.io/farena-ai/noetrel:5.1.0`), VS Code extension (`.vsix`), [Android on Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara), and [iPhone home-screen web app](docs/PHONE.md). The macOS release process requires signed and notarized builds; each macOS release is qualified separately.
 
 <p align="center">
   <a href="docs/FOR_CODERS.md"><img src="https://img.shields.io/badge/I%27m%20here%20for%20the%20coding%20harness-6E4BD8?style=for-the-badge" alt="I'm here for the coding harness" height="34"></a>
@@ -231,10 +231,10 @@ sudo noetrel status
 
 | Platform | How to install |
 |---|---|
-| **Windows** | Download signed `Sara-Setup-5.0.7.exe` from [Latest Release](https://github.com/farena-ai/noetrel/releases/latest) (runs locally or connects to your server) |
+| **Windows** | Download signed `Sara-Setup-5.1.0.exe` from [Latest Release](https://github.com/farena-ai/noetrel/releases/latest) (runs locally or connects to your server) |
 | **macOS** | `brew install --cask farena-ai/tap/sara` or `.dmg` from [Releases](https://github.com/farena-ai/noetrel/releases) (each macOS build is notarized separately) |
 | **Android &amp; iOS** | [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · iPhone Safari Add to Home Screen ([phone guide](docs/PHONE.md)) |
-| **NAS &amp; Homelab** | `ghcr.io/farena-ai/noetrel:5.0.7` · TrueNAS, Proxmox, Unraid, CasaOS, Umbrel, HACS ([all install options](docs/INSTALL.md#other-ways-to-install)) |
+| **NAS &amp; Homelab** | `ghcr.io/farena-ai/noetrel:5.1.0` · TrueNAS, Proxmox, Unraid, CasaOS, Umbrel, HACS ([all install options](docs/INSTALL.md#other-ways-to-install)) |
 | **From Source** | Requires Node 24+: `git clone https://github.com/farena-ai/noetrel && cd noetrel && npm ci && npm start` |
 
 ### Day-to-Day &amp; Fleet Commands
@@ -290,7 +290,7 @@ Recent releases · 8 December 2026. [Full changelog](CHANGELOG.md) · [All downl
 
 | Release | What changed for you |
 |---|---|
-| **[5.0.7](https://github.com/farena-ai/noetrel/releases/tag/v5.0.7)** | **4.8 Polish & Functional Pass:** Instant live theme switching for Noetrel Spaces, real `app.memory` nodes + labels + click-to-inspect in the Living Memory Graph, working per-companion Group Chat model pickers (`/api/models/available`), elevated `#today .td-tile` visuals, and predictive response inheritance across secondary companions. |
+| **[5.1.0](https://github.com/farena-ai/noetrel/releases/tag/v5.1.0)** | **4.8 Polish & Functional Pass:** Instant live theme switching for Noetrel Spaces, real `app.memory` nodes + labels + click-to-inspect in the Living Memory Graph, working per-companion Group Chat model pickers (`/api/models/available`), elevated `#today .td-tile` visuals, and predictive response inheritance across secondary companions. |
 | **[4.8.0](https://github.com/farena-ai/noetrel/releases/tag/v4.8.0)** | **Live Canvas, Rewritten Right Panel, Spaces & Group Model Pickers:** Split-screen Interactive Live Canvas, Live Command Inspector right panel (Living Memory Graph + SVG Context Ring + Mission Pulse), 1-click Noetrel Spaces, Live Screen + Voice Co-Pilot, per-companion group chat model pickers (2×2 grid), safe project-aware chat archiving, opt-in auto-update (default off), and Today widgets + sidebar polish. |
 | **[4.7.0](https://github.com/farena-ai/noetrel/releases/tag/v4.7.0)** | **Predictive Responses, Discord Personality Mode & Coding Accuracy:** Reliable browser + desktop predictive follow-ups, per-server/channel Discord Always Respond Personality Mode (images, PDFs, Word docs), `Ctrl+K` Command Palette, unified Coder Bar, auto-injected Symbol Repo Map, Verify-Before-Done workspace gate, Context Meter, mid-run compaction/failover & per-file Git staging + PR drafts. |
 | **[4.6.0](https://github.com/farena-ai/noetrel/releases/tag/v4.6.0)** | **Mission Control, Project Terminal, NOETREL.md & Fast Updates:** Optional pre-update backup (`--no-backup`), default token budgets off unless set, Mission Control board (Pause/Steer), Project Terminal + Verify URL, colorized Git diff + per-file revert + worktrees, Checkpoint Resume banner, auto-injected `NOETREL.md` memory, routine templates, container sandboxes, voice-to-code & coding evals. |
@@ -353,7 +353,7 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 <p align="center">
   <b>Ready to own your AI harness?</b><br><br>
-  <a href="https://github.com/farena-ai/noetrel/releases/latest"><b>Download Noetrel 5.0.7</b></a> ·
+  <a href="https://github.com/farena-ai/noetrel/releases/latest"><b>Download Noetrel 5.1.0</b></a> ·
   <a href="docs/INSTALL.md"><b>Install Guide</b></a> ·
   <a href="https://github.com/farena-ai/noetrel"><b>★ Star on GitHub</b></a>
 </p>
