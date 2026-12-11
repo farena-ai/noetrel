@@ -285,6 +285,7 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     ['terminal', t('Streaming Terminal')],
     ['issues', t('GitHub Issues')],
     ['improve', t('Self-Improve')],
+    ['brand', t('Brand Kit')],
     ['inspector', t('Live')],
   ];
   const tabBtns = new Map();
@@ -645,6 +646,108 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
         }
       }
       wbBody.append(propsCard);
+      return;
+    }
+
+    if (tabId === 'brand') {
+      const r = await fetch('/api/brand-kits', { credentials: 'same-origin' }).catch(() => null);
+      const d = r?.ok ? await r.json() : null;
+      if (!d) {
+        wbBody.append(el('div', 'n50-card muted small', t('Brand Kits are available to the owner.')));
+        return;
+      }
+      const rtCard = el('div', 'n50-card');
+      rtCard.append(el('strong', 'small', t('Data & media runtime')));
+      const rt = d.runtime || {};
+      const pyLabel = rt.pythonBin
+        ? `${rt.pythonBin}${Array.isArray(rt.pythonPackages) && rt.pythonPackages.length ? ` (${rt.pythonPackages.join(', ')})` : ''}`
+        : t('Not installed');
+      const ffLabel = rt.ffmpegBin ? t('Ready') : t('Not installed');
+      rtCard.append(el('p', 'small muted', t('Runtime: Node, Python ({py}), ffmpeg ({ff})', { py: pyLabel, ff: ffLabel })));
+      wbBody.append(rtCard);
+
+      const formCard = el('div', 'n50-card');
+      formCard.append(el('strong', 'small', t('Company Brand Kit')));
+      const nameIn = el('input', 'n50-input');
+      nameIn.placeholder = t('Company or brand name');
+      const tagIn = el('input', 'n50-input');
+      tagIn.placeholder = t('Tagline or short description');
+      const colorRow = el('div', 'n50-row');
+      const priIn = el('input', 'n50-input');
+      priIn.type = 'color';
+      priIn.value = '#0f172a';
+      priIn.title = t('Primary color');
+      const accIn = el('input', 'n50-input');
+      accIn.type = 'color';
+      accIn.value = '#2563eb';
+      accIn.title = t('Accent color');
+      const prefIn = el('input', 'n50-input');
+      prefIn.placeholder = t('Invoice prefix');
+      prefIn.value = 'INV-';
+      colorRow.append(priIn, accIn, prefIn);
+      const footIn = el('input', 'n50-input');
+      footIn.placeholder = t('Legal footer or payment terms');
+      const saveBtn = el('button', 'primary small', t('Save Brand Kit'));
+      saveBtn.type = 'button';
+      const msg = el('p', 'small muted');
+      saveBtn.addEventListener('click', async () => {
+        if (!nameIn.value.trim()) {
+          msg.textContent = t('Enter a brand name first.');
+          return;
+        }
+        const sr = await fetch('/api/brand-kits', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            name: nameIn.value.trim(),
+            companyName: nameIn.value.trim(),
+            tagline: tagIn.value.trim(),
+            primaryHex: priIn.value,
+            accentHex: accIn.value,
+            invoicePrefix: prefIn.value.trim() || 'INV-',
+            footerText: footIn.value.trim(),
+            isDefault: true,
+          }),
+        }).catch(() => null);
+        if (sr?.ok) void renderWorkbenchTab('brand');
+      });
+      formCard.append(nameIn, tagIn, colorRow, footIn, saveBtn, msg);
+      wbBody.append(formCard);
+
+      const listCard = el('div', 'n50-card');
+      listCard.append(el('strong', 'small', t('Saved Brand Kits')));
+      const kits = Array.isArray(d.kits) ? d.kits : [];
+      if (!kits.length) {
+        listCard.append(el('p', 'muted small', t('No Brand Kits saved yet.')));
+      } else {
+        for (const k of kits) {
+          const item = el('div', 'n50-si-item');
+          const top = el('div', 'n50-row');
+          top.append(el('strong', 'small', `${k.name}${k.isDefault ? ` (${t('Default')})` : ''}`));
+          const actions = el('div', 'n50-row');
+          if (!k.isDefault) {
+            const defBtn = el('button', 'ghost small', t('Set default'));
+            defBtn.type = 'button';
+            defBtn.addEventListener('click', async () => {
+              await fetch(`/api/brand-kits/${k.id}/default`, { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+              void renderWorkbenchTab('brand');
+            });
+            actions.append(defBtn);
+          }
+          const delBtn = el('button', 'ghost small', t('Delete'));
+          delBtn.type = 'button';
+          delBtn.addEventListener('click', async () => {
+            await fetch(`/api/brand-kits/${k.id}`, { method: 'DELETE', credentials: 'same-origin' }).catch(() => {});
+            void renderWorkbenchTab('brand');
+          });
+          actions.append(delBtn);
+          top.append(actions);
+          item.append(top, el('p', 'small muted', `${k.primaryHex} · ${k.accentHex} · ${k.invoicePrefix}${k.tagline ? ` · ${k.tagline}` : ''}`));
+          listCard.append(item);
+        }
+      }
+      wbBody.append(listCard);
       return;
     }
 

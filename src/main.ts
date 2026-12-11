@@ -18,6 +18,9 @@ import { workPlanTool } from './work-plan.ts';
 import { createSafeArchiveTool } from './safe-archive.ts';
 import { createOrganizeChatsTool } from './chat-organizer.ts';
 import { createSelfImproveTool } from './self-improve.ts';
+import { createBrandKitTool } from './brand-kit.ts';
+import { createPdfStampTool } from './documents/pdf-stamp.ts';
+import { createDataRuntimeTool } from './data-runtime.ts';
 import { netFetch } from './net-guard.ts';
 import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -1397,6 +1400,12 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   // 5.0.5: proactive chat organizer (suggest projects, move orphan chats, safely archive old one-offs).
   if (!isDemo && !isMember) tools.add(createOrganizeChatsTool(() => app));
   if (!isDemo && !isMember) tools.add(createSelfImproveTool(() => app));
+  // 5.3.0 Phase A: Company Brand Kits, Flat/Scanned PDF Stamper, and Sandboxed Python/Node Data & Media Runtime.
+  if (!isDemo && !isMember) {
+    tools.add(createBrandKitTool(() => app));
+    tools.add(createPdfStampTool(() => app));
+    tools.add(createDataRuntimeTool(() => app));
+  }
   // Phase 44: her library (documents she keeps), and the tool to look things up in it.
   tools.add(createLibraryTool(() => app));
   // Phase 115 (BR1): she can share a file in the chat (a chip in the app; a real file in chat apps).

@@ -12,6 +12,8 @@ import { seesPictures } from '../providers/types.ts';
 import { fileQuotaHit, recordShared, sha256, sharedDir } from '../bridges/media.ts';
 import { DocError, FORMAT_LABEL, madeDocs, makeDocument } from '../documents/make.ts';
 import { auditHtmlFormArtifact } from '../documents/studio-pdf.ts';
+import { auditSpreadsheetSpec } from '../documents/spreadsheet-audit.ts';
+import { renderPdfPagesToPng } from '../documents/pdf-stamp.ts';
 import { FORMATS, isHtmlPage, TEMPLATES } from '../documents/spec.ts';
 import { recordVerificationCatch } from '../self-improve.ts';
 import { humanize, isAssignment, isChild, proseWords, writingFor, type WritingStyle } from '../humanize.ts';
@@ -145,6 +147,69 @@ export function createMakeDocumentTool(getApp: () => AppContext): Tool {
             }
           } catch {
             /* best-effort vision audit */
+          }
+        }
+      }
+      // 5.3.0: Formula-Audited Business Spreadsheets (catches #REF!/#DIV/0!/circular sums before delivery).
+      if (made.format === 'xlsx' || made.format === 'csv') {
+        const sheetAudit = auditSpreadsheetSpec(made.spec);
+        if (!sheetAudit.ok) {
+          recordVerificationCatch(app, {
+            domain: 'spreadsheet',
+            tool: 'make_document',
+            issue: sheetAudit.errors.join(' | '),
+          });
+          verifyNote = ` [SPREADSHEET AUDIT FAILED — fix before finishing via make_document(basedOn: ${made.id}): ${sheetAudit.errors.join('; ')}]`;
+        } else if (sheetAudit.formulasChecked > 0) {
+          verifyNote = ` (Formula audit passed: ${sheetAudit.formulasChecked} formula(s) verified across ${sheetAudit.sheetsChecked} sheet(s).${sheetAudit.warnings.length ? ` Note: ${sheetAudit.warnings[0]}` : ''})`;
+        }
+      }
+      // 5.3.0: Page-by-Page Visual QA for generated PDFs when pdftoppm + Vision are available.
+      if (made.format === 'pdf' && !verifyNote && process.env.NOETREL_SKIP_VISION_CRITIQUE !== '1' && !ctx.signal.aborted) {
+        const pagePngs = renderPdfPagesToPng(data, { maxPages: 2, dpi: 120 });
+        if (pagePngs.length) {
+          try {
+            const st = app.settings.get();
+            const route = st.routes?.vision ?? (st.defaultProviderId ? { providerId: st.defaultProviderId, model: st.defaultModel } : undefined);
+            if (route?.providerId) {
+              const resolved = resolveProvider(app, route.providerId, route.model ?? null, { purpose: 'pdf-vision-audit' });
+              if (seesPictures(resolved.provider.config)) {
+                let out = '';
+                const stream = resolved.provider.stream({
+                  model: resolved.model,
+                  maxTokens: 180,
+                  temperature: 0,
+                  reasoning: 'none',
+                  signal: AbortSignal.any([AbortSignal.timeout(20_000), ctx.signal]),
+                  messages: [
+                    {
+                      role: 'system',
+                      content: 'You are a strict PDF print/layout QA reviewer. Inspect the rendered PDF page(s) and return JSON ONLY: {"score":1-10,"issues":["..."]}. Flag clipped text, overlapping columns, broken margins, or blank pages.',
+                    },
+                    {
+                      role: 'user',
+                      content: `Audit generated PDF "${made.title}" (${pagePngs.length} preview page(s)).`,
+                      images: pagePngs.map((p) => ({ mime: 'image/png', data: p.toString('base64') })),
+                    },
+                  ],
+                });
+                for await (const ev of stream) if (ev.type === 'text') out += ev.text;
+                const m = out.match(/\{[\s\S]*\}/);
+                if (m) {
+                  const parsed = JSON.parse(m[0]) as { score?: number; issues?: string[] };
+                  const score = Math.max(1, Math.min(10, Number(parsed.score ?? 8)));
+                  const issues = Array.isArray(parsed.issues) ? parsed.issues.map(String).filter(Boolean) : [];
+                  if (score < 7 && issues.length) {
+                    recordVerificationCatch(app, { domain: 'pdf_document', tool: 'make_document', issue: `PDF visual QA (${score}/10): ${issues.join(' | ')}` });
+                    verifyNote = ` [PDF Visual QA flagged issues (${score}/10): ${issues.join('; ')} — refine via make_document(basedOn: ${made.id}) before replying.]`;
+                  } else {
+                    verifyNote = ` (PDF layout visual QA passed ${score}/10.)`;
+                  }
+                }
+              }
+            }
+          } catch {
+            /* best-effort PDF visual QA */
           }
         }
       }

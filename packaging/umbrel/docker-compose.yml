@@ -17,7 +17,7 @@ services:
       PROXY_AUTH_BLACKLIST: "/api/claim"
 
   server:
-    image: ghcr.io/farena-ai/sara:5.1.1@sha256:984d509bb5caff5e14f3a81877d2c89c58883ad4a2510bbbab48bec11c74734b
+    image: ghcr.io/farena-ai/sara:5.2.0@sha256:0d310ff103412f0b8bb07b9a05d00f6e5df357359d3e8bf54897d65765821ddf
     restart: on-failure
     environment:
       # Phase 59: set up in the browser with one click (no setup code), because Umbrel's login is in

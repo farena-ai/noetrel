@@ -4,6 +4,7 @@ import { runCodeCall, runToolCall, type ToolCallEnv } from './tool-call.ts';
 import { clearTurnCheckpoint, saveTurnCheckpoint } from './turn-checkpoints.ts';
 import { consumeSteerNotes, upsertMissionRun, waitWhilePaused } from './mission-control.ts';
 import { buildProactiveTurnPlan, isTaskFocused } from './proactive-engine.ts';
+import { getDefaultBrandKit } from './brand-kit.ts';
 import { observeTurnForSelfImprovement, recordVerificationCatch, selectLessonsForTurn } from './self-improve.ts';
 import { maybeAutoVerifyCodingTurn } from './verify-gate.ts';
 import { readProjectMemory } from './project-memory.ts';
@@ -3062,6 +3063,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     outside: Boolean(opts.outside),
     workspaceDir: wsDir,
     codingMode: conv.mode === 'coding',
+    ...(!conv.partner && !opts.outside && !app.member && !app.demo ? { activeBrandKit: getDefaultBrandKit(app) } : {}),
     ...(prevUserMsg?.content ? { recentUserText: prevUserMsg.content } : {}),
   });
   if (proactive.prewarmTools.length && turnTools.lean) turnTools.add(proactive.prewarmTools, 'meant');

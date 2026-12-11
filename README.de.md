@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 5.2.0, [Live-Spaces-Themes, echter Speichergraph, Gruppen-Modellauswahl, Heute-Kacheln & Vorschläge für Begleiter](https://github.com/farena-ai/noetrel/releases/tag/v5.2.0). [Was sich geändert hat](#was-ist-neu)
+> **Status:** 5.3.0, [Live-Spaces-Themes, echter Speichergraph, Gruppen-Modellauswahl, Heute-Kacheln & Vorschläge für Begleiter](https://github.com/farena-ai/noetrel/releases/tag/v5.3.0). [Was sich geändert hat](#was-ist-neu)
 >
 > Windows-Installer: unsigniert ([SmartScreen-Hilfe](docs/INSTALL.md)). Der macOS-Release-Prozess verlangt signierte und notarisierte Downloads; jeder Build wird gesondert geprüft. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [Web-App auf dem Home-Bildschirm](docs/PHONE.md).
 
@@ -167,7 +167,7 @@ Aktuelle Releases · 6. November 2026. [Vollständiges Änderungsprotokoll](CHAN
 
 | Version | Was sich für dich ändert |
 |---|---|
-| **[5.2.0](https://github.com/farena-ai/noetrel/releases/tag/v5.2.0)** | **4.8 Funktions-Feinschliff:** Sofortiger Live-Theme-Wechsel für Spaces, echte Erinnerungen mit Labels & Klick-Inspektor im Speichergraphen, funktionierende Gruppen-Modellauswahl, aufgewertete Heute-Kacheln und vererbte Vorschläge. |
+| **[5.3.0](https://github.com/farena-ai/noetrel/releases/tag/v5.3.0)** | **4.8 Funktions-Feinschliff:** Sofortiger Live-Theme-Wechsel für Spaces, echte Erinnerungen mit Labels & Klick-Inspektor im Speichergraphen, funktionierende Gruppen-Modellauswahl, aufgewertete Heute-Kacheln und vererbte Vorschläge. |
 | **[4.8.0](https://github.com/farena-ai/noetrel/releases/tag/v4.8.0)** | **Live-Canvas, Live-Inspektor & Spaces:** Split-Screen Live-Canvas, neu gestaltetes rechtes Panel (Speichergraph + Kontext-Ring), Noetrel Spaces, Screen+Voice-Copilot, Modellauswahl pro Bot im Gruppenchat (2×2), sicheres Archivieren und optionales Auto-Update. |
 | **[4.7.0](https://github.com/farena-ai/noetrel/releases/tag/v4.7.0)** | **Antwortvorschläge, Discord & Coding-Präzision:** Zuverlässige Vorschläge im Browser & Desktop, Discord-Modus „Immer antworten“ (Bilder, PDFs, Word), `Strg+K`-Palette, Symbol-Repo-Map, Verify-Gate, Laufzeit-Kompaktierung und PR-Entwürfe. |
 | **[4.6.0](https://github.com/farena-ai/noetrel/releases/tag/v4.6.0)** | **Missionskontrolle, Terminal & schnelle Updates:** Optionales Pre-Update-Backup (`--no-backup`), Standard-Token-Budgets aus, Missionskontrolle (Pause/Steuern), Projekt-Terminal + URL-Prüfung, farbiges Git-Diff + Datei-Revert + Worktrees, `NOETREL.md`-Speicher, Container-Sandboxes und Coding-Eval. |

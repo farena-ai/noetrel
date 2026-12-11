@@ -5,6 +5,15 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 5.3.0 — 2026-12-11
+
+### Phase A: Business & Creative Powerhouse
+- **Company Brand Kits (`src/brand-kit.ts`, `brand_kit` tool, `/api/brand-kits`, Workbench `Brand Kit` tab):** Store reusable company/business identities (company name, tagline, brand voice, primary/accent/surface hex palette, heading/body fonts, address, phone, email, website, invoice prefix, legal footer, logo & signature library IDs) in SQLite. The active default Brand Kit is automatically injected into `make_document` (AcroForm PDFs, Studio HTML→PDFs, interactive HTML forms) and proactively surfaced on business, document, and visual design turns.
+- **Flat & Scanned PDF Inspector + Overlay Stamper (`src/documents/pdf-stamp.ts`, `pdf_stamp` tool):** Inspect any uploaded or library PDF (page sizes + AcroForm fields) and stamp text, dates, checkmarks, and styled signature lines directly onto ANY PDF—including flat/scanned W-9s, NDAs, and vendor forms without AcroForm widgets—via a zero-dependency incremental PDF update that preserves original bytes intact.
+- **Page-by-Page PDF Visual QA (`src/documents/pdf-stamp.ts`, `src/tools/make-document.ts`):** Generated PDFs can be rendered to PNG previews (`pdftoppm`) and audited by Vision for clipped text, overflowing columns, broken margins, or blank pages, automatically feeding any caught layout issues into Recursive Self-Improvement (`pdf_document`).
+- **Formula-Audited Business Spreadsheets (`src/documents/spreadsheet-audit.ts`, `src/tools/make-document.ts`):** Every generated `.xlsx` and `.csv` workbook is now audited before delivery to catch Excel error literals (`#REF!`, `#DIV/0!`, `#NAME?`, `#VALUE!`, `#N/A`, `#NUM!`), unbalanced formula parentheses, explicit division by zero, and self-referential circular ranges (e.g. `=SUM(B2:B4)` in `B4`).
+- **Sandboxed Python + Node Data & Media Power Runtime (`src/data-runtime.ts`, `data_run` tool):** Execute workspace-scoped Python or Node.js scripts with scrubbed secret environment variables, strict timeouts, automatic package/binary probing (`pandas`, `openpyxl`, `pypdf`, `PIL`, `matplotlib`, `reportlab`, `numpy`, `ffmpeg`), and automatic discovery of created/updated output artifacts (`.pdf`, `.xlsx`, `.csv`, `.png`, `.svg`, `.mp4`, `.zip`).
+
 ## 5.2.0 — 2026-12-11
 
 ### Studio Forms & Fillable PDFs + Autonomous Verified Coding

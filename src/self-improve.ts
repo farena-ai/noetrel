@@ -53,7 +53,7 @@ export interface SelfCycle {
   createdAt: string;
 }
 
-const VALID_DOMAINS = new Set(['visual_design', 'interactive_form', 'pdf_document', 'system_inspect', 'research', 'organize_chats', 'coding', 'discord', 'general']);
+const VALID_DOMAINS = new Set(['visual_design', 'interactive_form', 'pdf_document', 'spreadsheet', 'brand_kit', 'system_inspect', 'research', 'organize_chats', 'coding', 'discord', 'general']);
 const initialized = new WeakSet<DatabaseSync>();
 const lastCycleByConv = new Map<string, number>();
 

@@ -11,6 +11,7 @@ import { makeHtml, previewHtml } from './html.ts';
 import { measure } from './images.ts';
 import { lettersPdfCantShow, makePdf } from './pdf.ts';
 import { buildFillablePdf, renderHtmlToPdf, type FillableFieldSpec } from './studio-pdf.ts';
+import { getDefaultBrandKit, injectBrandKitIntoHtml } from '../brand-kit.ts';
 import { makePptx } from './pptx.ts';
 import { cleanSpec, DocError, type DocFormat, type DocSpec, fileName, type ImageLookup, isHtmlPage, LIMITS, MIME, type Picture } from './spec.ts';
 import { makeCsv, makeXlsx } from './xlsx.ts';
@@ -195,9 +196,14 @@ export function makeDocument(app: AppContext, args: Record<string, unknown>, o: 
       })
       .filter((f) => Boolean(f.label));
     if (!fields.length) throw new DocError('Provide at least one valid field in fields for a fillable PDF form.');
-    const subtitle = typeof args.content === 'string' && args.content.trim() ? args.content.replace(/[#*_`>\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 110) : undefined;
+    const companyKit = getDefaultBrandKit(app);
+    const subtitle = typeof args.content === 'string' && args.content.trim()
+      ? args.content.replace(/[#*_`>\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 110)
+      : companyKit
+        ? [companyKit.companyName || companyKit.name, companyKit.tagline].filter(Boolean).join(' — ').slice(0, 110) || undefined
+        : undefined;
     const brand = base?.spec.brand ?? brandForConversation(app, o.conversationId, 'sites');
-    const accentHex = brand ? ('accent' in brand ? brand.accent : brandTheme(brand).accent) : undefined;
+    const accentHex = brand ? ('accent' in brand ? brand.accent : brandTheme(brand).accent) : companyKit?.accentHex;
     const data = buildFillablePdf({ title, ...(subtitle ? { subtitle } : {}), ...(accentHex ? { accentHex } : {}), fields });
     const summaryMd = `# ${title}\n\n${subtitle ? `${subtitle}\n\n` : ''}${fields.map((f) => `- **${f.label}** (${f.type}${f.required ? ', required' : ''})`).join('\n')}`;
     const spec: DocSpec = { format: 'pdf', title, template: 'plain', content: summaryMd };
@@ -205,14 +211,16 @@ export function makeDocument(app: AppContext, args: Record<string, unknown>, o: 
     return { made, data, mime: MIME.pdf };
   }
 
-  // 5.2.0: Studio HTML-to-PDF vector rendering via headless Chromium when full HTML/CSS is passed with format "pdf".
+  // 5.2.0 / 5.3.0: Studio HTML-to-PDF vector rendering via headless Chromium with automatic Company Brand Kit CSS injection.
   const rawContent = typeof args.content === 'string' ? args.content : '';
   if (args.format === 'pdf' && isHtmlPage(rawContent)) {
     const title = String(args.title ?? base?.title ?? 'Document').trim().slice(0, LIMITS.titleChars) || 'Document';
-    const pdfBuf = renderHtmlToPdf(rawContent);
+    const companyKit = getDefaultBrandKit(app);
+    const brandedHtml = injectBrandKitIntoHtml(rawContent, companyKit);
+    const pdfBuf = renderHtmlToPdf(brandedHtml);
     if (pdfBuf) {
       if (pdfBuf.length > LIMITS.outBytes) throw new DocError(enf('That document came out at {value} MB; documents can be up to {value2} MB. Use fewer or smaller pictures, or split it.', { value: Math.round(pdfBuf.length / 1048576), value2: LIMITS.outBytes / 1048576 }));
-      const spec: DocSpec = { format: 'pdf', title, template: 'plain', content: rawContent, rawHtml: true };
+      const spec: DocSpec = { format: 'pdf', title, template: 'plain', content: brandedHtml, rawHtml: true };
       const made = keepMade(app, { spec, data: pdfBuf, family: base?.family, conversationId: o.conversationId, keep: o.keep });
       return { made, data: pdfBuf, mime: MIME.pdf };
     }
@@ -227,6 +235,10 @@ export function makeDocument(app: AppContext, args: Record<string, unknown>, o: 
   }
 
   const spec = cleanSpec({ ...args, format: args.format ?? base?.format, title: args.title ?? base?.title, template: args.template ?? base?.spec.template });
+  // 5.3.0: Auto-inject Company Brand Kit CSS tokens into standalone interactive HTML forms/pages when configured.
+  if (spec.format === 'html' && spec.rawHtml) {
+    spec.content = injectBrandKitIntoHtml(spec.content, getDefaultBrandKit(app));
+  }
   // T212 D (I5): slides and web pages made in a chat of a project with a brand kit take its colours and logo.
   const brand = base?.spec.brand ?? (spec.format === 'pptx' ? brandForConversation(app, o.conversationId, 'slides') : spec.format === 'html' ? brandForConversation(app, o.conversationId, 'sites') : undefined);
   if (brand) spec.brand = 'accent' in brand ? brand : brandTheme(brand);

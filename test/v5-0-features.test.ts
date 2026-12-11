@@ -15,6 +15,10 @@ import { newTerms } from '../src/intent/checks.ts';
 import { CLOUD_COMFY_VAULT, ImageStudio, needsCrispText } from '../src/imaging/studio.ts';
 import { addSelfLesson, addSelfProposal, createSelfImproveTool, detectFrictionSignals, getSelfImproveOverview, recordLessonOutcomes, recordVerificationCatch, runSelfImproveCycle, selectLessonsForTurn, synthesizeSkillFile } from '../src/self-improve.ts';
 import { auditHtmlFormArtifact, buildFillablePdf, validateInlineHtmlScripts } from '../src/documents/studio-pdf.ts';
+import { inspectPdfForStamping, stampFlatPdf } from '../src/documents/pdf-stamp.ts';
+import { auditSpreadsheetSpec } from '../src/documents/spreadsheet-audit.ts';
+import { brandKitPromptLine, createBrandKitTool, getDefaultBrandKit, injectBrandKitIntoHtml, saveBrandKit } from '../src/brand-kit.ts';
+import { createDataRuntimeTool, probeDataRuntime, runDataScript } from '../src/data-runtime.ts';
 import { makeDocument } from '../src/documents/make.ts';
 import { checkRelativeImports } from '../src/post-edit-diag.ts';
 import { maybeAutoVerifyCodingTurn, runDiffSanityAudit } from '../src/verify-gate.ts';
@@ -501,4 +505,141 @@ test('Noetrel 5.2.0 — Relative ES import checker, diff sanity audit, auto-veri
   recordVerificationCatch(app as never, { domain: 'coding', tool: 'verify_gate', issue: 'unresolved git conflict marker in src/helper.ts' });
   const ov = getSelfImproveOverview(app as never);
   assert.ok(ov.lessons.some((l) => l.domain === 'coding' && /conflict marker/i.test(l.rule)));
+});
+
+test('Noetrel 5.3.0 — Company Brand Kits auto-inject into documents, HTML forms, and proactive plans', async (t) => {
+  const { dir, cleanup } = tempDir();
+  const app = makeApp(dir, { now: new Date('2026-12-11T12:00:00Z') });
+  t.after(() => {
+    app.store.close();
+    cleanup();
+  });
+
+  const tool = createBrandKitTool(() => app as never);
+  const res = await tool.run(
+    {
+      action: 'save',
+      name: 'Backstage Ops',
+      companyName: 'Backstage Coding LLC',
+      tagline: 'Self-hosted intelligence',
+      primaryHex: '#0f172a',
+      accentHex: '#06b6d4',
+      invoicePrefix: 'BC-',
+      footerText: 'Net 30 · Thank you',
+    },
+    { signal: new AbortController().signal, workspaceDir: '' } as never,
+  );
+  assert.match(res, /Saved Brand Kit #1/);
+  const kit = getDefaultBrandKit(app as never);
+  assert.ok(kit);
+  assert.equal(kit.accentHex, '#06b6d4');
+  assert.equal(kit.invoicePrefix, 'BC-');
+
+  // Auto-injected into HTML CSS tokens & proactive turn plans
+  const branded = injectBrandKitIntoHtml('<!doctype html><html><head><title>Quote</title></head><body>Hi</body></html>', kit);
+  assert.match(branded, /--brand-accent:#06b6d4/);
+
+  const plan = buildProactiveTurnPlan('Create a branded PDF invoice for Acme Corp', { activeBrandKit: kit });
+  assert.ok(plan.notes.some((n) => n.includes('Backstage Coding LLC') && n.includes('#06b6d4')));
+  assert.match(brandKitPromptLine(kit), /BC-/);
+
+  // Also persists a second kit cleanly and switches default
+  const kit2 = saveBrandKit(app as never, { name: 'Studio B', accentHex: '#e11d48', isDefault: true });
+  assert.equal(getDefaultBrandKit(app as never)?.id, kit2.id);
+});
+
+test('Noetrel 5.3.0 — Flat PDF overlay stamper, spreadsheet formula auditor, and sandboxed data runtime', async (t) => {
+  const { dir, cleanup } = tempDir();
+  const app = makeApp(dir, { now: new Date('2026-12-11T12:15:00Z') });
+  t.after(() => {
+    app.store.close();
+    cleanup();
+  });
+
+  // 1. Inspect & stamp an existing PDF (preserves original bytes and appends valid incremental xref + overlay)
+  const basePdf = buildFillablePdf({
+    title: 'Vendor Agreement',
+    fields: [{ name: 'vendor', label: 'Vendor Name', type: 'text' }],
+  });
+  const info = inspectPdfForStamping(basePdf);
+  assert.equal(info.encrypted, false);
+  assert.equal(info.pages.length, 1);
+  assert.equal(info.pages[0].width, 612);
+
+  const stamped = stampFlatPdf(basePdf, [
+    { page: 1, x: 72, yFromTop: 120, text: 'Backstage Coding LLC', kind: 'text' },
+    { page: 1, x: 72, yFromTop: 160, text: 'Checked', kind: 'check' },
+    { page: 1, x: 72, yFromTop: 220, text: 'Frank Arena', kind: 'signature', color: '#1e3a8a' },
+  ]);
+  assert.ok(stamped.length > basePdf.length);
+  const stampedStr = stamped.toString('latin1');
+  assert.match(stampedStr, /Backstage Coding LLC/);
+  assert.match(stampedStr, /Frank Arena/);
+  assert.match(stampedStr, /\/Prev \d+/);
+
+  // 2. Spreadsheet formula auditor catches circular sums, division by zero, and #REF! errors
+  const badAudit = auditSpreadsheetSpec({
+    format: 'xlsx',
+    title: 'Broken Budget',
+    template: 'plain',
+    content: '',
+    sheets: [
+      {
+        name: 'Budget',
+        rows: [
+          ['Item', 'Cost'],
+          ['Hosting', 100],
+          ['BadRef', '#REF!'],
+          ['Total', '=SUM(B2:B4)'],
+        ],
+      },
+    ],
+  });
+  assert.equal(badAudit.ok, false);
+  assert.ok(badAudit.errors.some((e) => /#REF!/i.test(e)));
+  assert.ok(badAudit.errors.some((e) => /circular self-reference/i.test(e)));
+
+  const goodAudit = auditSpreadsheetSpec({
+    format: 'xlsx',
+    title: 'Clean Budget',
+    template: 'plain',
+    content: '',
+    sheets: [
+      {
+        name: 'Budget',
+        rows: [
+          ['Item', 'Cost'],
+          ['Hosting', 100],
+          ['Domain', 20],
+          ['Total', '=SUM(B2:B3)'],
+        ],
+      },
+    ],
+  });
+  assert.equal(goodAudit.ok, true);
+  assert.equal(goodAudit.formulasChecked, 1);
+
+  // 3. Sandboxed Node data_run executes script, scrubs secrets, and discovers generated artifacts
+  const probe = probeDataRuntime();
+  assert.ok(probe.nodeBin);
+  const ws = join(dir, 'data-ws');
+  mkdirSync(ws, { recursive: true });
+  process.env.NOETREL_TEST_FAKE_SECRET_KEY = 'super-secret-should-be-scrubbed';
+  try {
+    const run = await runDataScript(ws, {
+      language: 'node',
+      code: `import { writeFileSync } from 'node:fs';
+console.log('SECRET_SEEN=' + Boolean(process.env.NOETREL_TEST_FAKE_SECRET_KEY));
+writeFileSync('summary.csv', 'metric,value\\nrevenue,4200\\n');`,
+    });
+    assert.equal(run.ok, true);
+    assert.match(run.stdout, /SECRET_SEEN=false/);
+    assert.ok(run.artifacts.some((a) => a.path === 'summary.csv'));
+  } finally {
+    delete process.env.NOETREL_TEST_FAKE_SECRET_KEY;
+  }
+
+  const dt = createDataRuntimeTool(() => app as never);
+  const probeOut = await dt.run({ action: 'probe' }, { signal: new AbortController().signal, workspaceDir: ws } as never);
+  assert.match(probeOut, /Node\.js:/);
 });

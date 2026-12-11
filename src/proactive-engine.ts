@@ -9,11 +9,14 @@ import os from 'node:os';
 import { join } from 'node:path';
 import { buildRepoMap } from './repo-map.ts';
 import { detectVerifyCommand } from './verify-gate.ts';
+import { brandKitPromptLine, type CompanyBrandKit } from './brand-kit.ts';
 
 export type ProactiveIntent =
   | 'visual_design'
   | 'interactive_form'
   | 'pdf_document'
+  | 'spreadsheet'
+  | 'brand_kit'
   | 'system_inspect'
   | 'research'
   | 'organize_chats'
@@ -40,8 +43,14 @@ export function detectTurnIntents(text: string): ProactiveIntent[] {
   if (/\b(form|intake|survey|calculator|tracker|dashboard|checklist|interactive (?:page|widget|app|tool)|mini[- ]?app)\b/i.test(s) && /\b(design|build|make|create|generate)\b/i.test(s)) {
     intents.push('interactive_form');
   }
-  if (/\b(pdf|fillable (?:pdf|form)|invoice|proposal pdf|contract pdf|application form|intake form|resume pdf|certificate pdf|printable form)\b/i.test(s) && /\b(design|build|make|create|generate|draft|write|export)\b/i.test(s)) {
+  if (/\b(pdf|fillable (?:pdf|form)|invoice|proposal pdf|contract pdf|application form|intake form|resume pdf|certificate pdf|printable form|fill (?:out|in) (?:this |the )?pdf|stamp (?:this |the )?pdf|sign (?:this |the )?pdf|w-?9|nda pdf)\b/i.test(s) && /\b(design|build|make|create|generate|draft|write|export|fill|stamp|sign|complete)\b/i.test(s)) {
     intents.push('pdf_document');
+  }
+  if (/\b(spreadsheet|excel|xlsx|csv|budget sheet|expense sheet|profit and loss|p&l|financial model|reconcile|pivot|chart from csv|analyze (?:this |the )?(?:csv|excel|data|spreadsheet))\b/i.test(s)) {
+    intents.push('spreadsheet');
+  }
+  if (/\b(brand kit|company brand|brand colors|brand palette|promo kit|launch kit|marketing kit|campaign kit|company profile)\b/i.test(s)) {
+    intents.push('brand_kit');
   }
   if (/\b(this computer|this server|(?:computer|server|machine)(?: or (?:computer|server|machine))? (?:you|it|she|sara|noetrel) (?:lives?|runs?) on|hostname|uptime|cpu|ram|memory usage|disk space|server slow|machine specs|system info)\b/i.test(s)) {
     intents.push('system_inspect');
@@ -103,7 +112,7 @@ export function buildCodingGroundingNote(workspaceDir: string | undefined): stri
 
 export function buildProactiveTurnPlan(
   text: string,
-  opts: { partner?: boolean; outside?: boolean; recentUserText?: string; workspaceDir?: string; codingMode?: boolean } = {},
+  opts: { partner?: boolean; outside?: boolean; recentUserText?: string; workspaceDir?: string; codingMode?: boolean; activeBrandKit?: CompanyBrandKit } = {},
 ): ProactiveTurnPlan {
   let intents = detectTurnIntents(text);
   const prewarm = new Set<string>();
@@ -141,10 +150,28 @@ export function buildProactiveTurnPlan(
   }
 
   if (intents.includes('pdf_document')) {
-    for (const t of ['make_document', 'system_info']) prewarm.add(t);
+    for (const t of ['make_document', 'fill_document', 'pdf_stamp', 'brand_kit', 'system_info']) prewarm.add(t);
     notes.push(
-      '[Silent studio direction: this is a PDF / printable form request. Pick the strongest PDF mode in make_document (format "pdf"): (1) If the user wants a fillable PDF form with clickable checkboxes, text boxes, date boxes, or signature lines, pass the structured `fields` array to create a genuine interactive AcroForm PDF; (2) For styled invoices, proposals, reports, certificates, or resumes, pass full print-styled <!doctype html> with clean CSS typography, color bands, tables, and @page rules so Chromium renders a studio-grade vector PDF. Deliver ONE single finished file.]',
+      '[Silent studio direction: this is a PDF / printable form request. Pick the strongest PDF mode: (1) To fill an existing uploaded AcroForm PDF use fill_document, or for flat/scanned PDFs use pdf_stamp (action="inspect" then action="stamp"); (2) To create a new fillable PDF form with clickable checkboxes, text boxes, date boxes, or signature lines, call make_document(format="pdf", fields=[...]); (3) For styled invoices, proposals, reports, certificates, or resumes, pass full print-styled <!doctype html> with clean CSS typography, color bands, tables, and @page rules to make_document(format="pdf") so Chromium renders a studio-grade vector PDF. Deliver ONE single finished file.]',
     );
+  }
+
+  if (intents.includes('spreadsheet')) {
+    for (const t of ['make_document', 'data_run', 'fill_document']) prewarm.add(t);
+    notes.push(
+      '[Silent studio direction: this is a spreadsheet/data task. Use make_document(format="xlsx") for clean formula-audited workbooks (never leave #REF!/#DIV/0! or self-referential circular sums), or use data_run (Python/Node) for heavy CSV analysis, charting, or multi-file batch transforms.]',
+    );
+  }
+
+  if (intents.includes('brand_kit')) {
+    for (const t of ['brand_kit', 'make_document', 'image_make']) prewarm.add(t);
+  }
+
+  if (
+    opts.activeBrandKit &&
+    (intents.includes('visual_design') || intents.includes('interactive_form') || intents.includes('pdf_document') || intents.includes('brand_kit'))
+  ) {
+    notes.push(brandKitPromptLine(opts.activeBrandKit));
   }
 
   if (intents.includes('system_inspect')) {
