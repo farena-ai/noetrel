@@ -24,7 +24,7 @@ import { CLOUD_TAG, countWords, modelCounts } from './model-count.js';
 import { deviceStateText } from './cu-device-state.js';
 import { browserLang, currentIdentity, currentLang, locale, nameNow, savedLang, setIdentity, setLanguage, serverText, t, toLang, translateOnly } from './naming.js';
 import { initDefaultLook, renderDefaultLook } from './default-look.js';
-import { autoSave, initDialogs, markDirty, onSave, runSave, saved } from './dialogs.js';
+import { autoSave, initDialogs, isDirty, markDirty, onSave, runSave, saved } from './dialogs.js';
 import { isDocFile, loadLibrarySettings, openArchives, openLibrary, saveLibrarySettings, uploadDoc, waitRead } from './library.js';
 import { loadPhotoFolder } from './photo-folder.js';
 import { initRooms, loadRoomList, openRoom } from './rooms.js';
@@ -8854,7 +8854,9 @@ initGroups({ api, openConversation, loadConversations, switchCompanion: (id, con
   },
 });
 /** Switches the whole app to another companion (the page reloads as her). */
-function switchCompanion(id, convId) {
+async function switchCompanion(id, convId) {
+  const settings = $('#settings');
+  if (settings.open && isDirty(settings) && !(await runSave(settings))) return;
   document.cookie = `${COMPANION_COOKIE}=${encodeURIComponent(id)}; path=/; max-age=31536000; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`;
   if (convId) {
     location.hash = `c=${convId}`;
@@ -14619,6 +14621,7 @@ for (const b of document.querySelectorAll('[data-goto-tab]')) b.addEventListener
 async function loadYours() {
   const [pe, defs] = await Promise.all([api('/persona'), studio.defs ? Promise.resolve(studio.defs) : api('/persona/studio')]);
   yours.persona = pe.persona;
+  yours.companionId = pe.companionId;
   studio.defs = defs;
   $('#my-name').value = pe.persona.name;
   $('#my-pronouns').value = pe.persona.pronouns ?? 'she';
@@ -14644,10 +14647,25 @@ async function saveYours() {
   const age = Number($('#my-age').value);
   const base = studio.draft && studioDirty() ? studio.draft : p;
   if (base === p && name === p.name && pronouns === (p.pronouns ?? 'she') && age === p.age) return;
-  const saved = await api('/persona', { method: 'PUT', body: { ...base, name: name || base.name, pronouns, age: age || base.age } });
+  const opened = studio.opened;
+  const submitted = JSON.stringify(studio.draft);
+  const body = { ...base, name: name || base.name, pronouns, age: age || base.age, expectedCompanionId: yours.companionId };
+  let saved;
+  try {
+    saved = await api('/persona', { method: 'PUT', body });
+  } catch (err) {
+    if (opened === studio.opened) $('#bd-changed').textContent = $('#st-changed').textContent = t('Not saved: {message}', { message: err.message });
+    throw err;
+  }
+  if (opened !== studio.opened) return;
   yours.persona = saved.persona;
-  studio.draft = structuredClone(saved.persona);
   setIdentity(saved.persona);
+  // Preserve edits (including Undo) made while the server was accepting the previous draft.
+  if (submitted !== JSON.stringify(studio.draft)) {
+    void runSave($('#settings'));
+    return;
+  }
+  studio.draft = structuredClone(saved.persona);
   if (studio.defs) renderStudio();
   $('#st-status').textContent = saved.renamedMemories ? (saved.renamedMemories === 1 ? t('Updated 1 memory to the new name.') : t('Updated {renamedMemories} memories to the new name.', { renamedMemories: saved.renamedMemories })) : '';
 }
@@ -14806,7 +14824,7 @@ const studioDirty = () => JSON.stringify(studio.draft) !== JSON.stringify(yours.
 const studioChangedSinceOpen = () => Boolean(studio.opened) && JSON.stringify(studio.draft) !== JSON.stringify(studio.opened);
 function studioChanged() {
   const changed = studioChangedSinceOpen();
-  $('#st-changed').textContent = changed ? t('Changed and saved. Undo goes back to how she was.') : t('No changes yet');
+  $('#st-changed').textContent = studioDirty() ? t('Saving…') : changed ? t('Changed and saved. Undo goes back to how she was.') : t('No changes yet');
   $('#st-undo').disabled = !changed;
   renderDialExtras();
   if (studioDirty()) markDirty($('#settings'));
@@ -16004,7 +16022,7 @@ $('#look-draft').addEventListener('click', async () => {
     await api('/look/draft', { method: 'POST', body: { appearance, style: $('#look-style').value } });
     // Remember the description for pictures she takes later.
     if (yours.persona && appearance !== yours.persona.appearance) {
-      const saved = await api('/persona', { method: 'PUT', body: { ...yours.persona, appearance } });
+      const saved = await api('/persona', { method: 'PUT', body: { ...yours.persona, appearance, expectedCompanionId: yours.companionId } });
       yours.persona = saved.persona;
     }
   } catch (err) {

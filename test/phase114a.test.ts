@@ -266,7 +266,9 @@ test('114a.6 for every dial and every value 0-10 the row shows the band\'s word,
         range.fire('input');
         assert.equal(draft.traits[d.id], v);
         assert.equal(row.querySelector('.dial-say')!.textContent, d.steps[m.bandOf(v)].say);
-        assert.equal(range.getAttribute('aria-valuetext'), `${v} · ${d.steps[m.bandOf(v)].word}`);
+        const span = ['(0\u20131)', '(2\u20133)', '(4\u20136)', '(7\u20138)', '(9\u201310)'][m.bandOf(v)];
+        assert.equal(row.querySelector('.dial-band')!.textContent, span);
+        assert.equal(range.getAttribute('aria-valuetext'), `${v} · ${d.steps[m.bandOf(v)].word} ${span}`);
       }
     }
     assert.equal(changed, 25 * 11, 'every move marks the page changed (it saves by itself)');

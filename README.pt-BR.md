@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 6.1.0 — **Espaço de programação** · Revise as alterações, as verificações registradas e as prévias de cada tarefa. [Veja o que mudou](#novidades)
+> **Status:** 6.2.0 — **Conversas com seu companheiro** · Conecte experiências recentes entre conversas pessoais e mantenha as brincadeiras de cada grupo na própria sala. [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
+- **6.2.0** · Conecte experiências recentes entre conversas pessoais e mantenha as brincadeiras de cada grupo na própria sala.
 - **6.1.0** · Revise as alterações, as verificações registradas e as prévias de cada tarefa.
 - **6.0.0** · Perfis de navegador, atividades compartilhadas e histórico de ações.
-- **5.6.0** · Modelos de projeto reutilizáveis e arquivos de memória editáveis.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versões recentes · 12 de dezembro de 2026. [Histórico completo](CHANGELOG.md)
 
 | Versão | O que muda para você |
 |---|---|
+| **[6.2.0](https://github.com/farena-ai/noetrel/releases/tag/v6.2.0)** | Escolha um companheiro, mova um controle de personalidade e aguarde a confirmação de salvamento. Abra novamente o mesmo companheiro nas configurações. O número e a faixa correspondem à sua última alteração. |
 | **[6.1.0](https://github.com/farena-ai/noetrel/releases/tag/v6.1.0)** | Abra **Espaço de programação** na barra lateral ou salve `/coding.html` nos favoritos. Vá até a linha com erro, prepare uma nova execução no chat e veja o que será desfeito em **Histórico e recuperação**. Se o arquivo tiver mudado de novo, você verá um aviso de conflito. |
 | **[6.0.0](https://github.com/farena-ai/noetrel/releases/tag/v6.0.0)** | Perfis de navegador, atividades compartilhadas e histórico de ações. |
 | **[5.6.0](https://github.com/farena-ai/noetrel/releases/tag/v5.6.0)** | Modelos de projeto reutilizáveis e arquivos de memória editáveis. |

@@ -61,7 +61,8 @@ export function dialRow(d, { get, set, vars = () => ({}), onChange, onPlans } = 
   tip.dataset.tip = t(d.tip);
   const word = make('span', 'dial-word', '');
   const num = make('span', 'dial-num muted small', '');
-  head.append(label, tip, word, num);
+  const span = make('span', 'dial-band muted small');
+  head.append(label, tip, word, span, num);
   const say = make('p', 'dial-say', '');
   say.setAttribute('aria-live', 'polite');
   const when = make('p', 'dial-when muted small', '');
@@ -99,8 +100,9 @@ export function dialRow(d, { get, set, vars = () => ({}), onChange, onPlans } = 
     const b = bandOf(v);
     word.textContent = s.word;
     num.textContent = String(v);
+    span.textContent = '(' + BAND_START[b] + '\u2013' + ((BAND_START[b + 1] ?? 11) - 1) + ')';
     row.dataset.band = String(b);
-    range.setAttribute('aria-valuetext', `${v} · ${s.word}`);
+    range.setAttribute('aria-valuetext', `${v} · ${s.word} ${span.textContent}`);
     when.textContent = `${s.word}: ${s.meaning} · ${t(d.when)}`;
     range.title = when.textContent;
     if (say.textContent !== s.say) {

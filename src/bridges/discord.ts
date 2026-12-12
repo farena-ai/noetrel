@@ -38,7 +38,7 @@ import { exclusivityOf, partnerAllowed } from '../exclusivity.ts';
 import { PENDING_LINES, pendingFor, snippet, whileBusySettings, type PendingItem } from '../pending.ts';
 import { adultModeOn } from '../settings.ts';
 import { readFileSync } from 'node:fs';
-import { nameCalled } from './rules.ts';
+import { nameCalled, roomAside } from './rules.ts';
 import { choiceButton } from '../choices.ts';
 import { afterTurnExtras, askerLanguage, BUSY_COMMANDS, chatButton, chatsSettings, OWNER_ONLY_COMMANDS, commandAllowed, DESCRIPTIONS, DISCORD_LOCALES, DISCORD_NAMES, isCommandName, MENU_COMMANDS, menuHash, modelChoices, nearlyFullOffer, nextSession, OTHER_LANGS, ownerLanguage, parseCommand, planGoTarget, runCommand, say, setSessionModel, type Asker, type BridgeAdapter, type CommandReply, type ModelPick, type ParsedCommand, type Place } from './commands.ts';
 import { channelProjectId, discordRoomName, noteRoom, roomOf, roomStale } from './rooms.ts';
@@ -1428,6 +1428,7 @@ export class DiscordBridge {
     // T205: a server with its own setup (answer there or not, triggers, channels) on top of the main switches.
     const cfg = forServer(discordSettings(this.#app), msg.guild_id, msg.channel_id, this.#threadParent.get(msg.channel_id));
     const isDm = !msg.guild_id;
+    if (!isDm && roomAside(msg.content ?? '')) return;
     const isBot = Boolean(msg.author.bot || msg.webhook_id);
     // T199: a person's files, kept (links only) for the next message of theirs that calls her.
     if (!isBot && !isDm && msg.attachments?.some((a) => !(a.content_type ?? '').startsWith('audio/'))) this.#recent.note(msg.channel_id, msg.author.id, msg.attachments.filter((a) => !(a.content_type ?? '').startsWith('audio/')));
@@ -1544,16 +1545,9 @@ export class DiscordBridge {
     }
     if (!isDm && !ownerWork) {
       const explicitMention = Boolean(msg.mentions?.some((u) => u.id === this.#me?.id) || msg.referenced_message?.author?.id === this.#me?.id);
-      const humanCue = [
-        'Discord room voice: you are hanging out in a real Discord channel with friends, not running a helpdesk.',
-        'Bring your full personality, warmth, humor, opinions, and natural human cadence—contractions, real reactions, and conversational flow. Avoid stiff assistant filler ("Certainly!", "Let me know if you need anything else!", rigid bullet dumps for casual chat).',
-        'Vary your length naturally to fit the moment: a quick punchy line or banter when someone is just chatting, a few relaxed sentences for back-and-forth, or a clear, thoughtful, detailed answer when someone asks a real question or genuinely needs help.',
-        'Never narrate internal steps, queues, settings, tools, or status loops, and never announce that you are waiting or staying quiet. React naturally to any shared images, PDFs, or Word documents—especially when asked about them.',
-      ].join(' ');
       const arModel = alwaysPersonality ? alwaysRespondModelFor(cfg, msg.guild_id) : undefined;
       extra = {
         ...extra,
-        serverRole: [extra.serverRole, humanCue].filter(Boolean).join('\n\n'),
         ...(arModel ? { modelOverride: arModel } : {}),
         ...(alwaysPersonality ? { alwaysRespondMemory: true } : {}),
         // 4.8.4: keep casual Always Respond chatter fast, conversational, and tool-free unless explicitly @mentioned for owner work.

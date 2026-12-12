@@ -550,13 +550,17 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
         // The shipped description follows the built-in look that shows (he/they defaults).
         const p = withOwnPronouns(app.persona);
         const appearance = app.look?.custom ? p.appearance : appearanceFor(p.appearance, defaultLookFor(app.settings.get().defaultLook, p.pronouns));
-        return send(res, 200, { persona: { ...p, appearance }, custom: existsSync(file), safetyBoundaries: SAFETY_BOUNDARIES });
+        return send(res, 200, { companionId: app.companionId ?? MAIN_ID, persona: { ...p, appearance }, custom: existsSync(file), safetyBoundaries: SAFETY_BOUNDARIES });
       }
       if (method === 'PUT') {
+        const body = await readJson(req);
+        if (body?.expectedCompanionId !== undefined && body.expectedCompanionId !== (app.companionId ?? MAIN_ID)) {
+          throw new HttpError(409, 'The active companion changed. Reopen Settings before saving.');
+        }
         let p: Persona;
         try {
           // A rename takes the shipped character's lines along (src/persona.ts withOwnPronouns).
-          p = withOwnPronouns(validatePersona(await readJson(req)));
+          p = withOwnPronouns(validatePersona(body));
         } catch (err) {
           throw as400(err);
         }

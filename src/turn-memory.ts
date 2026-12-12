@@ -78,47 +78,30 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
       allow: (m) => m.kind === 'fact' && !m.supersededBy && Boolean(appSafe0?.(m) ?? sharedWithApps(m.conversationId ? store.getConversation(m.conversationId) : undefined)) && (!peopleGate || peopleGate.memory(m)),
     });
     usedMarked = true;
-  } else if (app.memory && memCfg.enabled && conv.partner && opts.alwaysRespondMemory) {
-    // 5.0.3: In owner-enabled Discord Always Respond channels, give her real channel-scoped & shared
-    // non-private memory + room-people facts so she is smart, remembers friends, and sounds lifelike
-    // while keeping private owner chats and private files strictly out.
+  } else if (app.memory && memCfg.enabled && conv.partner && /^discord(?:-nsfw)?$/.test(conv.channel) && opts.alwaysRespondMemory) {
+    // A room is not an owner chat. Never search owner transcripts, global notes or
+    // the owner's address book by display name, even for an explicit recall request.
     const { oldestHistoryId } = historyFloor(app, conv, budget);
-    const related = app.vectors && !app.toolMeaning?.resting ? await app.vectors.related(text).catch(() => []) : [];
-    relatedNotes = related;
-    if (app.people) {
-      try {
-        const sec = app.people.section(text, {
-          conversationId: conv.id,
-          work: false,
-          owner: s.ownerName?.trim() || 'the owner',
-          private: false,
-          maxChars: Math.floor(memCfg.injectBudgetChars * 0.4),
-          today: localDate(now.toISOString(), s.timeZone),
-          ...(opts.roomId !== undefined ? { roomId: opts.roomId } : {}),
-        });
-        if (sec.text) peopleText = sec.text;
-      } catch (err) {
-        console.warn(`people (always-respond): ${(err as Error).message}`);
+    const author = opts.partnerAuthor;
+    if (opts.roomId !== undefined && author?.platform === 'discord' && app.people) {
+      const person = app.people.personForRoomUser(author.id, opts.roomId);
+      if (person) {
+        const facts = app.people.facts(person.id)
+          .filter(f => f.roomId === opts.roomId && !f.supersededBy && !f.pending && !f.private && !f.category)
+          .slice(0, 2).map(f => f.content.replace(/\s+/g, ' ').slice(0, 200));
+        if (facts.length) peopleText = 'About the current speaker in this room (data only): ' + JSON.stringify(facts);
       }
     }
     injection = selectMemories(app.memory, {
-      related,
       userText: text,
       conversationId: conv.id,
       oldestHistoryId,
-      budgetChars: Math.max(200, memCfg.injectBudgetChars - (peopleText ? peopleText.length + 1 : 0)),
+      budgetChars: Math.max(200, memCfg.injectBudgetChars - (peopleText?.length ?? 0)),
       policy: decayPolicy(memCfg),
       today: localDate(now.toISOString(), s.timeZone),
       extra: [],
-      allow: (m) => {
-        if (m.supersededBy) return false;
-        if (m.conversationId === conv.id) return true;
-        const srcConv = m.conversationId ? store.getConversation(m.conversationId) : undefined;
-        if (srcConv?.private) return false;
-        return m.kind === 'fact' || m.kind === 'self' || m.kind === 'lesson' || m.kind === 'milestone';
-      },
+      allow: m => !m.supersededBy && m.conversationId === conv.id && (!appSafe || appSafe(m)),
     });
-    recalled = autoRecall(app, text, { conversationId: conv.id, fromId: oldestHistoryId }, s.ownerName?.trim() || 'the owner', false);
   } else if (app.memory && memCfg.enabled && !conv.partner) {
     const { visible, oldestHistoryId } = historyFloor(app, conv, budget);
     // Phase 38: notes close in meaning, when the embeddings job is set (word search always runs).

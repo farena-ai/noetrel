@@ -50,6 +50,35 @@ export function topicOverlap(old: string, now: string): number {
   return hit / a.size;
 }
 
+/** Cues are local to this exchange. Names and private relationship inferences never enter them. */
+export function socialRead(rows: readonly RoomLine[]): string | undefined {
+  const people = rows.filter(l => !l.flags.removed && !l.flags.crisis && (l.who === 'person' || l.who === 'owner')).slice(-20);
+  const current = people.pop();
+  if (!current) return;
+  const cues: string[] = [];
+  if (/\bmy (?:best |old |good |close )?(?:friend|buddy|pal)\b/i.test(current.text)) {
+    cues.push('A speaker mentions a friendship. Do not infer who else is close or name an unidentified friend.');
+  }
+  if (/(?:\/s\b|yeah[,]? right\b|just what (?:i|we) needed\b|\u{1F644})/iu.test(current.text)) {
+    cues.push('Possible sarcasm. Check the thread before taking the line literally.');
+  }
+  const shared = new Map<string, Set<string>>();
+  const words = topicWords(current.text);
+  for (const l of people) {
+    if (!l.authorId || !/(?:\b(?:lol+|lmao|haha+|rofl)\b|\u{1F602}|\u{1F923})/iu.test(l.text)) continue;
+    for (const w of topicWords(l.text)) {
+      if (w.length < 5 || !words.has(w) || /^(?:hahaha|lmaoo|loooo)/.test(w)) continue;
+      const ids = shared.get(w) ?? new Set<string>();
+      ids.add(l.authorId);
+      shared.set(w, ids);
+    }
+  }
+  if ([...shared.values()].some(ids => ids.size >= 2)) {
+    cues.push('Possible running joke between speakers. Use only the visible callback if welcome, never invent its origin or target a person.');
+  }
+  return cues.length ? cues.join(' ') : undefined;
+}
+
 /** Builds the block (no model call; the summary is whatever is stored). */
 export function nowBlock(app: AppContext, room: KeepRoom, opts: NowOptions = {}): NowBlock {
   const tz = app.settings.get().timeZone;
@@ -71,6 +100,9 @@ export function nowBlock(app: AppContext, room: KeepRoom, opts: NowOptions = {})
   const parts: string[] = [];
   parts.push(`In ${roomName(room)}, now (${hhmm(now, tz)}): talking about ${topic}${whoTopic.length ? ` (${whoTopic.slice(0, 4).join(', ')})` : ''}${fromSummary ? '' : ' (from the last lines)'}.`);
   if (fromSummary && summary!.threads.length > 1) parts.push(`Earlier: ${summary!.threads.slice(1, 4).map((t) => `${t.topic} (${t.open ? 'open' : 'done'})`).join(', ')}.`);
+  const speakerIndex = opts.callerId ? lines.findIndex(l => l.platformId === opts.callerId) : -1;
+  const social = speakerIndex >= 0 ? socialRead(lines.slice(0, speakerIndex + 1)) : undefined;
+  if (social) parts.push(social);
   // Since she last spoke.
   let stale = false;
   let sinceLines = lines.length;

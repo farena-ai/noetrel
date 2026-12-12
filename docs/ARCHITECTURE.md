@@ -1,5 +1,38 @@
 # Architecture
 
+## Companion conversation
+
+At the first provider call and on retries, chat.ts rebuilds a small continuity view from
+companion-continuity.ts. The existing direct owner evidence query limits eligible source
+rows. Additional gates exclude work, other projects, unmarked sources, coding, private
+sessions, rooms, child accounts and external turns. Context comes from the current
+companion's store. Clauses are filtered for attribution. Quoted reports stay at user
+authority, separate from fixed guidance. The view expires with its sources. No derived
+relationship database, extra inference or background schedule is created.
+
+The same module can recognize a next-day invitation in the active personal chat.
+LifeWorker checks current evidence and send permissions again after generation. The
+existing nudge budget, disclosure and proactive timestamp still apply. Room-specific
+social cues in bridges/now.ts use the recent lines up to the caller in that room.
+bridges/rules.ts handles single-message opt-outs in Discord and Telegram groups.
+
+For casual chat, src/conversation-voice.ts selects fixed guidance from the existing character
+settings, the current message and up to ten recent rows. Only the guidance enters the system
+prompt. It adds no inference pass or new persistent profile. The existing persona, room rules,
+work profile, safety checks and memory settings remain authoritative.
+
+The personality editor serializes writes and keeps a newer draft when an older save returns.
+The editor sends the companion ID returned by GET /api/persona on PUT. A mismatch returns 409
+before the character file changes. Existing clients may omit the ID. Only exact shipped examples
+that conflict with active settings are suppressed at prompt time. Owner-written text stays intact.
+Manual regression check with an installed browser: node scripts/check-personality-browser.mjs.
+
+Discord Always Respond in src/turn-memory.ts filters notes by conversation ID and resolves
+room facts by linked sender and room ID. It never runs owner autoRecall. For a past-tense cue
+and a truncated history, src/room-recall.ts matches up to eight terms against at most 500 older
+rows in the same session. A matching short user line stays a quoted user message within the
+history budget. The turn context rebuilds it with the history on revision changes.
+
 ## Coding tasks
 
 The coding page uses the same conversation and streamed turn as the full chat. Its file and Git requests carry the conversation ID so the server can resolve the active worktree. A preview hash applies only to a complete text read. The authenticated owner can inspect a reverse diff before a restore. A change to the file, checkout or workspace invalidates the restore. A checkpoint records progress and the owner request, never a reusable grant.

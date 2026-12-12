@@ -992,7 +992,8 @@ dialog.ring::backdrop { background: transparent; }
 .dial-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s-4) var(--s-6); margin-bottom: var(--s-4); }
 .dial-group-name { grid-column: 1 / -1; margin: var(--s-2) 0 0; font-size: var(--fs-small); font-weight: 600; color: var(--text-2); }
 .dial { position: relative; display: grid; gap: var(--s-1); align-content: start; }
-.dial-head { display: flex; align-items: center; gap: var(--s-2); font-size: 14px; min-height: 28px; }
+.dial-band { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dial-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); font-size: 14px; min-height: 28px; }
 .dial-word { margin-left: auto; font-weight: 600; color: var(--accent-text); }
 .dial-num { min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
 .dial-say { margin: 0; font-size: var(--fs-small); color: var(--text-1); font-style: italic; }

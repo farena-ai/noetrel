@@ -3,6 +3,21 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 6.2.0 (2026-12-12)
+
+- New: Choose a companion, move a personality dial and wait for the save confirmation.
+- New: Connect recent experiences across personal chats and keep group banter in its own room.
+
+- Use explicit feedback to adapt humor, directness and brevity within the selected character. Recent feelings can gently influence tone until they change or fade.
+- Distinguish direct reports from possible matches. A correction takes precedence and missing details should stay unknown.
+- Recognize possible running jokes and sarcasm in Discord and Telegram. An explicit request for silence can give the room the floor.
+- Invite a next-day check-in about an event. Quiet hours, message limits and notification preferences still apply.
+
+- Keep the newest personality dial changes when a save is slow, show the active range and report a save only after confirmation. Reject an outdated companion selection.
+- Prioritize active dials over conflicting stock examples, including a quieter companion who lets you lead.
+- Carry character preferences and recent conversational context into everyday Discord, Telegram and web replies. Casual language, callbacks and follow-up questions adapt to the exchange.
+- Limit Discord Always Respond recall to eligible room material. An explicit question can bring back a relevant older line from this session without searching personal messages.
+
 ## 6.1.0 (2026-12-12)
 
 - New: Open the coding workspace to review changes and checks together.

@@ -27,7 +27,7 @@ import { identityOf } from '../persona.ts';
 import type { Conversation } from '../store.ts';
 import { takeChatDocument, type SharedDoc } from '../library/intake.ts';
 import { MAX_DOC_BYTES } from '../library/store.ts';
-import { everyoneCalled, nameCalled } from './rules.ts';
+import { everyoneCalled, nameCalled, roomAside } from './rules.ts';
 import { choiceButton } from '../choices.ts';
 import { afterTurnExtras, askerLanguage, chatButton, chatsSettings, menuHash, OWNER_ONLY_COMMANDS, OWNER_MENU, menuList, nearlyFullOffer, nextSession, OTHER_LANGS, ownerLanguage, parseCommand, planGoTarget, runCommand, say, setSessionModel, TELEGRAM_LANGS, type Asker, type BridgeAdapter, type CommandName, type CommandReply, type ModelPick, type ParsedCommand, type Place } from './commands.ts';
 import { channelProjectId, noteRoom } from './rooms.ts';
@@ -91,6 +91,7 @@ export interface TurnExtra {
   serverRole?: string;
   /** 4.8.2: optional per-turn model override (e.g. Discord Always Respond model selector). */
   modelOverride?: { providerId: string; model: string };
+  alwaysRespondMemory?: boolean;
   /** 4.8.4: disable tools for casual conversational turns (e.g. Discord Always Respond chatter). */
   noTools?: boolean;
 }
@@ -605,6 +606,7 @@ export class TelegramBridge {
     if (msg.chat.type !== 'private' && filesOf(msg).length) this.#recent.note(String(msg.chat.id), String(msg.from.id), filesOf(msg));
     const text = (msg.text ?? msg.caption ?? '').trim();
     const isPrivate = msg.chat.type === 'private';
+    if (!isPrivate && roomAside(text)) return;
 
     // Linking: /start CODE or /link CODE in a private chat.
     const link = text.match(/^\/(?:start|link)(?:@\w+)?\s+(\d{6})$/);

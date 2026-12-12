@@ -139,6 +139,7 @@ export const LINK_RULES: { re: RegExp; link: string; owner?: boolean }[] = [
   { re: /\bteam recipes?\b|\bagent teams?\b/i, link: '#view=team', owner: true },
   { re: /\bWord\b|\btracked changes\b|\bcomments\b|\bdocuments?\b/, link: '#view=library' },
   { re: /\bAsk everything\b|\bAsk about anything\b/i, link: '#view=today' },
+  { re: /\bpersonality dials?\b/i, link: '#view=settings:her-character', owner: true },
   { re: /\bTry these\b/i, link: '#view=try', owner: true },
   { re: /\bhelp pass\b|\blinked friend|\bMessages\b|\bcommunit/i, link: '#view=msgs', owner: true },
   { re: /\bcode changes?\b|\bcode fix/i, link: '#view=settings:dh-updates', owner: true },

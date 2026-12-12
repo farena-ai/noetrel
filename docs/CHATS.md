@@ -4,6 +4,60 @@ Sara answers you in Telegram and Discord the same way she does in the app (set u
 Connections → Apps and services → Telegram / Discord**). Since 2.40.0 those chats have **commands**: a way to start fresh
 when a chat is long or stuck, stop her, and see what she is using, without leaving the chat app.
 
+## A more conversational voice (6.2)
+
+In the character editor, use **How she talks** for lasting preferences. Give a few examples
+of how your companion sounds and a boundary she should respect. For example, try
+"Dry humor. Swear when something deserves it. Tease the situation. When I vent, listen first."
+Use **Tone** toward **Texting style** for a looser register. Each companion keeps their own
+sheet. No chat messages are copied into it.
+
+Open **Name and personality** and choose **Personality** for the active companion. Each dial
+shows its number and range. The five ranges are 0-1, 2-3, 4-6, 7-8 and 9-10. Moving within
+a range keeps the same instruction. The middle leaves the character's usual style in place.
+Wait for the saved confirmation. If another tab changed the active companion, reopen Settings.
+**Try it** compares the draft with the character you opened. The slider examples are written samples.
+For fewer interview-style questions, move **Curiosity** to 0-1. **Message length** works separately.
+Relationship dials are for personal conversations and work dials apply to coding and work channels.
+
+A private chat can pick up a remembered detail, take a side or just respond to a joke.
+Recent requests like "keep it clean" steer the exchange. For a lasting change, edit the sheet.
+Work, coding, child and crisis conversations keep their own rules. In ordinary rooms the
+companion keeps language clean for unknown audiences. Adult rooms still follow their own rules.
+The companion remains an AI. Its phrasing depends on the model and it can still get details wrong.
+
+With memory and inner life enabled, a personal chat can use up to three recent, related things
+you told this companion. Try "Remember the Sunbird?" after discussing a restoration.
+The companion can connect progress across your web, Telegram and Discord chats in the same
+workspace and project. The feature looks back through up to 200 eligible messages over 90 days.
+It distinguishes direct reports, partial matches and missing evidence. Saying something today
+doesn't establish that it happened today. Corrections matter. Editing or forgetting a source
+changes what this feature can use next time. Saved notes and normal conversation history have
+their own controls.
+
+A recent "I'm overwhelmed" can soften the next exchange. "I'm fine now" clears the cue.
+It fades within a day. Repeated preferences such as "I love your dry humor" or "I prefer short
+replies" can nudge style for up to 30 days. "Stop joking" withdraws that encouragement.
+Welcoming a familiar rhythm on separate days can reinforce it within your warmth and pace
+settings. Your character sheet and relationship settings stay under your control.
+
+In rooms that keep up, two people laughing over the same topic can signal a running joke.
+The companion gets a hint to look for context. It should avoid assuming that everyone is
+friends or that a joke is permission to target someone. "No reply needed" can quiet a single
+ordinary room message, including in Always Respond. Safety protections remain active.
+
+For a low-pressure follow-up, try "Check in tomorrow about my audition." in a regular personal
+chat. The existing messages-first feature can take that invitation the next local day if this
+is still the active destination. An update about that topic or "Don't ask me about that" can
+withdraw it. Quiet hours, Do Not Disturb, recent conversation, unanswered check-ins and daily
+limits can prevent delivery. For a scheduled reminder use the planner. The new phrase cues
+are in English. Conversation quality and exact wording depend on the selected model.
+
+In a Discord Always Respond channel with memory enabled, an explicit callback such as
+"Remember the lighthouse mascot?" can surface one earlier message from this conversation.
+It does not give the room access to your personal notes, DMs or other channels. Normal recent
+chat history still works with memory off. Telegram groups do not acquire that Discord option.
+
 ## Owner-session continuity (in development, unreleased)
 
 The development branch is adding ordered context between your own linked app and chat sessions.

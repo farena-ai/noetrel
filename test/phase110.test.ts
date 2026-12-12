@@ -135,6 +135,33 @@ async function telegramSetup(t: { after: (fn: () => void) => void }, o: { canRea
 let uid = 1;
 const group = (txt: string, from = { id: 2002, first_name: 'Priya' }, extra: Record<string, unknown> = {}) => ({ update_id: uid++, message: { message_id: ++uid, chat: { id: -500, type: 'supergroup' as const, title: 'Book club' }, from, text: txt, ...extra } });
 
+test('room silence works on actual bot mentions and does not mute the next request', async t => {
+  const discord = await discordSetup(t);
+  const telegram = await telegramSetup(t);
+  discord.app.script.push(text('Welcome back.'));
+  telegram.app.script.push(text('Welcome back.'));
+  await discord.bridge.handleMessage(dmsg({ content: '<@900> no reply needed', mentions: [BOT] }));
+  await telegram.bridge.handle(group('@sara_test_bot no reply needed'));
+  assert.equal(discord.app.requests.length, 0);
+  assert.equal(telegram.app.requests.length, 0);
+  await discord.bridge.handleMessage(dmsg({ content: '<@900> are you here?', mentions: [BOT] }));
+  await telegram.bridge.handle(group('@sara_test_bot are you here?'));
+  assert.equal(discord.app.requests.length, 1);
+  assert.equal(telegram.app.requests.length, 1);
+});
+
+test('room social evidence ends at the calling line and excludes other rooms', t => {
+  const { app } = setup(t);
+  const here = room(app);
+  say(app, here, 'Alex', 'lol toastergate');
+  say(app, room(app, '712'), 'Kai', 'haha toastergate');
+  say(app, here, 'Alex', 'toastergate returns', { id: 'first' });
+  say(app, here, 'Kai', 'haha toastergate');
+  say(app, here, 'Alex', 'toastergate forever', { id: 'second' });
+  assert.doesNotMatch(nowBlock(app, here, { callerId: 'first' }).text, /running joke/);
+  assert.match(nowBlock(app, here, { callerId: 'second' }).text, /running joke/);
+});
+
 async function serve(t: { after: (fn: () => void) => void }, app: TestApp) {
   const auth = new OwnerAuth(app.dataDir);
   const token = auth.newToken!;

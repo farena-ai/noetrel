@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 6.1.0 — **Programmierbereich** · Prüfe Änderungen, protokollierte Tests und Vorschauen für eine Aufgabe. [Was sich geändert hat](#was-ist-neu)
+> **Status:** 6.2.0 — **Gespräche mit deinem Begleiter** · Verknüpfe aktuelle Erlebnisse aus persönlichen Chats. Gruppenwitze bleiben im jeweiligen Raum. [Was sich geändert hat](#was-ist-neu)
 >
 > Verfügbare Installationsprogramme und Angaben zur Signatur findest du in der [aktuellen Version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Einminütige Anleitungen, aufgenommen auf einem Testserver mit einem lokalen Mod
 
 ## Was ist neu
 
+- **6.2.0** · Verknüpfe aktuelle Erlebnisse aus persönlichen Chats. Gruppenwitze bleiben im jeweiligen Raum.
 - **6.1.0** · Prüfe Änderungen, protokollierte Tests und Vorschauen für eine Aufgabe.
 - **6.0.0** · Browserprofile, gemeinsame Aktivitäten und Aktionsverlauf.
-- **5.6.0** · Wiederverwendbare Projektvorlagen und bearbeitbare Gedächtnisdateien.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Aktuelle Releases · 12. Dezember 2026. [Vollständiges Änderungsprotokoll](CHA
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[6.2.0](https://github.com/farena-ai/noetrel/releases/tag/v6.2.0)** | Wähle einen Begleiter, verschiebe einen Persönlichkeitsregler und warte auf die Speicherbestätigung. Öffne denselben Begleiter erneut in den Einstellungen. Zahl und Bereich entsprechen deiner letzten Änderung. |
 | **[6.1.0](https://github.com/farena-ai/noetrel/releases/tag/v6.1.0)** | Öffne den **Programmierbereich** in der Seitenleiste oder speichere `/coding.html` als Lesezeichen. Springe zur Fehlerzeile, bereite einen neuen Testlauf im Chat vor und prüfe unter **Verlauf und Wiederherstellung**, was rückgängig gemacht wird. Wurde die Datei erneut geändert, erscheint ein Konflikthinweis. |
 | **[6.0.0](https://github.com/farena-ai/noetrel/releases/tag/v6.0.0)** | Browserprofile, gemeinsame Aktivitäten und Aktionsverlauf. |
 | **[5.6.0](https://github.com/farena-ai/noetrel/releases/tag/v5.6.0)** | Wiederverwendbare Projektvorlagen und bearbeitbare Gedächtnisdateien. |

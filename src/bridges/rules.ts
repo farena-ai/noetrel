@@ -1,6 +1,14 @@
 // Phase 43: shared rules for the chat bridges (Discord, Telegram): who counts as an owner, when she
 // answers in a server or group, and which IDs the owner typed in.
 
+import { detectCrisis, detectMinorSexualContent } from '../safety.ts';
+
+/** An explicit request for silence affects this line only, including an always-respond room. */
+export function roomAside(text: string): boolean {
+  return /(?:^|[,:]\s*|^(?:<@!?\d+>|@\w+)\s+)(?:please\s+)?(?:no (?:reply|response) (?:needed|required)|(?:do not|don['\u2019]t) (?:answer|respond|reply)(?: to this)?|sit this one out)[.! ]*$/iu.test(text.trim()) &&
+    !detectCrisis(text) && !detectMinorSexualContent(text);
+}
+
 /** True when her name is said as a word ("Sara, are you there?", "hey sara"), not inside another word. */
 export function nameCalled(text: string, name: string): boolean {
   const n = name.trim();

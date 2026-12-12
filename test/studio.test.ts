@@ -193,6 +193,15 @@ test('studio routes: choices, apply, one of a kind, surprise, fill, try samples,
   assert.equal(app.persona.life?.hometown, unique.life.hometown);
 });
 
+test('a stale Settings tab cannot apply one companion’s dials to a different companion', async () => {
+  const current = await (await call('/api/persona')).json();
+  const stale = await call('/api/persona', 'PUT', { ...current.persona, expectedCompanionId: 'another', traits: { warmth: 0 } });
+  assert.equal(stale.status, 409);
+  assert.deepEqual((await (await call('/api/persona')).json()).persona, current.persona);
+  const accepted = await call('/api/persona', 'PUT', { ...current.persona, expectedCompanionId: current.companionId });
+  assert.equal(accepted.status, 200);
+});
+
 test('character file: the new fields go into the file and come back', () => {
   savePersona(app, validatePersona({ ...base0, traits: { teasing: 8 }, humour: 'dry', life: { job: 'editor' }, archetype: 'bookworm', talk: 'brief', relationship: 'partner' }));
   const back = parseCharacter(JSON.parse(JSON.stringify(exportCharacter(app)))).persona;

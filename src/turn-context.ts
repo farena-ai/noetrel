@@ -17,6 +17,7 @@ import { SHARED_SCENE_MARK } from './shared-scenes-policy.ts';
 import { type Settings } from './settings.ts';
 import { checkpointSection } from './project-checkpoints.ts';
 import { currentFold, foldFor } from './compact.ts';
+import { roomCallback } from './room-recall.ts';
 import { RECALL_MARK } from './triggers.ts';
 import { type Conversation, type StoredMessage, type Store } from './store.ts';
 import { followUps, followUpsNote, withoutNotes, type Injection, datesNote } from './memory.ts';
@@ -329,7 +330,7 @@ interface StepHistoryEnv {
   app: AppContext;
   store: Store;
   conv: Conversation;
-  opts: Pick<TurnOptions, 'clientHistory' | 'group' | 'replay'>;
+  opts: Pick<TurnOptions, 'clientHistory' | 'group' | 'replay' | 'alwaysRespondMemory' | 'outside' | 'externalApp'>;
   userMsg: StoredMessage;
   /** Characters of history this step may send (smaller for a fallback model that holds less). */
   stepBudget: number;
@@ -365,6 +366,15 @@ function stepHistory(env: StepHistoryEnv): ReturnType<typeof buildHistory> & { s
         return { messages: [...earlier, ...own], firstKeptId: userMsg.id, dropped: 0 };
       })()
     : buildHistory(rows, stepBudget, app.uploads && canSee ? (id) => app.uploads!.load(id) : undefined, opts.group ? { ownerName: s.ownerName?.trim() || 'the owner' } : undefined, opts.group ? undefined : refsText, activeFold, opts.replay ? undefined : { now: clock, timeZone: s.timeZone });
+  if (hist.dropped && conv.partner && !conv.private && /^discord(?:-nsfw)?$/.test(conv.channel) && opts.alwaysRespondMemory &&
+      !opts.replay && !opts.clientHistory && !activeFold && !opts.outside && !opts.externalApp &&
+      app.memory && memorySettings(app).enabled) {
+    const current = rows.findLast(row => row.id === userMsg.id);
+    const quote = current && roomCallback(rows, current, hist.firstKeptId);
+    if (quote && hist.messages.reduce((n, m) => n + m.content.length + 20, quote.length + 20) <= stepBudget) {
+      hist.messages.unshift({ role: 'user', content: quote });
+    }
+  }
   return { ...hist, source };
 }
 
@@ -400,6 +410,7 @@ function liveFold(app: AppContext, conv: Conversation, f: NonNullable<ReturnType
 
 /** C1: what her instructions for one step are built from (the turn's sections, notes and state). */
 export interface StepSystemInput {
+  conversationVoice?: string;
   s: Settings;
   now: Date;
   safetyNotes: string[];
@@ -441,6 +452,7 @@ export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOption
   const priv = !conv.partner && !othersLine;
   const focusNow = priv && focusShortNow(app) ? currentFocus(app) : undefined;
   return opts.replay ? replaySystem : buildSystemPrompt(app.persona, {
+    conversationVoice: x.conversationVoice,
     now,
     timeZone: s.timeZone,
     // Phase 100: an outside request knows the owner only by the label he chose for it.

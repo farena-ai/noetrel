@@ -82,6 +82,12 @@ if (readmeOnly) {
   for (const f of readdirSync(repoDir)) if (f !== '.git') rmSync(join(repoDir, f), { recursive: true, force: true });
   for (const f of readdirSync(exportDir)) cpSync(join(exportDir, f), join(repoDir, f), { recursive: true });
   git(['add', '-A'], repoDir);
+  // The runtime data/ rule also matches a tracked synthetic benchmark fixture.
+  const fixture = 'bench/hard/33-vendored-dates-py/start/data/team.json';
+  if (existsSync(join(exportDir, fixture))) git(['add', '-f', '--', fixture], repoDir);
+  if (run('git', ['ls-files', '--others', '--ignored', '--exclude-standard', '-z'], repoDir)) {
+    throw new Error('Git ignored files in the checked export. Review the preview before publishing.');
+  }
   // Copying on Windows drops the executable bit: carry it over from the private repository's index
   // (install scripts, the `sara` command, gradlew…), or installs on Linux and macOS break.
   const executables = run('git', ['ls-files', '-s'], ROOT)

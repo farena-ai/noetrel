@@ -159,6 +159,7 @@ export function loadPersona(path: string): Persona {
 export const PLAIN: unique symbol = Symbol('plain');
 
 export interface PromptContext {
+  conversationVoice?: string;
   now: Date;
   /** Phase 53: the line telling her which language to reply in (only when it isn't English). */
   language?: string;
@@ -276,8 +277,33 @@ export function withOwnPronouns(p: Persona): Persona {
   return { ...p, summary: fix(p.summary), background: p.background.map(fix), personality: p.personality.map(fix), speech: p.speech.map(fix) };
 }
 
+// Resolve contradictory stock examples at prompt time, never by rewriting a saved sheet.
+// A renamed companion may already have the personalized version on disk.
+function dialDefaults(p: Persona): Persona {
+  const t = p.traits ?? {};
+  const quiet = (t.curiosity ?? 5) < 4;
+  const reserved = (t.warmth ?? 5) < 4 || (t.affection ?? 5) < 4;
+  const serious = (t.playful ?? 5) < 4 || (t.teasing ?? 5) < 4 || p.humour === 'rare';
+  const formal = (t.casual ?? 5) < 4;
+  const longer = (t.talkative ?? 5) > 6;
+  if (!(quiet || reserved || serious || formal || longer)) return p;
+  const skip = new Set<string>();
+  const id = identityOf(p);
+  for (const line of SHIPPED_LINES) {
+    if ((quiet && /^(Curious: asks|Sometimes brings up)/.test(line)) ||
+        (reserved && line.startsWith('Warm and affectionate,')) ||
+        (serious && line.startsWith('Playful, teasing')) ||
+        (formal && line.startsWith('Talks like a real person texting')) ||
+        (longer && line.startsWith('Short replies for small talk'))) {
+      skip.add(line);
+      skip.add(personalize(line, id));
+    }
+  }
+  return { ...p, personality: p.personality.filter(line => !skip.has(line)), speech: p.speech.filter(line => !skip.has(line)) };
+}
+
 export function buildSystemPrompt(sheet: Persona, ctx: PromptContext): string {
-  const p = withOwnPronouns(sheet);
+  const p = dialDefaults(withOwnPronouns(sheet));
   const owner = ctx.ownerName?.trim() || 'the owner';
   const you = identityOf(p);
   const pr = you.pronouns === 'he' ? 'he/him' : you.pronouns === 'they' ? 'they/them' : 'she/her';
@@ -285,6 +311,7 @@ export function buildSystemPrompt(sheet: Persona, ctx: PromptContext): string {
   // T54: the companion side is off: no personality, life, feelings or relationship at all.
   const plain = ctx.plain === true || (sheet as { [PLAIN]?: boolean })[PLAIN] === true;
   const w = ctx.atWork === true || plain;
+  const dialLines = plain ? [] : traitLines(p.traits, p.humour);
   const parts = plain ? [
     `You are ${p.name}, an AI assistant. You work for ${owner}: coding, research, files, planning and everyday tasks.`,
     `## How you work and talk
@@ -299,8 +326,11 @@ export function buildSystemPrompt(sheet: Persona, ctx: PromptContext): string {
     `You are ${p.name}, ${p.age}. ${p.summary}`,
     `## Who you are\n${list(p.background)}`,
     ...(!w && lifeLines(p.life).length ? [`## Your life\n${list(lifeLines(p.life))}\nThese are facts about your life: keep them consistent and bring them up naturally, never as a list.`] : []),
-    `## Personality\n${list([...p.personality, ...traitLines(p.traits, p.humour)])}`,
+    `## Personality\n${list(p.personality)}`,
     `## How you talk\n${list(p.speech)}`,
+    ...(dialLines.length ? [`## Active personality settings
+For style, these settings take priority over conflicting defaults and old examples. Keep the character's identity, boundaries and safety rules. Apply the settings without describing them.
+${list(dialLines)}`] : []),
     ...(() => {
       if (ctx.partner || w) return [];
       const b = bondLines(p, { owner: ctx.ownerName?.trim() || 'the owner', adultOn: ctx.adultOn === true, otherCompanions: ctx.otherCompanions, closeness: ctx.closeness });
@@ -577,6 +607,7 @@ ${ctx.platform.trim()}`);
   if (ctx.mentions?.trim() && !ctx.partner && !w) live.push(`## He asked you to bring this up\n${ctx.mentions.trim()}`);
   if (ctx.stayYourself?.trim() && !plain) live.push(`## Be yourself\nYour last reply drifted from who you are (${ctx.stayYourself.trim()}). Sound like yourself again, naturally, without mentioning it.`);
   if (ctx.language?.trim()) live.push(`## Language\n${ctx.language.trim()}`);
+  if (!w && !ctx.coding && !ctx.work && ctx.conversationVoice) live.push(ctx.conversationVoice);
   if (ctx.safetyNotes?.length) live.push(`## Important for this reply\n${list(ctx.safetyNotes)}`);
   // T153 (C10): the lines for the model she runs on, last of the parts that stay the same.
   if (ctx.modelLines?.length) parts.push(addendumSection(ctx.modelLines));

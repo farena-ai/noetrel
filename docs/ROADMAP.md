@@ -1,14 +1,28 @@
 # Roadmap
 
+## 6.2.0 — Companion conversations (2026-12-12)
 
-## 6.1.0 — Verified coding workspace (approved 2026-12-12, local qualification complete)
+- [x] Connect related experiences across eligible personal chats.
+- [x] Adapt style from repeated approval within character and dial limits.
+- [x] Carry temporary emotional cues across sessions, with expiry and corrections.
+- [x] Read room-local jokes, friendship references, sarcasm and requests for quiet.
+- [x] Separate direct reports, partial matches and unavailable details.
+- [x] Follow up on invited events with the existing timing, approval and delivery controls.
+
+- [x] Verify all personality dials, preserve the newest draft during autosave and reject a stale companion selection.
+- [x] Share conversational guidance across Discord, Telegram and the web while preserving separate character sheets, work modes and safety rules.
+- [x] Scope Discord callbacks to the current session and cover forgotten messages and memory controls.
+- [x] Exercise synthetic exchanges with a subscription model and regression tests.
+
+
+## 6.1.0 — Verified coding workspace (released 2026-12-12)
 
 - [x] 1. Bind undo to workspace and revision, refresh every outbound attempt, require execution evidence, recover interrupted tasks and record a baseline.
 - [x] 2. Share ranked repository context, asynchronous Git and bounded reads, measure prompt reuse, history and inference overhead.
 - [x] 3. Connect test selection, diagnostics, model routing, independent review and verifiable results.
 - [x] 4. Task-first coding UI with changes, checks, preview, agent controls, mobile, keyboard access and deferred modules.
 - [x] 5. Isolated tool-using workers, integration checks, interruption recovery, external engines and evaluated lessons.
-- [x] 6. Compare matched cold and warm coding tasks, browser flows and endurance. Require no unsafe restore, stale send or false verification in regression cases, no quality loss, 25% lower median time, 30% fewer uncached tokens per solve, half the cold JS bytes and competitive solve rates. The measured runs and limitations are in [Results](RESULTS.md). Local release checks passed. Publication and deployment are separate release steps.
+- [x] 6. Compare matched cold and warm coding tasks, browser flows and endurance. Require no unsafe restore, stale send or false verification in regression cases, no quality loss, 25% lower median time, 30% fewer uncached tokens per solve, half the cold JS bytes and competitive solve rates. The measured runs and limitations are in [Results](RESULTS.md). Published as 6.1.0.
 
 
 Noetrel (formerly called Sara) was built in phases, each one released, tested and documented before the next began. Every

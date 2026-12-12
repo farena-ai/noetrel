@@ -90,6 +90,17 @@ test('companions: add, switch, their own characters and conversations, shared se
   assert.equal((await (await call('/api/session', { companion: 'nobody' })).json()).identity.name, 'Sara', 'unknown = the first');
   assert.equal(((await (await call('/api/companions', { companion: mia })).json()) as typeof list).companions.find((c) => c.current)?.name, 'Mia');
 
+  // The same browser can have Settings open in one tab while another switches companion.
+  const primary = await (await call('/api/persona')).json();
+  const secondary = await (await call('/api/persona', { companion: mia })).json();
+  assert.equal(primary.companionId, MAIN_ID);
+  assert.equal(secondary.companionId, mia);
+  const draft = { ...secondary.persona, expectedCompanionId: mia, traits: { warmth: 0, curiosity: 10 } };
+  assert.equal((await call('/api/persona', { method: 'PUT', body: draft, companion: mia })).status, 200);
+  assert.equal((await call('/api/persona', { method: 'PUT', body: draft })).status, 409);
+  assert.deepEqual((await (await call('/api/persona')).json()).persona, primary.persona);
+  assert.deepEqual(loadPersona(join(dir, COMPANIONS_DIR, mia, 'persona.json')).traits, draft.traits);
+
   // Her conversations are her own; a conversation link opens with her whatever the app chose.
   const conv = (await (await call('/api/conversations', { method: 'POST', body: {}, companion: mia })).json()) as { id: string };
   const miaApp = companions.get(mia)!.app;
