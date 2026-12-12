@@ -1,8 +1,9 @@
 // 4.9.0: Interactive Streaming Project Terminal (SSE) + Workspace File Explorer Tree & Preview.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readdirSync, readSync, realpathSync, statSync } from 'node:fs';
+import { inside, isSecretPath, resolveInside } from './tools/workspace.ts';
+import { join, relative } from 'node:path';
 import { buildDisposableSandboxArgv, detectProjectSandbox } from './project-sandbox.ts';
 
 export interface StreamEvent {
@@ -95,7 +96,7 @@ export interface TreeEntry {
 const SKIP = new Set(['.git', 'node_modules', '.venv', '__pycache__', 'dist', 'build', '.next', 'outputs']);
 
 export function listWorkspaceTree(workspaceDir: string, maxEntries = 260): TreeEntry[] {
-  if (!existsSync(workspaceDir)) return [];
+  if (!existsSync(workspaceDir) || lstatSync(workspaceDir).isSymbolicLink()) return [];
   const out: TreeEntry[] = [];
   const walk = (dir: string, depth: number) => {
     if (out.length >= maxEntries || depth > 5) return;
@@ -111,6 +112,7 @@ export function listWorkspaceTree(workspaceDir: string, maxEntries = 260): TreeE
       if (SKIP.has(item.name)) continue;
       const full = join(dir, item.name);
       const rel = relative(workspaceDir, full).replace(/\\/g, '/');
+      if (item.isSymbolicLink() || isSecretPath(rel)) continue;
       if (item.isDirectory()) {
         out.push({ path: rel, name: item.name, kind: 'dir', depth });
         walk(full, depth + 1);
@@ -129,19 +131,26 @@ export function listWorkspaceTree(workspaceDir: string, maxEntries = 260): TreeE
 
 export function readWorkspacePreview(workspaceDir: string, relPath: string, maxBytes = 64 * 1024): { path: string; content: string; truncated: boolean } | null {
   const clean = String(relPath ?? '').trim().replace(/\\/g, '/');
-  if (!clean || clean.startsWith('/') || clean.includes('..') || clean.includes('\0')) return null;
-  const full = resolve(workspaceDir, clean);
-  const root = resolve(workspaceDir);
-  if (!full.startsWith(root)) return null;
-  if (!existsSync(full)) return null;
+  if (!clean || clean.startsWith('/') || clean.split('/').includes('..') || /[:\0]/.test(clean) || isSecretPath(clean)) return null;
+  let fd: number | undefined;
   try {
-    const st = statSync(full);
-    if (!st.isFile()) return null;
-    const raw = readFileSync(full);
+    if (lstatSync(workspaceDir).isSymbolicLink()) return null;
+    const root = realpathSync(workspaceDir);
+    const full = realpathSync(resolveInside(root, clean));
+    if (!inside(root, full) || isSecretPath(relative(root, full))) return null;
+    const before = lstatSync(full);
+    if (!before.isFile()) return null;
+    fd = openSync(full, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    const st = fstatSync(fd);
+    if (!st.isFile() || st.dev !== before.dev || st.ino !== before.ino) return null;
+    const limit = Math.min(64 * 1024, Math.max(0, Math.trunc(maxBytes)));
+    const buffer = Buffer.alloc(Math.min(limit, st.size));
+    const raw = buffer.subarray(0, readSync(fd, buffer, 0, buffer.length, 0));
     if (raw.subarray(0, 4000).includes(0)) return { path: clean, content: '(binary file)', truncated: false };
-    const text = raw.subarray(0, maxBytes).toString('utf8');
-    return { path: clean, content: text, truncated: raw.length > maxBytes };
+    return { path: clean, content: raw.toString('utf8'), truncated: st.size > raw.length };
   } catch {
     return null;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
   }
 }

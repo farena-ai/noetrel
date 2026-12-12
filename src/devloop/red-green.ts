@@ -30,13 +30,18 @@ export interface RedGreenRow {
   at: string;
 }
 
+/** Missing checks cannot establish a passing result. */
+export function checksPassed(checks: readonly { ok: boolean }[]): boolean {
+  return checks.length > 0 && checks.every(c => c.ok);
+}
+
 /** One check run of a build, summed up (passed and failed from the test line, the first failing quote). */
 export function recordChecks(app: AppContext, run: { id: number; projectId: number; round: number }, step: RedGreenStep, checks: CheckLine[]): RedGreenRow {
   const tests = checks.filter((c) => c.kind === 'tests');
   const sum = (k: 'passed' | 'failed') => (tests.some((c) => c[k] !== undefined) ? tests.reduce((n, c) => n + (c[k] ?? 0), 0) : null);
   const passed = sum('passed');
   const failed = sum('failed');
-  const ok = checks.every((c) => c.ok);
+  const ok = checksPassed(checks);
   const quote = clip(checks.find((c) => !c.ok)?.quote ?? (checks.length ? '' : 'The project has no checks to run.'), 300);
   const at = app.now().toISOString();
   devDb(app).prepare('INSERT INTO build_redgreen (run_id, project_id, round, step, ok, passed, failed, quote, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(run.id, run.projectId, run.round, step, ok ? 1 : 0, passed, failed, quote, at);
@@ -114,6 +119,7 @@ export async function untilGreen(app: AppContext, run: { id: number; projectId: 
   if (!o.testFirst) return { checks };
   const rounds = devLimits(app.settings.get()).testFirstRounds;
   for (let i = 1; i <= rounds && failedLines(checks).length && o.hooks.on(); i++) {
+    const prior = failedLines(checks);
     o.hooks.state('building');
     const turn = await herTurn(app, run.conversationId, fixPrompt(failedLines(checks), i, rounds));
     if (!o.hooks.on()) return { checks };
@@ -121,6 +127,7 @@ export async function untilGreen(app: AppContext, run: { id: number; projectId: 
     o.hooks.state('checking');
     checks = await runChecks(app, where());
     recordChecks(app, run, 'fix', checks);
+    if (prior.length && JSON.stringify(prior) === JSON.stringify(failedLines(checks))) break;
   }
   return { checks };
 }

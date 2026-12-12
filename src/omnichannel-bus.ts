@@ -206,6 +206,7 @@ export function ingestMobileCapture(
 /** Agent tool for unified cross-channel continuity feed & mobile camera/voice-to-action capture. */
 export function createOmnichannelTool(getApp: () => AppContext): Tool {
   return {
+    changes: (args) => ['publish', 'capture'].includes(String(args.action)),
     defaultPermission: 'auto',
     spec: {
       name: 'omnichannel',

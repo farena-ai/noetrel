@@ -2,281 +2,106 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
-   "version": "4.1.0",
-   "date": "2026-12-05",
-   "title": "A clearer place to work",
+   "version": "6.1.0",
+   "date": "2026-12-12",
+   "title": "",
    "items": [
     {
-     "id": "4-1-0-image-studio-has-a-large",
+     "id": "6-1-0-open-the-coding-workspace-to",
      "kind": "new",
-     "text": "Image Studio has a large preview, recent pictures, shareable tabs and direct GPU setup on desktop and phones.",
-     "link": "#view=images",
-     "owner": true
-    },
-    {
-     "id": "4-1-0-audio-and-video-opens-as",
-     "kind": "new",
-     "text": "Audio and video opens as a workspace with shareable tabs, a preview of the latest finished media and GPU setup under the clip prompt.",
-     "link": "#view=av",
-     "owner": true
-    },
-    {
-     "id": "4-1-0-today-shows-approvals-running-work",
-     "kind": "new",
-     "text": "Today shows approvals, running work and the next calendar item.",
-     "link": "#view=today"
-    },
-    {
-     "id": "4-1-0-projects-work-desk-and-runs",
-     "kind": "new",
-     "text": "Projects, Work Desk and Runs and approvals have workspace pages.",
-     "link": "#view=projects"
-    },
-    {
-     "id": "4-1-0-budget-details-separate-reported-and",
-     "kind": "new",
-     "text": "Budget details separate reported and estimated tokens, estimated API costs, subscriptions and calls with unknown cost."
-    },
-    {
-     "id": "4-1-0-android-explains-how-location-is",
-     "kind": "fixed",
-     "text": "Android explains how location is used before sharing it in chat, saving a named place, sharing with a connected page or enabling place reminders.",
-     "link": "#view=settings:co-phone",
-     "owner": true
-    }
-   ]
-  },
-  {
-   "version": "4.0.0",
-   "date": "2026-12-04",
-   "title": "Build, create and get things done",
-   "items": [
-    {
-     "id": "4-0-0-connect-your-own-gpu-computer",
-     "kind": "new",
-     "text": "Connect your own GPU computer in Settings → Models & usage → GPU (remote ComfyUI): pictures, video, music and voice run there.",
-     "link": "#view=library",
-     "owner": true
-    },
-    {
-     "id": "4-0-0-the-image-studio-in-the",
-     "kind": "new",
-     "text": "The Image studio (in the sidebar under More, after Create): make pictures on your GPU host or with OpenAI, with a style, a character, a size and a project's brand.",
-     "link": "#view=images",
-     "owner": true
-    },
-    {
-     "id": "4-0-0-test-first-on-a-projects",
-     "kind": "new",
-     "text": "Test first on a project's Build tab. Before any code she writes the failing tests from the card's done means (red)."
-    },
-    {
-     "id": "4-0-0-a-real-debugger-on-the",
-     "kind": "new",
-     "text": "A real debugger on the Build tab and as her debugger tool: breakpoints, stepping and variables for Node, C# (.NET), Rust and Python."
-    },
-    {
-     "id": "4-0-0-audio-and-video-under-more",
-     "kind": "new",
-     "text": "Audio and video (under More, owner only): one place for short videos, tutorials, music, her voice and two-voice audio.",
-     "link": "#view=av",
-     "owner": true
-    },
-    {
-     "id": "4-0-0-the-work-desk-sidebar-work",
-     "kind": "new",
-     "text": "The Work desk (sidebar → Work desk), the owner's place for everyday work.",
-     "owner": true
-    }
-   ]
-  },
-  {
-   "version": "3.80.0",
-   "date": "2026-12-04",
-   "title": "Developer tools that install",
-   "items": [
-    {
-     "id": "3-80-0-rust-now-installs-on-servers",
-     "kind": "fixed",
-     "text": "Rust now installs on servers whose /tmp does not allow running programs (cPanel sets this up): rustup works in its own folder under Noetrel's home."
-    },
-    {
-     "id": "3-80-0-the-tauri-build-packages-install",
-     "kind": "fixed",
-     "text": "The Tauri build packages install on older Linux (AlmaLinux, Rocky or RHEL 8): each package is checked first, WebKitGTK 4.0 stands in for 4.1."
-    },
-    {
-     "id": "3-80-0-a-developer-tools-run-that",
-     "kind": "fixed",
-     "text": "A developer tools run that is stopped (after two hours, or by hand) now says so on the Toolchain card instead of staying at installing, and keeps what had finished"
-    }
-   ]
-  },
-  {
-   "version": "3.79.0",
-   "date": "2026-12-03",
-   "title": "A tidier app and tools to build with",
-   "items": [
-    {
-     "id": "3-79-0-developer-tools-for-app-projects",
-     "kind": "new",
-     "text": "Developer tools for app projects come with the install on Linux servers and, once, in the background with the next update: the current LTS of the dotnet SDK."
-    },
-    {
-     "id": "3-79-0-the-toolchain-card-shows-the",
-     "kind": "new",
-     "text": "The Toolchain card shows the developer tools of the server (\"installed with the update\", or why not, one line per tool) and has Install developer tools."
-    },
-    {
-     "id": "3-79-0-a-developer-docker-image-with",
-     "kind": "new",
-     "text": "A developer Docker image with the same tools (SARA_DEV_TOOLS=1 docker compose build); the normal image stays as small as before"
-    },
-    {
-     "id": "3-79-0-the-project-page-in-tabs",
-     "kind": "new",
-     "text": "The project page in tabs: Overview (health, right now, budget, the brief in short, next step, to-dos, dev log, time), Plan (the brief, Shape it, the plan), Build."
-    },
-    {
-     "id": "3-79-0-the-project-page-remembers-its",
-     "kind": "new",
-     "text": "The project page remembers its tab per project, and a link like /#project/12/build opens one tab (ask her for one: \"link me to the budget of the shop\")"
-    },
-    {
-     "id": "3-79-0-a-compact-header-on-the",
-     "kind": "new",
-     "text": "A compact header on the project page: its kind, a health dot, the main action (Build next card, or Write next section for documents) and Share",
-     "link": "#view=library"
-    }
-   ]
-  },
-  {
-   "version": "3.78.0",
-   "date": "2026-12-03",
-   "title": "Projects, from idea to done",
-   "items": [
-    {
-     "id": "3-78-0-a-brief-for-every-project",
-     "kind": "new",
-     "text": "A brief for every project (the project page's Project brief tab): what it is, the goal, who it is for, must have, not doing, constraints, the stack, the first version.",
+     "text": "Open the coding workspace to review changes and checks together.",
      "try": [
-      "project-brief"
+      "coding-checks"
      ]
     },
     {
-     "id": "3-78-0-document-projects-a-document-card",
+     "id": "6-1-0-preview-an-eligible-file-restore",
      "kind": "new",
-     "text": "Document projects: a Document card on a project's page starts a report, proposal, memo or plan (or a format learned from your own past documents).",
-     "link": "#view=library"
-    },
-    {
-     "id": "3-78-0-build-it-on-a-projects",
-     "kind": "new",
-     "text": "Build it on a project's cards (At a glance → Build and check): she builds the card in its own git worktree with its done means, the project's checks run."
-    },
-    {
-     "id": "3-78-0-three-roles-on-one-card",
-     "kind": "new",
-     "text": "Three roles on one card (per project): one turn plans, one builds, one reviews against the done means with one fix round, and the final OK stays yours"
-    },
-    {
-     "id": "3-78-0-point-and-say-point-in",
-     "kind": "new",
-     "text": "Point and say: ✎ Point in the preview takes a screenshot, you draw a box or an arrow and say what to change, and she gets the picture."
-    },
-    {
-     "id": "3-78-0-tests-from-done-means-she",
-     "kind": "new",
-     "text": "Tests from done means: she writes a test per done-means item in the project's own test framework, each item is linked to its test, and the brief shows which pass"
+     "text": "Preview an eligible file restore before undoing an edit."
     }
    ]
   },
   {
-   "version": "3.77.0",
-   "date": "2026-12-02",
-   "title": "Things get easier",
+   "version": "6.0.0",
+   "date": "2026-12-11",
+   "title": "",
    "items": [
     {
-     "id": "3-77-0-two-way-sync-between-your-planner",
+     "id": "6-0-0-inspect-the-steps-of-a",
      "kind": "new",
-     "text": "Two-way sync between your Planner to-dos and Todoist, Notion, Obsidian or Linear (Settings → Connections, one page each with numbered setup steps)."
-    },
-    {
-     "id": "3-77-0-habits-things-you-want-to",
-     "kind": "new",
-     "text": "Habits: things you want to do every day or a few times a week, ticked off on Today, the Habits page, in a chat or with /habit in Telegram and Discord."
-    },
-    {
-     "id": "3-77-0-plan-next-week-after-the",
-     "kind": "new",
-     "text": "Plan next week: after the weekly look back, pick next week's top three from your goals, board cards and to-dos and give each a day; to-dos get that due date."
-    },
-    {
-     "id": "3-77-0-what-happened-this-day-ask",
-     "kind": "new",
-     "text": "What happened this day: ask her \"what did I do last Tuesday?\" or open a day in the Calendar to see that day's conversations, calendar, finished to-dos, code changes.",
-     "link": "#view=settings:dh-updates",
-     "owner": true
-    },
-    {
-     "id": "3-77-0-read-later-save-links-from",
-     "kind": "new",
-     "text": "Read later: save links from a chat, your phone's share button, the browser extension or /later in Telegram and Discord; she reads each page and sums it up.",
-     "link": "#view=settings:dh-devices"
-    },
-    {
-     "id": "3-77-0-whats-next-one-button-in",
-     "kind": "new",
-     "text": "What's next: one button in the top bar, on Today and on the phone's Now card with the single most useful thing to do now and why; one tap starts it"
+     "text": "Inspect the steps of a task in the workbench."
     }
    ]
   },
   {
-   "version": "3.76.0",
-   "date": "2026-12-02",
-   "title": "Servers and groups, stronger",
+   "version": "5.6.0",
+   "date": "2026-12-11",
+   "title": "",
    "items": [
     {
-     "id": "3-76-0-settings-discord-servers-check-where",
+     "id": "5-6-0-use-a-blueprint-to-set",
      "kind": "new",
-     "text": "Settings → Discord → Servers: \"Check where she can post\" reads her permissions in each channel from Discord, and \"Send a test message\" tries for real."
-    },
-    {
-     "id": "3-76-0-when-discord-refuses-her-reply",
-     "kind": "new",
-     "text": "When Discord refuses her reply, the notice in your DM has a \"Stop answering there\" button."
-    },
-    {
-     "id": "3-76-0-each-server-or-group-can",
-     "kind": "new",
-     "text": "Each server or group can have a note of what she should know there (schedules, rules, who to ask), next to her role, so she answers people with your facts"
-    },
-    {
-     "id": "3-76-0-in-discord-people-can-ask",
-     "kind": "new",
-     "text": "In Discord, people can ask her with /ask, without typing an @mention"
-    },
-    {
-     "id": "3-76-0-settings-telegram-groups-each-group",
-     "kind": "new",
-     "text": "Settings → Telegram → Groups: each group gets its own setup like a Discord server (answer there or not, her name, her role, what she should know, web lookups)."
-    },
-    {
-     "id": "3-76-0-each-server-and-group-shows",
-     "kind": "new",
-     "text": "Each server and group shows the channels she has talked in, so you can let her keep up with one and get to know the regulars"
+     "text": "Use a blueprint to set up a workspace."
     }
    ]
   },
   {
-   "version": "3.75.1",
-   "date": "2026-12-02",
-   "title": "The Discord servers list fills",
+   "version": "5.5.0",
+   "date": "2026-12-11",
+   "title": "",
    "items": [
     {
-     "id": "3-75-1-settings-discord-servers-stayed-empty",
+     "id": "5-5-0-organize-business-records-in-tables",
+     "kind": "new",
+     "text": "Organize business records in tables."
+    }
+   ]
+  },
+  {
+   "version": "5.4.0",
+   "date": "2026-12-11",
+   "title": "",
+   "items": [
+    {
+     "id": "5-4-0-keep-terminal-sessions-open-across",
+     "kind": "new",
+     "text": "Keep terminal sessions open across commands."
+    }
+   ]
+  },
+  {
+   "version": "5.3.0",
+   "date": "2026-12-11",
+   "title": "",
+   "items": [
+    {
+     "id": "5-3-0-save-colors-and-logos-in",
+     "kind": "new",
+     "text": "Save colors and logos in a brand kit."
+    }
+   ]
+  },
+  {
+   "version": "5.2.0",
+   "date": "2026-12-11",
+   "title": "",
+   "items": [
+    {
+     "id": "5-2-0-create-pdf-forms-with-fillable",
+     "kind": "new",
+     "text": "Create PDF forms with fillable fields."
+    }
+   ]
+  },
+  {
+   "version": "5.1.1",
+   "date": "2026-12-11",
+   "title": "",
+   "items": [
+    {
+     "id": "5-1-1-image-requests-no-longer-send",
      "kind": "fixed",
-     "text": "Settings → Discord → Servers stayed empty: her bot never asked Discord which servers it is in."
+     "text": "Image requests no longer send the same picture twice."
     }
    ]
   }

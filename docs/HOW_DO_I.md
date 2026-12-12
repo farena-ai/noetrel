@@ -92,7 +92,7 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 **How do I show only some kinds?**
 
-1. Click a colour in the legend at the bottom to hide or show that kind.
+1. Click a color in the legend at the bottom to hide or show that kind.
 2. Next to Holidays, pick your country, and your state or region for its own days.
 3. Your choice is kept on this device.
 
@@ -114,7 +114,7 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 1. Open Create → Overnight, pick one of her pictures or write new words.
 2. Set how many and the most to spend (or GPU minutes), then press Ask for my OK.
-3. Press Allow in the Creating chat; in the morning, pick favourites on the same tab.
+3. Press Allow in the Creating chat; in the morning, pick favorites on the same tab.
 
 **How do I make a mind map?**
 
@@ -704,7 +704,7 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 1. Under Sports, pick the league.
 2. Search for your team and pick it.
-3. Its games are marked in your accent colour and come first.
+3. Its games are marked in your accent color and come first.
 
 ### Leave-by reminders
 

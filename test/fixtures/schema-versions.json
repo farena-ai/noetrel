@@ -441,7 +441,8 @@
   },
   "store": {
     "1": "1ef118b9b9df2c77",
-    "2": "70a42b03df6d8bcb"
+    "2": "70a42b03df6d8bcb",
+    "3": "a1e5384d93e49418"
   },
   "store-installs": {
     "1": "b4c91a842b7b36b8"
@@ -490,6 +491,9 @@
   },
   "triggers": {
     "1": "c8e241716e9236ac"
+  },
+  "turn_checkpoints": {
+    "1": "2d99fe095db5b6be"
   },
   "upkeep": {
     "1": "a5bd2a0f439300a2"

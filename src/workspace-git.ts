@@ -1,6 +1,6 @@
 // 4.5.0: Lightweight live git status snapshot for coding workspaces so Sara immediately sees
 // the active branch and any manual edits made in VS Code without re-scanning the repository.
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -12,6 +12,49 @@ export interface WorkspaceGitState {
 
 const TIMEOUT_MS = 1500;
 const MAX_FILES = 25;
+
+// Only concurrent readers share a process. A completed read is never reused for a mutation.
+const pending = new Map<string, Promise<string | undefined>>();
+function gitRead(dir: string, args: string[]): Promise<string | undefined> {
+  if (!dir || !existsSync(join(dir, '.git'))) return Promise.resolve(undefined);
+  const key = JSON.stringify([dir, args]);
+  const current = pending.get(key);
+  if (current) return current;
+  const result = new Promise<string | undefined>((resolve) => {
+    execFile('git', ['--no-optional-locks', ...args], {
+      cwd: dir, timeout: TIMEOUT_MS, windowsHide: true, encoding: 'utf8', maxBuffer: 2 * 1024 * 1024,
+    }, (err, stdout) => resolve(err ? undefined : stdout));
+  }).finally(() => pending.delete(key));
+  pending.set(key, result);
+  return result;
+}
+
+const statuses = new Map<string, Promise<WorkspaceGitState | undefined>>();
+export function workspaceStatus(dir: string): Promise<WorkspaceGitState | undefined> {
+  const current = statuses.get(dir);
+  if (current) return current;
+  const result = gitRead(dir, ['status', '--porcelain=v1', '--branch']).then(raw => {
+    if (!raw?.startsWith('## ')) return undefined;
+    const [head, ...lines] = raw.trimEnd().split(/\r?\n/);
+    const branch = head.slice(3).replace(/^(No commits yet on |Initial commit on )/, '').split('...')[0].replace(/^HEAD \(no branch\)$/, 'HEAD');
+    return { branch, dirty: lines.slice(0, MAX_FILES), truncated: lines.length > MAX_FILES };
+  }).finally(() => statuses.delete(dir));
+  statuses.set(dir, result);
+  return result;
+}
+
+export async function workspaceDiff(dir: string, file?: string): Promise<string> {
+  const path = file?.trim();
+  if (path && (/^[-/\\]|^[A-Za-z]:|\0/.test(path) || path.split(/[\\/]/).includes('..'))) return '';
+  const out = await gitRead(dir, ['--literal-pathspecs', 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--', ...(path ? [path] : [])]);
+  return out && out.length > MAX_DIFF_BYTES ? out.slice(0, MAX_DIFF_BYTES) + '\n…(diff truncated)' : out ?? '';
+}
+
+export async function workspaceFiles(dir: string, query = '', limit = 30): Promise<string[]> {
+  const raw = await gitRead(dir, ['ls-files', '--cached', '--others', '--exclude-standard', '-z']);
+  const q = query.trim().toLowerCase();
+  return (raw ?? '').split('\0').filter(f => f && (!q || f.toLowerCase().includes(q))).slice(0, Math.max(1, Math.min(limit, 100)));
+}
 
 /** Returns the current git branch and up to 25 dirty file entries, or undefined if not a git repo. */
 export function readWorkspaceGit(dir: string): WorkspaceGitState | undefined {

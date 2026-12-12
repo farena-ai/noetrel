@@ -321,12 +321,15 @@ test('Today tiles: everything comes from the one batched GET /api/today; home ch
 
 // ---------- the phone's bottom bar ----------
 
-test('bottom bar: Chat, Today, Planner, More at phone width, 44 px targets, safe area, away while typing', async () => {
+test('bottom bar: Chat, Today, Planner, Jump, More at phone width, 44 px targets, safe area, away while typing', async () => {
   const main = html.slice(html.indexOf('<section id="main"'), html.indexOf('</section>', html.indexOf('<aside id="her-panel"')));
   const at = main.indexOf('<nav id="bottom-bar" class="bottom-bar" aria-label="Places">');
   assert.ok(at > main.indexOf('</main>'), 'after the chat column, inside the app');
   const bar = main.slice(at, main.indexOf('</nav>', at));
-  assert.deepEqual([...bar.matchAll(/<button id="(bb-[a-z]+)" class="bb-btn" type="button" data-bb="([a-z]+)"/g)].map((m) => `${m[1]}:${m[2]}`), ['bb-chat:chat', 'bb-today:today', 'bb-planner:planner', 'bb-more:more']);
+  assert.deepEqual([...bar.matchAll(/<button id="(bb-[a-z]+)" class="bb-btn" type="button" data-bb="([a-z]+)"/g)].map((m) => `${m[1]}:${m[2]}`), ['bb-chat:chat', 'bb-today:today', 'bb-planner:planner', 'bb-jump:jump', 'bb-more:more']);
+  assert.match(todayCss, /--bb-count: 5;/);
+  assert.ok(todayCss.includes('repeat(var(--bb-count), minmax(0, 1fr))'));
+  assert.ok(web('polish.css').includes('width: calc((100% - 10px) / var(--bb-count))'));
   assert.match(bar, /data-bb="more" aria-controls="sidebar" aria-expanded="false"/);
   // The drawer stays for conversations.
   assert.match(html, /<button id="toggle-sidebar" class="ghost" aria-label="Conversations"><i class="ic" data-icon="menu"><\/i><\/button>/);
@@ -385,7 +388,7 @@ test('tokens everywhere: no old pinks, no hard-coded colours or shadows outside 
   const theme = web('theme.css');
   for (const s of [':root[data-accent="lavender"]', '.ap-swatch[data-accent="ocean"]', '.hp-glow[data-mood="happy"]', ':root[data-chatbg="stars"] #messages', '--scrim:', '--danger-fill:', '--call-bg:', '--btn-fill:']) assert.ok(theme.includes(s), s);
   // Every page that shows our UI loads the theme first (no flash, Night or Day).
-  for (const f of ['index.html', 'offline.html', 'help.html', 'privacy.html', 'support.html', 'pair.html', 'device.html']) {
+  for (const f of ['index.html', 'coding.html', 'offline.html', 'help.html', 'privacy.html', 'support.html', 'pair.html', 'device.html']) {
     const head = web(f).slice(0, web(f).indexOf('</head>'));
     const boot = head.indexOf('<script src="/theme-boot.js"></script>');
     assert.ok(boot > 0 && boot < head.indexOf('<link rel="stylesheet"'), `${f}: theme-boot before the stylesheets`);

@@ -140,7 +140,7 @@ const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite
 const strOrNull = (v: unknown) => (typeof v === 'string' ? v : null);
 
 /** The Response object (every field the spec's ResponseResource lists). */
-function responseObject(o: { id: string; created: number; model: string; body: Record<string, unknown>; status: string; output: Item[]; error: { code: string; message: string } | null; usage: { input: number; output: number } | undefined; completedAt: number | null; store: boolean }): Record<string, unknown> {
+function responseObject(o: { id: string; created: number; model: string; body: Record<string, unknown>; status: string; output: Item[]; error: { code: string; message: string } | null; usage: { input: number; output: number; cached?: number } | undefined; completedAt: number | null; store: boolean }): Record<string, unknown> {
   const b = o.body;
   return {
     id: o.id,
@@ -165,7 +165,7 @@ function responseObject(o: { id: string; created: number; model: string; body: R
     top_logprobs: 0,
     temperature: num(b.temperature, 1),
     reasoning: null,
-    usage: o.usage ? { input_tokens: o.usage.input, output_tokens: o.usage.output, total_tokens: o.usage.input + o.usage.output, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } } : null,
+    usage: o.usage ? { input_tokens: o.usage.input, output_tokens: o.usage.output, total_tokens: o.usage.input + o.usage.output, input_tokens_details: { cached_tokens: o.usage.cached ?? 0 }, output_tokens_details: { reasoning_tokens: 0 } } : null,
     max_output_tokens: typeof b.max_output_tokens === 'number' ? Math.floor(b.max_output_tokens) : null,
     max_tool_calls: null,
     store: o.store,
@@ -282,7 +282,7 @@ export async function runResponse(p: PreparedTurn, emit?: (event: Record<string,
   let allText = '';
   let seq = 0;
   const ev = (type: string, fields: Record<string, unknown>) => emit?.({ type, sequence_number: seq++, ...fields });
-  const snapshot = (status: string, extra: { error?: { code: string; message: string } | null; usage?: { input: number; output: number }; completed?: boolean } = {}) =>
+  const snapshot = (status: string, extra: { error?: { code: string; message: string } | null; usage?: { input: number; output: number; cached?: number }; completed?: boolean } = {}) =>
     responseObject({ id, created, model, body, status, output: structuredClone(output), error: extra.error ?? null, usage: extra.usage, completedAt: extra.completed ? Math.floor(app.now().getTime() / 1000) : null, store });
   const outputIndex = (it: Item) => output.indexOf(it);
   const closeMessage = () => {

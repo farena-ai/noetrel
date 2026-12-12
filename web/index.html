@@ -78,9 +78,9 @@
   <link rel="stylesheet" href="/platform-plus.css">
   <link rel="stylesheet" href="/langs.css">
   <link rel="stylesheet" href="/visual.css">
+  <link rel="stylesheet" href="/noetrel-50.css">
   <link rel="stylesheet" href="/refresh.css">
   <link rel="stylesheet" href="/settings3.css">
-  <link rel="stylesheet" href="/noetrel-50.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -321,6 +321,7 @@
         <button id="new-offrecord" type="button" class="ghost small" title="A conversation that is never saved: no memory, not in backups, gone when you close it"><i class="ic" data-icon="offrecord"></i>Off the record</button><button id="new-offrecord-more" type="button" class="ghost small" aria-haspopup="menu" aria-label="More private chats" title="More private chats: Never stored">⌄</button>
         <button id="new-group" type="button" class="ghost small" title="A group chat with two to four of your companions" hidden><i class="ic" data-icon="group"></i>Group</button>
       </div>
+      <a id="coding-link" class="side-go" href="/coding.html" data-owner-only hidden><i class="ic" data-icon="terminal"></i><span>Coding workspace</span></a>
       <div class="side-search"><input id="conv-search" type="search" placeholder="Search everything" autocomplete="off" aria-label="Search conversations, memories, notes, to-dos and files"><button id="side-cmd" type="button" class="side-cmd" title="Jump to any page, setting, chat or project" aria-label="Jump to anything" hidden></button></div>
       <!-- T209 D: the Chat section: its heading folds the conversations away (web/nav.js); Messages goes here when pinned. -->
       <div id="side-chat" class="side-sec side-sec-chat" data-sec="chat">
@@ -867,7 +868,7 @@
           <div id="cal-body" class="cal-body" aria-live="off"></div>
           <footer class="cal-foot">
             <div id="cal-legend" class="cal-legend" role="group" aria-label="Show on the calendar"></div>
-            <p class="muted small cal-hint">Click a colour to show or hide that kind. Click a day to add; drag a to-do, a reminder or an event to move it.</p>
+            <p class="muted small cal-hint">Click a color to show or hide that kind. Click a day to add; drag a to-do, a reminder or an event to move it.</p>
           </footer>
         </div>
         <div id="cal-toast" class="td-toast cal-toast" role="status" hidden><span id="cal-toast-text"></span> <button id="cal-toast-undo" type="button" class="ghost small">Undo</button></div>
@@ -2076,14 +2077,14 @@
           <input id="cr-m-q" type="search" placeholder="Find words in what she made" aria-label="Find words in what she made">
           <select id="cr-m-kind" aria-label="Kind"><option value="">Everything</option><option value="picture">Pictures</option><option value="video">Clips</option><option value="document">Documents</option></select>
           <select id="cr-m-engine" aria-label="Engine"><option value="">Any engine</option></select>
-          <select id="cr-m-state" aria-label="Show"><option value="">Kept</option><option value="favourite">Favourites</option><option value="discarded">Discarded</option></select>
+          <select id="cr-m-state" aria-label="Show"><option value="">Kept</option><option value="favourite">Favorites</option><option value="discarded">Discarded</option></select>
         </div>
         <p id="cr-m-count" class="muted small"></p>
         <div id="cr-m-list" class="cr-grid"></div>
         <p><button id="cr-m-more" type="button" class="ghost small" hidden>Show more</button></p>
       </section>
       <section id="cr-overnight" role="tabpanel" aria-labelledby="cr-tab-overnight" hidden>
-        <h3>Pick from last night <button type="button" class="tip" data-tip="Pictures made overnight wait here. Favourite and Keep put them in Everything she made; Discard hides them.">?</button></h3>
+        <h3>Pick from last night <button type="button" class="tip" data-tip="Pictures made overnight wait here. Favorite and Keep put them in Everything she made; Discard hides them.">?</button></h3>
         <div id="cr-o-pick"></div>
         <h3>Make more by morning <button type="button" class="tip" data-tip="She makes them one at a time in your quiet hours (Settings → Her life), and stops at the count or the limit, whichever comes first. It starts only after you press Allow in the Creating chat.">?</button></h3>
         <p id="cr-o-engine" class="muted small"></p>
@@ -2190,7 +2191,7 @@
           <div class="is-compose-fields">
           <label class="is-row"><span>Character <button type="button" class="tip" data-tip="Keeps a person looking the same from picture to picture, with their reference pictures (IP-Adapter), their LoRA or their description.">?</button></span> <select id="is-character" aria-label="Character"><option value="">No character</option></select></label>
           <label class="is-row"><span>How many <button type="button" class="tip" data-tip="One to four pictures from the same words, each with its own seed.">?</button></span> <input id="is-count" type="number" min="1" max="4" value="1" aria-label="How many"></label>
-          <label class="is-row"><span>Brand of <button type="button" class="tip" data-tip="A project whose brand kit (colours and feel) goes into the words when the kit is on for pictures. Set the kit on the project's Ship tab.">?</button></span> <select id="is-project" aria-label="Brand of project"><option value="">No project</option></select></label>
+          <label class="is-row"><span>Brand of <button type="button" class="tip" data-tip="A project whose brand kit (colors and feel) goes into the words when the kit is on for pictures. Set the kit on the project's Ship tab.">?</button></span> <select id="is-project" aria-label="Brand of project"><option value="">No project</option></select></label>
           <label class="is-row" data-expert><span>Workflow <button type="button" class="tip" data-tip="Run one of your own image workflows from the library instead of the built-in one. Your words go into the node you marked as the prompt.">?</button></span> <select id="is-workflow" aria-label="Workflow"><option value="">Built-in</option></select></label>
           <label class="is-row" data-expert><span>Model <button type="button" class="tip" data-tip="The checkpoint ComfyUI draws with, as it lists them. Empty: the first picture model it has. Kept for next time.">?</button></span> <select id="is-checkpoint" aria-label="Model"><option value="">The first one ComfyUI has</option></select></label>
           <label class="is-row" data-expert><span>Seed <button type="button" class="tip" data-tip="The same seed with the same words and settings makes the same picture again. Empty: a new one each time.">?</button></span> <input id="is-seed" type="number" min="0" placeholder="New each time" aria-label="Seed"></label>
@@ -2225,7 +2226,7 @@
         <div id="is-s-list" class="is-list"></div>
         <div class="is-form" data-nodirty>
           <label class="is-row"><span>Name <button type="button" class="tip" data-tip="The style's name, for example Ink comic or Soft pastel.">?</button></span> <input id="is-s-name" maxlength="60" placeholder="Ink comic" aria-label="Style name"></label>
-          <label class="is-row is-wide"><span>Words <button type="button" class="tip" data-tip="Added after your own words every time, for example: bold ink lines, flat colours, halftone.">?</button></span> <input id="is-s-words" maxlength="600" placeholder="bold ink lines, flat colours" aria-label="Style words"></label>
+          <label class="is-row is-wide"><span>Words <button type="button" class="tip" data-tip="Added after your own words every time, for example: bold ink lines, flat colors, halftone.">?</button></span> <input id="is-s-words" maxlength="600" placeholder="bold ink lines, flat colors" aria-label="Style words"></label>
           <label class="is-row is-wide"><span>Avoid <button type="button" class="tip" data-tip="Words the picture should stay away from (the negative prompt), for example: photo, blurry.">?</button></span> <input id="is-s-neg" maxlength="400" placeholder="photo, blurry" aria-label="Words to avoid"></label>
           <label class="is-row"><span>LoRA file <button type="button" class="tip" data-tip="A LoRA file on your GPU host, as ComfyUI lists it. Empty: none.">?</button></span> <input id="is-s-lora" maxlength="200" list="is-loras" placeholder="None" aria-label="LoRA file"></label>
           <label class="is-row"><span>LoRA strength <button type="button" class="tip" data-tip="How strongly the LoRA pulls, from -2 to 2. 0.8 is a good start.">?</button></span> <input id="is-s-strength" type="number" min="-2" max="2" step="0.05" value="0.8" aria-label="LoRA strength"></label>
@@ -2240,7 +2241,7 @@
         <h3>A new character</h3>
         <div class="is-form" data-nodirty>
           <label class="is-row"><span>Name <button type="button" class="tip" data-tip="Who it is, for example Alex or the knight from your game.">?</button></span> <input id="is-c-name" maxlength="60" placeholder="For example Alex" aria-label="Character name"></label>
-          <label class="is-row is-wide"><span>Looks <button type="button" class="tip" data-tip="What never changes: face, hair, build, age, colours. Added to the words of every picture with this character.">?</button></span> <input id="is-c-desc" maxlength="500" placeholder="short curly red hair, freckles, green eyes" aria-label="What the character looks like"></label>
+          <label class="is-row is-wide"><span>Looks <button type="button" class="tip" data-tip="What never changes: face, hair, build, age, colors. Added to the words of every picture with this character.">?</button></span> <input id="is-c-desc" maxlength="500" placeholder="short curly red hair, freckles, green eyes" aria-label="What the character looks like"></label>
           <label class="is-row is-wide"><span>Outfit <button type="button" class="tip" data-tip="Their usual clothes. Leave empty if they change.">?</button></span> <input id="is-c-outfit" maxlength="300" placeholder="yellow raincoat" aria-label="Outfit"></label>
           <label class="is-row"><span>Keep them the same with <button type="button" class="tip" data-tip="Reference pictures: IP-Adapter copies the face from them. LoRA: a LoRA trained on them. Words only: the description, on any engine.">?</button></span> <select id="is-c-method" aria-label="How to keep the character the same"><option value="reference">Reference pictures</option><option value="lora">A LoRA</option><option value="words">Words only</option></select></label>
           <label class="is-row"><span>LoRA file <button type="button" class="tip" data-tip="With A LoRA: the LoRA file for this character, as ComfyUI lists it.">?</button></span> <input id="is-c-lora" maxlength="200" list="is-loras" aria-label="Character LoRA"></label>
@@ -2274,14 +2275,14 @@
       </section>
       <!-- T212 H (docs/VISUAL.md): charts and infographics (I9), print-ready PDFs (I12), 3D (I11); web/visual-studio.js -->
       <section id="is-charts" role="tabpanel" aria-labelledby="is-tab-charts" hidden>
-        <p class="muted small">A chart or an infographic from your numbers, in a project's brand colours, fonts and logo. Made on this computer as a picture (SVG) and kept in the Library.</p>
+        <p class="muted small">A chart or an infographic from your numbers, in a project's brand colors, fonts and logo. Made on this computer as a picture (SVG) and kept in the Library.</p>
         <div class="is-form" data-nodirty>
           <label class="is-row is-wide"><span>Title <button type="button" class="tip" data-tip="The headline over the chart, for example Sales by month.">?</button></span> <input id="vs-c-title" maxlength="90" placeholder="Sales by month" aria-label="Chart title"></label>
           <label class="is-row is-wide"><span>Subtitle <button type="button" class="tip" data-tip="An optional second line under the title: the period, the place or what the numbers count.">?</button></span> <input id="vs-c-sub" maxlength="160" placeholder="January to June" aria-label="Subtitle"></label>
           <label class="is-row"><span>Layout <button type="button" class="tip" data-tip="Chart: the chart alone. Infographic: a header band, number tiles, the chart, notes and the source.">?</button></span> <select id="vs-c-layout" aria-label="Layout"><option value="chart">Chart</option><option value="infographic">Infographic</option></select></label>
           <label class="is-row"><span>Kind <button type="button" class="tip" data-tip="How the numbers are drawn. Best fit picks bars for a few values, lines for many and columns for several series.">?</button></span> <select id="vs-c-kind" aria-label="Chart kind"><option value="">Best fit</option><option value="bar">Bars</option><option value="column">Columns</option><option value="line">Line</option><option value="pie">Pie</option><option value="donut">Donut</option><option value="tiles">Number tiles</option></select></label>
           <label class="is-row"><span>Size <button type="button" class="tip" data-tip="Square for posts, wide for slides and pages, story for phone stories, A4 for print.">?</button></span> <select id="vs-c-size" aria-label="Size"><option value="wide">Wide</option><option value="square">Square</option><option value="story">Story</option><option value="a4">A4 page</option></select></label>
-          <label class="is-row"><span>Brand of <button type="button" class="tip" data-tip="The project whose brand kit gives the colours, fonts and logo. Set the kit on the project's Ship tab. Without one the chart uses a plain look.">?</button></span> <select id="vs-c-project" aria-label="Brand of project"><option value="">No project</option></select></label>
+          <label class="is-row"><span>Brand of <button type="button" class="tip" data-tip="The project whose brand kit gives the colors, fonts and logo. Set the kit on the project's Ship tab. Without one the chart uses a plain look.">?</button></span> <select id="vs-c-project" aria-label="Brand of project"><option value="">No project</option></select></label>
           <label class="is-row"><span>From the Library <button type="button" class="tip" data-tip="A CSV or Excel file in the Library. The first column is the label, number columns become the series. Or paste the numbers below.">?</button></span> <select id="vs-c-file" aria-label="Table from the Library"><option value="">Pasted numbers</option></select></label>
           <label class="is-row is-wide"><span>Numbers <button type="button" class="tip" data-tip="Paste a table from a spreadsheet, CSV lines, or one label: value per line.">?</button></span> <textarea id="vs-c-data" rows="5" maxlength="20000" placeholder="Month, Sales&#10;Jan, 120&#10;Feb, 140" aria-label="Numbers"></textarea></label>
           <label class="is-row"><span>Unit <button type="button" class="tip" data-tip="Shown with every number, for example %, kg or €.">?</button></span> <input id="vs-c-unit" maxlength="6" placeholder="%" aria-label="Unit"></label>
@@ -2295,13 +2296,13 @@
         <p class="muted small">Posters, cards and label sheets as a PDF a print shop takes: the right size, bleed past the cut, crop marks and a check that the picture is sharp enough (300 DPI).</p>
         <div class="is-form" data-nodirty>
           <label class="is-row"><span>Print size <button type="button" class="tip" data-tip="Posters, cards and label sheets with the sizes and bleed print shops expect. Label sheets match common Avery sheets.">?</button></span> <select id="vs-p-preset" aria-label="Print size"></select></label>
-          <label class="is-row"><span>Picture <button type="button" class="tip" data-tip="A picture from the Library. Optional: words on the brand colour work too.">?</button></span> <select id="vs-p-pic" aria-label="Picture"><option value="">No picture</option></select></label>
+          <label class="is-row"><span>Picture <button type="button" class="tip" data-tip="A picture from the Library. Optional: words on the brand color work too.">?</button></span> <select id="vs-p-pic" aria-label="Picture"><option value="">No picture</option></select></label>
           <label class="is-row"><span>Placement <button type="button" class="tip" data-tip="Fill covers the whole piece and runs past the cut (edges are trimmed). Fit shows the whole picture inside the safe area.">?</button></span> <select id="vs-p-place" aria-label="Placement"><option value="fill">Fill to the edge</option><option value="fit">Fit inside</option></select></label>
           <label class="is-row"><span>Landscape <button type="button" class="tip" data-tip="Turns the piece on its side (wider than tall).">?</button></span> <input id="vs-p-land" type="checkbox" aria-label="Landscape"></label>
           <label class="is-row is-wide"><span>Title <button type="button" class="tip" data-tip="Big words on the piece, kept inside the safe area away from the cut.">?</button></span> <input id="vs-p-title" maxlength="80" placeholder="Garden party" aria-label="Title"></label>
           <label class="is-row is-wide"><span>More words <button type="button" class="tip" data-tip="Smaller lines under the title, one per line: the date, the place, a web address.">?</button></span> <textarea id="vs-p-lines" rows="2" maxlength="600" aria-label="More words"></textarea></label>
           <label class="is-row"><span>Words at <button type="button" class="tip" data-tip="Where the words sit on the piece.">?</button></span> <select id="vs-p-at" aria-label="Words at"><option value="bottom">Bottom</option><option value="middle">Middle</option><option value="top">Top</option></select></label>
-          <label class="is-row"><span>Brand of <button type="button" class="tip" data-tip="The project whose brand colours are used for the background and the title.">?</button></span> <select id="vs-p-project" aria-label="Brand of project"><option value="">No project</option></select></label>
+          <label class="is-row"><span>Brand of <button type="button" class="tip" data-tip="The project whose brand colors are used for the background and the title.">?</button></span> <select id="vs-p-project" aria-label="Brand of project"><option value="">No project</option></select></label>
           <label class="is-row"><span>Crop marks <button type="button" class="tip" data-tip="Thin lines outside the bleed that show the printer where to cut. Label sheets never have them.">?</button></span> <input id="vs-p-marks" type="checkbox" checked aria-label="Crop marks"></label>
           <label class="is-row" data-expert><span>Labels on the sheet <button type="button" class="tip" data-tip="Label sheets: how many labels to fill. Empty: all of them.">?</button></span> <input id="vs-p-count" type="number" min="1" max="80" placeholder="All" aria-label="Labels on the sheet"></label>
         </div>
@@ -2314,13 +2315,13 @@
         <h3>In Blender <button type="button" class="tip" data-tip="Blender runs here in the background on at most two processor cores, with a time limit. Models (.glb, .blend) and pictures go to the Library.">?</button></h3>
         <div class="is-form" data-nodirty>
           <label class="is-row"><span>Make <button type="button" class="tip" data-tip="A ready prop for games, pictures of a 3D file around it, or a studio product shot of a 3D file.">?</button></span> <select id="vs-3-kind" aria-label="What to make"><option value="model">A ready prop</option><option value="render">Pictures around a 3D file</option><option value="product">A product shot</option></select></label>
-          <label class="is-row"><span>Prop <button type="button" class="tip" data-tip="Simple low-poly props made of plain shapes. Ask her in chat for your own shapes and colours.">?</button></span> <select id="vs-3-prop" aria-label="Prop"></select></label>
+          <label class="is-row"><span>Prop <button type="button" class="tip" data-tip="Simple low-poly props made of plain shapes. Ask her in chat for your own shapes and colors.">?</button></span> <select id="vs-3-prop" aria-label="Prop"></select></label>
           <label class="is-row"><span>3D file <button type="button" class="tip" data-tip="A model in the Library: .glb, .gltf, .obj, .fbx or .stl.">?</button></span> <select id="vs-3-file" aria-label="3D file"><option value="">Pick one</option></select></label>
           <label class="is-row"><span>Pictures <button type="button" class="tip" data-tip="How many pictures from around it, 1 to 8. Each one takes time.">?</button></span> <input id="vs-3-angles" type="number" min="1" max="8" value="3" aria-label="How many pictures"></label>
           <label class="is-row" data-expert><span>Picture size <button type="button" class="tip" data-tip="Square pictures from 256 to 2048 pixels. Bigger takes much longer on the processor.">?</button></span> <input id="vs-3-size" type="number" min="256" max="2048" step="64" value="1024" aria-label="Picture size"></label>
-          <label class="is-row"><span>Backdrop <button type="button" class="tip" data-tip="The colour of the studio floor and wall. Empty: the project's brand colour or light grey.">?</button></span> <input id="vs-3-back" type="color" value="#e9ecef" aria-label="Backdrop colour"></label>
+          <label class="is-row"><span>Backdrop <button type="button" class="tip" data-tip="The color of the studio floor and wall. Empty: the project's brand color or light gray.">?</button></span> <input id="vs-3-back" type="color" value="#e9ecef" aria-label="Backdrop color"></label>
           <label class="is-row"><span>See-through <button type="button" class="tip" data-tip="No backdrop: the pictures have a transparent background, ready for a page or a store listing.">?</button></span> <input id="vs-3-clear" type="checkbox" aria-label="Transparent background"></label>
-          <label class="is-row"><span>Brand of <button type="button" class="tip" data-tip="A project: its brand colour for the backdrop, and the files also go to its assets/3d folder.">?</button></span> <select id="vs-3-project" aria-label="Brand of project"><option value="">No project</option></select></label>
+          <label class="is-row"><span>Brand of <button type="button" class="tip" data-tip="A project: its brand color for the backdrop, and the files also go to its assets/3d folder.">?</button></span> <select id="vs-3-project" aria-label="Brand of project"><option value="">No project</option></select></label>
           <label class="is-row" data-expert><span>Time limit (minutes) <button type="button" class="tip" data-tip="Blender is stopped after this many minutes, so a big render never runs away. 1 to 30.">?</button></span> <input id="vs-3-minutes" type="number" min="1" max="30" value="5" aria-label="Time limit in minutes"></label>
         </div>
         <p class="cr-acts"><button id="vs-3-go" type="button">Make it in Blender</button> <button id="vs-3-live" type="button" class="ghost small">Send to the open Blender</button></p>
@@ -2890,7 +2891,7 @@
             <div class="add-row" data-expert><label>Blurry below <button type="button" class="tip" data-tip="How sharp a photo must be. Photos under this score count as blurry. Higher finds more, lower only the really soft ones. 25 is a good start.">?</button> <input id="mo-tidy-line" type="number" min="5" max="200" step="1" value="25" aria-label="Blurry below"></label></div>
             <h4>Fix photos <button type="button" class="tip" data-tip="Makes fixed copies of the photos you pick (up to 50 at a time) and puts them in the Library. The originals stay as they are.">?</button></h4>
             <div class="mo-tidy-fixes">
-              <label><input type="checkbox" id="mo-tidy-light" checked> Light <button type="button" class="tip" data-tip="Evens out dark or washed-out photos and fixes the colour cast.">?</button></label>
+              <label><input type="checkbox" id="mo-tidy-light" checked> Light <button type="button" class="tip" data-tip="Evens out dark or washed-out photos and fixes the color cast.">?</button></label>
               <label><input type="checkbox" id="mo-tidy-straighten" checked> Straighten <button type="button" class="tip" data-tip="Finds a tilted horizon or building and turns the photo level.">?</button></label>
               <label><input type="checkbox" id="mo-tidy-crop"> Crop <button type="button" class="tip" data-tip="Trims plain borders and, with a shape picked, crops to that shape around the busiest part.">?</button></label>
               <label><input type="checkbox" id="mo-tidy-denoise"> Denoise <button type="button" class="tip" data-tip="Smooths the grain of photos taken in low light.">?</button></label>
@@ -4890,7 +4891,7 @@
         </select>
       </label>
       <h3>Suggest my next message</h3>
-      <p class="muted small">When she has just answered, your likely next message shows greyed in the message box: Tab puts it in the box and Enter sends it, as always. On a phone it is a suggestion to tap. It is shown only when it is clear what comes next, and it is never sent by itself. One short call to the quick model; never in private or off-the-record chats.</p>
+      <p class="muted small">When she has just answered, your likely next message shows grayed in the message box: Tab puts it in the box and Enter sends it, as always. On a phone it is a suggestion to tap. It is shown only when it is clear what comes next, and it is never sent by itself. One short call to the quick model; never in private or off-the-record chats.</p>
       <label>Suggest my next message
         <select id="next-ask">
           <option value="projects">Only in projects and tasks</option>

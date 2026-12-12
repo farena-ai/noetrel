@@ -167,7 +167,7 @@ test('theme-boot: Follow the system unless Night or Day was picked (V3, the owne
   // The page draws a drag strip with its controls left clickable.
   assert.match(look, /html\.shell \.shell-drag \{[^}]*height: var\(--titlebar\);[^}]*app-region: drag; -webkit-app-region: drag;/);
   assert.match(look, /html\.shell #chat-head :is\(button, a, input, select, textarea[^)]*\)[\s\S]*?\{ app-region: no-drag; -webkit-app-region: no-drag; \}/);
-  assert.match(html, /<div id="shell-drag" class="shell-drag" aria-hidden="true"><\/div>/);
+  assert.match(html, /<div id="shell-drag" class="shell-drag" aria-hidden="true"><img class="shell-icon" [^>]*alt=""><span class="shell-brand">\{brand\}<\/span><span id="shell-ver" class="shell-ver"><\/span><\/div>/);
 });
 
 test('step line: built from the stream events and the stored tool messages; replaces the grey boxes', () => {

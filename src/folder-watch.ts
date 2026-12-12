@@ -220,6 +220,7 @@ export async function scanWatchedFolders(app: AppContext, workspaceDir: string):
 /** Agent tool to configure and scan watched local drop folders (e.g., incoming invoices/receipts). */
 export function createFolderWatchTool(getApp: () => AppContext): Tool {
   return {
+    changes: (args) => ['add', 'scan', 'remove'].includes(String(args.action)),
     defaultPermission: 'auto',
     spec: {
       name: 'folder_watch',

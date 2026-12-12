@@ -44,6 +44,7 @@ export function autoOn(s: Pick<Settings, 'autoJobs'>, job: string): boolean {
 }
 
 export interface AutoCand {
+  checks?: { passed: number; total: number };
   providerId: string;
   provider: string;
   model: string;
@@ -143,6 +144,12 @@ export function scoreCandidate(c: AutoCand, job: AutoJob, o: AutoOpts = {}): { s
   let score = 50;
   const good: string[] = [];
   const bad: string[] = [];
+  if (job === 'coding' && c.checks && c.checks.total >= 5) {
+    const { passed, total } = c.checks;
+    const adjustment = Math.round(30 * (passed - total / 2) / (total + 4));
+    score += adjustment;
+    (adjustment >= 0 ? good : bad).push(passed + ' of ' + total + ' recent post-edit checks passed');
+  }
   if (REMIX.test(c.model)) score -= 25;
   if (NEEDS_TOOLS.includes(job)) {
     if (c.tools === false) {
@@ -235,6 +242,7 @@ export function reasonLine(job: AutoJob, good: string[], bad: string[]): string 
 }
 
 export interface ModelStat {
+  checks?: { passed: number; total: number };
   firstMs: number[];
   calls: number;
   errors: number;
@@ -272,6 +280,17 @@ export function modelStats(db: DatabaseSync, now: Date = new Date()): Map<string
         if (first !== undefined && m.firstMs.length < 10) m.firstMs.push(first);
         map.set(key, m);
       }
+    }
+    const checks = db.prepare("SELECT policy FROM runs WHERE kind='turn' AND status='ok' AND started_at >= ? AND policy IS NOT NULL ORDER BY id DESC LIMIT 500").all(since);
+    for (const { policy } of checks) {
+      try {
+        const check = JSON.parse(String(policy))?.codingCheck;
+        const stat = map.get(check?.model);
+        if (!stat || !['passed', 'failed'].includes(check.outcome)) continue;
+        const record = stat.checks ??= { passed: 0, total: 0 };
+        record.total++;
+        if (check.outcome === 'passed') record.passed++;
+      } catch { /* Ignore older malformed policy data. */ }
     }
   } catch {
     /* no runs table yet */
@@ -359,6 +378,7 @@ export function autoCandidates(app: AppContext): AutoCand[] {
         ...(limits?.vision !== undefined ? { vision: limits.vision } : {}),
         ...(first !== undefined ? { firstMs: first } : {}),
         ...(st ? { calls: st.calls, errors: st.errors } : {}),
+        ...(st?.checks ? { checks: st.checks } : {}),
         ...(cpuBig ? { cpuBig } : {}),
       });
     }

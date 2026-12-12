@@ -141,7 +141,7 @@ export function turnHooks(app: AppContext, conv: Conversation, opts: TurnOptions
           callId: c.call.id,
           summary: c.summary,
           conversationId: conv.id,
-          workspaceDir: x.wsDir(),
+          workspaceDir: c.workerDir ?? x.wsDir(),
           prior: [...freshPrior(), ...receipts],
           ...(appSafe ? { allow: appSafe } : {}),
           now,
@@ -177,7 +177,7 @@ export function turnHooks(app: AppContext, conv: Conversation, opts: TurnOptions
     app.sandboxGate && conv.mode === 'coding' && !opts.group && !conv.partner && !opts.editor
       ? {
           beforeTool(c) {
-            const plan = app.sandboxGate!.plan({ tool: c.call.name, args: c.call.arguments, coding: true, permission: c.permission, workspaceDir: x.wsDir(), network: sandbox.network, ...(gitName ? { gitName } : {}) });
+            const plan = app.sandboxGate!.plan({ tool: c.call.name, args: c.call.arguments, coding: true, permission: c.permission, workspaceDir: c.workerDir ?? x.wsDir(), network: c.workerDir ? false : sandbox.network, ...(gitName ? { gitName } : {}) });
             return plan ? { sandbox: plan } : undefined;
           },
         }

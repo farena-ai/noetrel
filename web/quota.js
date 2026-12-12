@@ -86,7 +86,7 @@ function ago(ms) {
  * What the meters show for GET /api/quota's answer: one per provider, its lowest percent left (the
  * window that will stop her first), its level and the detail lines. Empty when nothing is reported.
  */
-export function quotaView(data, now = Date.now(), locale = undefined) {
+export function quotaView(data, now = Date.now(), locale = undefined, targets = {}) {
   if (!data?.show || !Array.isArray(data.meters)) return [];
   return data.meters
     .filter((m) => m && m.providerId)
@@ -105,7 +105,7 @@ export function quotaView(data, now = Date.now(), locale = undefined) {
               : m.kind === 'ollama-cloud'
                 ? t('Waiting for Ollama to report usage')
                 : t('Waiting for the first reply to report usage');
-        const base = { key: m.providerId, kind: m.kind, name, left: null, level: 'muted', label: '', big: '', lines: [], note, updated: '', manage: usage, manageLabel: t('See usage at {provider}', { provider: name }), used5: 0, usedWeek: 0, limit: '' };
+        const base = { key: m.providerId, kind: m.kind, name, left: null, level: 'muted', label: '', big: '', lines: [], note, updated: '', manage: usage, manageLabel: t('See usage at {provider}', { provider: name }), used5: 0, limit: '' };
         if (!m.used && !m.limit) return base;
         // T202: what went through Noetrel, and a limit the provider said is reached.
         const lines = [];
@@ -125,7 +125,7 @@ export function quotaView(data, now = Date.now(), locale = undefined) {
           lines.push(wk.tokens > 0 ? t('This week: {replies}, {tokens}', { replies: replies(wk.replies), tokens: tokens(wk.tokens) }) : t('This week: {replies}', { replies: replies(wk.replies) }));
         }
         const label = reached ? t('Limit reached') : h5.replies > 0 ? t('{n} used in 5 h', { n: fmt(h5.replies) }) : wk.replies > 0 ? t('{n} used this week', { n: fmt(wk.replies) }) : '';
-        return {
+        return applySoftTarget({
           ...base,
           level: reached ? 'low' : m.used ? 'used' : 'muted',
           label,
@@ -136,9 +136,8 @@ export function quotaView(data, now = Date.now(), locale = undefined) {
           // OpenAI's guidelines name the ChatGPT link "Manage usage".
           manageLabel: m.kind === 'chatgpt' ? t('Manage usage') : base.manageLabel,
           used5: h5.replies,
-          usedWeek: wk.replies,
           limit: m.limit?.state ?? '',
-        };
+        }, targets, m.used?.week?.replies);
       }
       const left = Math.min(...m.windows.map((w) => Number(w.left)));
       const lines = m.windows.map((w) => {
@@ -244,22 +243,18 @@ function writeSoftTarget(providerId, value) {
   }
 }
 
-const DEFAULT_WEEKLY_TARGETS = { grok: 300, chatgpt: 300 };
-
-function applySoftTarget(v, targets) {
+function applySoftTarget(v, targets, usedWeek) {
   if (v.left !== null || v.limit === 'reached') return v;
-  const saved = Number(targets?.[v.key] || 0);
-  const target = saved > 0 ? saved : (DEFAULT_WEEKLY_TARGETS[v.kind] || 0);
-  if (!(target > 0)) return v;
-  const pct = softTargetPercent(v.usedWeek ?? 0, target);
+  const target = Number(targets?.[v.key]);
+  const pct = softTargetPercent(usedWeek, target);
   if (pct === null) return v;
   return {
     ...v,
     softTarget: target,
     displayLeft: pct,
     displayLevel: levelOf(pct),
-    displayLabel: `${pct}%`,
-    displayBig: t('{n}% left', { n: pct }),
+    displayLabel: t('Weekly target') + ' · ' + pct + '%',
+    displayBig: t('Weekly target') + ' · ' + t('{n}% left', { n: pct }),
   };
 }
 
@@ -271,7 +266,7 @@ function render() {
   // T170: worked out again at each paint, so the words and times follow the app language even when the
   // first answer came before the language was loaded.
   const targets = readSoftTargets();
-  ui.view = quotaView(ui.data, Date.now(), document.documentElement.lang || undefined).map((v) => applySoftTarget(v, targets));
+  ui.view = quotaView(ui.data, Date.now(), document.documentElement.lang || undefined, targets);
   const view = ui.view;
   host.replaceChildren();
   host.hidden = !view.length;
@@ -282,7 +277,7 @@ function render() {
   }
   const active = view.filter((v) => v.left !== null || v.displayLeft !== undefined || v.limit === 'reached' || Boolean(v.label));
   const quiet = view.filter((v) => !active.includes(v));
-  for (const v of active) {
+  for (const v of quiet.length < 2 ? view : active) {
     const shownLeft = v.left !== null ? v.left : (v.displayLeft ?? null);
     const shownLevel = v.displayLevel ?? v.level;
     const shownLabel = v.displayLabel ?? v.label;
@@ -292,7 +287,7 @@ function render() {
     b.dataset.provider = v.key;
     b.setAttribute('aria-haspopup', 'dialog');
     b.setAttribute('aria-expanded', 'false');
-    b.setAttribute('aria-label', known ? t('{provider}: {n}% left', { provider: v.name, n: shownLeft }) : [`${v.name}:`, shownLabel, v.note].filter(Boolean).join(' '));
+    b.setAttribute('aria-label', v.left !== null ? t('{provider}: {n}% left', { provider: v.name, n: shownLeft }) : [`${v.name}:`, shownLabel, v.note].filter(Boolean).join(' '));
     b.title = [`${v.name}`, ...(known ? [...v.lines, v.updated] : [...v.lines, v.note])].filter(Boolean).join('\n');
     // 4.3.1 / 4.5.1: show a progress ring when the provider reports % left or the user set a personal weekly target; count-only plans get a clean status dot.
     b.append(known ? ring(shownLeft, shownLevel) : statusDot(shownLevel), el('span', 'qm-name', v.name));
@@ -300,13 +295,13 @@ function render() {
     b.addEventListener('click', () => togglePop(b));
     host.append(b);
   }
-  if (quiet.length) {
+  if (quiet.length > 1) {
     const q = el('button', 'qm qm-muted qm-quiet');
     q.type = 'button';
     q.setAttribute('aria-haspopup', 'dialog');
     q.setAttribute('aria-expanded', 'false');
     const names = quiet.map((v) => v.name).join(', ');
-    const text = active.length ? `+${quiet.length}` : quiet.length === 1 ? quiet[0].name : t('{n} plans', { n: quiet.length });
+    const text = active.length ? `+${quiet.length}` : t('{n} plans', { n: quiet.length });
     q.setAttribute('aria-label', `${t('What is left of your subscriptions')}: ${names}`);
     q.title = quiet.map((v) => [v.name, v.note].filter(Boolean).join(' — ')).join('\n');
     q.append(statusDot('muted'), el('span', 'qm-name', text));
@@ -388,7 +383,7 @@ function place(anchor) {
 
 function togglePop(anchor) {
   if (ui.open && ui.anchor === anchor) return closePop();
-  ui.view = quotaView(ui.data, Date.now(), document.documentElement.lang || undefined);
+  ui.view = quotaView(ui.data, Date.now(), document.documentElement.lang || undefined, readSoftTargets());
   ui.open = true;
   ui.anchor?.setAttribute('aria-expanded', 'false');
   ui.anchor = anchor;

@@ -246,7 +246,7 @@ test('rootapply: the sara command and the installer wire the helper in, and the 
   const inst = readFileSync(join(ROOT, 'deploy', 'install.sh'), 'utf8');
   const unit = readFileSync(join(ROOT, 'deploy', 'sara.service'), 'utf8');
   assert.match(cli, /selfcode\) if load_selfcode; then sc_web_request/, 'the updater path unit hands "selfcode" requests to the helper');
-  assert.match(cli, /run_install "\$SRC_DIR" && healthy; then\n\s+selfcode_reapply/, '`sara update` re-applies the queue after the fresh install');
+  assert.match(cli, /run_install "\$SRC_DIR" && (?:\(write_status updating [^\n]* && healthy\)|healthy); then\n\s+selfcode_reapply/, '`sara update` re-applies the queue after the fresh install');
   assert.match(cli, /selfcode\)\n\s+need_root selfcode/, '`sara selfcode` is root only');
   assert.match(cli, /for f in "\$APP_DIR\/lib-selfcode\.sh"/, 'the helper is loaded from root-owned places only');
   assert.match(inst, /install -m 644 "\$SRC_DIR\/deploy\/lib-selfcode\.sh" "\$APP_DIR\/lib-selfcode\.sh"/);

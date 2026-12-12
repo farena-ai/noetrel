@@ -92,8 +92,9 @@ export interface CrewContext {
 async function member(c: CrewContext, role: CrewRole): Promise<{ conversationId: string; rec: WorktreeRecord | undefined; wt: string }> {
   const { app, run } = c;
   if (role === 'reviewer') {
-    setMember(app, run.id, role, { conversationId: run.conversationId, worktreeId: c.card?.id ?? null });
-    return { conversationId: run.conversationId, rec: c.card, wt: c.card ? app.worktrees!.dirOf(c.card, c.dir) : c.dir };
+    if (!c.card || app.worktrees?.get(c.card.id)?.state !== 'active') throw new Error('An isolated review worktree is required.');
+    setMember(app, run.id, role, { conversationId: run.conversationId, worktreeId: c.card.id });
+    return { conversationId: run.conversationId, rec: c.card, wt: app.worktrees!.dirOf(c.card, c.dir) };
   }
   const had = crewOf(app, run.id).find((m) => m.role === role);
   const rec = had?.worktreeId != null ? app.worktrees?.get(had.worktreeId) : undefined;
@@ -104,11 +105,24 @@ async function member(c: CrewContext, role: CrewRole): Promise<{ conversationId:
   return { conversationId, rec: made, wt: app.worktrees!.dirOf(made, c.dir) };
 }
 
+/** Every crew operation must succeed before the next role can use its result. */
+export async function crewGit(git: GitRun, cwd: string, ...args: string[]): Promise<string> {
+  const result = await git(cwd, args);
+  if (result.code !== 0) throw new Error(`git ${args[0]} failed: ${result.out.slice(0, 200)}`);
+  return result.out;
+}
+
+export function crewVerdict(report: string): { ok: boolean; detail: string } {
+  const result = checkVerdict(report);
+  if (result && !result.ok) return result;
+  return result && /^VERDICT:\s*(?:OK|PASS|APPROVE)\s*$/i.test(report.trim().split('\n').at(-1)!)
+    ? result : { ok: false, detail: 'Missing explicit final verdict.' };
+}
+
 async function commitLeft(git: GitRun, wt: string, msg: string): Promise<void> {
-  const st = await git(wt, ['status', '--porcelain', '--untracked-files=all']);
-  if (st.code !== 0 || !st.out.trim()) return;
-  await git(wt, ['add', '-A']);
-  await git(wt, ['commit', '-q', '-m', clip(msg, 160)]);
+  if (!(await crewGit(git, wt, 'status', '--porcelain', '--untracked-files=all')).trim()) return;
+  await crewGit(git, wt, 'add', '-A');
+  await crewGit(git, wt, 'commit', '-q', '-m', clip(msg, 160));
 }
 
 /** Merges a branch into a worktree; on a conflict the merge is aborted and the output returned. */
@@ -133,8 +147,10 @@ export async function crewBuild(c: CrewContext): Promise<TurnResult> {
   const { app, run } = c;
   const git = crewDeps.git();
   const speak = async (role: CrewRole, conversationId: string, content: string): Promise<TurnResult> => {
+    if (!c.on() || !app.worktrees?.active(conversationId)) throw new Error('Crew stopped or missing isolated worktree.');
     setMember(app, run.id, role, { state: 'working' });
     const r = await herTurn(app, conversationId, content);
+    if (!r.error && !r.reply && !r.receipts.some(row => row.status === 'ok')) r.error = 'Empty crew response.';
     setMember(app, run.id, role, { state: r.error ? 'failed' : 'done', text: clip(r.reply || r.error || '', 3000) });
     c.said(role, r.reply || r.error || '');
     return r;
@@ -150,20 +166,29 @@ export async function crewBuild(c: CrewContext): Promise<TurnResult> {
   for (let round = 0; round <= crewDeps.fixRounds; round++) {
     const coder = await member(c, 'coder');
     const tester = await member(c, 'tester');
-    if (round > 0 && tester.rec) await mergeInto(git, coder.wt, tester.rec.branch, `Take the tester's tests: ${run.title}`);
+    if (round > 0 && tester.rec) {
+      const take = await mergeInto(git, coder.wt, tester.rec.branch, `Take the tester's tests: ${run.title}`);
+      if (!take.ok) throw new Error('Cannot merge the tester branch: ' + clip(take.out, 300));
+    }
+    const before = await crewGit(git, coder.wt, 'rev-parse', 'HEAD^{tree}');
     const code = await speak('coder', coder.conversationId, CODE(c.block, plan.reply, fixes));
     if (code.error || !c.on()) return code;
     await commitLeft(git, coder.wt, `Coder: ${run.title}`);
+    if (before === await crewGit(git, coder.wt, 'rev-parse', 'HEAD^{tree}')) {
+      setMember(app, run.id, 'coder', { state: 'failed' });
+      return { ...code, error: 'No change in the coder worktree. ' + clip(code.reply, 200) };
+    }
 
     const took = coder.rec ? await mergeInto(git, tester.wt, coder.rec.branch, `Take the coder's change: ${run.title}`) : { ok: true, out: '' };
     if (!took.ok) {
       const res = await speak('tester', tester.conversationId, CONFLICT(coder.rec!.branch, took.out));
       if (res.error || !c.on()) return res;
+      await crewGit(git, tester.wt, 'merge-base', '--is-ancestor', coder.rec!.branch, 'HEAD');
     }
     const test = await speak('tester', tester.conversationId, TEST(c.block, plan.reply, coder.rec?.branch ?? 'the coder'));
     if (test.error || !c.on()) return test;
     await commitLeft(git, tester.wt, `Tester: tests for ${run.title}`);
-    const tv = checkVerdict(test.reply);
+    const tv = crewVerdict(test.reply);
 
     const reviewer = await member(c, 'reviewer');
     const merged: string[] = [];
@@ -174,18 +199,19 @@ export async function crewBuild(c: CrewContext): Promise<TurnResult> {
       if (!r.ok) {
         const res = await speak('reviewer', reviewer.conversationId, CONFLICT(m.rec.branch, r.out));
         if (res.error || !c.on()) return res;
+        await crewGit(git, reviewer.wt, 'merge-base', '--is-ancestor', m.rec.branch, 'HEAD');
       }
       merged.push(m.rec.branch);
     }
     const review = await speak('reviewer', reviewer.conversationId, REVIEW(c.block, c.card?.base ?? 'main', merged.length ? merged : ['the crew\'s branches']));
     last = review;
     if (review.error || !c.on()) return review;
-    const rv = checkVerdict(review.reply);
-    const bad = [tv && !tv.ok ? `Tester: ${tv.detail}` : '', rv && !rv.ok ? `Reviewer: ${rv.detail}` : ''].filter(Boolean);
+    const rv = crewVerdict(review.reply);
+    const bad = [!tv.ok ? `Tester: ${tv.detail}` : '', !rv.ok ? `Reviewer: ${rv.detail}` : ''].filter(Boolean);
     if (!bad.length) return review;
     fixes = bad.join('\n');
     setMember(app, run.id, 'coder', { state: 'fix' });
-    if (round === crewDeps.fixRounds) return { ...review, reply: `${review.reply}\n\n${fixes}` };
+    if (round === crewDeps.fixRounds) return { ...review, error: fixes };
   }
   return last;
 }
@@ -199,7 +225,8 @@ export async function endCrew(app: AppContext, runId: number, dir: string): Prom
       try {
         await app.worktrees!.discard(rec, dir, { confirm: true });
       } catch {
-        /* left for the Workspace page's worktree list */
+        // Keep the active worktree visible for manual recovery.
+        continue;
       }
     }
     setMember(app, runId, m.role, { state: 'gone' });

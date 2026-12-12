@@ -522,6 +522,7 @@ export function observeTurnForSelfImprovement(
     replyText: string;
     intents: string[];
     appliedLessonIds: number[];
+    codingCheck?: import('./coding-evidence.ts').CheckResult;
     receipts: { name: string; status: string; output: string }[];
   },
 ): void {
@@ -541,9 +542,16 @@ export function observeTurnForSelfImprovement(
     });
     // Recursive verification: grade previously applied lessons against this turn's outcome.
     if (opts.appliedLessonIds.length) {
-      recordLessonOutcomes(app, opts.appliedLessonIds, !friction.userCorrected && friction.toolErrors.length === 0);
+      const clean = !friction.userCorrected && friction.toolErrors.length === 0;
+      const coding = opts.intents.includes('coding') || opts.codingCheck !== undefined;
+      // A clean reply without an executed check is not evidence for a programming lesson.
+      if (!coding || opts.codingCheck === 'passed' || opts.codingCheck === 'failed' || friction.userCorrected) {
+        recordLessonOutcomes(app, opts.appliedLessonIds, coding ? opts.codingCheck === 'passed' && !friction.userCorrected : clean);
+      }
     }
-    if (!friction.hasFriction) return;
+    // Tool errors and denials are untrusted data. Never turn them into persistent instructions
+    // or spend a second inference on them during an automatic turn.
+    if (!friction.userCorrected || friction.toolErrors.length) return;
     const last = lastCycleByConv.get(opts.conversationId) ?? 0;
     if (Date.now() - last < 30_000) return;
     lastCycleByConv.set(opts.conversationId, Date.now());
@@ -626,6 +634,7 @@ export function createSelfImproveTool(getApp: () => AppContext): Tool {
         required: ['action'],
       },
     },
+    changes: (args) => ['record_lesson', 'create_skill', 'propose', 'run_cycle', 'retire'].includes(String(args.action)),
     defaultPermission: 'auto',
     summarize: (a) => `Self-improvement: ${String(a.action ?? 'status')}`,
     async run(args) {

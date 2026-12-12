@@ -348,6 +348,11 @@ html.ios-short-view { --safe-b: 0px; }
    :root[data-theme] blocks without moving them. Shapes and type change only outside Classic. */
 :root {
   /* V1 sizes, radii, type and motion (used by web/pro.css). */
+  /* Workspace accents shared by the dock and the active space. */
+  --space-code: #7c5cfc;
+  --space-personal: #ec4899;
+  --space-home: #06b6d4;
+  --space-studio: #f59e0b;
   --r-1: 4px;
   --r-2: 6px;
   --r-3: 8px;

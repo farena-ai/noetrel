@@ -7,6 +7,7 @@ export interface SimpleTurnMsg {
   role: string;
   content: string;
   toolName?: string;
+  name?: string;
 }
 
 /**
@@ -19,8 +20,13 @@ export function compactToolHistory<T extends SimpleTurnMsg>(messages: readonly T
   let savedChars = 0;
   const out = messages.map((m, idx) => {
     if (idx < cutoff && m.role === 'tool' && m.content.length > maxOldToolChars) {
-      const head = m.content.replace(/\s+/g, ' ').trim().slice(0, 140);
-      const stub = `[Compacted ${m.toolName ? `${m.toolName} ` : ''}output (${m.content.length} chars): ${head}…]`;
+      const name = m.toolName ?? m.name;
+      const head = m.content.slice(0, 140).replace(/\s+/g, ' ').trim();
+      const tail = m.content.slice(-120).trim();
+      const failure = m.content.match(/(?:^|\n)[^\n]{0,70}?\b(?:FAIL(?:ED)?|AssertionError|error TS\d+|expected|panic)\b[^\n]{0,165}/i)?.[0].trim();
+      const evidence = [...new Set([head, failure, tail].filter(Boolean))].join(' … ');
+      const stub = `[Compacted ${name ? `${name} ` : ''}output (${m.content.length} chars): ${evidence}]`;
+      if (stub.length >= m.content.length) return m;
       compactedCount++;
       savedChars += Math.max(0, m.content.length - stub.length);
       return { ...m, content: stub };

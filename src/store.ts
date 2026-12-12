@@ -217,12 +217,13 @@ function toMessage(r: Row): StoredMessage {
 
 type Stmt = ReturnType<DatabaseSync['prepare']>;
 /** S3: per database, the statements and the rows of the chats being read (Store.messages). */
-const MESSAGE_READS = new WeakMap<DatabaseSync, { changes: Stmt; version: Stmt; read: Stmt; print: Stmt; full: number; rows: Map<string, { changes: number; version: number; rows: Row[] }> }>();
+const MESSAGE_READS = new WeakMap<DatabaseSync, { revision: Stmt; changes: Stmt; version: Stmt; read: Stmt; print: Stmt; full: number; rows: Map<string, { changes: number; version: number; rows: Row[] }> }>();
 
 function readsOf(db: DatabaseSync) {
   let kept = MESSAGE_READS.get(db);
   if (!kept) {
     kept = {
+      revision: db.prepare('SELECT message_revision AS n FROM conversations WHERE id = ?'),
       changes: db.prepare('SELECT total_changes() AS n'),
       version: db.prepare('PRAGMA data_version'),
       read: db.prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY id'),
@@ -263,6 +264,17 @@ function migrate(db: DatabaseSync): void {
   if (!cols('messages').has('meta')) db.exec('ALTER TABLE messages ADD COLUMN meta TEXT');
   if (!cols('messages').has('owner_origin')) db.exec('ALTER TABLE messages ADD COLUMN owner_origin TEXT');
   if (!cols('conversations').has('dialogue_epoch')) db.exec('ALTER TABLE conversations ADD COLUMN dialogue_epoch INTEGER NOT NULL DEFAULT 0');
+  // One generation per conversation, including direct SQL, tool and metadata edits.
+  if (!cols('conversations').has('message_revision')) db.exec('ALTER TABLE conversations ADD COLUMN message_revision INTEGER NOT NULL DEFAULT 0');
+  db.exec(`CREATE TRIGGER IF NOT EXISTS message_revision_insert AFTER INSERT ON messages BEGIN
+    UPDATE conversations SET message_revision = message_revision + 1 WHERE id = new.conversation_id;
+  END;
+  CREATE TRIGGER IF NOT EXISTS message_revision_update AFTER UPDATE ON messages BEGIN
+    UPDATE conversations SET message_revision = message_revision + 1 WHERE id IN (old.conversation_id, new.conversation_id);
+  END;
+  CREATE TRIGGER IF NOT EXISTS message_revision_delete AFTER DELETE ON messages BEGIN
+    UPDATE conversations SET message_revision = message_revision + 1 WHERE id = old.conversation_id;
+  END;`);
   db.exec(`CREATE TRIGGER IF NOT EXISTS dialogue_epoch_update AFTER UPDATE OF content, role, conversation_id, meta ON messages
 WHEN (old.role IN ('user','assistant') OR new.role IN ('user','assistant'))
 AND (old.content IS NOT new.content OR old.role IS NOT new.role OR old.conversation_id IS NOT new.conversation_id OR old.meta IS NOT new.meta)
@@ -328,7 +340,7 @@ END;`);
 }
 
 /** D1: the chat store's tables (conversations, messages, the word index, session handoffs, shared scenes). */
-export const STORE_SCHEMA = defineSchema('store', 2, (db) => {
+export const STORE_SCHEMA = defineSchema('store', 3, (db) => {
   db.exec(SCHEMA);
   migrate(db);
   installSessionHandoffSchema(db);
@@ -797,8 +809,8 @@ export class Store {
 
   /**
    * S3: one turn reads its conversation many times (several per model step), and a long-lived chat
-   * has thousands of rows. The rows of the chats being read are kept until anything in the database
-   * changes (this connection's change count, or another connection's commit), so a repeat read does
+   * has thousands of rows. The rows of the chats being read are kept until that conversation
+   * changes or another connection commits, so a repeat read does
    * not go to the database again: about 8 times faster at 5,000 messages.
    *
    * Every caller gets rows of its own, `meta` included (parsed again from its text): callers change
@@ -809,9 +821,15 @@ export class Store {
    * made from it (`Object.create(store)`, a turn's scoped view), and a private field cannot be read
    * through those. That, not stale rows, is what broke the first try (test/phase89.test.ts).
    */
+  messageRevision(conversationId: string): number {
+    return Number((readsOf(this.db).revision.get(conversationId) as Row | undefined)?.n ?? -1);
+  }
+
   messages(conversationId: string): StoredMessage[] {
     const kept = readsOf(this.db);
-    const changes = Number((kept.changes.get() as Row).n);
+    // Never publish a transactional view into the cache. A rollback can reuse its revision.
+    if (this.db.isTransaction) return (kept.read.all(conversationId) as Row[]).map(toMessage);
+    const changes = this.messageRevision(conversationId);
     const version = Number((kept.version.get() as Row).data_version);
     const hit = kept.rows.get(conversationId);
     if (hit && hit.changes === changes && hit.version === version) return hit.rows.map(toMessage);

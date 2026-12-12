@@ -58,7 +58,7 @@ const FAMILY: Record<string, (r: R) => boolean> = {
   browser: (r) => /^browser_|preview|screenshot/.test(r.name) || (isAddon(r.name) && /browser|playwright|puppeteer|chrome/i.test(r.name)),
 };
 /** Anything that changes or makes something: files, documents, notes, lists, pictures, add-ons, commands. */
-const changing = (r: R) => toolChanges(r.name) || madeKinds(r).size > 0 || COMMANDS.test(r.name);
+const changing = (r: R) => toolChanges(r.name, r.args) || madeKinds(r).size > 0 || COMMANDS.test(r.name);
 const family = (kind: string) => FAMILY[kind] ?? changing;
 /** T93: nothing in this chat (this turn or earlier) that could have done this kind of thing. */
 export function noStepOfKind(kind: string, receipts: R[], prior: R[]): boolean {
@@ -165,7 +165,7 @@ export function claimLevel(c: LevelInput, cx: LevelContext): ClaimLevel {
   // names ("at phone width") that no screenshot had stays clear.
   if (c.kind === 'browser' && turn.some(fam) && !/\b(?:phone|mobile|desktop|width|small screen|narrow)\b/i.test(s)) return 'possible';
   // A step this turn that may be the same thing under another tool name.
-  if (SOFT.has(c.kind) && turn.some((r) => fam(r) || (!c.things && changing(r)) || (c.kind === 'web' && effectOf(r.name) === 'reads'))) return 'possible';
+  if (SOFT.has(c.kind) && turn.some((r) => fam(r) || (!c.things && changing(r)) || (c.kind === 'web' && effectOf(r.name, r.args) === 'reads'))) return 'possible';
   // Earlier work of this kind in this chat, and no new thing named: likely a recap.
   if (before.some(fam) && !unknown.length) return 'possible';
   return 'clear';

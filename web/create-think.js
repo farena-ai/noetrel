@@ -15,7 +15,7 @@ let selected = null;
 let linking = null;
 const STEP = 20;
 
-const COLOR = () => ({ none: t('No colour'), red: t('Red'), orange: t('Orange'), yellow: t('Yellow'), green: t('Green'), teal: t('Teal'), blue: t('Blue'), purple: t('Purple'), pink: t('Pink'), gray: t('Gray') });
+const COLOR = () => ({ none: t('No color'), red: t('Red'), orange: t('Orange'), yellow: t('Yellow'), green: t('Green'), teal: t('Teal'), blue: t('Blue'), purple: t('Purple'), pink: t('Pink'), gray: t('Gray') });
 
 export function initThinking(c) {
   ctx = c;
@@ -153,7 +153,7 @@ function render() {
       ctx.button(t('Edit'), 'ghost small', () => editNode(sel)),
     );
     const color = ctx.el('select');
-    color.setAttribute('aria-label', t('Colour'));
+    color.setAttribute('aria-label', t('Color'));
     for (const [k, v] of Object.entries(COLOR())) color.append(new Option(v, k));
     color.value = sel.color;
     color.addEventListener('change', async () => {

@@ -158,7 +158,7 @@ const FEATURE_BACKUP_SKIP = featureBackupSkip();
  */
 // T209: her own Rust (rustup) and the .NET caches (deploy/install-devtools.sh) are reinstalled, never backed up.
 // Each MCP server also runs with its own HOME under mcp/<name> (holding rebuildable .npm, .cache, node_modules, etc.).
-const HOME_REBUILDABLE = /^(?:mcp\/[^/]+\/)?(\.local\/share\/containers|\.cache|\.npm|\.config\/containers|\.rustup|\.cargo|\.dotnet|\.nuget|node_modules|\.venv|venv|__pycache__)$/;
+const HOME_REBUILDABLE = /^(?:mcp\/[^/]+\/)?(\.local\/share\/containers|\.cache|\.npm|\.config\/containers|node_modules|\.venv|venv|__pycache__|\.rustup|\.cargo|\.dotnet|\.nuget)$/;
 /** Folders and files the service itself can't read were skipped (not hers: she could never read them either). */
 export const backupSkipped = { unreadable: [] as string[] };
 const cantRead = (err: unknown) => ['EACCES', 'EPERM'].includes((err as NodeJS.ErrnoException)?.code ?? '');

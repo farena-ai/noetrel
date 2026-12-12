@@ -466,7 +466,7 @@ const CLAUSE = /\s*[,;:،؛–—]\s*|\s+-\s+|\s+(?:but|however|pero|aunque|sin 
 // fixreceipts: what counts as a change comes from the tools themselves (src/tools/effects.ts), not a
 // hand list that newer tools (canvas_post, purchases, upkeep, My apps...) fell out of. Every
 // changing tool backs "I made / saved / updated it"; read-only tools never back an action claim.
-const changes = (r: Receipt) => toolChanges(r.name);
+const changes = (r: Receipt) => toolChanges(r.name, r.args);
 /** Edits to files or documents (E3: she must look again after the last one). */
 const FILE_EDITS = new Set(['write_file', 'edit_file', 'make_document', 'fill_document', 'word_fill', 'gdoc_append', 'gdoc_replace_text', 'gsheet_update_range', 'gsheet_append_rows', 'excel_update_range']);
 /** Phase 73: a command on one of the owner's servers counts like her shell; these change her server list. */
@@ -632,7 +632,7 @@ function backing(receipts: Receipt[]) {
     // Phase 62: a calendar entry (or a reminder set for it).
     hasSchedule: mcp || ok.some((r) => r.name === 'calendar_add' || (r.name === 'remind' && String(r.args.action) === 'set')),
     // Anything that did something (not just reading) backs the judge's generic "action".
-    hasAny: ok.some((r) => effectOf(r.name) !== 'reads'),
+    hasAny: ok.some((r) => effectOf(r.name, r.args) !== 'reads'),
     typeChecks: receipts.filter((r) => r.name === 'diagnostics'),
     failedOnly: receipts.some((r) => r.status === 'error') && !ok.length,
     testRuns: shells.filter((r) => /\b(test|jest|vitest|pytest|mocha|go test|cargo test|npm t\b|node --test|make check|npm run check)\b/i.test(cmd(r))),

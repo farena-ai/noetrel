@@ -107,6 +107,7 @@ export function scanContentForRisks(content: string): SecurityScanReport {
 /** Agent tool to audit any SKILL.md, Blueprint pack, or script text/file for security risks before installing. */
 export function createSkillScannerTool(): Tool {
   return {
+    changes: false,
     defaultPermission: 'auto',
     spec: {
       name: 'skill_scan',

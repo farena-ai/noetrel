@@ -1,5 +1,14 @@
 # For coders: Sara as your coding partner
 
+## Work on a coding task
+
+Open Coding from the app or visit /coding.html after signing in. Select the project and task, describe the change and include the acceptance criteria. Review the changed files and command output before accepting the result. Use Pause to prevent new work after an in-flight operation finishes. For an interrupted task, use Resume and check the current tree before continuing.
+
+Use the reverse diff to inspect an eligible file restore. It covers small local text writes and edits in an owner coding session. Shell commands, external editor changes, older records without file content, links, private sessions and binary files are outside its scope. A conflict means the current file or project identity has changed. Review those changes before making a new edit.
+
+In Settings, open Usage to compare models. Success counts completed turns. Checks shows passed checks divided by scored checks after edits. Cached input is the share of input reused on calls reporting cache data. A dash means there is no usable sample. With Auto, check history starts influencing coding choices after five scored checks. A manual selection stays pinned.
+
+
 Sara writes, runs and tests code in a workspace per project, asks before anything risky, and shows
 what actually ran. This page gets you from install to a first green test run, then to the parts coders
 use most. New to Noetrel altogether? [Start here](START_HERE.md) covers the same first steps in more detail.

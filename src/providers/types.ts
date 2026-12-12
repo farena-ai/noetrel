@@ -119,7 +119,7 @@ export type StreamEvent =
    */
   | { type: 'tool_delta'; index: number; id?: string; name?: string; args: string }
   /** Phase 52: the token counts the provider reported for this call (once, at the end). */
-  | { type: 'usage'; input: number; output: number; cached?: number }
+  | { type: 'usage'; input: number; output: number; cached?: number; cacheCreated?: number; timing?: { loadMs: number; promptMs: number; decodeMs: number } }
   /**
    * Fred fix B: the model's private reasoning (Ollama's `reasoning`, `reasoning_content`, /api/chat
    * `thinking`): only how much there was, once at the end. Never shown and never saved as her words.

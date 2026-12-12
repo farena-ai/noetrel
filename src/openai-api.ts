@@ -171,7 +171,7 @@ async function chatCompletions(req: IncomingMessage, res: ServerResponse, deps: 
         created,
         model,
         choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop', logprobs: null }],
-        ...(r.usage ? { usage: { prompt_tokens: r.usage.input, completion_tokens: r.usage.output, total_tokens: r.usage.input + r.usage.output } } : {}),
+        ...(r.usage ? { usage: { prompt_tokens: r.usage.input, completion_tokens: r.usage.output, total_tokens: r.usage.input + r.usage.output, ...(r.usage.cached ? { prompt_tokens_details: { cached_tokens: r.usage.cached } } : {}) } } : {}),
         system_fingerprint: null,
       });
     }
@@ -198,7 +198,7 @@ async function chatCompletions(req: IncomingMessage, res: ServerResponse, deps: 
       else {
         chunk({}, 'stop');
         const so = body.stream_options as { include_usage?: unknown } | undefined;
-        if (so?.include_usage === true && r.usage) write(`data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created, model, choices: [], usage: { prompt_tokens: r.usage.input, completion_tokens: r.usage.output, total_tokens: r.usage.input + r.usage.output } })}\n\n`);
+        if (so?.include_usage === true && r.usage) write(`data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created, model, choices: [], usage: { prompt_tokens: r.usage.input, completion_tokens: r.usage.output, total_tokens: r.usage.input + r.usage.output, ...(r.usage.cached ? { prompt_tokens_details: { cached_tokens: r.usage.cached } } : {}) } })}\n\n`);
       }
       write('data: [DONE]\n\n');
     } finally {

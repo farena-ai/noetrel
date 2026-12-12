@@ -56,9 +56,9 @@ test('T83: the call leaves room for a model that thinks first, and the floor is 
   const r = await suggestNextAsk(app, conv);
   assert.equal(r.text, 'yes, commit it', 'the "other" field is read past');
   assert.ok((app.requests[0].maxTokens ?? 0) >= 600, 'room to think before the short answer');
-  assert.match(NEXT_ASK_SYSTEM, /"other"/);
+  assert.match(NEXT_ASK_SYSTEM, /"next".*"confidence"/);
   // Just under the floor: nothing.
   assert.equal(parseNextAsk(JSON.stringify({ next: 'yes, commit it', confidence: NEXT_ASK.minConfidence - 0.05 })), null);
   assert.equal(parseNextAsk(JSON.stringify({ next: 'yes, commit it', confidence: NEXT_ASK.minConfidence })), 'yes, commit it');
-  assert.ok(NEXT_ASK.minConfidence >= 0.85);
+  assert.equal(NEXT_ASK.minConfidence, 0.72, "4.5.2 suggestion threshold");
 });

@@ -1,6 +1,7 @@
 // Noetrel 5.0: Reimagined UI & Harness
 // Slim 56px icon rail · Clean clutter-free search · Adaptive Split-Workbench
 // Quick Controls & Natural-Language Settings · Ambient Space Aura
+import { scoped } from './coding-state.js';
 import { t } from './naming.js';
 
 function el(tag, cls, text) {
@@ -52,11 +53,11 @@ const SPACE_THEMES = {
   },
 };
 
-export function initNoetrel50({ getActiveWorkspace } = {}) {
+export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}) {
   if (document.getElementById('n50-rail')) return;
   document.body.classList.add('n50-ready');
 
-  const getWs = () => (typeof getActiveWorkspace === 'function' ? getActiveWorkspace() : '') || 'default';
+  const getWs = () => (typeof getActiveWorkspace === 'function' ? getActiveWorkspace() : '') || '';
 
   // 1. Ambient Space Aura
   const aura = el('div', '');
@@ -288,7 +289,7 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     ['brand', t('Brand Kit')],
     ['ops', t('TaskFlow & Ops')],
     ['blueprints', t('Blueprints')],
-    ['os6', t('6.0 OS')],
+    ['os6', t('History and recovery')],
     ['inspector', t('Live')],
   ];
   const tabBtns = new Map();
@@ -306,8 +307,8 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
   wbClose.addEventListener('click', () => setWorkbench(false));
   wbHead.append(wbTabs, wbClose);
 
-  const wbBody = el('div', 'n50-wb-body');
-  wb.append(wbHead, wbBody);
+  const wbContainer = el('div', 'n50-wb-body');
+  wb.append(wbHead, wbContainer);
   document.body.appendChild(wb);
 
   function setWorkbench(open) {
@@ -324,6 +325,13 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     }
   }
 
+  let activeTask;
+  window.addEventListener('noetrel:conversation', () => {
+    const next = getWs() + '/' + getActiveConversation?.();
+    if (activeTask !== next && wbOpen) setWorkbench(false);
+    activeTask = next;
+  });
+
   function openWorkbench(tab) {
     if (tab) wbTab = tab;
     setWorkbench(true);
@@ -334,8 +342,15 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     for (const [id, btn] of tabBtns.entries()) {
       btn.dataset.active = String(id === tab);
     }
-    wbBody.replaceChildren();
+    // Detached bodies receive obsolete responses without repainting another tab.
+    const wbBody = el('div', 'n50-wb-content');
+    wbContainer.replaceChildren(wbBody);
     const ws = getWs();
+    const selectedId = getActiveConversation?.();
+    if (!ws && ['terminal','files','diff','issues'].includes(tab)) {
+      wbBody.append(el('p', 'muted small', t('This project has no workspace.')));
+      return;
+    }
 
     if (tab === 'canvas') {
       const top = el('div', 'n50-row');
@@ -382,11 +397,11 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     }
 
     if (tab === 'diff') {
-      const r = await fetch(`/api/workspaces/${encodeURIComponent(ws)}/diff-split`, { credentials: 'same-origin' }).catch(() => null);
+      const r = await fetch(scoped(`/api/workspaces/${encodeURIComponent(ws)}/diff-split`, selectedId), { credentials: 'same-origin' }).catch(() => null);
       const d = r?.ok ? await r.json() : { files: [] };
       const files = Array.isArray(d.files) ? d.files : [];
       if (!files.length) {
-        wbBody.append(el('div', 'n50-card muted small', t('Working tree is clean — no uncommitted diffs.')));
+        wbBody.append(el('div', 'n50-card muted small', r?.ok ? t('No unstaged diff.') : t('Git unavailable')));
         return;
       }
       for (const f of files.slice(0, 8)) {
@@ -412,7 +427,7 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
     }
 
     if (tab === 'files') {
-      const r = await fetch(`/api/workspaces/${encodeURIComponent(ws)}/tree`, { credentials: 'same-origin' }).catch(() => null);
+      const r = await fetch(scoped(`/api/workspaces/${encodeURIComponent(ws)}/tree`, selectedId), { credentials: 'same-origin' }).catch(() => null);
       const d = r?.ok ? await r.json() : { entries: [] };
       const entries = Array.isArray(d.entries) ? d.entries : [];
       if (!entries.length) {
@@ -443,7 +458,7 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
 
     if (tab === 'terminal') {
       const head = el('div', 'n50-row');
-      head.append(el('strong', 'small', t('Streaming Terminal')));
+      head.append(el('strong', 'small', t('Streaming Terminal') + ' · ' + ws));
       const sbBtn = el('button', 'n50-pill', sandboxOn ? t('Sandbox: ON') : t('Sandbox: OFF'));
       sbBtn.type = 'button';
       sbBtn.addEventListener('click', async () => {
@@ -469,10 +484,10 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
       runBtn.type = 'button';
       const runCmd = async () => {
         const command = cmdIn.value.trim();
-        if (!command) return;
+        if (!command || getWs() !== ws || selectedId !== getActiveConversation?.()) return;
         out.textContent += `\n$ ${command}\n`;
         cmdIn.value = '';
-        const res = await fetch(`/api/workspaces/${encodeURIComponent(ws)}/terminal/stream`, {
+        const res = await fetch(scoped(`/api/workspaces/${encodeURIComponent(ws)}/terminal/stream`, selectedId), {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'content-type': 'application/json' },
@@ -484,12 +499,21 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
         }
         const reader = res.body.getReader();
         const dec = new TextDecoder();
+        let buffered = '';
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
-          out.textContent += dec.decode(value, { stream: true });
+          buffered += dec.decode(value, { stream: true });
+          const blocks = buffered.split('\n\n');
+          buffered = blocks.pop();
+          for (const block of blocks) {
+            if (!block.startsWith('data: ')) continue;
+            const ev = JSON.parse(block.slice(6));
+            out.append(ev.stream === 'exit' ? '\n' + t('Exit code') + ' ' + (ev.code ?? '?') + '\n' : ev.text || '');
+          }
           out.scrollTop = out.scrollHeight;
         }
+        window.dispatchEvent(new Event('noetrel:edited'));
       };
       runBtn.addEventListener('click', () => void runCmd());
       cmdIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') void runCmd(); });
@@ -652,7 +676,7 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
       return;
     }
 
-    if (tabId === 'brand') {
+    if (tab === 'brand') {
       const r = await fetch('/api/brand-kits', { credentials: 'same-origin' }).catch(() => null);
       const d = r?.ok ? await r.json() : null;
       if (!d) {
@@ -754,7 +778,7 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
       return;
     }
 
-    if (tabId === 'ops') {
+    if (tab === 'ops') {
       const [tfRes, tbRes, fmRes] = await Promise.all([
         fetch('/api/taskflows', { credentials: 'same-origin' }).catch(() => null),
         fetch('/api/ops-tables', { credentials: 'same-origin' }).catch(() => null),
@@ -837,7 +861,7 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
       return;
     }
 
-    if (tabId === 'blueprints') {
+    if (tab === 'blueprints') {
       const r = await fetch('/api/blueprints', { credentials: 'same-origin' }).catch(() => null);
       const d = r?.ok ? await r.json() : null;
       if (!d) {
@@ -920,7 +944,7 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
       return;
     }
 
-    if (tabId === 'os6') {
+    if (tab === 'os6') {
       const [ttRes, psRes, ocRes, bpRes] = await Promise.all([
         fetch('/api/time-travel', { credentials: 'same-origin' }).catch(() => null),
         fetch('/api/procedural-skills', { credentials: 'same-origin' }).catch(() => null),
@@ -973,13 +997,62 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
           const top = el('div', 'n50-row');
           top.append(el('strong', 'small', `#${s.id} ${s.label}`), el('span', 'n50-badge', s.status));
           if (s.status === 'applied') {
-            const rbBtn = el('button', 'ghost small', t('Rollback'));
-            rbBtn.type = 'button';
+            const file = s.kind === 'file_edit';
+            const rbBtn = el('button', 'ghost small', file ? t('Preview') : t('Rollback'));
+            const cancel = el('button', 'ghost small', t('Cancel'));
+            const message = el('p', 'small');
+            const changes = el('pre', 'n50-term-out');
+            rbBtn.type = cancel.type = 'button';
+            message.setAttribute('role', 'alert');
+            if (s.workspace) top.append(el('span', 'small muted', s.workspace));
+            const conversationId = getActiveConversation?.();
+            let confirmation;
+            function resetRollback() {
+              confirmation = undefined;
+              changes.textContent = message.textContent = '';
+              changes.hidden = cancel.hidden = true;
+              rbBtn.textContent = file ? t('Preview') : t('Rollback');
+            }
+            resetRollback();
+            cancel.addEventListener('click', resetRollback);
             rbBtn.addEventListener('click', async () => {
-              await fetch(`/api/time-travel/${s.id}/rollback`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
-              void renderWorkbenchTab('os6');
+              rbBtn.disabled = cancel.disabled = true;
+              const preview = file && !confirmation;
+              try {
+                const workspace = getWs();
+                if (file && s.workspace && (!workspace || workspace !== ws || workspace !== s.workspace || getActiveConversation?.() !== conversationId)) {
+                  throw new Error(`${t('Workspace')} · ${s.workspace} · ${t('Unavailable')}`);
+                }
+                const response = await fetch(`/api/time-travel/${s.id}/${preview ? 'preview' : 'rollback'}`, {
+                  method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify(file ? { workspace, conversationId, confirmation } : {}),
+                });
+                if (!row.isConnected || wbTab !== 'os6') return;
+                const result = await response.json();
+                if (!response.ok || result.error) throw new Error(result.error || t('Something went wrong.'));
+                if (!preview) {
+                  if (!result.ok) throw new Error(t('Something went wrong.'));
+                  void renderWorkbenchTab('os6');
+                  return;
+                }
+                if (workspace !== getWs() || getActiveConversation?.() !== conversationId) throw new Error(`${t('Workspace')} · ${t('Unavailable')}`);
+                message.textContent = result.detail || '';
+                changes.textContent = [result.diff, result.conflictDiff].filter(Boolean).join('\n\n');
+                changes.hidden = !changes.textContent;
+                confirmation = result.confirmation;
+                if (confirmation) {
+                  rbBtn.textContent = t('Confirm');
+                  cancel.hidden = false;
+                }
+              } catch (error) {
+                resetRollback();
+                message.textContent = error.message || t('Something went wrong.');
+              } finally {
+                rbBtn.disabled = cancel.disabled = false;
+              }
             });
-            top.append(rbBtn);
+            top.append(rbBtn, cancel);
+            row.append(message, changes);
           }
           row.append(top);
           ttCard.append(row);
@@ -1656,6 +1729,13 @@ export function initNoetrel50({ getActiveWorkspace } = {}) {
       }
     }
   };
-  void syncLive();
-  setInterval(() => { if (!document.hidden) void syncLive(); }, 12000);
+  let syncing = false;
+  const refreshLive = async () => {
+    if (document.hidden || syncing) return;
+    syncing = true;
+    try { await syncLive(); } finally { syncing = false; }
+  };
+  void refreshLive();
+  document.addEventListener('visibilitychange', refreshLive);
+  setInterval(refreshLive, 60_000);
 }

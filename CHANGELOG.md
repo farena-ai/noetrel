@@ -3,9 +3,21 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
-## Unreleased
+## 6.1.0 (2026-12-12)
 
-## 6.0.0 — 2026-12-11
+- New: Open the coding workspace to review changes and checks together.
+- New: Preview an eligible file restore before undoing an edit.
+
+- Open a lightweight coding page with task history, changes, checks, file previews, approvals and a keyboard-friendly composer.
+- Resume an interrupted task with workspace checks. Preview and undo eligible local file edits without overwriting a newer change.
+- Find related tests and project instructions earlier. Reuse conversation history and see reported input cache hits alongside model check results.
+- Run workers in isolated Git worktrees and review their combined changes. Pausing holds new work until you resume.
+- Restore the AI notice at session start and after three hours. Keep project test commands on the normal tool approval path.
+
+
+## 6.0.0 (2026-12-11)
+
+- New: Inspect the steps of a task in the workbench.
 
 ### Phase E: Noetrel 6.0 — Full Autonomous AI OS
 - **Grounded Browser & Computer-Use Operator (`src/browser-operator.ts`, `browser_operator` tool, `/api/browser-operator/*`):** Persistent authenticated browser profiles per workspace/space (`<dataDir>/browser-profiles/<name>`), numbered Set-of-Mark (SoM) interactive element extraction for accurate grounding, and hard financial/destructive/external-publish guardrails that require explicit owner confirmation before checkout, payment, account deletion, or live broadcasts.
@@ -14,7 +26,9 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 - **Step-by-Step Time-Travel Replay & Action Rollback Ledger (`src/time-travel.ts`, `time_travel` tool, `/api/time-travel/*`):** Persisted before/after snapshot ledger supporting 1-click verified file rollback (workspace-scoped), Business Table row restoration, and clean TaskFlow forking from any historical checkpoint.
 - **Workbench `6.0 OS` Tab (`web/noetrel-50.js` + 5-locale i18n):** Unified autonomous OS control pane featuring 1-click Overnight Eval, Compiled Macros, Time-Travel Replay & Rollback buttons, Browser Profiles counter, and live Omnichannel Continuity feed.
 
-## 5.6.0 — 2026-12-11
+## 5.6.0 (2026-12-11)
+
+- New: Use a blueprint to set up a workspace.
 
 ### Phase D: Steer Into Any Use Case ("Vertical Blueprints & Transparent Memory")
 - **Installable Vertical Blueprint Packs (`src/blueprints.ts`, `blueprint` tool, `/api/blueprints`, Workbench `Blueprints` tab):** Ships 7 built-in 1-click vertical Blueprint Packs (*Software Agency / Dev Shop*, *Consulting & Freelance Ops*, *E-Commerce Operations*, *Real Estate & Property Mgmt*, *Homelab & DevOps SRE*, *Creative & Marketing Studio*, *Personal Executive Assistant*) that atomically scaffold a dedicated isolated Space profile, SOP `PLAYBOOK.md`, Company Brand Kit, Business Tables, Live Hosted Forms, Watched Folder Triggers, and starter TaskFlows—plus portable `.noetrel-pack` export.
@@ -23,7 +37,9 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 - **Transparent Hybrid `MEMORY.md` + Daily Logs Sync (`src/memory-markdown.ts`, `memory_markdown` tool, `/api/memory-markdown`):** Bidirectional sync between SQLite memory and human-readable, editable `<dataDir>/memory-md/MEMORY.md` + `memory/YYYY-MM-DD.md` daily logs (preserving user `## Custom Notes` and deduplicating manual imports).
 - **Static Skill & Blueprint Security Scanner (`src/skill-scanner.ts`, `skill_scan` tool, `POST /api/skill-scan`):** Audits third-party `SKILL.md` files, scripts, and imported Blueprints before install—blocking critical pipe-to-shell RCE, destructive wipes, credential/SSH exfiltration, obfuscated eval, and safety-guardrail tampering.
 
-## 5.5.0 — 2026-12-11
+## 5.5.0 (2026-12-11)
+
+- New: Organize business records in tables.
 
 ### Phase C: Daily Business Operations ("TaskFlow" & Local Airtable)
 - **Durable Multi-Step TaskFlow Engine (`src/taskflow.ts`, `taskflow` tool, `/api/taskflows`):** SQLite-persisted workflow state machine that survives server restarts and updates (with automatic crash recovery via `recoverInterruptedTaskFlows`). Supports `action`, `approval` (pauses in `waiting_approval` until approved/rejected in the Workbench or chat), `wait_event` (wakes automatically on hosted form submissions, folder drops, or webhooks), `table_upsert`, and live Mission Control sync.
@@ -32,7 +48,9 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 - **Watched Local Folder Drop Triggers (`src/folder-watch.ts`, `folder_watch` tool, `/api/folder-watches`):** Watch workspace folders (e.g. `inbox/receipts/`) for newly dropped files (`.pdf`, `.csv`, `.xlsx`, etc.), deduplicate processed files in SQLite, log new files into a linked Business Table, and wake waiting TaskFlows.
 - **TaskFlow & Ops Workbench Tab (`web/noetrel-50.js` + 5-locale i18n):** Live dashboard tab showing active TaskFlows (with 1-click **Approve** / **Reject** buttons), Business Tables with row counts, and Live Hosted Forms with clickable links and submission counters.
 
-## 5.4.0 — 2026-12-11
+## 5.4.0 (2026-12-11)
+
+- New: Keep terminal sessions open across commands.
 
 ### Phase B: Autonomous Coding Powerhouse
 - **Parallel Subagent Swarm in Isolated Git Worktrees (`src/swarm-workers.ts`, `delegate_workers` tool, `GET /api/swarm-workers`):** Spawn 2–5 parallel `researcher`, `implementer`, `tester`, and `reviewer` workers concurrently. Coding and test workers automatically receive isolated Git worktree branches (`src/workspace-git.ts`), stream live status into Mission Control (`src/mission-control.ts`), and return a consolidated report with changed files and branch names.
@@ -42,7 +60,9 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 - **Autonomous GitHub Issue → Branch → PR → CI-Watch Loop (`src/github-workflow.ts`, `github_workflow` tool):** Extended `gh` CLI automation to list open issues, create isolated issue worktrees, open draft/ready PRs, inspect GitHub Actions CI checks (`watch_ci`), and extract failing CI step logs (`failed_log`) for autonomous self-repair.
 - **Turn-1 Semantic LSP & Phase B Tool Pre-Warming (`src/proactive-engine.ts`):** Coding turns automatically pre-warm `code_diagnostics`, `code_definition`, `code_references`, `code_rename`, `shell_session`, `delegate_workers`, `visual_qa`, `sandbox_exec`, and `github_workflow`.
 
-## 5.3.0 — 2026-12-11
+## 5.3.0 (2026-12-11)
+
+- New: Save colors and logos in a brand kit.
 
 ### Phase A: Business & Creative Powerhouse
 - **Company Brand Kits (`src/brand-kit.ts`, `brand_kit` tool, `/api/brand-kits`, Workbench `Brand Kit` tab):** Store reusable company/business identities (company name, tagline, brand voice, primary/accent/surface hex palette, heading/body fonts, address, phone, email, website, invoice prefix, legal footer, logo & signature library IDs) in SQLite. The active default Brand Kit is automatically injected into `make_document` (AcroForm PDFs, Studio HTML→PDFs, interactive HTML forms) and proactively surfaced on business, document, and visual design turns.
@@ -51,7 +71,9 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 - **Formula-Audited Business Spreadsheets (`src/documents/spreadsheet-audit.ts`, `src/tools/make-document.ts`):** Every generated `.xlsx` and `.csv` workbook is now audited before delivery to catch Excel error literals (`#REF!`, `#DIV/0!`, `#NAME?`, `#VALUE!`, `#N/A`, `#NUM!`), unbalanced formula parentheses, explicit division by zero, and self-referential circular ranges (e.g. `=SUM(B2:B4)` in `B4`).
 - **Sandboxed Python + Node Data & Media Power Runtime (`src/data-runtime.ts`, `data_run` tool):** Execute workspace-scoped Python or Node.js scripts with scrubbed secret environment variables, strict timeouts, automatic package/binary probing (`pandas`, `openpyxl`, `pypdf`, `PIL`, `matplotlib`, `reportlab`, `numpy`, `ffmpeg`), and automatic discovery of created/updated output artifacts (`.pdf`, `.xlsx`, `.csv`, `.png`, `.svg`, `.mp4`, `.zip`).
 
-## 5.2.0 — 2026-12-11
+## 5.2.0 (2026-12-11)
+
+- New: Create PDF forms with fillable fields.
 
 ### Studio Forms & Fillable PDFs + Autonomous Verified Coding
 - **Headless Chromium HTML→PDF Studio Renderer (`src/documents/studio-pdf.ts`, `src/documents/make.ts`, `src/tools/make-document.ts`):** `make_document(format: "pdf")` now accepts full print-styled HTML/CSS/SVG (`<!doctype html>`) and renders crisp studio-grade vector PDFs via headless Chromium (`--print-to-pdf`) with automatic `@page` print CSS and clean text fallback when Chromium is absent.
@@ -62,7 +84,9 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 - **Mandatory Automatic Verify-Before-Done Gate & Silent Diff Sanity Audit (`src/verify-gate.ts`, `src/chat.ts`):** Before finishing any owner turn that modified code files, Noetrel silently checks `git diff` for unresolved conflict markers/stubs and automatically runs the workspace verification command if untested edits remain—auto-bouncing once on failure so she fixes her own bugs before replying.
 - **Verification-to-Self-Improvement Feedback Loop (`src/self-improve.ts`, `src/chat.ts`, `src/tools/make-document.ts`):** Real verification catches from the Verify-Before-Done Gate, post-edit diagnostics, and HTML/PDF visual audits now feed directly into `self_lessons` (including the new `pdf_document` domain) so Noetrel learns from every caught mistake.
 
-## 5.1.1 — 2026-12-11
+## 5.1.1 (2026-12-11)
+
+- Fixed: Image requests no longer send the same picture twice.
 
 ### Clean Single-Deliverable Image Generation & Polish
 - **Stopped Duplicate Image Sends (`src/tools/imaging.ts`):** `image_make` now explicitly reports `"Image attached to your reply (already displayed directly in chat — do NOT call send_file or image_make again for this request)"` so companions never double-send an earlier library draft via `send_file`.

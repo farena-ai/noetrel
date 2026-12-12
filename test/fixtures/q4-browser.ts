@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { OwnerAuth } from '../../src/auth.ts';
@@ -7,6 +9,7 @@ import { LookBuilder } from '../../src/look.ts';
 import { TeamManager } from '../../src/team.ts';
 import { createCodingTools } from '../../src/tools/coding.ts';
 import { JobManager } from '../../src/jobs.ts';
+import { saveTurnCheckpoint } from '../../src/turn-checkpoints.ts';
 import { JobRecoveryStore } from '../../src/job-recovery.ts';
 import { makeApp, ROOT, tempDir } from '../helpers.ts';
 
@@ -21,6 +24,7 @@ export async function startBrowserFixture() {
   let closed = false;
   const unexpectedOutbound: string[] = [];
   const realFetch = globalThis.fetch;
+  let codingReply = false;
   async function close() {
     if (closed) return;
     closed = true;
@@ -50,6 +54,7 @@ export async function startBrowserFixture() {
     if (url.href === 'https://github.com/farena-ai/sara/releases/latest/download/update-notice.json' || url.href === 'https://api.github.com/repos/farena-ai/sara/releases/latest') {
       return new Response(null, { status: 404 });
     }
+    if (codingReply && url.href === 'http://127.0.0.1:11434/api/show') return Response.json({ capabilities: [] });
     unexpectedOutbound.push(`blocked-unexpected-fetch (${url.hostname})`);
     throw new Error('Browser fixture permits no outbound provider or service requests');
   };
@@ -85,6 +90,32 @@ export async function startBrowserFixture() {
   return {
     origin, token, conversationId: conv.id, unknown, archiveId: ack, unexpectedOutbound,
     providerRequests: () => app.requests.length,
+    prepareCoding() {
+      const cwd = join(temp.dir, 'workspaces', 'fixture');
+      mkdirSync(join(cwd, 'src'), { recursive: true });
+      const git = (...args: string[]) => execFileSync('git', args, { cwd, windowsHide: true });
+      git('init', '--quiet', '-b', 'feature');
+      const file = join(cwd, 'src', 'example.ts');
+      writeFileSync(file, 'one\noriginal\n');
+      git('-c', 'core.autocrlf=false', 'add', '--', 'src/example.ts');
+      writeFileSync(file, 'one\nupdated\n');
+    },
+    interruptCodingReply(step = 1) {
+      const userMessageId = app.store.messages(conv.id).filter(m => m.role === 'user').at(-1)?.id;
+      saveTurnCheckpoint(app.store.db, {
+        conversationId: conv.id, step, maxSteps: 10, receiptsCount: 1, lastTool: 'read_file',
+        summary: JSON.stringify({ userMessageId, workspace: 'fixture', worktreeId: null }),
+      });
+      app.script.push([{type:'text',text:'Synthetic resumed response.'}]);
+    },
+    enableCodingReply() {
+      codingReply = true;
+      app.settings.update({
+        providers: [{ id: 'synthetic', label: 'Synthetic', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:11434/v1', local: true, defaultModel: 'fake-small' }],
+        defaultProviderId: 'synthetic', defaultModel: 'fake-small',
+      });
+      app.script.push([{type:'text',text:'Synthetic coding response.'}]);
+    },
     close,
   };
   } catch (error) {

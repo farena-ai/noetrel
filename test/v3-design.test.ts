@@ -52,7 +52,7 @@ test('V3 slice 1: the places lead the sidebar outside Sara Classic (DOM order = 
     for (const one of splitTop(sel)) assert.ok(one.startsWith(':where(:root:not([data-palette="classic"])') || /^\.(side-go-h|side-cmd|settings-crumbs|settings-nav-home|settings-home|ap-seg|ap-swatch-custom|ap-group-h)\b/.test(one) || /^#(settings-home|ap-preview|ap-reset)\b/.test(one) || /^html\[data-decor="off"\]|^:where\(:root\[data-palette="contrast"\]\)/.test(one), `unscoped: ${one}`);
   }
   assert.ok(html.indexOf('href="/v3.css"') > html.indexOf('href="/recall.css"'), 'v3.css loads last');
-  for (const lang of LANGS) for (const k of ['Go to', 'Jump to anything', 'Jump to any page, setting, chat or project (Ctrl+K)', 'Add-ons: the store, skills, plugins and tools']) assert.ok(i18n(lang)[k], `${lang}: ${k}`);
+  for (const lang of LANGS) for (const k of ['Go to', 'Jump to anything', 'Jump to any page, setting, chat or project', 'Jump to any page, setting, chat or project, or ask her', 'Add-ons: the store, skills, plugins and tools']) assert.ok(i18n(lang)[k], `${lang}: ${k}`);
 });
 
 /** Every Settings page in index.html: id, group, title. */

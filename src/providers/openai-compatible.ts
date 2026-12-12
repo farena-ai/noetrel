@@ -421,7 +421,7 @@ export class OpenAICompatibleProvider implements Provider {
           const cached = json.usage.prompt_tokens_details?.cached_tokens;
           if (usage || !valid(json.usage.prompt_tokens) || !valid(json.usage.completion_tokens) || cached !== undefined && (!valid(cached) || cached > Number(json.usage.prompt_tokens))) strictUsageInvalid = true;
         }
-        usage = { type: 'usage', input: Number(json.usage.prompt_tokens ?? 0), output: Number(json.usage.completion_tokens ?? 0), ...(json.usage.prompt_tokens_details?.cached_tokens ? { cached: Number(json.usage.prompt_tokens_details.cached_tokens) } : {}) };
+        usage = { type: 'usage', input: Number(json.usage.prompt_tokens ?? 0), output: Number(json.usage.completion_tokens ?? 0), ...(json.usage.prompt_tokens_details?.cached_tokens !== undefined ? { cached: Number(json.usage.prompt_tokens_details.cached_tokens) } : {}) };
       }
       if (choice?.finish_reason) {
         finished = true;
@@ -509,7 +509,7 @@ export class OpenAICompatibleProvider implements Provider {
         if (buf.trim()) yield buf.trim();
       };
       for await (const line of lines()) {
-        let j: { message?: { content?: string; thinking?: string; tool_calls?: { id?: string; function?: { name?: string; arguments?: unknown } }[] }; done?: boolean; error?: string; prompt_eval_count?: number; eval_count?: number };
+        let j: { message?: { content?: string; thinking?: string; tool_calls?: { id?: string; function?: { name?: string; arguments?: unknown } }[] }; done?: boolean; error?: string; load_duration?: number; prompt_eval_duration?: number; eval_duration?: number; prompt_eval_count?: number; eval_count?: number };
         try {
           j = JSON.parse(line);
         } catch {
@@ -544,7 +544,9 @@ export class OpenAICompatibleProvider implements Provider {
           const seen = Number(j.prompt_eval_count ?? 0);
           if (seen > 500 && seen < numCtx * 0.95 && sentChars > 2_000) ollamaDensity.set(fitKey, Math.max(ollamaDensity.get(fitKey) ?? 0, Math.min(1, seen / sentChars)));
           if (thought > thoughtSaid) yield { type: 'reasoning', chars: thought - thoughtSaid };
-          if (j.prompt_eval_count !== undefined || j.eval_count !== undefined) yield { type: 'usage', input: Number(j.prompt_eval_count ?? 0), output: Number(j.eval_count ?? 0) };
+          if (j.prompt_eval_count !== undefined || j.eval_count !== undefined) yield { type: 'usage', input: Number(j.prompt_eval_count ?? 0), output: Number(j.eval_count ?? 0),
+            ...([j.load_duration, j.prompt_eval_duration, j.eval_duration].every(v => typeof v === 'number' && v >= 0 && Number.isFinite(v))
+              ? { timing: { loadMs: j.load_duration! / 1e6, promptMs: j.prompt_eval_duration! / 1e6, decodeMs: j.eval_duration! / 1e6 } } : {}) };
           break;
         }
       }

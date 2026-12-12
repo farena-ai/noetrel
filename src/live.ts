@@ -611,7 +611,7 @@ export class LiveCall {
     const { store } = this.#app;
     this.#tell({ type: 'status', state: 'connecting' });
     const now = new Date(this.#now());
-    if (Boolean(0) && disclosureDue(store.lastDisclosureAt(), now)) {
+    if (disclosureDue(store.lastDisclosureAt(), now)) {
       const text = disclosureText(this.#app.persona.name, appLanguage(this.#app.settings.get()));
       store.addMessage(this.#convId, 'notice', `disclosure:${text}`);
       this.#tell({ type: 'notice', kind: 'disclosure', text });
@@ -723,7 +723,10 @@ export class LiveCall {
     if (!this.#engine.functions) return { specs: [], fallback: eligible.length > 0 };
     const perms = this.#app.settings.get().toolPermissions;
     const fit = eligible.filter((t) => !t.runsCommands && !t.prepare && !t.spec.name.startsWith('pc_') && !isSshTool(t.spec.name));
-    fit.sort((a, b) => Number(this.#app.tools.permission(a.spec.name, perms) !== 'auto') - Number(this.#app.tools.permission(b.spec.name, perms) !== 'auto'));
+    // Reserve space for short approval-gated actions even with many built-in reads.
+    const cost = (t: typeof fit[number]) => JSON.stringify(t.spec.parameters).length + Math.min(600, t.spec.description.length)
+      + (this.#app.tools.permission(t.spec.name, perms) === 'auto' ? 0 : 40);
+    fit.sort((a, b) => cost(a) - cost(b));
     const specs: unknown[] = [];
     let size = 0;
     for (const t of fit) {

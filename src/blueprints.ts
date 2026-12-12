@@ -547,6 +547,7 @@ export function exportBlueprintPack(app: AppContext, spaceId: string): Record<st
 /** Agent tool to list/install vertical Blueprint Packs, architect custom workspaces from English, or tune Space isolation. */
 export function createBlueprintTool(getApp: () => AppContext): Tool {
   return {
+    changes: (args) => ['install', 'architect', 'set_space_policy'].includes(String(args.action)),
     defaultPermission: 'auto',
     spec: {
       name: 'blueprint',

@@ -28,9 +28,15 @@ export interface OwnerCheck {
 }
 
 /** Newest first in the app; every release here has at least one item (test/u1check-owner-checks). */
-export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0', '3.67.0', '3.68.0', '3.69.0', '3.70.0', '3.71.0', '3.78.0'];
+export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0', '3.67.0', '3.68.0', '3.69.0', '3.70.0', '3.71.0', '3.78.0', '6.1.0'];
 
 export const CHECKS: OwnerCheck[] = [
+  {
+    id: 'coding-checks', release: '6.1.0', title: en('Review coding changes and checks'),
+    steps: [en('Open the coding workspace to review changes and checks together.'), en('Choose a task with an edit and a test run.')],
+    ask: 'Show the changes and test results for the last coding task.',
+    expect: en('The changes and test output belong to the selected task.'),
+  },
   { id: 'project-brief', release: '3.78.0', title: en('A brief for every project'), steps: [en('In the sidebar, press + Project, pick what kind of thing it is, and give it a name and the idea.'), en('Answer the few short questions, then open the Plan tab.')], view: '#view=today', expect: en('The project brief shows what it is, the goal, who it is for, must have, not doing and the first version.') },
   // 3.58.0
   { id: 'room-pdf', release: '3.71.0', title: en('A PDF from someone else in Discord'), steps: [en('From another account in a server channel she is in, post a PDF.'), en('Then write her name and ask her to review it.')], view: '#view=settings:co-discord', expect: en('She answers about what the PDF says, and it does not appear in her Library.') },
@@ -55,7 +61,7 @@ export const CHECKS: OwnerCheck[] = [
   { id: 'forget-notes', release: '3.59.0', title: en('Forget reaches her own notes'), steps: [en('In a chat, tell her your pet’s name and ask her to write it in a notes file in her workspace.'), en('When she has a note about your pet, open Memory, find that note and press Forget.')], view: '#view=memory', expect: en('The line about it is gone from her notes file too, and the Memory page says how many of her notes files changed.') },
   { id: 'model-checkup', release: '3.58.0', title: en('Give your model a check-up'), steps: [en('Open Settings, Which model does what, and press Model check-up.'), en('Keep the model it suggests and press Start.')], view: '#view=settings:models-routes', expect: en('In a couple of minutes, a short plain report of what this model is good and bad at, with another model to try if it is weak.') },
   // 3.57.0
-  { id: 'calendar', release: '3.57.0', title: en('Open the Calendar and add something'), steps: [en('Press Calendar under Planner in the sidebar.'), en('Click a day in the month view, add a to-do, then drag it to another day.')], view: '#view=calendar', expect: en('The month shows your calendars, to-dos, reminders and bills in their colours, and the to-do moves to the new day (also in Planner).') },
+  { id: 'calendar', release: '3.57.0', title: en('Open the Calendar and add something'), steps: [en('Press Calendar under Planner in the sidebar.'), en('Click a day in the month view, add a to-do, then drag it to another day.')], view: '#view=calendar', expect: en('The month shows your calendars, to-dos, reminders and bills in their colors, and the to-do moves to the new day (also in Planner).') },
   // 3.56.0
   { id: 'see-it-inside', release: '3.56.0', title: en('See a web page she makes, inside the chat'), steps: [en('Send the message below in any chat.')], ask: en('Make me a small web page with a moving starfield, and show it to me.'), expect: en('The page opens in the viewer beside the chat and moves; pictures and videos she makes show inside the chat, with no Not checked note.') },
   // 3.55.0

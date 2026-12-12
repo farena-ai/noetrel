@@ -143,6 +143,7 @@ export function fetchFailedCiLog(workspaceDir: string, runId: number): { ok: boo
 /** Agent tool powering the end-to-end GitHub Issue → Worktree → PR → CI-Watch → Auto-Fix loop. */
 export function createGithubWorkflowTool(): Tool {
   return {
+    changes: (args) => ['start_issue', 'create_pr'].includes(String(args.action)),
     defaultPermission: 'auto',
     spec: {
       name: 'github_workflow',

@@ -35,7 +35,7 @@ import { scanContentForRisks } from '../src/skill-scanner.ts';
 import { checkBrowserActionGuard, ensureBrowserProfile, extractSetOfMarkElements, listBrowserProfiles } from '../src/browser-operator.ts';
 import { compileProceduralSkill, instantiateMacro, runOvernightSelfEval } from '../src/procedural-skills.ts';
 import { ingestMobileCapture, listOmnichannelFeed } from '../src/omnichannel-bus.ts';
-import { forkFromSnapshot, listActionTimeline, recordActionSnapshot, rollbackActionSnapshot } from '../src/time-travel.ts';
+import { forkFromSnapshot, listActionTimeline, captureFileEdit, previewActionSnapshot, rollbackActionSnapshot } from '../src/time-travel.ts';
 import { makeDocument } from '../src/documents/make.ts';
 import { checkRelativeImports } from '../src/post-edit-diag.ts';
 import { maybeAutoVerifyCodingTurn, runDiffSanityAudit } from '../src/verify-gate.ts';
@@ -508,7 +508,7 @@ test('Noetrel 5.2.0 — Relative ES import checker, diff sanity audit, auto-veri
   execFileSync('git', ['add', '.'], { cwd: ws, stdio: 'ignore' });
   execFileSync('git', ['commit', '-m', 'init'], { cwd: ws, stdio: 'ignore' });
   writeFileSync(join(ws, 'src', 'helper.ts'), '<<<<<<< HEAD\nexport const greet = () => "a";\n=======\nexport const greet = () => "b";\n>>>>>>> branch\n');
-  const diffRes = runDiffSanityAudit(ws);
+  const diffRes = await runDiffSanityAudit(ws);
   assert.equal(diffRes.ok, false);
   assert.ok(diffRes.critical.some((c) => /conflict marker/i.test(c)));
 
@@ -927,7 +927,7 @@ test('Noetrel 5.6.0 — Vertical Blueprint Packs, NL Architect, Per-Space Isolat
   assert.ok(evilScan.findings.length >= 2);
 });
 
-test('Noetrel 6.0.0 — Grounded Browser Operator, Procedural Skill Compiler, Overnight Self-Eval, Omnichannel Capture & Time-Travel Rollback', (t) => {
+test('Noetrel 6.0.0 — Grounded Browser Operator, Procedural Skill Compiler, Overnight Self-Eval, Omnichannel Capture & Time-Travel Rollback', async (t) => {
   const { dir, cleanup } = tempDir();
   const app = makeApp(dir, { now: new Date('2026-12-11T16:00:00Z') });
   t.after(() => {
@@ -988,21 +988,18 @@ test('Noetrel 6.0.0 — Grounded Browser Operator, Procedural Skill Compiler, Ov
   assert.ok(listOmnichannelFeed(app as never).length >= 2);
 
   // 4. Step-by-Step Time-Travel Replay, Verified File Rollback & Run Forking
-  const ws = join(dir, 'tt-ws');
+  const ws = join(dir, 'workspaces', 'tt-ws');
   mkdirSync(ws, { recursive: true });
   const targetFile = join(ws, 'config.json');
   writeFileSync(targetFile, '{"mode":"v1"}\n', 'utf8');
-  const snap = recordActionSnapshot(app as never, {
-    kind: 'file_edit',
-    label: 'Switch config to v2',
-    target: 'config.json',
-    beforeState: { existed: true, content: '{"mode":"v1"}\n' },
-    afterState: { content: '{"mode":"v2"}\n' },
-  });
+  const finish = await captureFileEdit(app, ws)('config.json', '{"mode":"v2"}\n');
   writeFileSync(targetFile, '{"mode":"v2"}\n', 'utf8');
+  await finish();
+  const [snap] = listActionTimeline(app);
   assert.ok(listActionTimeline(app as never).some((s) => s.id === snap.id));
 
-  const rb = rollbackActionSnapshot(app as never, snap.id, { workspaceDir: ws });
+  const preview = await previewActionSnapshot(app, snap.id, { workspace: 'tt-ws' });
+  const rb = await rollbackActionSnapshot(app, snap.id, { workspace: 'tt-ws', confirmation: preview.confirmation });
   assert.equal(rb.ok, true);
   assert.equal(rb.snapshot.status, 'rolled_back');
   assert.equal(readFileSync(targetFile, 'utf8'), '{"mode":"v1"}\n');

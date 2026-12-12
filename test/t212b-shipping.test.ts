@@ -187,6 +187,7 @@ test('t212b upgrade branch: the changelog and the commit carry the notes; NuGet 
   const real = shipDeps.run;
   shipDeps.has = (b) => b === 'dotnet';
   shipDeps.run = async (app, dir, command, o): Promise<ShellResult> => {
+    if (command.startsWith('git ') && command.includes('HEAD:package-lock.json')) return {code:1,output:''};
     if (command.startsWith('git ')) return real(app, dir, command, o);
     ran.push(command);
     if (command.startsWith('dotnet list package --outdated')) return { code: 0, output: JSON.stringify({ projects: [{ path: join(dir, 'Shop.csproj'), frameworks: [{ framework: 'net8.0', topLevelPackages: [{ id: 'Newtonsoft.Json', resolvedVersion: '12.0.1', latestVersion: '13.0.3' }] }] }] }) };

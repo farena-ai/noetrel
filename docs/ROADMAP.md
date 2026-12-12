@@ -1,5 +1,16 @@
 # Roadmap
 
+
+## 6.1.0 — Verified coding workspace (approved 2026-12-12, local qualification complete)
+
+- [x] 1. Bind undo to workspace and revision, refresh every outbound attempt, require execution evidence, recover interrupted tasks and record a baseline.
+- [x] 2. Share ranked repository context, asynchronous Git and bounded reads, measure prompt reuse, history and inference overhead.
+- [x] 3. Connect test selection, diagnostics, model routing, independent review and verifiable results.
+- [x] 4. Task-first coding UI with changes, checks, preview, agent controls, mobile, keyboard access and deferred modules.
+- [x] 5. Isolated tool-using workers, integration checks, interruption recovery, external engines and evaluated lessons.
+- [x] 6. Compare matched cold and warm coding tasks, browser flows and endurance. Require no unsafe restore, stale send or false verification in regression cases, no quality loss, 25% lower median time, 30% fewer uncached tokens per solve, half the cold JS bytes and competitive solve rates. The measured runs and limitations are in [Results](RESULTS.md). Local release checks passed. Publication and deployment are separate release steps.
+
+
 Noetrel (formerly called Sara) was built in phases, each one released, tested and documented before the next began. Every
 version's details are in the [changelog](../CHANGELOG.md).
 

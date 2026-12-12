@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { AppContext } from './chat.ts';
 import { resolveProvider } from './chat.ts';
 import { findChromiumBinary } from './documents/studio-pdf.ts';
+import { netFetch, privateLocalOn } from './net-guard.ts';
 import { seesPictures } from './providers/types.ts';
 import { recordVerificationCatch } from './self-improve.ts';
 import { ToolError, type Tool } from './tools/types.ts';
@@ -71,7 +72,7 @@ export async function runLocalVisualVerify(rawUrl: string, timeoutMs = 8000): Pr
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), timeoutMs);
   try {
-    const r = await fetch(v.url.toString(), { signal: ac.signal, redirect: 'follow' });
+    const r = await netFetch(v.url, { signal: ac.signal, redirect: 'error' });
     const body = await r.text();
     const { title, errors } = analyzeHtmlForErrors(body.slice(0, 120_000));
     if (!r.ok) errors.unshift(`HTTP ${r.status}`);
@@ -101,6 +102,7 @@ export async function runFullStackBrowserQa(
 ): Promise<VisualVerifyReport> {
   const base = await runLocalVisualVerify(rawUrl, opts.timeoutMs ?? 8000);
   if (!base.status) return base;
+  if (privateLocalOn()) return { ...base, summary: base.summary + ' HTTP only. Private local mode disables browser rendering and vision checks.' };
 
   const errors = [...base.errors];
   let renderedTextLen: number | undefined;
@@ -231,6 +233,7 @@ export async function runFullStackBrowserQa(
 /** Agent tool for verifying a live local web app/UI end-to-end (HTTP + Chromium DOM + Desktop/Mobile Vision QA). */
 export function createVisualQaTool(getApp: () => AppContext): Tool {
   return {
+    changes: false,
     defaultPermission: 'auto',
     spec: {
       name: 'visual_qa',

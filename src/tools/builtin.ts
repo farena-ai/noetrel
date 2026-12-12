@@ -1,5 +1,5 @@
 // Built-in tools: workspace files, search, shell, web fetch.
-import { assertFresh, noteSeen, syntaxNote } from './edit-guard.ts';
+import { assertFresh, guardSnapshotWait, noteSeen, syntaxNote } from './edit-guard.ts';
 import { formatPostEditDiagnostics } from '../post-edit-diag.ts';
 import { notebookEditTool, runNotebookTool } from './notebook.ts';
 import { readNonText } from './read-any.ts';
@@ -108,9 +108,14 @@ export const writeFileTool: Tool = {
     const file = resolveInside(ctx.workspaceDir, str(args, 'path'));
     assertWritable(ctx.workspaceDir, file);
     const content = typeof args.content === 'string' ? args.content : '';
+    const recheck = guardSnapshotWait(ctx, file);
     const blind = await assertFresh(ctx, file, displayPath(ctx.workspaceDir, file), { overwrite: true });
     await mkdir(dirname(file), { recursive: true });
+    const finish = await ctx.beginFileEdit?.(displayPath(ctx.workspaceDir, file), content);
+    if (finish && ctx.signal.aborted) throw new ToolError('Cancelled. Nothing was changed.');
+    recheck?.();
     await writeFile(file, content);
+    await finish?.();
     await noteSeen(ctx, file);
     return `Wrote ${Buffer.byteLength(content)} bytes to ${displayPath(ctx.workspaceDir, file)}.${blind}${await syntaxNote(file, content)}${await formatPostEditDiagnostics(ctx.workspaceDir, file)}`;
   },
@@ -141,6 +146,7 @@ export const editFileTool: Tool = {
     assertWritable(ctx.workspaceDir, file);
     const oldS = str(args, 'old_string');
     const newS = typeof args.new_string === 'string' ? args.new_string : '';
+    const recheck = guardSnapshotWait(ctx, file);
     await assertFresh(ctx, file, displayPath(ctx.workspaceDir, file), { overwrite: false });
     const text = await readFile(file, 'utf8').catch(() => {
       throw new ToolError(`File not found: ${str(args, 'path')}`);
@@ -157,7 +163,11 @@ export const editFileTool: Tool = {
     if (count === 0) throw new ToolError('old_string was not found in the file. Read the file again and copy the text exactly.');
     if (count > 1 && args.replace_all !== true) throw new ToolError(`old_string matches ${count} places. Add more context or set replace_all.`);
     const updated = args.replace_all === true ? text.split(find).join(put) : text.replace(find, () => put);
+    const finish = await ctx.beginFileEdit?.(displayPath(ctx.workspaceDir, file), updated);
+    if (finish && ctx.signal.aborted) throw new ToolError('Cancelled. Nothing was changed.');
+    recheck?.();
     await writeFile(file, updated);
+    await finish?.();
     await noteSeen(ctx, file);
     return `Edited ${displayPath(ctx.workspaceDir, file)} (${args.replace_all === true ? count : 1} replacement${count > 1 && args.replace_all === true ? 's' : ''}).${await syntaxNote(file, updated)}${await formatPostEditDiagnostics(ctx.workspaceDir, file)}`;
   },

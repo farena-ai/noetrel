@@ -340,7 +340,7 @@ async function styleForm(box, doc) {
     field(t('Who reads it'), audience, t('The people this document is for. Drafts and review notes are written for them.')),
     field(t('Tone'), tone, t('How it should sound. Her drafts follow it.')),
     field(t('Reading level'), level, t('How easy it should be to read. Her drafts follow it.')),
-    field(t('Template'), tpl, t('A Word file or template from your Library (.docx or .dotx) dresses the Word export with its fonts, colours and page. A learned format gives the outline and tone.')),
+    field(t('Template'), tpl, t('A Word file or template from your Library (.docx or .dotx) dresses the Word export with its fonts, colors and page. A learned format gives the outline and tone.')),
     field(t('Citations'), cite, t('How sources show in the export: numbered notes with a source list at the end, or the source’s title in brackets.')),
   );
 }

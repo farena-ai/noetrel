@@ -356,6 +356,7 @@ export async function signalTaskFlowEvent(
 /** Agent tool for creating, inspecting, advancing, and approving durable multi-step TaskFlows. */
 export function createTaskFlowTool(getApp: () => AppContext): Tool {
   return {
+    changes: (args) => ['create', 'advance', 'approve', 'reject', 'signal_event'].includes(String(args.action)),
     defaultPermission: 'auto',
     spec: {
       name: 'taskflow',

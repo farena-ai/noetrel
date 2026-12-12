@@ -60,9 +60,9 @@ export function isMissionPaused(id: string): boolean {
 }
 
 /** 4.9.0: Mid-turn pause gate — waits cleanly while the run is paused (or until aborted / resumed). */
-export async function waitWhilePaused(id: string, signal?: AbortSignal, maxWaitMs = 5 * 60_000): Promise<void> {
+export async function waitWhilePaused(id: string, signal?: AbortSignal, maxWaitMs = Infinity, parent?: string): Promise<void> {
   const deadline = Date.now() + maxWaitMs;
-  while (isMissionPaused(id) && !signal?.aborted && Date.now() < deadline) {
+  while ((isMissionPaused(id) || (parent && isMissionPaused(parent))) && !signal?.aborted && Date.now() < deadline) {
     await new Promise<void>((resolve) => {
       const t = setTimeout(resolve, 250);
       t.unref?.();
@@ -80,7 +80,8 @@ export function upsertMissionRun(input: {
   workspace?: string | null;
 }): MissionRun {
   const now = Date.now();
-  const prev = runs.get(input.id);
+  const existing = runs.get(input.id);
+  const prev = input.step === 0 && input.status === 'running' ? undefined : existing;
   const next: MissionRun = {
     id: input.id,
     title: input.title.slice(0, 160),
@@ -95,11 +96,19 @@ export function upsertMissionRun(input: {
   };
   runs.set(input.id, next);
   if (runs.size > MAX_RUNS) {
-    const oldest = [...runs.values()].sort((a, b) => a.updatedAt - b.updatedAt)[0];
+    const ordered = [...runs.values()].sort((a, b) => a.updatedAt - b.updatedAt);
+    const oldest = ordered.find(r => r.status === 'done' || r.status === 'failed') ?? ordered.find(r => r.status === 'running');
     if (oldest) runs.delete(oldest.id);
   }
   emit('upsert', next);
   return next;
+}
+
+export function finishMissionRun(id: string, success: boolean): void {
+  const run = runs.get(id);
+  if (!run) return;
+  run.steeringNotes.length = 0;
+  upsertMissionRun({ id, title: run.title, status: success ? 'done' : 'failed', currentTool: null });
 }
 
 export function listMissionRuns(): (MissionRun & { elapsedMs: number })[] {

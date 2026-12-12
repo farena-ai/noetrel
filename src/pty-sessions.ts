@@ -170,6 +170,7 @@ export function stopAllPtySessions(): void {
 /** Agent tool for managing persistent background terminal sessions (dev servers, watchers, REPLs). */
 export function createPtySessionTool(): Tool {
   return {
+    changes: (args) => ['start', 'send', 'stop'].includes(String(args.action)),
     defaultPermission: 'auto',
     spec: {
       name: 'shell_session',

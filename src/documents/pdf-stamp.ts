@@ -360,6 +360,7 @@ export function stampFlatPdf(bytes: Buffer, placements: PdfStampPlacement[]): Bu
 /** Agent tool for inspecting and stamping ANY external PDF (including flat/scanned W-9s, NDAs, and vendor forms). */
 export function createPdfStampTool(getApp: () => AppContext): Tool {
   return {
+    changes: true,
     defaultPermission: 'auto',
     spec: {
       name: 'pdf_stamp',

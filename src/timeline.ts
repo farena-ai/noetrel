@@ -272,7 +272,7 @@ export function noteAction(app: AppContext, c: { name: string; args: Record<stri
       // One rule with the claim checker (src/tools/effects.ts): every tool that changes something gets a
       // row, including quiet ('auto') ones like canvas_post; tools that only read are skipped.
       const tool = app.tools.get(c.name);
-      if (!tool || !toolChanges(c.name)) return undefined;
+      if (!tool || !toolChanges(c.name, c.args)) return undefined;
       info = { kind: kindByName(c.name), never: SEND_WORDS.test(c.name) ? NEVER.sent : NEVER.noUndo };
     }
     if (!info) return undefined;

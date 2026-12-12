@@ -147,12 +147,21 @@ export function fitSmallPrompt(build: (offered: Tool[]) => string, turnTools: Tu
   // The everyday tools first: offered and kept; the tools' room grows up to everydayShare for them.
   const everyday = turnTools.lean ? everydayFor(turnTools, coding) : [];
   turnTools.add(everyday, 'core');
-  let system = fitSections(build(offered()), cap);
+  const instructions = () => {
+    const prompt = build(offered());
+    if (!coding || prompt.length <= cap) return fitSections(prompt, cap);
+    // On small coding contexts leave room for tools and their results. Keep identity,
+    // policy, approvals, safety and the actual project instructions intact.
+    const concise = prompt.replace(/(## Coding mode[^\n]*\n)[\s\S]*?\nLong builds or full test runs:[^\n]*/, '$1Read project instructions, relevant files and tests together. Plan complex changes. Branch before edits in Git unless directed otherwise. Preserve existing work. Make focused edits. Run relevant checks after the last edit. Fix failures without weakening tests. Never rewrite history, commit or push without authorization. Report results, files and remaining risks.');
+    return fitSections(concise.split(/\n\n(?=## )/).filter(part =>
+      !/^## (?:Personality|Who you are|How you talk|You and [^\n]+)\n/.test(part)).join('\n\n'), cap);
+  };
+  let system = instructions();
   const room = fitChars - system.length - SMALL_PROMPT.notes;
   const keep = new Set(everyday);
   const keptSize = tools.filter((t) => keep.has(t.spec.name) || ALWAYS.has(t.spec.name)).reduce((n, t) => n + (turnTools.isOffered(t.spec.name) ? specChars(t.spec) : 0), 0);
   const hard = Math.floor((fitChars * SMALL_PROMPT.everydayShare) / SMALL_PROMPT.share) - system.length - SMALL_PROMPT.notes;
   const dropped = trimOffered(turnTools, tools, Math.min(Math.max(room, keptSize), hard), text, keep, hard);
-  if (dropped.length) system = fitSections(build(offered()), cap);
+  if (dropped.length) system = instructions();
   return { system, dropped };
 }

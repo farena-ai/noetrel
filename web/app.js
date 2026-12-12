@@ -41,26 +41,26 @@ import { initProjectEase as initPeEase, loadProjectEaseSettings as loadPeSetting
 import { fillHostRows, initWorkspaceHost, loadWorkspaceHosts, runsOnWords, saveHostRows } from './workspace-host.js';
 import { initSkills, loadSkills, skillApproval } from './skills.js';
 import { initLearning, learnCard, loadLearning } from './learned-skills.js';
-import { loadWhatsAppPage } from './whatsapp.js';
-import { loadMatrixPage } from './matrix.js';
-import { loadIMessagePage } from './imessage.js';
-import { loadSlackPage } from './slack.js';
-import { loadTeamsPage } from './teams.js';
+const loadWhatsAppPage = (...args) => import('./whatsapp.js').then(m => m.loadWhatsAppPage(...args));
+const loadMatrixPage = (...args) => import('./matrix.js').then(m => m.loadMatrixPage(...args));
+const loadIMessagePage = (...args) => import('./imessage.js').then(m => m.loadIMessagePage(...args));
+const loadSlackPage = (...args) => import('./slack.js').then(m => m.loadSlackPage(...args));
+const loadTeamsPage = (...args) => import('./teams.js').then(m => m.loadTeamsPage(...args));
 import { initPlugins, loadPlugins, pluginAskLine, pluginNotice, pluginResultCard, pluginStepWords } from './plugins.js';
 import { loadMcpDiscovery } from './addons-discovery.js';
 import { loadPrograms, wirePrograms } from './prereqs.js';
 import { loadIsolation, wireIsolation } from './isolation.js';
-import { loadSignalPage } from './signal.js';
-import { loadEmailPage } from './email.js';
-import { loadMailAccounts } from './mail-accounts.js';
-import { loadCompanionAccess } from './companion-access.js';
-import { loadExclusivity } from './exclusivity.js';
+const loadSignalPage = (...args) => import('./signal.js').then(m => m.loadSignalPage(...args));
+const loadEmailPage = (...args) => import('./email.js').then(m => m.loadEmailPage(...args));
+const loadMailAccounts = (...args) => import('./mail-accounts.js').then(m => m.loadMailAccounts(...args));
+const loadCompanionAccess = (...args) => import('./companion-access.js').then(m => m.loadCompanionAccess(...args));
+const loadExclusivity = (...args) => import('./exclusivity.js').then(m => m.loadExclusivity(...args));
 import { loadBusinessDetails, saveBusinessDetails } from './business-details.js';
 import { loadMyDetails, saveMyDetails } from './my-details.js';
 import { loadWritingStyle } from './writing-style.js';
 import { initComesAcross, loadComesAcross } from './comes-across.js';
-import { loadBrowserExt } from './browser-ext.js';
-import { loadSso } from './sso-settings.js';
+const loadBrowserExt = (...args) => import('./browser-ext.js').then(m => m.loadBrowserExt(...args));
+const loadSso = (...args) => import('./sso-settings.js').then(m => m.loadSso(...args));
 import { paintSsoLogin, ssoAfterLogout, ssoReturn } from './sso-signin.js';
 import { initMarket, loadMarket } from './market.js';
 import { dateCard, initFacts, loadFacts } from './facts.js';
@@ -132,7 +132,7 @@ import { initDrop } from './drop.js';
 import { addSaveButtons, autoSaveMade, fillSaveSettings } from './save-to-pc.js';
 import { initImport, loadImport } from './import.js';
 import { initLocalModels, loadLocalModels, setPrivateBadge } from './local-models.js';
-import { loadFreeModels } from './free-models.js';
+const loadFreeModels = (...args) => import('./free-models.js').then(m => m.loadFreeModels(...args));
 import { faceUrl, groupStrip, groupTag, initGroups, isGroup, openGroupDialog, showGroupButton, speakerHeader, speakingNow } from './group.js';
 import { appLink, inPhoneApp, phoneKind } from './pair-link.js';
 import { turnReuse } from './turn-reuse.js';
@@ -208,7 +208,7 @@ import { loadWakePage, renderStreamInstall, renderVoiceInstall, wakeEvent } from
 import { initTalk, startTalk, syncTalkButton, talkEvent, talkOn, talkWake } from './talk.js';
 import { initInterpreter, loadInterpreter } from './interpreter.js';
 import { hubHash, initHub, loadPrivacy, openReport as openHubReport, reportThisButton } from './hub.js';
-import { loadLedger } from './privacy-ledger.js';
+const loadLedger = (...args) => import('./privacy-ledger.js').then(m => m.loadLedger(...args));
 import { initOwnerChecks, openTryThese } from './owner-checks.js';
 import { initWhatsNew, openWhatsNew } from './whats-new.js';
 import { createQueue, normPath, overlayCount, starterChips, todayAction } from './first-run.js';
@@ -278,7 +278,7 @@ import { planCommand, planGoRow, planSlash, runPlan } from './work-plan.js';
 import { initMemoryMap } from './memory-map.js';
 import { choiceCard } from './choice-card.js';
 import { initRepair, loadRepair, saveRepair } from './repair.js';
-import { loadTimeline } from './timeline.js';
+const loadTimeline = (...args) => import('./timeline.js').then(m => m.loadTimeline(...args));
 import { initFixIssue, loadFixIssue } from './fix-issue.js';
 import { initSharedProjects, loadSharedSettings, renderProjectShare, sharedChanged } from './shared-projects.js';
 import { installPhoneSave } from './phone-save.js';
@@ -504,11 +504,13 @@ async function boot() {
   }, () => {});
   // Phase 116: what a message does while she works (Settings → You → While she's working).
   if (!session.demo) void api('/chats/while-busy').then((v) => setBusyDefault(v.settings.whileBusy), () => {});
+  $('#coding-link').hidden = session.role !== 'owner' || session.demo;
   await Promise.all([loadConversations(), loadProviders()]);
   // 2.7.1: Today first, unless a link says where to go (web/start-view.js). Read before the
   // conversation link below is taken out of the address.
   const onToday = startsOnToday({ hash: location.hash, answering: Boolean(sessionStorage.getItem('sara.answer')), wizard: sessionStorage.getItem('sara.openWizard') === '1', demo: Boolean(session.demo) });
   // Opened from a notification: /#c=<conversation id>.
+  const codingPanel = new URLSearchParams(location.hash.slice(1)).get('panel');
   const fromLink = /#c=([\w-]+)/.exec(location.hash)?.[1];
   // N5b: Share to Sara: the ready message and the files already in her library.
   const shared = fromLink ? sharedDraft(location.hash) : null;
@@ -525,6 +527,9 @@ async function boot() {
   }
   // The last conversation stays open underneath: Chat is one tap away.
   if (onToday) void openToday();
+  if (first && first.id === fromLink && first.mode === 'coding' && session.role === 'owner' && ['os6', 'terminal'].includes(codingPanel)) {
+    window.__noetrelDock?.openWorkbench(codingPanel);
+  }
   if (first && shared) void applySharedDraft(shared);
   if (session.adultAsk) $('#adult-ask').showModal();
   // X2: the tool names load while /setup is asked, not after it (one round trip less before the first chips).
@@ -3679,6 +3684,7 @@ async function runStream(path, body, userBubble) {
           setActivityProgress(steps ? progressStep(steps, ev) : progressWords(ev));
         } else if (ev.type === 'tool_result') {
           if (steps) finishStep(steps, ev);
+          if (ev.status === 'ok' && ev.name !== 'read_file' && (ev.card?.kind === 'file' || /^(shell|edit_file|write_file|git|apply_patch)$/.test(ev.name))) window.dispatchEvent(new Event('noetrel:edited'));
           // F7: she pointed at a passage of what you read together: the panel scrolls there and marks it.
           if (ev.name === 'reading_point' && ev.status === 'ok') readTogetherPointed();
           // T209 D: she switched Simple or Expert: the app follows now.
@@ -4989,6 +4995,8 @@ function syncCallButton() {
   $('#video-call-btn').hidden = $('#call').hidden || voice.webMic === false;
 }
 function renderConvSummary() {
+  $('#coding-link').href = state.conv?.mode === 'coding' && !state.conv.offRecord ? '/coding.html#c=' + encodeURIComponent(state.conv.id) : '/coding.html';
+  window.dispatchEvent(new Event('noetrel:conversation'));
   const c = state.conv;
   if (!c) return;
   syncCallButton();
@@ -12518,25 +12526,34 @@ initRoutines({ api, el, openConversation: (id) => { $('#planner').close(); void 
 initReadTogether({ api, current: () => state.currentId });
 initDocViewer({ current: () => state.currentId });
 initAuthedTabLinks();
+function activeWorkspace() {
+  const conv = state.conv?.id === state.currentId ? state.conv : state.conversations?.find(c => c.id === state.currentId);
+  return !isMember() && !document.body.classList.contains('demo') && !conv?.offRecord && !conv?.partner ? conv?.workspace || null : null;
+}
 initCoderTools({
-  getWorkspace: () => state.conversations?.find((c) => c.id === state.currentId)?.workspace || null,
+  resumeTurn: (cid, checkpointAt) => {
+    if (cid !== state.currentId || state.streaming || state.watch) return;
+    return runStream(`/conversations/${encodeURIComponent(cid)}/continue`, { checkpointAt }, null);
+  },
+  getWorkspace: () => state.conv?.mode === 'coding' ? activeWorkspace() : null,
   getConvId: () => state.currentId,
   getInput: () => document.getElementById('input'),
 });
 initNoetrel48({
   getConv: () => state.conv || state.conversations?.find((c) => c.id === state.currentId) || null,
-  getWorkspace: () => state.conversations?.find((c) => c.id === state.currentId)?.workspace || null,
+  getWorkspace: activeWorkspace,
   getInput: () => document.getElementById('input'),
   getModels: () => (state.models ?? []).map((m) => ({ providerId: m.providerId, model: m.model || m.id, label: m.label || m.model || m.id })),
 });
 initNoetrel49({
   getConv: () => state.conv || state.conversations?.find((c) => c.id === state.currentId) || null,
-  getWorkspace: () => state.conversations?.find((c) => c.id === state.currentId)?.workspace || null,
+  getWorkspace: activeWorkspace,
   getInput: () => document.getElementById('input'),
   openConv: (id) => { if (typeof openConversation === 'function') void openConversation(id); },
 });
 initNoetrel50({
-  getActiveWorkspace: () => state.conversations?.find((c) => c.id === state.currentId)?.workspace || null,
+  getActiveConversation: () => state.conv?.mode === 'coding' ? state.currentId : null,
+  getActiveWorkspace: activeWorkspace,
 });
 // T121: a web page, SVG, PDF or picture she wrote (T145: and .md/.txt) opens beside the chat from its row in "Files changed".
 setWorkspaceOpener({ can: (path) => Boolean($('#dv-panel')) && !document.body.classList.contains('demo') && canViewWs(path), open: (path) => openViewer({ type: 'ws', ws: state.conv?.workspace || 'main', path, name: String(path).split('/').pop() }) });

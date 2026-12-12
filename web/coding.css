@@ -1,0 +1,68 @@
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+:root { --soft:var(--text-2); --accent:var(--accent-text); background:var(--surface-0); color:var(--text-1); font:15px/1.5 "Segoe UI Variable Text","Segoe UI",sans-serif }
+body { margin:0; height:100dvh; display:flex; flex-direction:column }
+header,.row { display:flex; gap:.65rem; align-items:center; flex-wrap:wrap }
+header { padding:.75rem 1.2rem; border-bottom:1px solid var(--line); background:var(--surface-1) }
+header a { font-weight:700; font-size:1.1rem }
+a,summary { cursor:pointer; color:var(--accent); text-decoration:none }
+a:hover { text-decoration:underline }
+button,input,select,textarea { font:inherit; color:inherit; background:var(--surface-2); border:1px solid var(--hairline-strong); border-radius:7px; padding:.5rem .7rem; max-width:100% }
+button,select { cursor:pointer }
+button:hover,a:hover,summary:hover { color:var(--text-1) }
+button:hover,button[aria-pressed=true] { background:var(--surface-3); border-color:var(--accent) }
+button:disabled { opacity:.5; cursor:default }
+:focus-visible { outline:3px solid var(--accent-text); outline-offset:2px }
+main { display:grid; grid-template-columns:minmax(195px,18%) minmax(0,1fr) minmax(310px,33%); min-height:0; flex:1 }
+aside,section { min-width:0; padding:1.15rem; display:flex; flex-direction:column; gap:.85rem; overflow:auto }
+aside,#review { background:var(--surface-1) }
+aside { border-right:1px solid var(--line) }
+#review { border-left:1px solid var(--line) }
+#review>div:not(.row),#log { flex:1; overflow:auto; overflow-wrap:anywhere; scrollbar-gutter:stable }
+#review .row { gap:.35rem }
+#review button { font-size:.92rem; padding:.5rem }
+#review details,#log>div { padding:.9rem 0; border-bottom:1px solid var(--line) }
+#log>div { white-space:pre-wrap; max-width:75ch; margin:auto }
+#log b { display:block; font-size:.86rem; color:var(--accent); margin-bottom:.3rem }
+#log .user b,#status,.add { color:var(--success) }
+#log .notice,#model,#detail,label,small { color:var(--soft); font-size:.9rem }
+#scope small { display:block; white-space:pre-line }
+#scope,#approval { flex-shrink:0; max-height:32dvh; overflow:auto; overflow-wrap:anywhere }
+#scope summary { font-size:.9rem; color:var(--soft) }
+#approval,#stop,.del,#error { color:var(--danger) }
+#error { padding:.5rem 1rem }
+h1 { font-size:clamp(1.2rem,2vw,1.65rem); line-height:1.25; margin:0; letter-spacing:-.02em; overflow-wrap:anywhere }
+#model,#new,#send,dialog button { margin-left:auto }
+#model,#branch,#detail,dialog strong { overflow-wrap:anywhere }
+#send { background:var(--accent-solid); color:var(--on-accent); font-weight:700; min-width:6rem }
+#recent,#files { overflow:auto; flex-shrink:0; max-height:43vh }
+#recent button,#files button,#patch details button { display:block; text-align:left; width:100%; background:transparent; border-color:transparent; overflow-wrap:anywhere }
+#recent button[aria-current=true],#recent button:hover,#files button:hover { background:var(--surface-2); border-left:3px solid var(--accent) }
+#tasks { display:none }
+input,textarea { width:100%; margin:.45rem 0 }
+textarea { resize:vertical; max-height:25vh; font-size:1rem }
+code,pre,#files { font:13px/1.55 "Cascadia Code",Consolas,monospace }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; tab-size:2 }
+dialog { width:min(90vw,80rem); background:var(--surface-1); border:1px solid var(--line); border-radius:10px }
+dialog::backdrop { background:var(--scrim) }
+dialog pre { max-height:70dvh; overflow:auto }
+mark { background:var(--warn-soft); color:var(--warn) }
+@media(max-width:900px) {
+  body { height:auto }
+  main { display:flex; flex-direction:column }
+  #tasks { display:block; flex:1; min-width:6rem }
+  #recent,aside label { display:none }
+  aside,section,header { padding:.75rem; gap:.5rem }
+  aside { flex-direction:row; flex-wrap:wrap; align-items:center }
+  #browse[open] { width:100% }
+  #chat { min-height:45dvh }
+  #log { max-height:38dvh; flex:auto }
+  #review>div:not(.row) { max-height:68dvh; flex:auto }
+  #model { margin-left:0 }
+  header { position:sticky; top:0; z-index:1 }
+  select,#model,#branch { max-width:46vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  button,select,summary,a { min-height:44px; align-content:center }
+  #review { border-top:1px solid var(--line) }
+  #review .row { flex-wrap:wrap }
+  #review button { flex:1 }
+}

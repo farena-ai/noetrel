@@ -1,5 +1,14 @@
 # Architecture
 
+## Coding tasks
+
+The coding page uses the same conversation and streamed turn as the full chat. Its file and Git requests carry the conversation ID so the server can resolve the active worktree. A preview hash applies only to a complete text read. The authenticated owner can inspect a reverse diff before a restore. A change to the file, checkout or workspace invalidates the restore. A checkpoint records progress and the owner request, never a reusable grant.
+
+The turn builder combines a bounded repository index with named paths, definitions, nearby tests and changed paths. A database revision per conversation invalidates cached history across writers. Inference uses a stable clock within each turn. Provider-reported cached input is a separate measurement from application history reuse. Providers that omit cache usage do not contribute to cache percentages.
+
+Worker changes use detached Git worktrees. Checks run on the integrated candidate before any owner decision. A pause blocks the next operation after current work finishes. Host test results after the latest edit feed Auto coding selection and lesson evaluation. Recorded evidence cannot establish that every requirement is satisfied.
+
+
 The Image Studio, Audio and video, Projects, Work Desk and Runs pages share the workspace route
 and restore the prior view on Back. They keep their existing feature controllers and server APIs.
 

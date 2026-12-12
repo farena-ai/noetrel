@@ -9,7 +9,10 @@
 
 <p align="center">
   <a href="https://github.com/farena-ai/noetrel">
-    <img src="docs/images/brand/noetrel-hero-4.5.jpg" alt="Noetrel — The Self-Hosted AI Agent Harness & Companion · Your Models · Verified Execution · Your Hardware" width="100%">
+    <picture>
+      <source media="(max-width: 600px)" srcset="docs/images/brand/noetrel-hero-4.5.jpg">
+      <img src="docs/images/brand/sara-hero.webp" alt="Noetrel: self-hosted AI companion and agent harness" width="100%">
+    </picture>
   </a>
 </p>
 
@@ -20,8 +23,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/farena-ai/noetrel/releases/latest"><img src="https://img.shields.io/badge/Download%20v6.0.0-7C5CFC?style=for-the-badge&logo=github&logoColor=white" alt="Download latest"></a>
-  <a href="docs/INSTALL.md"><img src="https://img.shields.io/badge/60--Second%20Install-1F6F78?style=for-the-badge&logo=docker&logoColor=white" alt="Install guide"></a>
+  <a href="https://github.com/farena-ai/noetrel/releases/latest"><img src="https://img.shields.io/badge/Download%20latest-7C5CFC?style=for-the-badge&logo=github&logoColor=white" alt="Download latest"></a>
+  <a href="docs/INSTALL.md"><img src="https://img.shields.io/badge/Install%20guide-1F6F78?style=for-the-badge&logo=docker&logoColor=white" alt="Install guide"></a>
   <a href="https://github.com/farena-ai/noetrel"><img src="https://img.shields.io/badge/%E2%98%85%20Star%20on%20GitHub-B4690E?style=for-the-badge" alt="★ Star on GitHub"></a>
   <a href="https://noetrel.com"><img src="https://img.shields.io/badge/noetrel.com-2B314A?style=for-the-badge" alt="noetrel.com"></a>
 </p>
@@ -38,13 +41,13 @@
 </p>
 
 ```sh
-# Try Noetrel in 60 seconds with Docker (amd64 & arm64):
+# Try Noetrel with Docker (amd64 & arm64):
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 6.0.0, [Live Spaces Theming, Real Glowing Living Memory Graph, Group Chat Model Pickers, Today Tile Visuals & Companion Predictive Text](https://github.com/farena-ai/noetrel/releases/tag/v6.0.0). Makes Spaces immediately transform live theme accents, wires real `app.memory` nodes with labels & click-to-inspect into the Living Memory Graph, populates per-companion Group Chat model pickers via `/api/models/available`, upgrades `#today .td-tile` visual craft, and inherits predictive responses across secondary companions. [See what changed](#whats-new)
+> **Status:** 6.1.0 — **Coding workspace** · Review the diff, recorded checks and previews in one task. [See what changed](#whats-new)
 >
-> Signed Windows installer (`Sara-Setup-6.0.0.exe`), Linux one-liner & Docker (`ghcr.io/farena-ai/noetrel:6.0.0`), VS Code extension (`.vsix`), [Android on Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara), and [iPhone home-screen web app](docs/PHONE.md). The macOS release process requires signed and notarized builds; each macOS release is qualified separately.
+> See the [latest release](https://github.com/farena-ai/noetrel/releases/latest) for available installers and signing details. [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
 <p align="center">
   <a href="docs/FOR_CODERS.md"><img src="https://img.shields.io/badge/I%27m%20here%20for%20the%20coding%20harness-6E4BD8?style=for-the-badge" alt="I'm here for the coding harness" height="34"></a>
@@ -57,7 +60,7 @@ git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker comp
 
 ## Why Engineers & Power Users Pick Noetrel
 
-Most AI tools force a bad trade-off: locked-down cloud chats that can't touch your repo, brittle CLI wrappers with no memory or UI, or DIY frameworks that take a weekend just to wire up approvals and logs. **Noetrel is a complete, ground-up self-hosted agent harness** — engineered for real coding, long autonomous runs, and daily life on your own hardware.
+Give a coding task its own conversation and workspace. See which files changed, inspect the commands that ran, and decide when to approve the next action. Use the same server for projects, reminders, documents and personal conversations.
 
 <p align="center">
   <img src="docs/images/brand/noetrel-harness-arch.jpg" alt="Noetrel Harness Architecture: Any Model (Local Ollama/vLLM, Cloud APIs, Pro Subscriptions) -> Noetrel Harness (Sandboxed Shell & Git, Verified Run Receipts, Durable Checkpoints, Memory & Approvals) -> Everywhere (Web, Windows & Mac, Phone, Discord & Telegram, VS Code, CLI & MCP)" width="100%">
@@ -70,8 +73,8 @@ Most AI tools force a bad trade-off: locked-down cloud chats that can't touch yo
       Route tasks across local <b>Ollama / vLLM / llama.cpp</b>, cloud APIs (<b>OpenAI, Anthropic, xAI, OpenRouter</b>), or existing <b>Claude Pro/Max, ChatGPT, SuperGrok, and Ollama Cloud</b> plans. Includes live top-bar quota indicators, per-role model routing, and a built-in <b>Model Performance Scorecard</b>.
     </td>
     <td width="50%" valign="top">
-      <h4>✅ Execution That Proves Itself</h4>
-      Every coding project gets a sandboxed workspace with files, shell, git, and live <b>Workspace Git Awareness</b>. Inline <b>Allow / Always allow / Deny</b> cards gate risky actions, and <b>Verified Run Receipts</b> cross-check what the model <i>claimed</i> against what actually ran and passed tests.
+      <h4>✅ Review the evidence</h4>
+      Review the diff, command output and exit status together. Check tool permissions and sandbox availability before running commands. Keep work separate with a task worktree.
     </td>
   </tr>
   <tr>
@@ -80,8 +83,8 @@ Most AI tools force a bad trade-off: locked-down cloud chats that can't touch yo
       <b>Turn budgets are wide open by default</b> (enforced only when you set a cap). Automatic <b>mid-turn context compression</b>, <b>SQLite durable turn checkpoints</b> for resuming interrupted runs, background jobs, SSH server access, and multi-agent helper teams (<code>plan → build → test → review</code>).
     </td>
     <td width="50%" valign="top">
-      <h4>🖥️ Modern 4.5 Workstation UI</h4>
-      Slide-over <b>Artifact &amp; Code Preview Pane</b> (sandboxed HTML/SVG/code), 1-click Light/Dark theme toggle, ambient dot-grid canvas, <code>Ctrl+K</code> command launcher, 9 themes, and live Stocks/Sports/News tickers with 1-click <b>Ask about this</b>.
+      <h4>🖥️ Coding workspace</h4>
+      Open <b>Coding workspace</b> to switch tasks, check Git changes and jump to a failing line. Review approvals and restore previews in the full Workbench.
     </td>
   </tr>
   <tr>
@@ -96,17 +99,25 @@ Most AI tools force a bad trade-off: locked-down cloud chats that can't touch yo
   </tr>
 </table>
 
----
-
-## Noetrel 4.5 in Action
+### A tour of the interface
 
 <p align="center">
   <img src="docs/images/brand/noetrel-workstation-4.5.jpg" alt="Noetrel 4.5 Workstation Preview: Navigation sidebar, verified coding timeline with Tests Passed badge and inline Allow/Deny approval card, and slide-over Artifact Preview pane" width="100%">
   <br>
-  <sub><b>Noetrel 4.5 Workstation:</b> verified coding timeline, inline tool approvals, and the new slide-over Artifact &amp; Code Preview pane.</sub>
+  <sub><b>Noetrel 4.5 Workstation:</b> verified coding timeline, inline tool approvals, and the slide-over Artifact &amp; Code Preview pane.</sub>
 </p>
 
 Real screenshots captured from a clean test server ([full visual tour →](docs/FEATURES.md)):
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/v3-chat-dark.webp" alt="Companion chat in dark mode with live status strip, to-do and reminder cards, and At a glance panel" width="440"><br>
+      <sub><b>Chat &amp; At a Glance:</b> live status strip, cards, memory map, and active runs</sub>
+    </td>
+    <td width="50%" align="center"><img src="docs/screenshots/v3-chat-light.webp" alt="Light theme with chat messages, sidebar and conversation controls" width="420"><br><sub>1-click Light / Dark mode</sub></td>
+  </tr>
+</table>
 
 <table>
   <tr>
@@ -119,21 +130,42 @@ Real screenshots captured from a clean test server ([full visual tour →](docs/
       <sub><b>Sandboxed Approvals:</b> <i>Allow</i>, <i>Always allow this tool</i>, or <i>Deny</i> inline</sub>
     </td>
   </tr>
+</table>
+
+<details>
+<summary><b>More screenshots</b> · Launcher, settings, media, add-ons and daily planning</summary>
+
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/v3-launcher.webp" alt="Ctrl+K command launcher showing destinations and actions" width="420"><br><sub><code>Ctrl+K</code> launcher for chats, settings &amp; actions</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/v3-settings.webp" alt="All settings grouped by category with navigation breadcrumbs" width="420"><br><sub><i>All settings</i> grouped cleanly with breadcrumbs</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/v3-appearance.webp" alt="Appearance page with 9 palettes and custom accent colors" width="420"><br><sub>9 themes, custom accents &amp; live preview</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/v3-pictures.webp" alt="Pictures from her via Grok, OpenAI, or ComfyUI" width="420"><br><sub>Image &amp; video studio (Grok, OpenAI, ComfyUI)</sub></td>
+  </tr>
+</table>
+
+<table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/v3-chat-dark.webp" alt="Companion chat in dark mode with live status strip, to-do and reminder cards, and At a glance panel" width="440"><br>
-      <sub><b>Chat &amp; At a Glance:</b> live status strip, cards, memory map, and active runs</sub>
+      <img src="docs/screenshots/v3-addons.webp" alt="Signed Noetrel Store with Weather alerts, Focus, ComfyUI, and Webhook notes add-ons" width="440"><br>
+      <sub><b>Signed Add-Ons Store:</b> 39 plugins, skills &amp; MCP servers — nothing turns on by itself</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/v3-today.webp" alt="Today home screen with morning briefing, mood, What's next, approvals, and routines" width="440"><br>
       <sub><b>Today Dashboard:</b> daily briefing, What's next, approvals, and routines</sub>
     </td>
   </tr>
+</table>
+
+<table>
   <tr>
-    <td width="50%" align="center">
-      <img src="docs/screenshots/v3-addons.webp" alt="Signed Noetrel Store with Weather alerts, Focus, ComfyUI, and Webhook notes add-ons" width="440"><br>
-      <sub><b>Signed Add-Ons Store:</b> 39 plugins, skills &amp; MCP servers — nothing turns on by itself</sub>
-    </td>
+    <td width="50%" align="center"><img src="docs/screenshots/v3-planner.webp" alt="Planner with To-do, Board, Reminders, Notes, and Routines" width="420"><br><sub>Planner, Kanban board, calendar &amp; routines</sub></td>
     <td width="50%" align="center">
       <img src="docs/screenshots/v3-phone.webp" alt="Mobile chat and Today view side by side on a phone" width="440"><br>
       <sub><b>Everywhere You Are:</b> Android app, iPhone PWA, Windows, macOS, VS Code &amp; CLI</sub>
@@ -141,57 +173,9 @@ Real screenshots captured from a clean test server ([full visual tour →](docs/
   </tr>
 </table>
 
-<details>
-<summary><b>More screenshots:</b> Light mode, Ctrl+K launcher, Settings, Appearance, Pictures &amp; Planner</summary>
-<br>
-<table>
-  <tr>
-    <td width="50%" align="center"><img src="docs/screenshots/v3-chat-light.webp" alt="Day look light mode chat" width="420"><br><sub>1-click Light / Dark mode</sub></td>
-    <td width="50%" align="center"><img src="docs/screenshots/v3-launcher.webp" alt="Ctrl+K command launcher" width="420"><br><sub><code>Ctrl+K</code> launcher for chats, settings &amp; actions</sub></td>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><img src="docs/screenshots/v3-settings.webp" alt="All settings home grouped by category" width="420"><br><sub><i>All settings</i> grouped cleanly with breadcrumbs</sub></td>
-    <td width="50%" align="center"><img src="docs/screenshots/v3-appearance.webp" alt="Appearance page with 9 palettes and custom accent colors" width="420"><br><sub>9 themes, custom accents &amp; live preview</sub></td>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><img src="docs/screenshots/v3-pictures.webp" alt="Pictures from her via Grok, OpenAI, or ComfyUI" width="420"><br><sub>Image &amp; video studio (Grok, OpenAI, ComfyUI)</sub></td>
-    <td width="50%" align="center"><img src="docs/screenshots/v3-planner.webp" alt="Planner with To-do, Board, Reminders, Notes, and Routines" width="420"><br><sub>Planner, Kanban board, calendar &amp; routines</sub></td>
-  </tr>
-</table>
 </details>
 
----
-
-## How Noetrel Compares
-
-| Capability | **Noetrel** | Cloud AI Chats | CLI Coding Agents | DIY Agent Frameworks |
-|---|:---:|:---:|:---:|:---:|
-| **Self-hosted on your hardware (your data stays yours)** | ✅ | ❌ | partial | ✅ |
-| **Any model: local (Ollama/vLLM), cloud APIs & Pro subscriptions** | ✅ | ❌ locked-in | varies | ✅ |
-| **Sandboxed shell/git, inline approvals & verified run receipts** | ✅ | ❌ | partial | DIY |
-| **Open budgets by default + mid-turn compression + durable checkpoints** | ✅ | ❌ | partial | DIY |
-| **Full UI (Web, Windows, macOS, Android, iOS) + VS Code + CLI + MCP** | ✅ | web/mobile | CLI only | DIY |
-| **Artifact preview pane, tickers, planner, calendar & voice/video calls** | ✅ | partial | ❌ | DIY |
-| **Persistent, inspectable memory + optional companion mode** | ✅ | limited | ❌ | DIY |
-| **Signed plugin/MCP store + multi-instance `fleet` CLI** | ✅ | ❌ | ❌ | DIY |
-| **License & price** | **MIT (Free)** | Subscription | Subscription / API | Free + DIY time |
-
----
-
-## Everything Inside the Harness
-
-<details open>
-<summary><b>🛠️ Coding, DevOps &amp; Agent Harness</b></summary>
-
-| Area | What you get |
-|---|---|
-| **Coding Projects & Sandboxes** | Per-project workspace with files, shell, git, live browser previews, and **Workspace Git Awareness**. Risky commands can test in a sandbox copy first; inline approvals support *Allow*, *Always allow this tool*, and *Deny*. [For coders](docs/FOR_CODERS.md) |
-| **Work That Proves Itself** | Every reply lists the commands and outputs that actually ran, cross-checking claims against real tool receipts. Goals finish only when your check passes; edits are parsed and type-checked; visual claims require screenshots. [Goals](docs/GOALS.md) · [Checks](docs/CHECKS.md) |
-| **Uninterrupted Long Runs** | Wide-open turn budgets by default, automatic mid-turn context folding, **SQLite durable turn checkpoints**, background jobs, helper teams (`plan → build → test → review`), and remote servers over SSH. [SSH](docs/SSH.md) |
-| **In Your Existing Tools** | GitHub integration, `sara-chat` terminal CLI, VS Code side panel (`.vsix`), MCP server for Claude Code &amp; Cursor, and an OpenAI-compatible API endpoint. [Clients](docs/clients.md) · [Other apps](docs/OTHER_APPS.md) |
-| **Multi-Instance Fleet Ops** | Built-in `noetrel fleet status` and `noetrel fleet update` CLI commands, fast `--no-workspaces` pre-update backups with auto-rollback, and `noetrel doctor` diagnostics. [Operations](docs/OPERATIONS.md) |
-
-</details>
+### For company
 
 <details>
 <summary><b>✨ Companion, Planner, Media &amp; Daily Life</b></summary>
@@ -206,54 +190,47 @@ Real screenshots captured from a clean test server ([full visual tour →](docs/
 
 </details>
 
----
+### For coding
 
-## Install in 60 Seconds
+<details open>
+<summary><b>🛠️ Coding, DevOps &amp; Agent Harness</b></summary>
 
-### 1. Docker (Fastest — amd64 &amp; arm64)
-
-```sh
-git clone https://github.com/farena-ai/noetrel && cd noetrel
-sudo docker compose up -d                                # or add: --profile ollama
-sudo docker compose logs sara | grep -A1 'owner token'   # grab your one-time setup code
-```
-
-### 2. Linux Server (One-Command Installer)
-
-Supports Debian/Ubuntu, Fedora/RHEL/Alma/Rocky, Arch, and openSUSE — sets up systemd, private Node 24, backups, and `noetrel` CLI:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/farena-ai/noetrel/main/deploy/get-sara.sh | sudo bash
-sudo noetrel status
-```
-
-### 3. Windows, macOS, Phones &amp; NAS
-
-| Platform | How to install |
+| Area | What you get |
 |---|---|
-| **Windows** | Download signed `Sara-Setup-6.0.0.exe` from [Latest Release](https://github.com/farena-ai/noetrel/releases/latest) (runs locally or connects to your server) |
-| **macOS** | `brew install --cask farena-ai/tap/sara` or `.dmg` from [Releases](https://github.com/farena-ai/noetrel/releases) (each macOS build is notarized separately) |
-| **Android &amp; iOS** | [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · iPhone Safari Add to Home Screen ([phone guide](docs/PHONE.md)) |
-| **NAS &amp; Homelab** | `ghcr.io/farena-ai/noetrel:6.0.0` · TrueNAS, Proxmox, Unraid, CasaOS, Umbrel, HACS ([all install options](docs/INSTALL.md#other-ways-to-install)) |
-| **From Source** | Requires Node 24+: `git clone https://github.com/farena-ai/noetrel && cd noetrel && npm ci && npm start` |
+| **Coding Projects & Sandboxes** | Per-project workspace with files, shell, git, live browser previews, and **Workspace Git Awareness**. Risky commands can test in a sandbox copy first; inline approvals support *Allow*, *Always allow this tool*, and *Deny*. [For coders](docs/FOR_CODERS.md) |
+| **Reviewing work** | Check command output, file changes and test results before you accept a patch. Prior checks may describe an older version of the code. [Goals](docs/GOALS.md) · [Checks](docs/CHECKS.md) |
+| **Uninterrupted Long Runs** | Wide-open turn budgets by default, automatic mid-turn context folding, **SQLite durable turn checkpoints**, background jobs, helper teams (`plan → build → test → review`), and remote servers over SSH. [SSH](docs/SSH.md) |
+| **In Your Existing Tools** | GitHub integration, `sara-chat` terminal CLI, VS Code side panel (`.vsix`), MCP server for Claude Code &amp; Cursor, and an OpenAI-compatible API endpoint. [Clients](docs/clients.md) · [Other apps](docs/OTHER_APPS.md) |
+| **Multi-Instance Fleet Ops** | Built-in `noetrel fleet status` and `noetrel fleet update` CLI commands, fast `--no-workspaces` pre-update backups with auto-rollback, and `noetrel doctor` diagnostics. [Operations](docs/OPERATIONS.md) |
 
-### Day-to-Day &amp; Fleet Commands
+</details>
 
-```sh
-sudo noetrel status         # service health & last backup
-sudo noetrel update         # fast backup, upgrade, auto-rollback on failure
-sudo noetrel backup         # immediate backup
-sudo noetrel restore FILE   # restore from backup
-sudo noetrel access         # configure Tailscale, HTTPS domain, LAN, or local-only
-sudo noetrel fleet status   # check all Noetrel instances on a host
-sudo noetrel fleet update   # update all instances cleanly
-```
+### For both
 
-<sub>The legacy `sara` CLI command, `farena-ai/sara` repo URL, and `ghcr.io/farena-ai/sara` image remain supported aliases.</sub>
+Switch between companion and coding conversations from the sidebar. Keep shared projects in a [separate business installation](docs/BUSINESS_OPERATIONS.md).
 
 ---
 
-## First 10 Minutes
+## Start here
+
+### I just installed it, now what?
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>✨ I'm here for a companion</h4>
+      <img src="docs/screenshots/first-run.webp" alt="First run setup screen choosing Company, Coding, or Both" width="100%">
+      <ol>
+        <li>Sign in with your setup code and pick <b>Company</b> or <b>Both</b>.</li>
+        <li>Connect a local or cloud model — Noetrel checks that it answers (<i>Connected ✓</i>).</li>
+        <li>Tap <b>Plan my day</b> or just say hello. Shape personality with simple dials.</li>
+        <li>Pair your phone by QR code and set up morning briefings (<a href="docs/START_HERE.md">start here →</a>).</li>
+      </ol>
+    </td>
+  </tr>
+</table>
+
+### I'm here to code
 
 <table>
   <tr>
@@ -263,55 +240,12 @@ sudo noetrel fleet update   # update all instances cleanly
       <ol>
         <li>Pick <b>Coding</b> during setup and connect Ollama, an API key, or your Claude/ChatGPT/Grok plan.</li>
         <li>Click <b>+ New → Project</b> to attach a workspace with files, shell, and git.</li>
-        <li>Ask for a real feature or bug fix — review inline approvals, test receipts, and live Artifact Previews.</li>
+        <li>Open <b>Coding workspace</b>, choose the project, and start a task. Review changes, checks and previews before committing.</li>
         <li>Wire in VS Code, <code>sara-chat</code>, GitHub, or MCP (<a href="docs/FOR_CODERS.md">coder walkthrough →</a>).</li>
-      </ol>
-    </td>
-    <td width="50%" valign="top">
-      <h4>✨ I'm here for a companion</h4>
-      <img src="docs/screenshots/first-run.webp" alt="First run setup screen choosing Company, Coding, or Both" width="100%">
-      <ol>
-        <li>Sign in with your setup code and pick <b>Company</b> or <b>Both</b>.</li>
-        <li>Connect a local or cloud model — Noetrel checks that it answers (<i>Connected ✓</i>).</li>
-        <li>Tap <b>Plan my day</b> or just say hello; shape personality with simple dials.</li>
-        <li>Pair your phone by QR code and set up morning briefings (<a href="docs/START_HERE.md">start here →</a>).</li>
       </ol>
     </td>
   </tr>
 </table>
-
----
-
-## What's New
-
-<!-- sara:recent-releases:start -->
-
-Recent releases · 8 December 2026. [Full changelog](CHANGELOG.md) · [All downloads](https://github.com/farena-ai/noetrel/releases).
-
-| Release | What changed for you |
-|---|---|
-| **[6.0.0](https://github.com/farena-ai/noetrel/releases/tag/v6.0.0)** | **4.8 Polish & Functional Pass:** Instant live theme switching for Noetrel Spaces, real `app.memory` nodes + labels + click-to-inspect in the Living Memory Graph, working per-companion Group Chat model pickers (`/api/models/available`), elevated `#today .td-tile` visuals, and predictive response inheritance across secondary companions. |
-| **[4.8.0](https://github.com/farena-ai/noetrel/releases/tag/v4.8.0)** | **Live Canvas, Rewritten Right Panel, Spaces & Group Model Pickers:** Split-screen Interactive Live Canvas, Live Command Inspector right panel (Living Memory Graph + SVG Context Ring + Mission Pulse), 1-click Noetrel Spaces, Live Screen + Voice Co-Pilot, per-companion group chat model pickers (2×2 grid), safe project-aware chat archiving, opt-in auto-update (default off), and Today widgets + sidebar polish. |
-| **[4.7.0](https://github.com/farena-ai/noetrel/releases/tag/v4.7.0)** | **Predictive Responses, Discord Personality Mode & Coding Accuracy:** Reliable browser + desktop predictive follow-ups, per-server/channel Discord Always Respond Personality Mode (images, PDFs, Word docs), `Ctrl+K` Command Palette, unified Coder Bar, auto-injected Symbol Repo Map, Verify-Before-Done workspace gate, Context Meter, mid-run compaction/failover & per-file Git staging + PR drafts. |
-| **[4.6.0](https://github.com/farena-ai/noetrel/releases/tag/v4.6.0)** | **Mission Control, Project Terminal, NOETREL.md & Fast Updates:** Optional pre-update backup (`--no-backup`), default token budgets off unless set, Mission Control board (Pause/Steer), Project Terminal + Verify URL, colorized Git diff + per-file revert + worktrees, Checkpoint Resume banner, auto-injected `NOETREL.md` memory, routine templates, container sandboxes, voice-to-code & coding evals. |
-| **[4.5.2](https://github.com/farena-ai/noetrel/releases/tag/v4.5.2)** | **Coder power tools & predictive responses:** `/diff`/`/test`/`/fix`/`/review`/`/commit` slash commands, `@file` workspace picker, clickable Git diff/commit drawer, 1-click "Fix this failure", desktop + mobile predictive follow-up chips, Model Scorecard UI, durable step checkpoints, atomic updates & PR #30. |
-| **[4.5.1](https://github.com/farena-ai/noetrel/releases/tag/v4.5.1)** | **Authenticated document tabs, quota targets & APIs:** Short-lived view tickets fix "Sign in first" on Open in a new tab for PDFs/docs, weekly targets & standard rate-limit headers for quota meters, scorecard/checkpoints/workspace git endpoints, and Docker/Podman workspace docs. |
-| **[4.5.0](https://github.com/farena-ai/noetrel/releases/tag/v4.5.0)** | **Workstation upgrade &amp; fleet ops:** Interactive Artifact Preview pane (HTML/SVG/code), 1-click top-bar theme toggle, Ticker Ask-Sara, durable turn checkpoints, model scorecard, workspace git awareness, quota soft targets, routine builder templates, and `noetrel fleet` CLI. |
-| **[4.3.1](https://github.com/farena-ai/noetrel/releases/tag/v4.3.1)** | **Visual &amp; ticker polish:** Centered Today's What's next card, fixed ESPN sports on VPS servers with expanded sports/crypto/commodities/news tickers, replaced empty quota rings with live dots, fixed video avatar overlap, added ambient Today/Chat canvas, and added Noetrel + version to the Windows title bar. |
-| **[4.3.0](https://github.com/farena-ai/noetrel/releases/tag/v4.3.0)** | **UI polish, open budgets &amp; uninterrupted long jobs:** Fixed clipped Day tools and Activity popovers, centered What's next, cleaned up quota pills, polished sidebar/Settings/Light &amp; Dark contrast, added contextual workspace shortcuts, made turn budgets wide open by default, and enabled mid-turn auto-compression. |
-| **[4.2.1](https://github.com/farena-ai/noetrel/releases/tag/v4.2.1)** | **Faster, smaller pre-update backups:** Excludes rebuildable per-MCP caches (`.cache`, `.npm`, `node_modules`, `.venv`) from backups, runs fast `--no-workspaces` pre-update backups with gzip level 1, and prunes abandoned `.partial` files. |
-| **[4.2.0](https://github.com/farena-ai/noetrel/releases/tag/v4.2.0)** | **Calmer navigation:** Collapsible Settings in Simple view, one-click Workspace Layout profiles, compact Day tools popover, phone Jump search, Studio/Work workspace switchers, and top-bar Activity &amp; approvals tray. |
-| **[4.1.0](https://github.com/farena-ai/noetrel/releases/tag/v4.1.0)** | **Clearer workspaces:** Full workspaces for images, audio and video, projects, work, and approvals; Chat and Today surface active work directly. |
-| **[4.0.0](https://github.com/farena-ai/noetrel/releases/tag/v4.0.0)** | **Build, create &amp; get things done:** Test-first loop, debugger, repo map, PR reviews, CI doctor, databases, API workbench, profiling, deploys, security pass; ComfyUI image/video/music/voice studio; inbox, meetings, websites, PDF forms, Home Assistant, overnight runs, and offline fallback. |
-
-<!-- sara:recent-releases:end -->
-
-<details>
-<summary><b>Earlier releases</b> — see the complete history in <a href="CHANGELOG.md">CHANGELOG.md</a></summary>
-
-Every release from 1.0 through 3.80.0 (including the 3.0 visual refresh, 3.50 multi-companion support, 3.62 Noetrel rebrand, 3.78–3.79 project workspaces, and 3.80 developer toolchains) is documented in [CHANGELOG.md](CHANGELOG.md) and available on the [Releases page](https://github.com/farena-ai/noetrel/releases).
-
-</details>
 
 ---
 
@@ -330,6 +264,118 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ---
 
+## What's New
+
+- **6.1.0** · Review the diff, recorded checks and previews in one task.
+- **6.0.0** · Browser profiles, a shared activity feed and action history.
+- **5.6.0** · Blueprints for repeatable projects and editable memory files.
+
+<!-- sara:recent-releases:start -->
+
+Recent releases · 12 December 2026. [Full changelog](CHANGELOG.md) · [All downloads](https://github.com/farena-ai/noetrel/releases).
+
+| Release | What changed for you |
+|---|---|
+| **[6.1.0](https://github.com/farena-ai/noetrel/releases/tag/v6.1.0)** | Open **Coding workspace** in the sidebar or bookmark `/coding.html`. Inspect a failing line, prepare a rerun in the composer and preview a rollback in **History and recovery**. If the file changed again, recovery reports a conflict. |
+| **[6.0.0](https://github.com/farena-ai/noetrel/releases/tag/v6.0.0)** | Browser profiles, a shared activity feed and action history. |
+| **[5.6.0](https://github.com/farena-ai/noetrel/releases/tag/v5.6.0)** | Blueprints for repeatable projects and editable memory files. |
+| **[4.8.0](https://github.com/farena-ai/noetrel/releases/tag/v4.8.0)** | **Live Canvas, Rewritten Right Panel, Spaces & Group Model Pickers:** Split-screen Interactive Live Canvas, Live Command Inspector right panel (Living Memory Graph + SVG Context Ring + Mission Pulse), 1-click Noetrel Spaces, Live Screen + Voice Co-Pilot, per-companion group chat model pickers (2×2 grid), safe project-aware chat archiving, opt-in auto-update (default off), and Today widgets + sidebar polish. |
+| **[4.7.0](https://github.com/farena-ai/noetrel/releases/tag/v4.7.0)** | **Predictive Responses, Discord Personality Mode & Coding Accuracy:** Reliable browser + desktop predictive follow-ups, per-server/channel Discord Always Respond Personality Mode (images, PDFs, Word docs), `Ctrl+K` Command Palette, unified Coder Bar, auto-injected Symbol Repo Map, Verify-Before-Done workspace gate, Context Meter, mid-run compaction/failover & per-file Git staging + PR drafts. |
+| **[4.6.0](https://github.com/farena-ai/noetrel/releases/tag/v4.6.0)** | **Mission Control, Project Terminal, NOETREL.md & Fast Updates:** Optional pre-update backup (`--no-backup`), default token budgets off unless set, Mission Control board (Pause/Steer), Project Terminal + Verify URL, colorized Git diff + per-file revert + worktrees, Checkpoint Resume banner, auto-injected `NOETREL.md` memory, routine templates, container sandboxes, voice-to-code & coding evals. |
+| **[4.5.2](https://github.com/farena-ai/noetrel/releases/tag/v4.5.2)** | **Coder power tools & predictive responses:** `/diff`/`/test`/`/fix`/`/review`/`/commit` slash commands, `@file` workspace picker, clickable Git diff/commit drawer, 1-click "Fix this failure", desktop + mobile predictive follow-up chips, Model Scorecard UI, durable step checkpoints, atomic updates & PR #30. |
+| **[4.5.1](https://github.com/farena-ai/noetrel/releases/tag/v4.5.1)** | **Authenticated document tabs, quota targets & APIs:** Short-lived view tickets fix "Sign in first" on Open in a new tab for PDFs/docs, weekly targets & standard rate-limit headers for quota meters, scorecard/checkpoints/workspace git endpoints, and Docker/Podman workspace docs. |
+| **[4.5.0](https://github.com/farena-ai/noetrel/releases/tag/v4.5.0)** | **Workstation upgrade &amp; fleet ops:** Interactive Artifact Preview pane (HTML/SVG/code), 1-click top-bar theme toggle, Ticker Ask-Sara, durable turn checkpoints, model scorecard, workspace git awareness, quota soft targets, routine builder templates, and `noetrel fleet` CLI. |
+| **[4.3.1](https://github.com/farena-ai/noetrel/releases/tag/v4.3.1)** | **Visual &amp; ticker polish:** Centered Today's What's next card, fixed ESPN sports on VPS servers with expanded sports/crypto/commodities/news tickers, replaced empty quota rings with live dots, fixed video avatar overlap, added ambient Today/Chat canvas, and added Noetrel + version to the Windows title bar. |
+| **[4.3.0](https://github.com/farena-ai/noetrel/releases/tag/v4.3.0)** | **UI polish, open budgets &amp; uninterrupted long jobs:** Fixed clipped Day tools and Activity popovers, centered What's next, cleaned up quota pills, polished sidebar/Settings/Light &amp; Dark contrast, added contextual workspace shortcuts, made turn budgets wide open by default, and enabled mid-turn auto-compression. |
+| **[4.2.1](https://github.com/farena-ai/noetrel/releases/tag/v4.2.1)** | **Faster, smaller pre-update backups:** Excludes rebuildable per-MCP caches (`.cache`, `.npm`, `node_modules`, `.venv`) from backups, runs fast `--no-workspaces` pre-update backups with gzip level 1, and prunes abandoned `.partial` files. |
+| **[4.2.0](https://github.com/farena-ai/noetrel/releases/tag/v4.2.0)** | **Calmer navigation:** Collapsible Settings in Simple view, one-click Workspace Layout profiles, compact Day tools popover, phone Jump search, Studio/Work workspace switchers, and top-bar Activity &amp; approvals tray. |
+| **[4.1.0](https://github.com/farena-ai/noetrel/releases/tag/v4.1.0)** | **Clearer workspaces:** Full workspaces for images, audio and video, projects, work, and approvals; Chat and Today surface active work directly. |
+| **[4.0.0](https://github.com/farena-ai/noetrel/releases/tag/v4.0.0)** | **Build, create &amp; get things done:** Test-first loop, debugger, repo map, PR reviews, CI doctor, databases, API workbench, profiling, deploys, security pass; ComfyUI image/video/music/voice studio; inbox, meetings, websites, PDF forms, Home Assistant, overnight runs, and offline fallback. |
+
+<!-- sara:recent-releases:end -->
+
+<details>
+<summary><b>Earlier releases</b></summary>
+
+| Version | Highlights |
+|---|---|
+| **3.80.0** · [Release notes](CHANGELOG.md) | Developer toolchains and project workspaces |
+| **3.62.0** · [Release notes](CHANGELOG.md) | Noetrel branding |
+| **3.50.0** · [Release notes](CHANGELOG.md) | Multiple companions on one server |
+
+See [the full changelog](CHANGELOG.md) and [all published releases](https://github.com/farena-ai/noetrel/releases).
+
+</details>
+
+### What comes next
+
+See the [public roadmap](docs/ROADMAP.md) for work in progress.
+
+## For developers
+
+Use the [coder guide](docs/FOR_CODERS.md) to connect a workspace or an existing editor.
+
+### How the pieces fit together
+
+The [architecture guide](docs/ARCHITECTURE.md) covers model routing, workspaces, tool permissions and storage.
+
+### Published results
+
+Review [benchmark methods and measurements](docs/RESULTS.md). The results apply to the versions, models and task sets listed there.
+
+### Contributing
+
+Read [the contribution guide](CONTRIBUTING.md) before submitting a patch.
+
+## Comparing coding workflows
+
+For a useful comparison, run the same task with the same model, time limit and permissions. Compare the final diff, passing checks, elapsed time and cost, including failed attempts. [Published results](docs/RESULTS.md) describe the conditions of earlier runs.
+
+## Installation
+
+**1. Docker (amd64 &amp; arm64)**
+
+```sh
+git clone https://github.com/farena-ai/noetrel && cd noetrel
+sudo docker compose up -d                                # or add: --profile ollama
+sudo docker compose logs sara | grep -A1 'owner token'   # grab your one-time setup code
+```
+
+**2. Linux Server (One-Command Installer)**
+
+Supports Debian/Ubuntu, Fedora/RHEL/Alma/Rocky, Arch, and openSUSE — sets up systemd, private Node 24, backups, and `noetrel` CLI:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/farena-ai/noetrel/main/deploy/get-sara.sh | sudo bash
+sudo noetrel status
+```
+
+**3. Windows, macOS, Phones &amp; NAS**
+
+| Platform | How to install |
+|---|---|
+| **Windows** | Download the Windows installer from [Latest Release](https://github.com/farena-ai/noetrel/releases/latest) (runs locally or connects to your server) |
+| **macOS** | `brew install --cask farena-ai/tap/sara` or `.dmg` from [Releases](https://github.com/farena-ai/noetrel/releases) (each macOS build is notarized separately) |
+| **Android &amp; iOS** | [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · iPhone Safari Add to Home Screen ([phone guide](docs/PHONE.md)) |
+| **NAS &amp; Homelab** | `ghcr.io/farena-ai/noetrel` · TrueNAS, Proxmox, Unraid, CasaOS, Umbrel, HACS ([all install options](docs/INSTALL.md#other-ways-to-install)) |
+| **From Source** | Requires Node 24+: `git clone https://github.com/farena-ai/noetrel && cd noetrel && npm ci && npm start` |
+
+### Day-to-Day &amp; Fleet Commands
+
+```sh
+sudo noetrel status         # service health & last backup
+sudo noetrel update         # fast backup, upgrade, auto-rollback on failure
+sudo noetrel backup         # immediate backup
+sudo noetrel restore FILE   # restore from backup
+sudo noetrel access         # configure Tailscale, HTTPS domain, LAN, or local-only
+sudo noetrel fleet status   # check all Noetrel instances on a host
+sudo noetrel fleet update   # update all instances cleanly
+```
+
+<sub>The legacy `sara` CLI command, `farena-ai/sara` repo URL, and `ghcr.io/farena-ai/sara` image remain supported aliases.</sub>
+
+---
+
 ## Documentation
 
 | Topic | Guides |
@@ -342,18 +388,21 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ---
 
-## Trust, Safety &amp; License
+## Trust and safety
 
 - **Always-on safety layer:** Risky tool calls wait for your approval (in chat, side panel, or desktop notifications). A non-bypassable safety layer wraps every model call for AI disclosure, honesty when sincerely asked, crisis resources, and a hard block on sexual content involving minors ([compliance](docs/COMPLIANCE.md), [threat model](docs/THREAT_MODEL.md)).
 - **Adult mode:** Off by default; requires an 18+ owner self-confirmation in the web UI ([details](docs/COMPLIANCE.md#adult-content)).
-- **Zero credentials shipped:** Everything stays on your server; review every optional outgoing connection in [docs/PRIVACY.md](docs/PRIVACY.md). Report security issues privately via [SECURITY.md](SECURITY.md).
+- **Zero credentials shipped:** Review every optional outgoing connection in [docs/PRIVACY.md](docs/PRIVACY.md). Report security issues privately via [SECURITY.md](SECURITY.md).
+
+## License
+
 - **License:** MIT — see [LICENSE](LICENSE) and [docs/CREDITS.md](docs/CREDITS.md).
 
 ---
 
 <p align="center">
   <b>Ready to own your AI harness?</b><br><br>
-  <a href="https://github.com/farena-ai/noetrel/releases/latest"><b>Download Noetrel 6.0.0</b></a> ·
+  <a href="https://github.com/farena-ai/noetrel/releases/latest"><b>Download the latest release</b></a> ·
   <a href="docs/INSTALL.md"><b>Install Guide</b></a> ·
   <a href="https://github.com/farena-ai/noetrel"><b>★ Star on GitHub</b></a>
 </p>

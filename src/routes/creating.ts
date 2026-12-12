@@ -109,7 +109,7 @@ export function createCreatingRoutes(ctx: RouteCtx): RouteHandler {
       }
       if (!c && method === 'PATCH') {
         const x = await body();
-        if (!['kept', 'favourite', 'discarded'].includes(String(x.state))) throw new HttpError(400, 'Pick keep, favourite or discard.');
+        if (!['kept', 'favourite', 'discarded'].includes(String(x.state))) throw new HttpError(400, 'Pick keep, favorite or discard.');
         return send(res, 200, { item: shown(app, store.setState(cr.id, x.state as 'kept')!) });
       }
       if (!c && method === 'DELETE') return send(res, 200, { ok: store.remove(cr.id) });

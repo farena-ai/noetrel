@@ -1,7 +1,7 @@
 // fixreceipts (docs/handoffs/2026-11-19-fixreceipts.md): does a tool CHANGE something, or only read?
 // One answer for the whole server, worked out from what each tool already says about itself, so the
 // claim checker (src/receipts.ts) never needs a hand list that new tools fall out of:
-//   1. `changes: true | false` on the tool (its own say; use it when the rules below can't tell);
+//   1. `changes` on the tool (a boolean or an argument predicate for tools with mixed actions);
 //   2. add-on tools (`mcp_…`) change things (as before);
 //   3. `interruptible` tools and the built-in read-only names (src/pending.ts) only read;
 //   4. a tool that asks first changes something (the V5.1 timeline's own rule);
@@ -46,6 +46,8 @@ export function effectByName(name: string): ToolEffect | undefined {
 /** A tool's effect from its own metadata (steps 1-5); undefined = it doesn't say and the name can't tell. */
 export function toolEffect(tool: Tool): ToolEffect | undefined {
   const name = tool.spec.name;
+  // Mixed tools are write-capable for planning. Individual receipts have arguments.
+  if (typeof tool.changes === 'function') return 'changes';
   if (typeof tool.changes === 'boolean') return tool.changes ? 'changes' : 'reads';
   if (name.startsWith('mcp_')) return 'changes';
   if (READ_ONLY.test(name) || interruptible(name, tool)) return 'reads';
@@ -53,21 +55,23 @@ export function toolEffect(tool: Tool): ToolEffect | undefined {
   return effectByName(name);
 }
 
-const KNOWN = new Map<string, ToolEffect>();
+const KNOWN = new Map<string, ToolEffect | ((args: Record<string, unknown>) => boolean)>();
 
 /** ToolRegistry.add: remember what this tool does (the last registration of a name wins). */
 export function noteToolEffect(tool: Tool): void {
-  const e = toolEffect(tool);
+  const e = typeof tool.changes === 'function' ? tool.changes : toolEffect(tool);
   if (e) KNOWN.set(tool.spec.name, e);
   else KNOWN.delete(tool.spec.name);
 }
 
 /** The effect of a tool by name: what its registration said, else the name rule. */
-export function effectOf(name: string): ToolEffect | undefined {
-  return KNOWN.get(name) ?? effectByName(name);
+export function effectOf(name: string, args?: Record<string, unknown>): ToolEffect | undefined {
+  const effect = KNOWN.get(name);
+  if (typeof effect === 'function') return !args || effect(args) ? 'changes' : 'reads';
+  return effect ?? effectByName(name);
 }
 
 /** True when a successful call of this tool changed something (backs "I did it" claims). */
-export function toolChanges(name: string): boolean {
-  return effectOf(name) === 'changes';
+export function toolChanges(name: string, args?: Record<string, unknown>): boolean {
+  return effectOf(name, args) === 'changes';
 }

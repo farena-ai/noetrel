@@ -45,6 +45,7 @@ export function archiveConversationsSafely(
 /** 4.8.2: Agent tool for safely archiving conversations (never permanently deletes). */
 export function createSafeArchiveTool(getApp: () => AppContext): Tool {
   return {
+    changes: (args) => args.intent !== 'delete',
     defaultPermission: 'auto',
     spec: {
       name: 'archive_conversations',

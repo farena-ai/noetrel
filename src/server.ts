@@ -38,14 +38,14 @@ import { scanContentForRisks } from './skill-scanner.ts';
 import { checkBrowserActionGuard, deleteBrowserProfile, ensureBrowserProfile, inspectPageWithProfile, listBrowserProfiles } from './browser-operator.ts';
 import { compileProceduralSkill, instantiateMacro, listCompiledMacros, listOvernightEvals, runOvernightSelfEval } from './procedural-skills.ts';
 import { ingestMobileCapture, listOmnichannelFeed, publishOmnichannelEvent } from './omnichannel-bus.ts';
-import { forkFromSnapshot, listActionTimeline, recordActionSnapshot, rollbackActionSnapshot } from './time-travel.ts';
+import { forkFromSnapshot, listActionTimeline, previewActionSnapshot, recordActionSnapshot, rollbackActionSnapshot } from './time-travel.ts';
 import { archiveConversationsSafely, DELETE_REFUSAL_NOTICE } from './safe-archive.ts';
 import { DEFAULT_SPACES, resolveSpace } from './spaces.ts';
 import { listCanvasDocs, saveCanvasDoc, type CanvasKind } from './canvas-store.ts';
 import { cleanAutoUpdateConfig, DEFAULT_AUTO_UPDATE, type AutoUpdateConfig } from './auto-update.ts';
 import { connectedModels } from './modelpicks.ts';
-import { clearTurnCheckpoint, listTurnCheckpoints } from './turn-checkpoints.ts';
-import { createWorkspaceWorktree, formatWorkspaceGitNote, listWorkspaceFiles, listWorkspaceWorktrees, readWorkspaceDiff, readWorkspaceGit, revertWorkspaceFile } from './workspace-git.ts';
+import { clearTurnCheckpoint, getTurnCheckpoint, listTurnCheckpoints } from './turn-checkpoints.ts';
+import { createWorkspaceWorktree, formatWorkspaceGitNote, workspaceFiles, listWorkspaceWorktrees, workspaceDiff, workspaceStatus, revertWorkspaceFile } from './workspace-git.ts';
 import { isHomeChat } from './home-chat.ts';
 import { nextModelViewChecked } from './conv-model.ts';
 import { compressedFile, compressible, encodedEtag, etagMatches, pickEncoding } from './static-compress.ts';
@@ -58,7 +58,9 @@ import { adultModeOn, usePathOf } from './settings.ts';
 import { clearTodayCache } from './today.ts';
 import { mailAccountsForState } from './mail/accounts.ts';
 import { netFetch, privateLocalOn } from './net-guard.ts';
-import { createReadStream, existsSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { isSecretPath, workspacesBase } from './tools/workspace.ts';
+import { hostFor } from './workspace-host.ts';
+import { createReadStream, realpathSync, existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { appLanguage, disclosureUnnamed, en, trOwner } from './i18n.ts';
 import { progressText } from './tool-progress.ts';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -233,7 +235,7 @@ import { createBookingPublic, createBookingRoutes } from './routes/booking.ts';
 import { createReceptionPublic } from './routes/reception.ts';
 import { createMcpAppRoutes } from './routes/mcp-apps.ts';
 import { createEditorRoutes } from './routes/editor.ts';
-import { createWorktreeRoutes } from './routes/worktrees.ts';
+import { createWorktreeRoutes, hashOf } from './routes/worktrees.ts';
 import { cleanEditorLink } from './editor-link.ts';
 import { policy } from './policy-profile.ts';
 import { shares } from './share.ts';
@@ -725,7 +727,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     const st = statSync(target);
     // Z4: the app's page goes out with its scripts and stylesheets pointed at /v/<id>/ (the id is part
     // of its ETag). offline.html and the small pages keep plain addresses (web/sw.js stores by those).
-    const asPage = target === indexHtml ? (raw: Buffer): Buffer => Buffer.from(versionPage(raw.toString('utf8'), buildId, (entry) => staticModules(webRoot, entry, buildId, ['identity.js']))) : undefined;
+    const asPage = target === indexHtml || rel === 'coding.html' ? (raw: Buffer): Buffer => Buffer.from(versionPage(raw.toString('utf8'), buildId, (entry) => staticModules(webRoot, entry, buildId, ['identity.js']))) : undefined;
     // The page and plain addresses are checked on every load; unchanged files cost a 304.
     const etag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}${asPage ? `-${buildId}` : ''}"`;
     // X2 (src/static-compress.ts): text files go out compressed, each compressed once per version.
@@ -1963,6 +1965,21 @@ export function createSaraServer(opts: ServerOptions): Server {
       if (!issued) throw new HttpError(400, 'Invalid document address.');
       return send(res, 200, { url: issued.url, expiresAt: issued.expiresAt });
     }
+    // File views and explicit actions must address the same task as the conversation.
+    const taskRoot = (workspace: string) => {
+      if (app.member || app.demo) throw new HttpError(403, 'Owner only.');
+      const params = new URL(req.url ?? '/', 'http://local.invalid').searchParams;
+      const id = params.get('conversationId');
+      if (id === null) return join(workspacesBase(app), 'workspaces', workspace);
+      const conv = app.store.getConversation(id);
+      if (!conv || conv.workspace !== workspace || conv.mode !== 'coding' || conv.partner) throw new HttpError(404, 'Coding task not found.');
+      const root = join(realpathSync(workspacesBase(app)), 'workspaces', workspace);
+      const tree = app.worktrees?.active(id);
+      if (tree && tree.workspace !== workspace) throw new HttpError(409, 'Task workspace changed.');
+      const dir = tree ? app.worktrees!.dirOf(tree, root) : root;
+      if (hostFor(root) || !existsSync(dir) || realpathSync.native(dir) !== dir) throw new HttpError(409, 'Local task workspace unavailable.');
+      return dir;
+    };
     // 4.5.1: Per-model performance scorecard, durable turn checkpoints, and live workspace git status.
     if (a === 'models' && b === 'scorecard' && !c && method === 'GET') {
       const days = Math.max(1, Math.min(365, Number(new URL(req.url ?? '/', 'http://local.invalid').searchParams.get('days') || 30) || 30));
@@ -1980,31 +1997,36 @@ export function createSaraServer(opts: ServerOptions): Server {
       return send(res, 200, { checkpoints: listTurnCheckpoints(app.store.db) });
     }
     if (a === 'checkpoints' && b && !c && method === 'DELETE') {
-      clearTurnCheckpoint(app.store.db, b);
+      const db = ctxOf(b).store.db;
+      const expected = new URL(req.url ?? '/', 'http://local.invalid').searchParams.get('checkpointAt');
+      if (expected !== null && getTurnCheckpoint(db, b)?.updatedAt !== expected) {
+        throw new HttpError(409, 'The interrupted task changed. Refresh before continuing.');
+      }
+      clearTurnCheckpoint(db, b);
       return send(res, 200, { ok: true });
     }
     if (a === 'workspaces' && b && c === 'git' && method === 'GET' && !opts.demo && !opts.member) {
       if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
-      const wsDir = join(app.dataDir, 'workspaces', b);
-      const git = readWorkspaceGit(wsDir);
+      const wsDir = taskRoot(b);
+      const git = await workspaceStatus(wsDir);
       return send(res, 200, { workspace: b, git: git ?? null, note: formatWorkspaceGitNote(git) });
     }
     if (a === 'workspaces' && b && c === 'diff' && method === 'GET' && !opts.demo && !opts.member) {
       if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
-      const wsDir = join(app.dataDir, 'workspaces', b);
+      const wsDir = taskRoot(b);
       const file = new URL(req.url ?? '/', 'http://local.invalid').searchParams.get('file') ?? undefined;
-      return send(res, 200, { workspace: b, diff: readWorkspaceDiff(wsDir, file) });
+      return send(res, 200, { workspace: b, diff: await workspaceDiff(wsDir, file) });
     }
     if (a === 'workspaces' && b && c === 'files' && method === 'GET' && !opts.demo && !opts.member) {
       if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
-      const wsDir = join(app.dataDir, 'workspaces', b);
+      const wsDir = taskRoot(b);
       const q = new URL(req.url ?? '/', 'http://local.invalid').searchParams.get('q') ?? '';
-      return send(res, 200, { workspace: b, files: listWorkspaceFiles(wsDir, q, 30) });
+      return send(res, 200, { workspace: b, files: await workspaceFiles(wsDir, q, 30) });
     }
     if (a === 'workspaces' && b && c === 'revert' && method === 'POST' && !opts.demo && !opts.member) {
       if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
       const body = await readJson(req);
-      const wsDir = join(app.dataDir, 'workspaces', b);
+      const wsDir = taskRoot(b);
       if (!revertWorkspaceFile(wsDir, String(body.file ?? ''))) throw new HttpError(400, 'Could not revert file.');
       return send(res, 200, { ok: true });
     }
@@ -2046,7 +2068,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     if (a === 'workspaces' && b && c === 'exec' && method === 'POST' && !opts.demo && !opts.member) {
       if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
       const body = await readJson(req);
-      const wsDir = join(app.dataDir, 'workspaces', b);
+      const wsDir = taskRoot(b);
       const result = await runWorkspaceCommand(wsDir, String(body.command ?? ''), { timeoutMs: Number(body.timeoutMs) || 30_000 });
       return send(res, 200, result);
     }
@@ -2119,16 +2141,16 @@ export function createSaraServer(opts: ServerOptions): Server {
     if (a === 'workspaces' && b && c === 'stage' && method === 'POST' && !opts.demo && !opts.member) {
       if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
       const body = await readJson(req);
-      const wsDir = join(app.dataDir, 'workspaces', b);
+      const wsDir = taskRoot(b);
       const ok = stageWorkspaceFile(wsDir, String(body.file ?? ''), body.stage !== false);
       if (!ok) throw new HttpError(400, 'Could not stage file.');
       return send(res, 200, { ok: true });
     }
     if (a === 'workspaces' && b && c === 'pr-draft' && method === 'GET' && !opts.demo && !opts.member) {
       if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
-      const wsDir = join(app.dataDir, 'workspaces', b);
+      const wsDir = taskRoot(b);
       const draft = draftPullRequestInfo(wsDir);
-      const diff = readWorkspaceDiff(wsDir);
+      const diff = await workspaceDiff(wsDir);
       return send(res, 200, { workspace: b, draft, files: parseDiffFiles(diff) });
     }
     if (a === 'conversations' && b && c === 'context-meter' && method === 'GET' && !opts.demo) {
@@ -2272,7 +2294,7 @@ export function createSaraServer(opts: ServerOptions): Server {
       let sandbox: unknown = null;
       if (ws && /^[a-z0-9][a-z0-9._-]{0,63}$/i.test(ws)) {
         const wsDir = join(app.dataDir, 'workspaces', ws);
-        git = readWorkspaceGit(wsDir);
+        git = await workspaceStatus(wsDir);
         sandbox = detectProjectSandbox(wsDir);
         const rules = readProjectMemory(wsDir).split('\n').filter((l) => l.trim().startsWith('- ')).slice(0, 8);
         rules.forEach((line, i) => {
@@ -2318,7 +2340,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     if (a === 'workspaces' && b && c === 'terminal' && parts[3] === 'stream' && method === 'POST' && !opts.demo && !opts.member) {
       if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
       const body = await readJson(req);
-      const wsDir = join(app.dataDir, 'workspaces', b);
+      const wsDir = taskRoot(b);
       const sbMap = ((app.settings.get() as unknown as Record<string, unknown>).workspaceSandboxes ?? {}) as Record<string, boolean>;
       const sandboxed = body.sandboxed === true || sbMap[b] === true;
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
@@ -2333,7 +2355,7 @@ export function createSaraServer(opts: ServerOptions): Server {
         },
         { sandboxed },
       );
-      req.on('close', () => sess.cancel());
+      res.once('close', () => { if (!res.writableEnded) sess.cancel(); });
       return;
     }
     if (a === 'workspaces' && b && c === 'terminal' && parts[3] === 'cancel' && method === 'POST' && !opts.demo && !opts.member) {
@@ -2342,21 +2364,31 @@ export function createSaraServer(opts: ServerOptions): Server {
     }
     if (a === 'workspaces' && b && c === 'tree' && !parts[3] && method === 'GET' && !opts.demo && !opts.member) {
       if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
-      const wsDir = join(app.dataDir, 'workspaces', b);
+      const wsDir = taskRoot(b);
+      if (hostFor(wsDir)) {
+        await worktreeRoutes(req, res, method, parts);
+        return;
+      }
       return send(res, 200, { workspace: b, entries: listWorkspaceTree(wsDir) });
     }
     if (a === 'workspaces' && b && c === 'file' && !parts[3] && method === 'GET' && !opts.demo && !opts.member) {
       if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
       const rel = new URL(req.url ?? '/', 'http://local.invalid').searchParams.get('path') || '';
-      const wsDir = join(app.dataDir, 'workspaces', b);
+      const wsDir = taskRoot(b);
+      if (!rel || rel.split(/[\\/]/).includes('..') || /^(?:[\\/]|[A-Za-z]:)|\0/.test(rel)) throw new HttpError(400, 'Invalid workspace file path.');
+      if (isSecretPath(rel)) throw new HttpError(404, 'File not found.');
+      if (hostFor(wsDir)) {
+        await codingRoutes(req, res, method, parts);
+        return;
+      }
       const preview = readWorkspacePreview(wsDir, rel);
       if (!preview) throw new HttpError(404, 'File not found.');
-      return send(res, 200, preview);
+      return send(res, 200, { ...preview, text: preview.content, ...(!preview.truncated && preview.content !== '(binary file)' ? { hash: hashOf(preview.content) } : {}) });
     }
     if (a === 'workspaces' && b && c === 'diff-split' && !parts[3] && method === 'GET' && !opts.demo && !opts.member) {
       if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(b)) throw new HttpError(400, 'Invalid workspace name.');
-      const wsDir = join(app.dataDir, 'workspaces', b);
-      const raw = readWorkspaceDiff(wsDir);
+      const wsDir = taskRoot(b);
+      const raw = await workspaceDiff(wsDir);
       return send(res, 200, { workspace: b, files: buildSideBySideDiff(raw), raw });
     }
     if (a === 'conversations' && b && c === 'fork' && !parts[3] && method === 'POST' && !opts.demo && !opts.member) {
@@ -2490,7 +2522,10 @@ export function createSaraServer(opts: ServerOptions): Server {
         const meta = startPtySession(ws, { command: String(body.command ?? ''), name: body.name ? String(body.name) : undefined });
         return send(res, 200, { ok: true, session: meta });
       }
-      if (b && !c && method === 'GET') return send(res, 200, readPtySession(b));
+      if (b && !c && method === 'GET') {
+        if (!listPtySessions().some(s => s.id === b || s.name.toLowerCase() === b.toLowerCase())) throw new HttpError(404, 'Not found.');
+        return send(res, 200, readPtySession(b));
+      }
       if (b && c === 'send' && method === 'POST') {
         const body = await readJson(req);
         return send(res, 200, { ok: true, session: sendPtyInput(b, String(body.input ?? '')) });
@@ -2501,7 +2536,7 @@ export function createSaraServer(opts: ServerOptions): Server {
       }
     }
     if (a === 'swarm-workers' && !b && method === 'GET' && !opts.demo && !opts.member && !app.member) {
-      return send(res, 200, { batches: listRecentSwarmBatches() });
+      return send(res, 200, { batches: listRecentSwarmBatches(app) });
     }
     // 5.5.0 Phase C: Durable TaskFlows, Noetrel Business Tables, Hosted Forms & Folder Watches.
     if (a === 'taskflows' && !opts.demo && !opts.member && !app.member) {
@@ -2654,16 +2689,30 @@ export function createSaraServer(opts: ServerOptions): Server {
         return send(res, 200, { ok: true, ...ingestMobileCapture(app, body as never) });
       }
     }
-    if (a === 'time-travel' && !opts.demo && !opts.member && !app.member) {
-      if (!b && method === 'GET') return send(res, 200, { timeline: listActionTimeline(app, { limit: 40 }) });
+    if (a === 'time-travel' && !opts.demo && !opts.member && !app.member && !app.demo && !app.offRecord) {
+      if (!b && method === 'GET') {
+        const timeline = listActionTimeline(app, { limit: 40 }).map(({ beforeState, afterState, binding, ...info }) =>
+          info.kind === 'file_edit' ? { ...info, workspace: binding?.workspace } : { ...info, beforeState, afterState });
+        return send(res, 200, { timeline });
+      }
       if (b === 'record' && method === 'POST') {
         const body = await readJson(req);
         return send(res, 200, { ok: true, snapshot: recordActionSnapshot(app, body as never) });
       }
-      if (b && c === 'rollback' && method === 'POST') {
-        const body = (await readJson(req).catch(() => ({}))) as Record<string, unknown>;
-        const wsName = typeof body.workspace === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/i.test(body.workspace) ? body.workspace : 'default';
-        return send(res, 200, rollbackActionSnapshot(app, Number(b), { workspaceDir: join(app.dataDir, 'workspaces', wsName) }));
+      if (b && (c === 'rollback' || c === 'preview') && method === 'POST') {
+        const body = await readJson(req);
+        const workspace = typeof body.workspace === 'string' ? body.workspace : undefined;
+        const conversationId = typeof body.conversationId === 'string' ? body.conversationId : undefined;
+        if (conversationId && app.store.getConversation(conversationId)?.workspace !== workspace) {
+          throw new HttpError(409, 'The conversation workspace has changed.');
+        }
+        const confirmation = typeof body.confirmation === 'string' ? body.confirmation : undefined;
+        try {
+          if (c === 'preview') return send(res, 200, await previewActionSnapshot(app, Number(b), { workspace, conversationId }));
+          return send(res, 200, await rollbackActionSnapshot(app, Number(b), { workspace, conversationId, confirmation }));
+        } catch (err) {
+          throw new HttpError(409, err instanceof Error && err.name === 'ToolError' ? err.message : 'Unable to verify or restore this snapshot.');
+        }
       }
       if (b && c === 'fork' && method === 'POST') {
         const body = await readJson(req);
@@ -3822,6 +3871,10 @@ export function createSaraServer(opts: ServerOptions): Server {
         if (c === 'continue' && method === 'POST') {
           requireDisclosure(req);
           const body = await readJson(req).catch(() => ({}) as Record<string, unknown>);
+          if (body.checkpointAt !== undefined && (typeof body.checkpointAt !== 'string' ||
+              getTurnCheckpoint(cx.store.db, b)?.updatedAt !== body.checkpointAt)) {
+            throw new HttpError(409, 'The interrupted task changed. Refresh before continuing.');
+          }
           const lastUser = cx.store.messages(b).filter((m) => m.role === 'user').at(-1);
           if (!lastUser) throw new HttpError(400, 'Nothing to continue.');
           // Phase 79: "Continue with N more" after a reply stopped at its budget: an explicit override

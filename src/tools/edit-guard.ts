@@ -11,6 +11,8 @@
 //    of the mistake surfacing many steps later. Needs nothing installed in the project and no
 //    approval, because nothing of the project is executed.
 import { execFile } from 'node:child_process';
+import { statSync } from 'node:fs';
+import { displayPath, resolveInside } from './workspace.ts';
 import { stat } from './workspace-fs.ts';
 import * as nodeModule from 'node:module';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -25,6 +27,22 @@ interface Seen {
 }
 const seen = new Map<string, Seen>();
 const SEEN_MAX = 5_000;
+
+/** Capture the local identity before asynchronous Git inspection, even on a blind write. */
+export function guardSnapshotWait(ctx: ToolContext, file: string): (() => void) | undefined {
+  if (!ctx.beginFileEdit || hostFor(file)) return;
+  const shown = displayPath(ctx.workspaceDir, file);
+  const stamp = () => {
+    const s = statSync(file, { bigint: true, throwIfNoEntry: false });
+    return s && [s.dev, s.ino, s.size, s.mtimeNs, s.ctimeNs].join('/');
+  };
+  const before = stamp();
+  return () => {
+    if (resolveInside(ctx.workspaceDir, shown) !== file || hostFor(file) || stamp() !== before) {
+      throw new ToolError(`${shown} changed while preparing the edit. Read it again before writing.`);
+    }
+  };
+}
 const keyOf = (ctx: Pick<ToolContext, 'conversationId'>, file: string): string | undefined => (ctx.conversationId ? `${ctx.conversationId}|${process.platform === 'win32' ? file.toLowerCase() : file}` : undefined);
 
 /** She has the file's current content in front of her (read it, or just wrote it). */

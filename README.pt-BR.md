@@ -24,9 +24,9 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 6.0.0, [Temas ao vivo nos Espaços, Grafo real de memória, seletores em grupo, cartões de Hoje e texto preditivo](https://github.com/farena-ai/noetrel/releases/tag/v6.0.0). [Veja o que mudou](#novidades)
+> **Status:** 6.1.0 — **Espaço de programação** · Revise as alterações, as verificações registradas e as prévias de cada tarefa. [Veja o que mudou](#novidades)
 >
-> Instalador Windows: sem assinatura ([guia do SmartScreen](docs/INSTALL.md)). O processo de publicação do macOS exige downloads assinados e notarizados; cada compilação é verificada separadamente. Android: [Google Play](https://play.google.com/store/apps/details?id=com.backstagecoding.sara). iPhone: [app web na tela inicial](docs/PHONE.md).
+> Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
 <p align="center">
   <a href="docs/START_HERE.md"><img src="https://img.shields.io/badge/Acabei%20de%20instalar%2C%20e%20agora%3F-B4436C?style=for-the-badge" alt="Acabei de instalar, e agora?" height="34"></a>
@@ -161,13 +161,19 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
+- **6.1.0** · Revise as alterações, as verificações registradas e as prévias de cada tarefa.
+- **6.0.0** · Perfis de navegador, atividades compartilhadas e histórico de ações.
+- **5.6.0** · Modelos de projeto reutilizáveis e arquivos de memória editáveis.
+
 <!-- sara:recent-releases:start -->
 
-Versões recentes · 6 de novembro de 2026. [Histórico completo](CHANGELOG.md) · [Todos os downloads](https://github.com/farena-ai/sara/releases).
+Versões recentes · 12 de dezembro de 2026. [Histórico completo](CHANGELOG.md) · [Todos os downloads](https://github.com/farena-ai/noetrel/releases).
 
 | Versão | O que muda para você |
 |---|---|
-| **[6.0.0](https://github.com/farena-ai/noetrel/releases/tag/v6.0.0)** | **Acabamento funcional 4.8:** Troca instantânea de tema nos Espaços, memórias reais com rótulos e inspeção no Grafo vivo, seletores de modelo por bot em grupos, cartões de Hoje aprimorados e herança de texto preditivo. |
+| **[6.1.0](https://github.com/farena-ai/noetrel/releases/tag/v6.1.0)** | Abra **Espaço de programação** na barra lateral ou salve `/coding.html` nos favoritos. Vá até a linha com erro, prepare uma nova execução no chat e veja o que será desfeito em **Histórico e recuperação**. Se o arquivo tiver mudado de novo, você verá um aviso de conflito. |
+| **[6.0.0](https://github.com/farena-ai/noetrel/releases/tag/v6.0.0)** | Perfis de navegador, atividades compartilhadas e histórico de ações. |
+| **[5.6.0](https://github.com/farena-ai/noetrel/releases/tag/v5.6.0)** | Modelos de projeto reutilizáveis e arquivos de memória editáveis. |
 | **[4.8.0](https://github.com/farena-ai/noetrel/releases/tag/v4.8.0)** | **Canvas ao vivo, Painel direito e Espaços:** Canvas interativo em tela dividida, Inspetor ao vivo (grafo de memória + anel de contexto), Espaços Noetrel, Copiloto tela+voz, modelos por companheiro em grupo (2×2), arquivamento seguro e atualização automática opcional. |
 | **[4.7.0](https://github.com/farena-ai/noetrel/releases/tag/v4.7.0)** | **Respostas preditivas, Discord e precisão de código:** Sugestões confiáveis no navegador/desktop, Modo Personalidade Resposta Contínua no Discord (imagens, PDF, Word), paleta `Ctrl+K`, mapa de símbolos, gate de verificação, compactação contínua e rascunhos de PR. |
 | **[4.6.0](https://github.com/farena-ai/noetrel/releases/tag/v4.6.0)** | **Controle de missão, Terminal e atualizações rápidas:** Backup prévio opcional (`--no-backup`), orçamentos de tokens desativados por padrão, painel de Controle de missão, Terminal do projeto + verificação local, diff colorido + reverter arquivo + worktrees, memória `NOETREL.md`, sandboxes e avaliação de código. |
@@ -338,9 +344,9 @@ A versão 2.67.0 também distingue críticas ao código de conflitos dirigidos �
 <details>
 <summary><b>Destaques anteriores · 2.61, 2.60 e 2.59</b></summary>
 
-- **2.61** ·  Configurar apps de chat ficou mais fácil: um cartão guiado para WhatsApp, Matrix, iMessage, Signal, e-mail e Telegram, cada passo conferido, com soluções claras; os plugins da própria Sara pedem só um OK, sem aviso de desenvolvedor.
-- **2.60** · Pacotes de companheira: compartilhe o caráter, a aparência, a voz e as habilidades iniciais de uma companheira como arquivo ou na Sara Store, sem nunca compartilhar suas memórias ou conversas; cartões de personagem também são importados.
-- **2.59** · “Hey Sara”: diga o nome dela para falar sem as mãos no app do Windows (um modelo pequeno no seu computador só escuta isso), um atalho para falar em todo lugar, e audição e vozes locais no Windows.
+* **2.61** ·  Configurar apps de chat ficou mais fácil: um cartão guiado para WhatsApp, Matrix, iMessage, Signal, e-mail e Telegram, cada passo conferido, com soluções claras; os plugins da própria Sara pedem só um OK, sem aviso de desenvolvedor.
+* **2.60** · Pacotes de companheira: compartilhe o caráter, a aparência, a voz e as habilidades iniciais de uma companheira como arquivo ou na Sara Store, sem nunca compartilhar suas memórias ou conversas; cartões de personagem também são importados.
+* **2.59** · “Hey Sara”: diga o nome dela para falar sem as mãos no app do Windows (um modelo pequeno no seu computador só escuta isso), um atalho para falar em todo lugar, e audição e vozes locais no Windows.
 
 </details>
 
@@ -441,7 +447,7 @@ A versão 2.67.0 também distingue críticas ao código de conflitos dirigidos �
 
 <!-- sara:release-history:end -->
 
-Todas as versões: [CHANGELOG.md](CHANGELOG.md) · [versões](https://github.com/farena-ai/sara/releases).
+Todas as versões: [CHANGELOG.md](CHANGELOG.md) · [versões](https://github.com/farena-ai/noetrel/releases).
 
 ### O que vem por aí
 
@@ -618,7 +624,7 @@ O antigo comando `sara`, o endereço do repositório `farena-ai/sara` e a imagem
 | [Resultados](docs/RESULTS.md) | Benchmarks e avaliações, e como rodá-los de novo |
 | [Tradução](docs/TRANSLATING.md) | O app no seu idioma |
 | [Conformidade](docs/COMPLIANCE.md) · [Modelo de ameaças](docs/THREAT_MODEL.md) · [Avisos](docs/DISCLOSURES.md) | Proteção, segurança, o que saber primeiro |
-| [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md) · [Versões](https://github.com/farena-ai/sara/releases) | Para onde vai, o que mudou |
+| [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md) · [Versões](https://github.com/farena-ai/noetrel/releases) | Para onde vai, o que mudou |
 | [Espaços empresariais](docs/BUSINESS.md) · [Operação empresarial](docs/BUSINESS_OPERATIONS.md) | [Recuperação](docs/RECOVERY.md) · [Operação](docs/OPERATIONS.md) |
 | [Tour pelos recursos](docs/FEATURES.md) | Cada área com capturas de tela reais |
 

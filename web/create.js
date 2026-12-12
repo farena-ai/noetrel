@@ -340,7 +340,7 @@ function madeCard(c) {
   card.append(el('p', 'muted small', facts));
   const acts = el('div', 'cr-acts');
   const fav = c.state === 'favourite';
-  acts.append(button(fav ? `★ ${t('Favourite')}` : `☆ ${t('Favourite')}`, `ghost small${fav ? ' on' : ''}`, async () => {
+  acts.append(button(fav ? `★ ${t('Favorite')}` : `☆ ${t('Favorite')}`, `ghost small${fav ? ' on' : ''}`, async () => {
     await call(`/creations/${c.id}`, { method: 'PATCH', body: { state: fav ? 'kept' : 'favourite' } });
     await loadMade();
   }));
@@ -412,7 +412,7 @@ async function loadOvernight() {
         await call(`/creations/${c.id}`, { method: 'PATCH', body: { state } });
         await loadOvernight();
       };
-      acts.append(button(`★ ${t('Favourite')}`, 'small', set('favourite')), button(t('Keep'), 'ghost small', set('kept')), button(t('Discard'), 'ghost small', set('discarded')));
+      acts.append(button(`★ ${t('Favorite')}`, 'small', set('favourite')), button(t('Keep'), 'ghost small', set('kept')), button(t('Discard'), 'ghost small', set('discarded')));
       card.append(acts);
       grid.append(card);
     }

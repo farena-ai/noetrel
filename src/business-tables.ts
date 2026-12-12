@@ -362,6 +362,7 @@ export function exportOpsTableCsv(app: AppContext, tableRef: string | number): s
 /** Agent tool for managing structured business operations tables (Clients, Leads, Invoices, Jobs, Inventory). */
 export function createOpsTableTool(getApp: () => AppContext): Tool {
   return {
+    changes: (args) => ['create_table', 'upsert_row', 'delete_row'].includes(String(args.action)),
     defaultPermission: 'auto',
     spec: {
       name: 'ops_table',

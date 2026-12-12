@@ -360,6 +360,32 @@ export class TurnMeter {
     return (this.#o.now ?? Date.now)();
   }
 
+  #reservedTokens = 0;
+  #reservedUsd = 0;
+
+  /** Charge a child step before sending. Pending siblings must not all spend the same remainder. */
+  reserveWorker(tokens: number, usd: number | null): () => void {
+    const before = this.spent();
+    const next = { tokens: tokens + this.#reservedTokens, usd: (usd ?? 0) + this.#reservedUsd, steps: 2 };
+    const check = budgetCheck(this.budget, before, { next });
+    if (this.#final || this.#finished || this.#toolsOff || check.reached || (this.budget.usd && usd === null)) {
+      throw new Error('Parent budget cannot cover another worker call.');
+    }
+    this.#steps++;
+    this.#reservedTokens += tokens;
+    this.#reservedUsd += usd ?? 0;
+    let settled = false;
+    return () => {
+      if (settled) return;
+      settled = true;
+      this.#reservedTokens -= tokens;
+      this.#reservedUsd -= usd ?? 0;
+      // The recorder already charged reported usage. Keep an estimate when usage is unavailable.
+      const after = this.spent();
+      if (after.tokens === before.tokens || after.unreported > before.unreported) this.#estimated += tokens;
+    };
+  }
+
   /** Time the owner spent deciding an approval (not counted against minutes). */
   waited(ms: number): void {
     this.#waitMs += Math.max(0, ms);

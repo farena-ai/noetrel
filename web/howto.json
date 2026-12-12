@@ -434,7 +434,7 @@
    "steps": [
     "Under Sports, pick the league.",
     "Search for your team and pick it.",
-    "Its games are marked in your accent colour and come first."
+    "Its games are marked in your accent color and come first."
    ],
    "show": "#tk-sp-fav-q"
   }
@@ -2639,7 +2639,7 @@
    "steps": [
     "Open Create → Overnight, pick one of her pictures or write new words.",
     "Set how many and the most to spend (or GPU minutes), then press Ask for my OK.",
-    "Press Allow in the Creating chat; in the morning, pick favourites on the same tab."
+    "Press Allow in the Creating chat; in the morning, pick favorites on the same tab."
    ],
    "show": "#cr-o-what"
   },
@@ -2689,7 +2689,7 @@
    "id": "filter",
    "q": "How do I show only some kinds?",
    "steps": [
-    "Click a colour in the legend at the bottom to hide or show that kind.",
+    "Click a color in the legend at the bottom to hide or show that kind.",
     "Next to Holidays, pick your country, and your state or region for its own days.",
     "Your choice is kept on this device."
    ],

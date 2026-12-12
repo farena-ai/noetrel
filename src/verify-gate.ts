@@ -1,7 +1,8 @@
 // 4.7.0 Sprint 2: Verify-Before-Done Workspace Gate.
 // Auto-detects the fastest static check / test command for a workspace (or uses a custom one)
 // and returns a concise pass/fail verification receipt.
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runWorkspaceCommand, type TerminalResult } from './project-terminal.ts';
@@ -13,12 +14,12 @@ export interface DiffSanityResult {
 }
 
 /** 5.2.0: Silent pre-reply git diff sanity audit — catches merge markers, stray TODO stubs, and accidental truncation. */
-export function runDiffSanityAudit(workspaceDir: string): DiffSanityResult {
+export async function runDiffSanityAudit(workspaceDir: string): Promise<DiffSanityResult> {
   const critical: string[] = [];
   const warnings: string[] = [];
   if (!existsSync(join(workspaceDir, '.git'))) return { ok: true, critical, warnings };
   try {
-    const diff = execFileSync('git', ['diff', '--unified=0', '--no-color'], {
+    const { stdout: diff } = await promisify(execFile)('git', ['--no-optional-locks', 'diff', '--no-ext-diff', '--no-textconv', '--unified=0', '--no-color'], {
       cwd: workspaceDir,
       encoding: 'utf8',
       timeout: 5000,
@@ -100,81 +101,23 @@ export async function runVerifyGate(workspaceDir: string, customCommand?: string
   return { ...res, command, summary };
 }
 
-const CODE_FILE_RE = /\.(?:[cm]?[tj]sx?|py|rs|go|html?|css|scss|json|svelte|vue|java|kt|rb|php|sh|sql)$/i;
-const VERIFY_SHELL_RE = /\b(?:test|tsc|typecheck|lint|pytest|cargo\s+(?:check|test)|go\s+(?:test|vet)|vitest|jest|mocha|build)\b/i;
-
-function receiptEditedCode(r: { name: string; args?: Record<string, unknown>; output?: string }): boolean {
-  const args = r.args ?? {};
-  const paths: string[] = [];
-  if (typeof args.path === 'string') paths.push(args.path);
-  if (Array.isArray(args.edits)) {
-    for (const e of args.edits) {
-      if (e && typeof e === 'object' && typeof (e as { path?: unknown }).path === 'string') {
-        paths.push((e as { path: string }).path);
-      }
-    }
-  }
-  if (paths.length) return paths.some((p) => CODE_FILE_RE.test(p));
-  return CODE_FILE_RE.test(String(r.output ?? ''));
-}
-
 export interface AutoVerifyTurnResult {
   ok: boolean;
   note?: string;
   summary?: string;
 }
 
-/**
- * 5.2.0: Mandatory Automatic Verify-Before-Done Gate + Silent Diff Sanity Audit.
- * Runs silently right before a coding turn finishes:
- * - Zero overhead and zero noise when clean.
- * - On conflict markers or failing workspace typecheck/tests, returns a focused fix note
- *   so the agent repairs its own bug automatically before replying to the owner.
- */
+// Project scripts use the normal approval path. This automatic audit only inspects the diff.
 export async function maybeAutoVerifyCodingTurn(
   workspaceDir: string,
   receipts: { name: string; status: string; args?: Record<string, unknown>; output?: string }[],
 ): Promise<AutoVerifyTurnResult> {
-  if (!workspaceDir || !receipts.length) return { ok: true };
-  let lastEditIdx = -1;
-  let editedCode = false;
-  for (let i = 0; i < receipts.length; i++) {
-    const r = receipts[i];
-    if (r.status === 'ok' && (r.name === 'write_file' || r.name === 'edit_file' || r.name === 'multi_edit')) {
-      lastEditIdx = i;
-      if (receiptEditedCode(r)) editedCode = true;
-    }
-  }
-  if (lastEditIdx < 0) return { ok: true };
-
-  const diffAudit = runDiffSanityAudit(workspaceDir);
-  const alreadyVerified = receipts.slice(lastEditIdx + 1).some(
-    (r) => r.status === 'ok' && r.name === 'shell' && VERIFY_SHELL_RE.test(String(r.args?.command ?? '')),
-  );
-
-  let verifyRes: VerifyGateResult | undefined;
-  if (editedCode && !alreadyVerified) {
-    const cmd = detectVerifyCommand(workspaceDir);
-    if (cmd) {
-      verifyRes = await runVerifyGate(workspaceDir, cmd);
-    }
-  }
-
-  const problems: string[] = [];
-  if (!diffAudit.ok) {
-    problems.push(`Git diff sanity audit failed:\n- ${diffAudit.critical.join('\n- ')}`);
-  }
-  if (verifyRes && !verifyRes.ok) {
-    const rawOut = `${verifyRes.stderr || ''}\n${verifyRes.stdout || ''}`.trim();
-    const tail = rawOut.length > 900 ? `…${rawOut.slice(-900)}` : rawOut;
-    problems.push(`${verifyRes.summary}${tail ? `\n${tail}` : ''}`);
-  }
-  if (!problems.length) return { ok: true };
-
-  const warnLine = diffAudit.warnings.length ? `\nAlso check diff warnings:\n- ${diffAudit.warnings.join('\n- ')}` : '';
-  const summary = verifyRes && !verifyRes.ok
-    ? `${verifyRes.command} failed (exit ${verifyRes.exitCode ?? '?'})`
-    : diffAudit.critical[0] || 'diff sanity check failed';
+  if (!workspaceDir || !receipts.some(r => r.status === 'ok' && ['write_file', 'edit_file', 'multi_edit'].includes(r.name))) return { ok: true };
+  const diffAudit = await runDiffSanityAudit(workspaceDir);
+  if (diffAudit.ok) return { ok: true };
+  const problems = ['Git diff sanity audit failed:\n- ' + diffAudit.critical.join('\n- ')];
+  const warnLine = diffAudit.warnings.length ? '\nAlso check diff warnings:\n- ' + diffAudit.warnings.join('\n- ') : '';
+  const summary = diffAudit.critical[0] || 'diff sanity check failed';
   return {
     ok: false,
     summary,

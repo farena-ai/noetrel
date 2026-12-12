@@ -4,6 +4,7 @@
 //   3. Clickable live Git branch & dirty-file chip + inline Diff/Commit drawer
 //   4. 1-click "Fix this failure" button on failed command/test receipt cards
 //   5. Model performance scorecard table in Settings → Usage (GET /api/models/scorecard)
+import { scoped, trackGit } from './coding-state.js';
 import { t } from './naming.js';
 
 export const CODER_SLASH_COMMANDS = [
@@ -47,7 +48,7 @@ const el = (tag, cls, text) => {
 
 let wired = false;
 
-export function initCoderTools({ getWorkspace, getConvId, getInput, sendText } = {}) {
+export function initCoderTools({ getWorkspace, getConvId, getInput, sendText, resumeTurn } = {}) {
   if (wired || typeof document === 'undefined') return;
   wired = true;
   const input = typeof getInput === 'function' ? getInput() : document.getElementById('input');
@@ -130,10 +131,11 @@ export function initCoderTools({ getWorkspace, getConvId, getInput, sendText } =
       const q = fm[1];
       tokenStart = pos - q.length - 1;
       const fid = ++fileFetchId;
-      void fetch(`/api/workspaces/${encodeURIComponent(ws)}/files?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' })
+      const id = getConvId();
+      void fetch(scoped(`/api/workspaces/${encodeURIComponent(ws)}/files?q=${encodeURIComponent(q)}`, id), { credentials: 'same-origin' })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
-          if (fid !== fileFetchId) return;
+          if (fid !== fileFetchId || id !== getConvId() || ws !== getWorkspace()) return;
           const files = Array.isArray(data?.files) ? data.files : [];
           if (!files.length) return hidePop();
           mode = 'file';
@@ -207,7 +209,9 @@ export function initCoderTools({ getWorkspace, getConvId, getInput, sendText } =
   };
 
   const openGitDrawer = async () => {
-    if (!lastWs || !lastGit) return;
+    if (!lastWs || !lastGit || lastWs !== getWorkspace()) return;
+    const workspace = lastWs;
+    const id = getConvId();
     drawer.replaceChildren();
     const head = el('div', 'coder-git-head');
     head.append(el('strong', '', `${lastGit.branch} (${lastGit.dirty.length})`));
@@ -221,42 +225,28 @@ export function initCoderTools({ getWorkspace, getConvId, getInput, sendText } =
       const li = el('li', 'coder-git-file-row small');
       const relFile = line.slice(3).trim();
       li.append(el('span', '', line));
-      if (relFile && !line.startsWith('??')) {
+      if (relFile && !line.startsWith('??') && !relFile.includes(' -> ') && !relFile.startsWith('"')) {
         const stg = el('button', 'ghost small coder-revert-btn', t('Stage'));
         stg.type = 'button';
         stg.addEventListener('click', async () => {
-          const r = await fetch(`/api/workspaces/${encodeURIComponent(lastWs)}/stage`, {
+          const r = await fetch(scoped(`/api/workspaces/${encodeURIComponent(workspace)}/stage`, id), {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ file: relFile, stage: true }),
           });
-          if (r.ok) {
-            await refreshGitChip();
+          if (r.ok && id === getConvId()) {
+            await refreshGitChip(true);
             void openGitDrawer();
           }
         });
-        const rev = el('button', 'ghost small coder-revert-btn', t('Revert'));
-        rev.type = 'button';
-        rev.addEventListener('click', async () => {
-          if (!confirm(t('Revert changes to {file}?', { file: relFile }))) return;
-          const r = await fetch(`/api/workspaces/${encodeURIComponent(lastWs)}/revert`, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ file: relFile }),
-          });
-          if (r.ok) {
-            await refreshGitChip();
-            void openGitDrawer();
-          }
-        });
-        li.append(stg, rev);
+        li.append(stg);
       }
       files.append(li);
     }
     const acts = el('div', 'coder-git-acts');
     const fillPrompt = (p) => {
+      if (id !== getConvId() || workspace !== getWorkspace()) return;
       drawer.close();
       if (typeof sendText === 'function') sendText(p);
       else {
@@ -270,15 +260,16 @@ export function initCoderTools({ getWorkspace, getConvId, getInput, sendText } =
     wtBtn.addEventListener('click', async () => {
       const name = prompt(t('Branch name for isolated worktree (e.g. fix-auth):'));
       if (!name?.trim()) return;
-      const r = await fetch(`/api/workspaces/${encodeURIComponent(lastWs)}/worktree`, {
+      const r = await fetch('/api/worktrees', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name: name.trim() }),
+        body: JSON.stringify({ conversationId: id, task: name.trim() }),
       });
       const d = await r.json().catch(() => null);
-      if (r.ok && d?.branch) {
-        fillPrompt(`Continue work in the new isolated git worktree branch ${d.branch} at ${d.path}.`);
+      if (r.ok && d?.worktree && getConvId() === id) {
+        await refreshGitChip(true);
+        drawer.close();
       } else {
         alert(d?.error || t('Could not create isolated branch.'));
       }
@@ -286,7 +277,7 @@ export function initCoderTools({ getWorkspace, getConvId, getInput, sendText } =
     const prBtn = el('button', 'ghost small', t('Draft PR'));
     prBtn.type = 'button';
     prBtn.addEventListener('click', async () => {
-      const r = await fetch(`/api/workspaces/${encodeURIComponent(lastWs)}/pr-draft`, { credentials: 'same-origin' });
+      const r = await fetch(scoped(`/api/workspaces/${encodeURIComponent(workspace)}/pr-draft`, id), { credentials: 'same-origin' });
       const d = r.ok ? await r.json() : null;
       const title = d?.draft?.title || 'Update workspace';
       fillPrompt(`Create a GitHub pull request for this branch titled "${title}" with a concise summary of our changes.`);
@@ -297,11 +288,17 @@ export function initCoderTools({ getWorkspace, getConvId, getInput, sendText } =
     const comBtn = el('button', 'button small', t('Commit changes'));
     comBtn.type = 'button';
     comBtn.addEventListener('click', () => fillPrompt(CODER_SLASH_COMMANDS[4].prompt));
-    acts.append(wtBtn, prBtn, revBtn, comBtn);
+    const history = el('button', 'ghost small', t('History and recovery'));
+    history.type = 'button';
+    history.onclick = () => {
+      drawer.close();
+      if (id === getConvId()) window.__noetrelDock?.openWorkbench('os6');
+    };
+    acts.append(history, wtBtn, prBtn, revBtn, comBtn);
     drawer.append(head, files, pre, acts);
     drawer.showModal();
     try {
-      const r = await fetch(`/api/workspaces/${encodeURIComponent(lastWs)}/diff`, { credentials: 'same-origin' });
+      const r = await fetch(scoped(`/api/workspaces/${encodeURIComponent(workspace)}/diff`, id), { credentials: 'same-origin' });
       const d = r.ok ? await r.json() : null;
       renderColorDiff(pre, d?.diff ?? '');
     } catch {
@@ -315,85 +312,72 @@ export function initCoderTools({ getWorkspace, getConvId, getInput, sendText } =
   cpBanner.id = 'coder-cp-banner';
   cpBanner.hidden = true;
   form?.prepend(cpBanner);
-  let lastCpConv = '';
+  const activity = document.getElementById('activity');
+  const busy = () => activity && !activity.hidden;
+  let checkpointRequest = 0;
   const refreshCheckpoint = async () => {
-    const cid = typeof getConvId === 'function' ? getConvId() : null;
-    if (!cid) return;
-    // 5.0.6: Never flash "Interrupted" while a turn is actively running or waiting on approval.
-    const act = document.getElementById('activity');
-    if (act && !act.hidden) {
-      cpBanner.hidden = true;
-      return;
-    }
-    if (cid === lastCpConv) return;
-    lastCpConv = cid;
+    const request = ++checkpointRequest;
+    cpBanner.hidden = true;
+    const cid = getConvId?.();
+    if (!cid || busy()) return;
     try {
       const r = await fetch('/api/checkpoints', { credentials: 'same-origin' });
       const d = r?.ok ? await r.json() : null;
+      if (request !== checkpointRequest || cid !== getConvId() || busy()) return;
       const hit = Array.isArray(d?.checkpoints) ? d.checkpoints.find((c) => c.conversationId === cid) : null;
-      const ageMs = hit ? Date.now() - Date.parse(hit.updatedAt || hit.at || '') : 0;
-      if (!hit || hit.step <= 1 || !Number.isFinite(ageMs) || ageMs < 60_000) {
-        cpBanner.hidden = true;
-        return;
-      }
+      if (!Number.isInteger(hit?.step) || hit.step < 1) return;
       cpBanner.replaceChildren();
       cpBanner.append(el('span', 'small', t('Interrupted at step {step} — resume where you left off?', { step: hit.step })));
       const resumeBtn = el('button', 'button small', t('Resume'));
       resumeBtn.type = 'button';
       resumeBtn.addEventListener('click', () => {
+        if (cpBanner.hidden || cid !== getConvId() || busy()) return;
         cpBanner.hidden = true;
-        void fetch(`/api/checkpoints/${encodeURIComponent(cid)}`, { method: 'DELETE', credentials: 'same-origin' }).catch(() => {});
-        const p = `Resume from interrupted step ${hit.step}${hit.lastTool ? ` (last tool: ${hit.lastTool})` : ''} and finish the remaining work.`;
-        if (typeof sendText === 'function') sendText(p);
-        else {
-          input.value = p;
-          input.dispatchEvent(new Event('input', { bubbles: true }));
-          input.focus();
-        }
+        void resumeTurn(cid, hit.updatedAt);
       });
       const dismissBtn = el('button', 'ghost small', t('Dismiss'));
       dismissBtn.type = 'button';
-      dismissBtn.addEventListener('click', () => {
+      dismissBtn.addEventListener('click', async () => {
+        if (cpBanner.hidden || cid !== getConvId() || busy()) return;
         cpBanner.hidden = true;
-        void fetch(`/api/checkpoints/${encodeURIComponent(cid)}`, { method: 'DELETE', credentials: 'same-origin' }).catch(() => {});
+        try {
+          const url = '/api/checkpoints/' + encodeURIComponent(cid) + '?checkpointAt=' + encodeURIComponent(hit.updatedAt);
+          const response = await fetch(url, { method: 'DELETE', credentials: 'same-origin' });
+          if (response.ok) return;
+        } catch { /* Reload the durable checkpoint if the dismissal did not reach the server. */ }
+        if (cid === getConvId()) await refreshCheckpoint();
       });
       cpBanner.append(resumeBtn, dismissBtn);
       cpBanner.hidden = false;
     } catch {
-      cpBanner.hidden = true;
+      if (request === checkpointRequest) cpBanner.hidden = true;
     }
   };
-  document.addEventListener('click', () => setTimeout(() => void refreshCheckpoint(), 450));
-
-  const refreshGitChip = async () => {
-    const ws = typeof getWorkspace === 'function' ? getWorkspace() : null;
-    if (!ws) {
-      chip.hidden = true;
-      lastWs = '';
-      lastGit = null;
-      return;
-    }
+  // Hide during a running turn or approval, then re-check the durable state on completion.
+  if (activity) new MutationObserver(() => void refreshCheckpoint()).observe(activity, { attributeFilter: ['hidden'] });
+  const { refresh: refreshGitChip } = trackGit(getWorkspace, getConvId, (ws, git) => {
+    if (lastWs !== ws && drawer.open) drawer.close();
+    lastWs = ws;
+    lastGit = git;
+    chip.hidden = !git;
+    if (!git) return;
     const host = document.querySelector('#chat-head .chat-head-right, #chat-head, .chat-bar');
     if (host && !chip.parentElement) host.append(chip);
-    try {
-      const r = await fetch(`/api/workspaces/${encodeURIComponent(ws)}/git`, { credentials: 'same-origin' });
-      const d = r.ok ? await r.json() : null;
-      if (!d?.git) {
-        chip.hidden = true;
-        return;
-      }
-      lastWs = ws;
-      lastGit = d.git;
-      const n = d.git.dirty.length;
-      chip.textContent = n ? `⎇ ${d.git.branch} · ${n}` : `⎇ ${d.git.branch}`;
-      chip.title = d.note || d.git.branch;
-      chip.hidden = false;
-    } catch {
-      chip.hidden = true;
-    }
-  };
-  setInterval(() => void refreshGitChip(), 20_000);
-  document.addEventListener('click', () => setTimeout(() => void refreshGitChip(), 400));
+    chip.textContent = '⎇ ' + git.branch + (git.dirty.length ? ' · ' + git.dirty.length : '');
+    chip.title = git.branch;
+  });
+  let selected;
+  window.addEventListener('noetrel:conversation', () => {
+    const id = getConvId();
+    if (selected === id && getWorkspace() === lastWs) return;
+    selected = id;
+    if (drawer.open) drawer.close();
+    if (termDlg.open) termDlg.close();
+    hidePop();
+    cpBanner.hidden = true;
+    void refreshGitChip();
+    void refreshCheckpoint();
+  });
 
   // --- 3c. 4.6.0 Mission Control Board & Collapsible Project Terminal + Project Memory ---
   const missionChip = el('button', 'ghost small coder-git-chip', t('Mission'));
@@ -477,6 +461,7 @@ export function initCoderTools({ getWorkspace, getConvId, getInput, sendText } =
   const openTermDrawer = async () => {
     const ws = typeof getWorkspace === 'function' ? getWorkspace() : null;
     if (!ws) return;
+    const conversationId = getConvId();
     termDlg.replaceChildren();
     const head = el('div', 'coder-git-head');
     head.append(el('strong', '', `${t('Terminal')} · ${ws}`));
@@ -509,13 +494,14 @@ export function initCoderTools({ getWorkspace, getConvId, getInput, sendText } =
       out.textContent = `$ ${clean}\n${t('Running…')}`;
       fixRow.hidden = true;
       try {
-        const r = await fetch(`/api/workspaces/${encodeURIComponent(ws)}/exec`, {
+        const r = await fetch(scoped(`/api/workspaces/${encodeURIComponent(ws)}/exec`, conversationId), {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ command: clean }),
         });
         const d = await r.json().catch(() => null);
+        void refreshGitChip(true);
         const combined = [d?.stdout, d?.stderr].filter(Boolean).join('\n').trim() || t('(no output)');
         out.textContent = `$ ${clean}  [exit ${d?.exitCode ?? '?'} · ${d?.durationMs ?? 0}ms]\n\n${combined}`;
         if (!d?.ok) {
@@ -779,7 +765,7 @@ export function initCoderTools({ getWorkspace, getConvId, getInput, sendText } =
         box.replaceChildren(el('h4', '', t('Model scorecard (30 days)')));
         const tbl = el('table', 'coder-sc-table small');
         const tr0 = el('tr');
-        tr0.append(el('th', '', t('Model')), el('th', '', t('Turns')), el('th', '', t('Success')), el('th', '', t('Avg time')));
+        tr0.append(el('th', '', t('Model')), el('th', '', t('Turns')), el('th', '', t('Success')), el('th', '', t('Avg time')), el('th', '', t('Checks')), el('th', '', t('Cached input')));
         tbl.append(tr0);
         for (const m of rows.slice(0, 10)) {
           const tr = el('tr');
@@ -788,6 +774,8 @@ export function initCoderTools({ getWorkspace, getConvId, getInput, sendText } =
             el('td', 'num', String(m.turns)),
             el('td', 'num', `${m.successRate}%`),
             el('td', 'num', m.avgMs ? `${(m.avgMs / 1000).toFixed(1)}s` : '—'),
+            el('td', 'num', m.checks ? m.checks.passed + '/' + m.checks.total : '—'),
+            el('td', 'num', m.cache?.input ? Math.round(100 * m.cache.cached / m.cache.input) + '%' : '—'),
           );
           tbl.append(tr);
         }

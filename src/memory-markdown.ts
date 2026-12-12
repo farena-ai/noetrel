@@ -120,6 +120,7 @@ export function appendDailyMemoryLog(app: AppContext, entry: string): { path: st
 /** Agent tool for transparent bidirectional `MEMORY.md` & `memory/YYYY-MM-DD.md` management. */
 export function createMemoryMarkdownTool(getApp: () => AppContext): Tool {
   return {
+    changes: (args) => ['sync_export', 'sync_import', 'append_daily'].includes(String(args.action)),
     defaultPermission: 'auto',
     spec: {
       name: 'memory_markdown',

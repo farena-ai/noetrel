@@ -10,7 +10,7 @@
 // on the upgrade branch: what went from which version to which (read from the lockfiles before and
 // after), majors marked, with a link to each package's versions page, put under "## Unreleased" in
 // the project's changelog (the release recipe's file) and in the commit.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import type { AppContext } from '../chat.ts';
 import { clip } from '../tools/types.ts';
@@ -332,6 +332,9 @@ export async function updatePackages(app: AppContext, ws: string, runId?: number
     const sw = await projectGit(app, dir, ['switch', '-c', branch]);
     if (sw.code !== 0) throw new ShipError(`Couldn't make the branch: ${clip(sw.out, 300)}`);
     created = true;
+    // Capture the clean branch before any manager runs. A failed or truncated shell read
+    // after an upgrade must not turn an existing package into a newly added one.
+    const before = new Map(['package-lock.json', 'Cargo.lock'].map(file => [file, lockText(dir, file)]));
     const managers = managersOf(dir);
     const ran: string[] = [];
     if (managers.includes('npm')) {
@@ -357,7 +360,7 @@ export async function updatePackages(app: AppContext, ws: string, runId?: number
       if (nugetChanges.length) ran.push('dotnet add package');
     }
     // T212 B: what changed, from the lockfiles before (the commit) and after (the files now).
-    const changes = [...(await lockChanges(app, dir)), ...nugetChanges];
+    const changes = [...lockChanges(before, dir), ...nugetChanges];
     let notes = '';
     if (changes.length) {
       notes = upgradeNotes(changes);
@@ -445,19 +448,16 @@ export function diffVersions(manager: Manager, before: Map<string, string>, afte
   return out;
 }
 
-async function lockChanges(app: AppContext, dir: string): Promise<UpgradeChange[]> {
+function lockText(dir: string, file: string): string {
+  const path = join(dir, file);
+  if (!existsSync(path)) return '';
+  if (!lstatSync(path).isFile()) throw new ShipError('Expected a regular project file: ' + file);
+  return readFileSync(path, 'utf8');
+}
+
+function lockChanges(before: Map<string, string>, dir: string): UpgradeChange[] {
   const out: UpgradeChange[] = [];
-  const at = async (file: string) => {
-    const r = await projectGit(app, dir, ['show', `HEAD:${file}`]);
-    return r.code === 0 ? r.out : '';
-  };
-  const now = (file: string) => {
-    try {
-      return readFileSync(join(dir, file), 'utf8');
-    } catch {
-      return '';
-    }
-  };
+  const now = (file: string) => lockText(dir, file);
   if (existsSync(join(dir, 'package-lock.json'))) {
     let direct: Set<string> | undefined;
     try {
@@ -466,9 +466,9 @@ async function lockChanges(app: AppContext, dir: string): Promise<UpgradeChange[
     } catch {
       direct = undefined;
     }
-    out.push(...diffVersions('npm', npmLockVersions(await at('package-lock.json'), direct), npmLockVersions(now('package-lock.json'), direct)));
+    out.push(...diffVersions('npm', npmLockVersions(before.get('package-lock.json') ?? '', direct), npmLockVersions(now('package-lock.json'), direct)));
   }
-  if (existsSync(join(dir, 'Cargo.lock'))) out.push(...diffVersions('cargo', cargoLockVersions(await at('Cargo.lock')), cargoLockVersions(now('Cargo.lock'))).slice(0, 60));
+  if (existsSync(join(dir, 'Cargo.lock'))) out.push(...diffVersions('cargo', cargoLockVersions(before.get('Cargo.lock') ?? ''), cargoLockVersions(now('Cargo.lock'))).slice(0, 60));
   return out;
 }
 

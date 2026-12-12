@@ -19,7 +19,7 @@ import { join, resolve, sep } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { audit } from './audit-trail.ts';
-import type { ChatMessage, Provider } from './providers/types.ts';
+import type { ChatMessage, ChatRequest, Provider, StreamEvent } from './providers/types.ts';
 import type { ToolCall } from './providers/types.ts';
 import { billingOf, costOf, findPrice, priceTable, type Billing, type CallInfo, type UsageStore } from './usage.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
@@ -30,7 +30,35 @@ export type RunKind = 'turn' | 'job' | 'team' | 'eval' | 'redteam' | 'security';
 export type RunStatus = 'running' | 'ok' | 'error' | 'stopped' | 'blocked' | 'budget' | 'limit' | 'interrupted';
 
 /** One provider call inside a step. `usd` null = cost unknown (no price, or the model reported no usage). */
+type PrefixChange = 'first' | 'model' | 'tools' | 'system' | 'history' | 'same' | 'append' | 'unknown';
+
+/** One main run only. Compare normalized requests before provider formatting, never log their hashes. */
+export class PrefixTracker {
+  #prior?: { model: string; tools: string; messages: string[] };
+  observe(providerId: string, req: ChatRequest): PrefixChange {
+    const before = this.#prior;
+    this.#prior = undefined;
+    try {
+      const digest = (data: unknown) => createHash('sha256').update(JSON.stringify(data)).digest('base64');
+      if (req.messages.some(m => 'images' in m && m.images?.length)) return 'unknown';
+      const now = { model: providerId + '/' + req.model, tools: digest(req.tools ?? []), messages: req.messages.map(digest) };
+      this.#prior = now;
+      if (!before) return 'first';
+      if (before.model !== now.model) return 'model';
+      if (before.tools !== now.tools) return 'tools';
+      for (let i = 0; i < before.messages.length; i++) {
+        if (now.messages[i] !== before.messages[i]) return req.messages[i]?.role === 'system' ? 'system' : 'history';
+      }
+      return now.messages.length === before.messages.length ? 'same' : 'append';
+    } catch { return 'unknown'; }
+  }
+}
+
 export interface ModelCall {
+  prefixChange?: PrefixChange;
+  cacheReported?: boolean;
+  cacheCreated?: number;
+  timing?: { loadMs: number; promptMs: number; decodeMs: number };
   model: string;
   provider: string;
   providerId: string;
@@ -847,6 +875,7 @@ interface OpenStep {
  * own time is counted in `overheadMs` (the bench and the test keep it under 5 ms a step).
  */
 export class RunRecorder {
+  readonly #prefix = new PrefixTracker();
   readonly id: number;
   readonly #store?: RunStore;
   readonly #started = Date.now();
@@ -1068,6 +1097,10 @@ export class RunRecorder {
     this.#patch.userMessageId = id;
   }
 
+  recordCodingCheck(model: string, outcome?: import('./coding-evidence.ts').CheckResult): void {
+    if (outcome && this.#patch.policy) this.#patch.policy.codingCheck = { model, outcome };
+  }
+
   setPolicy(policy: Record<string, unknown>): void {
     this.#patch.policy = policy;
   }
@@ -1092,7 +1125,7 @@ export class RunRecorder {
     const meter = (p as Provider & { meter?: { rewrap: (hook: { runId?: number; onCall: (c: CallInfo) => void }) => Provider } }).meter;
     if (meter) {
       const runId = this.id;
-      return meter.rewrap({ runId, onCall: (c) => this.modelCall({ ...c, ...(purpose ? { purpose } : {}) }) });
+      return meter.rewrap({ runId, onCall: (c, request?: ChatRequest) => this.modelCall({ ...c, ...(!purpose && request ? { prefixChange: this.#prefix.observe(c.providerId, request) } : {}), ...(purpose ? { purpose } : {}) }) });
     }
     const rec = this;
     const store = this.#store!;
@@ -1104,7 +1137,7 @@ export class RunRecorder {
       async *stream(req) {
         const t0 = Date.now();
         let first: number | undefined;
-        let u: { input: number; output: number; cached?: number } | undefined;
+        let u: Extract<StreamEvent, {type:'usage'}> | undefined;
         let ok = true;
         let error: string | undefined;
         try {
@@ -1121,7 +1154,11 @@ export class RunRecorder {
           error = (err as Error).message.slice(0, 200);
           throw err;
         } finally {
-          rec.modelCall({ model: req.model, provider: p.config.label, providerId: p.config.id, billing: billingOf(p.config), ...(purpose ? { purpose } : {}), in: u?.input ?? 0, out: u?.output ?? 0, cached: u?.cached ?? 0, usd: u ? store.priceCall(p.config, req.model, u) : null, reported: Boolean(u), ms: Date.now() - t0, ...(first !== undefined ? { firstMs: first } : {}), ok, ...(error ? { error } : {}) });
+          rec.modelCall({ ...(!purpose ? { prefixChange: rec.#prefix.observe(p.config.id, req) } : {}),
+            ...(u?.cached !== undefined ? { cacheReported: true } : {}),
+            ...(u?.cacheCreated !== undefined ? { cacheCreated: u.cacheCreated } : {}),
+            ...(u?.timing ? { timing: u.timing } : {}),
+            model: req.model, provider: p.config.label, providerId: p.config.id, billing: billingOf(p.config), ...(purpose ? { purpose } : {}), in: u?.input ?? 0, out: u?.output ?? 0, cached: u?.cached ?? 0, usd: u ? store.priceCall(p.config, req.model, u) : null, reported: Boolean(u), ms: Date.now() - t0, ...(first !== undefined ? { firstMs: first } : {}), ok, ...(error ? { error } : {}) });
         }
       },
     };

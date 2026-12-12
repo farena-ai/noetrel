@@ -268,6 +268,7 @@ export function listOvernightEvals(app: AppContext, limit = 10): OvernightEvalRe
 /** Agent tool to compile multi-step trajectories into reusable parameterized SKILL.md macros & run Overnight Self-Eval. */
 export function createProceduralSkillTool(getApp: () => AppContext): Tool {
   return {
+    changes: (args) => ['compile', 'instantiate', 'overnight_eval'].includes(String(args.action)),
     defaultPermission: 'auto',
     spec: {
       name: 'compile_skill',

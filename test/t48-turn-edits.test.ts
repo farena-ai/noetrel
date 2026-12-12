@@ -202,3 +202,69 @@ test('C7: with session continuity on, a forget while the step waits stops the tu
   assert.equal(app.requests.length, 0);
   assert.ok(evs.some((e) => e.type === 'error' && /changed while the reply was waiting/.test(e.message)));
 });
+
+test('6.1: a same-length edit on the fifth step reaches the compacted request and ends the checkpoint', async (t) => {
+  const app = setup(t);
+  const { conv, reply } = earlier(app);
+  const hooks: TurnHooks = { beforeModelCall: ({ step }) => {
+    if (step === 4) app.store.updateMessageContent(reply.id, reply.content.replace('safe', 'here'));
+  }};
+  for (let n = 0; n < 4; n++) app.script.push([call('read'+n, 'look', { index: n })]);
+  app.script.push(text('Okay.'));
+  await drain(runTurn(app, conv.id, 'inspect these four items', undefined, { hooks }));
+  assert.equal(app.requests.length, 5);
+  assert.match(sent(app.requests[4]!), /here with me/);
+  const { getTurnCheckpoint } = await import('../src/turn-checkpoints.ts');
+  assert.equal(getTurnCheckpoint(app.store.db, conv.id), undefined);
+});
+
+test('6.1: Continue rechecks an interrupted coding task without replaying actions and clears it after a text reply', async t => {
+  const { getTurnCheckpoint } = await import('../src/turn-checkpoints.ts');
+  const app = setup(t);
+  const conv = app.store.createConversation({ mode: 'coding' });
+  const prompt = 'Inspect project state.';
+  app.script.push([call('read', 'look', {})], text('Interrupted'));
+  const stop = new AbortController();
+  await drain(runTurn(app, conv.id, prompt, stop.signal, { hooks: { beforeModelCall: c => { if (c.step === 1) stop.abort(); } } }));
+  assert.equal(getTurnCheckpoint(app.store.db, conv.id)?.step, 1);
+  app.script.length = 0;
+  app.script.push(text('Checked.'));
+  await drain(runTurn(app, conv.id, prompt, undefined, { resume: true }));
+  assert.match(sent(app.requests.at(-1)!), /Recheck the current workspace/);
+  assert.equal(app.store.messages(conv.id).filter(m => m.role === 'tool').length, 1);
+  assert.equal(getTurnCheckpoint(app.store.db, conv.id), undefined);
+});
+
+test('6.1: Continue rejects a stale workspace and never copies legacy checkpoint text into a prompt', async t => {
+  const { getTurnCheckpoint, saveTurnCheckpoint } = await import('../src/turn-checkpoints.ts');
+  const app = setup(t);
+  const conv = app.store.createConversation({ mode: 'coding', workspace: 'alpha' });
+  const user = app.store.addMessage(conv.id, 'user', 'Check the change.');
+  const cp = { conversationId: conv.id, step: 2, maxSteps: 5, receiptsCount: 1, lastTool: 'look' };
+  saveTurnCheckpoint(app.store.db, { ...cp, summary: JSON.stringify({ workspace: 'beta', userMessageId: user.id }) });
+  const events = await drain(runTurn(app, conv.id, user.content, undefined, { resume: true }));
+  assert.ok(events.some(e => e.type === 'error' && /workspace changed/.test(e.message)));
+  assert.equal(app.requests.length, 0);
+  assert.equal(getTurnCheckpoint(app.store.db, conv.id)?.step, 2);
+  saveTurnCheckpoint(app.store.db, { ...cp, summary: 'legacy-note-must-not-leak' });
+  app.script.push(text('Okay.'));
+  await drain(runTurn(app, conv.id, user.content, undefined, { resume: true }));
+  assert.doesNotMatch(sent(app.requests.at(-1)!), /legacy-note-must-not-leak/);
+  assert.equal(getTurnCheckpoint(app.store.db, conv.id), undefined);
+});
+
+test('6.1: unrelated writes preserve the cached conversation and rolled-back edits never escape', t => {
+  const app = setup(t);
+  const { conv, reply } = earlier(app);
+  const other = app.store.createConversation();
+  app.store.messages(conv.id);
+  const count = fullMessageReads(app.store.db);
+  app.store.addMessage(other.id, 'user', 'independent');
+  app.store.messages(conv.id);
+  assert.equal(fullMessageReads(app.store.db), count);
+  app.store.db.exec('BEGIN');
+  app.store.updateMessageContent(reply.id, 'uncommitted');
+  assert.ok(app.store.messages(conv.id).some(x => x.content === 'uncommitted'));
+  app.store.db.exec('ROLLBACK');
+  assert.ok(!app.store.messages(conv.id).some(x => x.content === 'uncommitted'));
+});

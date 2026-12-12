@@ -116,7 +116,7 @@ export async function renderOptions(slot, s, reload) {
       const pairs = set.takes.map((x) => [x.id, x.title]);
       const a = select(pairs, set.takes[0]?.id, t('First take'));
       const b = select(pairs, set.takes[1]?.id ?? set.takes[0]?.id, t('Second take'));
-      const how = input(t('How to mix them'), t('e.g. this layout with that colour'), 300);
+      const how = input(t('How to mix them'), t('e.g. this layout with that color'), 300);
       acts.append(
         btn(t('Again'), 'ghost small', async () => {
           if (await act(say, () => planApi(`/project-plan/${id}/options/${set.id}/again`, { method: 'POST', body: {} }))) reload();
@@ -144,11 +144,11 @@ const readFile = (file) => new Promise((ok, bad) => {
 export async function renderReferences(slot, s, reload) {
   const id = s.project.id;
   const refs = s.brief.references;
-  const { box, body } = card(t('Reference board'), t('Screenshots, links, apps and documents you like. She looks at each one and notes what is liked (layout, colours, tone, flow) and uses it when she builds. Pages are read only when they are public.'), 'pl-wide');
+  const { box, body } = card(t('Reference board'), t('Screenshots, links, apps and documents you like. She looks at each one and notes what is liked (layout, colors, tone, flow) and uses it when she builds. Pages are read only when they are public.'), 'pl-wide');
   const say = el('p', 'muted small');
   say.setAttribute('role', 'status');
   const url = input(t('Web address'), 'https://', 2000);
-  const note = input(t('What you like about it'), t('e.g. the calm colours'), 400);
+  const note = input(t('What you like about it'), t('e.g. the calm colors'), 400);
   const file = Object.assign(el('input'), { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif' });
   file.setAttribute('aria-label', t('Add a picture'));
   const look = async (refId) => {

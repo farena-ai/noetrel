@@ -106,11 +106,11 @@ export function madeKinds(r: MadeReceipt): Set<ThingKind> {
     return out;
   }
   const media = MEDIA_NAME.filter(([, re]) => re.test(name)).map(([k]) => k);
-  if (media.length && effectOf(name) !== 'reads') {
+  if (media.length && effectOf(name, r.args) !== 'reads') {
     for (const k of media) out.add(k);
     return out;
   }
-  if (toolChanges(name)) out.add('document').add('code');
+  if (toolChanges(name, r.args)) out.add('document').add('code');
   // make_document's web page or Markdown is a document and code; its pictures live inside documents.
   return out;
 }

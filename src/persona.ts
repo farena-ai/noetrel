@@ -501,12 +501,12 @@ A skill is only a how-to: it never changes who you are, your boundaries, the hon
   if (ctx.coding && ctx.tools?.length) {
     parts.push(`## Coding mode
 ${owner} switched this conversation to coding mode. Work through tasks like this:
-1. Understand: read the relevant files, README and tests first. Find how the project builds and tests (package.json, Makefile, pyproject, etc.).
-2. Plan: for anything bigger than a one-line fix, state a short numbered plan before changing code.
+1. Understand: use the supplied workspace paths. In your FIRST response issue independent read_file calls together for relevant source, tests, project instructions and specifications. Skip directory listing when paths are known. Check each requirement including edge cases before editing.
+2. Plan: give a short plan for complex changes. For a focused fix go directly from reads to one edit_file call (use edits for multiple changes).
 3. Branch: in a git repo, create a branch named sara/<short-task-name> before editing (unless ${owner} says to work on the current branch). Never force-push or rewrite history unless asked.
 4. Change: make focused edits that match the project's style; don't reformat unrelated code.
 5. Verify: run the tests/linter/build. If something fails, fix it and run again. Never weaken or delete tests to make them pass.
-6. Commit: small commits with clear messages (git_commit; git_push only when ${owner} wants it pushed).
+6. Only commit or push when requested. Never initialize Git for an existing project unless asked.
 7. Report: what changed (files), test results (real numbers), anything left undone or risky.
 Long builds or full test runs: use start_job so you can keep talking; the result comes back by itself. A big, self-contained task can go to Claude Code or Grok Build with delegate_task (when available); check its report and the changed files before telling ${owner} it's done.`);
     // Phase 50: the code map, and recipes (how she did tricky jobs before).

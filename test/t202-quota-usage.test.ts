@@ -294,6 +294,21 @@ test('T202 web: quotaView for used, limit reached, couldn\'t be checked and quie
   assert.equal(none[0]!.note, "Grok doesn't report how much is left", 'nothing used yet: the T134 words');
 });
 
+test('T202 web: only an explicit weekly target produces a personal percentage, separate from provider quota', async () => {
+  const { quotaView, phoneView } = await web();
+  const plan = { providerId: 'chatgpt', kind: 'chatgpt', state: 'quiet', windows: [], used: {
+    fiveHours: { replies: 3, tokens: 0 }, week: { replies: 21, tokens: 0 },
+  } };
+  const data = { show: true, meters: [plan] };
+  const personal = quotaView(data, NOW, 'en-US', { chatgpt: 30 });
+  assert.equal(personal[0].displayLeft, 30);
+  assert.match(personal[0].displayLabel, /Weekly target.*30%/);
+  assert.equal(personal[0].left, null);
+  assert.equal(phoneView(personal).label, '3 used in 5 h');
+  assert.equal(quotaView(data, NOW, 'en-US', {})[0].displayLeft, undefined);
+  assert.equal(quotaView({ show: true, meters: [{ ...plan, limit: { state: 'reached', at: NOW } }] }, NOW, 'en-US', { chatgpt: 30 })[0].displayLeft, undefined);
+});
+
 test('T202 web (fake page, phone width): one ring with the combined state that opens every signed-in meter', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] });
   const w = installFakeDom({ addEventListener() {}, innerWidth: 375 });

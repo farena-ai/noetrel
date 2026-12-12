@@ -112,6 +112,8 @@ async function setup(t: { after: (fn: () => void | Promise<void>) => void }, o: 
     disclosureAcceptedAt: START.toISOString(),
     toolPermissions: { write_file: 'auto', deploy_status: 'auto', ask_tool: 'ask' },
     proactive: { quietStart: 22, quietEnd: 9 },
+    // Exercise the five-round scenario independently of installation defaults.
+    persist: { goals: { rounds: 5, stuckAfter: 2 } },
     ...(o.settings ?? {}),
   } as never);
   const { OwnerAuth } = await import('../src/auth.ts');

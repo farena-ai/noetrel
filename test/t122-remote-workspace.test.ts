@@ -314,6 +314,11 @@ test('G15: the routes: where each workspace runs, the dialog save, and the proje
   const file = await api('/workspaces/proj/file?path=src/calc.js');
   assert.equal(file.status, 200);
   assert.match(file.body.text, /a - b/);
+  assert.equal((await api('/workspaces/proj/file?path=../../sara.db')).status, 400);
+  assert.equal((await api('/workspaces/proj/file?path=.git/config')).status, 404);
+  const scope = 'conversationId=' + encodeURIComponent(r.ctx.conversationId!);
+  assert.equal((await api('/workspaces/proj/file?path=src/calc.js&' + scope)).status, 409);
+  assert.equal((await api('/workspaces/proj/tree?' + scope)).status, 409);
   const saved = await api('/workspaces/proj/file', 'PUT', { path: 'src/calc.js', text: 'exports.add = (a, b) => a + b;\n', hash: file.body.hash });
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
   assert.equal(readFileSync(join(r.there, 'src', 'calc.js'), 'utf8'), 'exports.add = (a, b) => a + b;\n');

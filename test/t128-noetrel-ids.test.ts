@@ -236,7 +236,7 @@ function fakeRegistry(o: { private?: string; sara?: string } = {}) {
 case "$1 $2" in
   "manifest inspect") echo '{"manifests":[{"digest":"sha256:${HEX('1')}"},{"digest":"sha256:${HEX('2')}"}]}' ;;
   "images --digests") printf 'sha256:${HEX('1')} sha256:${HEX('c')}\\nsha256:${HEX('2')} sha256:${HEX('d')}\\n' ;;
-  "manifest push") echo "$@" >> "$FAKE_LOG" ;;
+  "manifest push") [ "$6" = "--digestfile" ] || exit 2; echo "$FAKE_TOP" > "$7"; echo "$@" >> "$FAKE_LOG" ;;
 esac
 `);
   writeFileSync(join(bin, 'curl'), `#!/usr/bin/env bash
@@ -266,7 +266,7 @@ test('release: the tested image goes to GHCR as noetrel AND sara, both tags, and
   const ok = fakeRegistry();
   assert.equal(ok.code, 0, ok.out + ok.err);
   assert.deepEqual(ok.pushes.map((l) => l.split(' ').at(-1)), ['docker://ghcr.io/farena-ai/noetrel:9.1.0', 'docker://ghcr.io/farena-ai/noetrel:latest', 'docker://ghcr.io/farena-ai/sara:9.1.0', 'docker://ghcr.io/farena-ai/sara:latest']);
-  assert.ok(ok.pushes.every((l) => l.startsWith('manifest push --all --format v2s2 sara:9.1.0 ')), 'the tested local image, every platform');
+  assert.ok(ok.pushes.every((l) => /^manifest push --all --format v2s2 --digestfile .+ sara:9\.1\.0 /.test(l)), 'the tested local image, every platform');
   assert.equal(ok.digest, `sha256:${HEX('e')}`);
 
   const priv = fakeRegistry({ private: 'farena-ai/noetrel' });
@@ -276,7 +276,7 @@ test('release: the tested image goes to GHCR as noetrel AND sara, both tags, and
 
   const split = fakeRegistry({ sara: `sha256:${HEX('f')}` });
   assert.notEqual(split.code, 0);
-  assert.match(split.out, /does not match the tested images|another digest/);
+  assert.match(split.out, /digest mismatch|does not match the tested images|another digest/);
 });
 
 test('release: ship-release.sh plan names the renamed repository, the title, both images and both packages', { skip: noBash || (process.platform !== 'win32' && 'the ship script runs on the Windows dev PC') }, () => {

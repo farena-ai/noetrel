@@ -3,7 +3,6 @@
 //   2. Automatic Ambient Grounding (inject compact host system_info snapshot when the user references the machine/server)
 //   3. Visual Artifact Self-Critique (catch broken HTML/SVG structure or unfinished TODO/placeholder stubs before delivery)
 //   4. Adaptive Effort Classification (casual | creative | engineering)
-import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 import { join } from 'node:path';
@@ -96,32 +95,18 @@ export function buildCodingGroundingNote(workspaceDir: string | undefined): stri
   const parts: string[] = [];
   const verifyCmd = detectVerifyCommand(workspaceDir);
   if (verifyCmd) parts.push(`verify_cmd: ${verifyCmd}`);
-  if (existsSync(join(workspaceDir, '.git'))) {
-    try {
-      const status = execFileSync('git', ['status', '-sb'], {
-        cwd: workspaceDir,
-        encoding: 'utf8',
-        timeout: 2500,
-        windowsHide: true,
-      })
-        .trim()
-        .split(/\r?\n/)
-        .slice(0, 12)
-        .join(' | ');
-      if (status) parts.push(`git: ${status}`);
-    } catch {
-      /* ignore */
-    }
-  }
   const map = buildRepoMap(workspaceDir, 1800);
   if (map.summary) parts.push(`symbols (${map.filesScanned} files):\n${map.summary}`);
+  const manifests = ['AGENTS.md', 'CONTRIBUTING.md', 'README.md', 'SPEC.md', 'REQUIREMENTS.md', 'package.json', 'pyproject.toml', 'Makefile'].filter(name => existsSync(join(workspaceDir, name)));
+  if (manifests.length) parts.push('Project files: ' + manifests.join(', '));
   if (!parts.length) return undefined;
+  if (!existsSync(join(workspaceDir, '.git'))) parts.push('No .git at workspace root. Skip Git setup and commits unless requested.');
   return `[Turn-1 workspace codebase grounding (read-only live snapshot — edit accurately and verify with ${verifyCmd || 'tests/typecheck'} before finishing):\n${parts.join('\n')}]`;
 }
 
 export function buildProactiveTurnPlan(
   text: string,
-  opts: { partner?: boolean; outside?: boolean; recentUserText?: string; workspaceDir?: string; codingMode?: boolean; activeBrandKit?: CompanyBrandKit; activeSpaceProfile?: SpaceProfile } = {},
+  opts: { partner?: boolean; outside?: boolean; recentUserText?: string; workspaceDir?: string; codingMode?: boolean; grounding?: string; activeBrandKit?: CompanyBrandKit; activeSpaceProfile?: SpaceProfile } = {},
 ): ProactiveTurnPlan {
   let intents = detectTurnIntents(text);
   const prewarm = new Set<string>();
@@ -224,7 +209,7 @@ export function buildProactiveTurnPlan(
       'sandbox_exec',
       'github_workflow',
     ]) prewarm.add(t);
-    const ground = buildCodingGroundingNote(opts.workspaceDir);
+    const ground = opts.grounding ?? buildCodingGroundingNote(opts.workspaceDir);
     if (ground) notes.push(ground);
   }
 

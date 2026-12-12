@@ -18,7 +18,7 @@ import { type Settings } from './settings.ts';
 import { checkpointSection } from './project-checkpoints.ts';
 import { currentFold, foldFor } from './compact.ts';
 import { RECALL_MARK } from './triggers.ts';
-import { messagesPrint, type Conversation, type StoredMessage, type Store } from './store.ts';
+import { type Conversation, type StoredMessage, type Store } from './store.ts';
 import { followUps, followUpsNote, withoutNotes, type Injection, datesNote } from './memory.ts';
 import { ownerCueNote } from './owner-cues.ts';
 import { linkedFriendsNote } from './link-aware.ts';
@@ -269,7 +269,7 @@ export async function* stepContext(cx: TurnContextState, e: StepContextEnv): Asy
   // Y3: which model writes this step (owner report: asked to test one model, she named it while another
   // answered). A fact for when she is asked; it changes only when the model does, so it sits before the clock.
   const modelNow = opts.replay ? '' : `\n\n${modelLine(model, provider.config.label)}`;
-  const timeNow = opts.replay ? '' : `\n\n${nowLine(app.now(), s.timeZone, userMsg ? pauseBefore(store.messages(conv.id), userMsg.id) : null, dayNote(s, app.now(), userMsg?.id))}`;
+  const timeNow = opts.replay ? '' : `\n\n${nowLine(e.clock, s.timeZone, userMsg ? pauseBefore(store.messages(conv.id), userMsg.id) : null, dayNote(s, e.clock, userMsg?.id))}`;
   const messages: ChatMessage[] = [{ role: 'system', content: (opts.clientNote?.text.trim() ? system + clientNoteSection(opts.clientNote) : system) + (opts.editor ? '\n\n' + editorNote(opts.editor) : '') + (checkpointText ? '\n\n' + checkpointText : '') + (opts.roomNow?.trim() ? (conv.partner ? roomNowSection(opts.roomNow) : roomNoteSection(opts.roomNow, undefined, true)) : opts.roomNote?.trim() ? roomNoteSection(opts.roomNote) : '') + modelNow + timeNow }];
   // R1C2: Project now (quoted titles, times, paths and check labels; its own mark, never replayed).
   const projectNow = nowPath ? projectNowSection(app, conv, { ...nowGate, now: cx.projectNowRef }) : undefined;
@@ -351,9 +351,7 @@ function stepHistory(env: StepHistoryEnv): ReturnType<typeof buildHistory> & { s
   // C7: what this history is read from, so the turn can tell before each model call if it changed.
   const stamp = store.changeStamp();
   const rows = store.messages(conv.id);
-  const fromId = opts.clientHistory ? userMsg.id : 0;
-  const toId = rows.at(-1)?.id ?? 0;
-  const source: HistorySource = { fromId, toId, print: messagesPrint(rows, fromId, toId), stamp, foldId: activeFold?.id };
+  const source: HistorySource = { revision: store.messageRevision(conv.id), stamp, foldId: activeFold?.id };
   const hist = opts.clientHistory
     ? (() => {
         // C5: this turn's own pictures (an Open Responses input_image) still reach a model that can see.
@@ -372,10 +370,7 @@ function stepHistory(env: StepHistoryEnv): ReturnType<typeof buildHistory> & { s
 
 /** C7: what one step's history was read from (`stepHistory`). */
 interface HistorySource {
-  fromId: number;
-  toId: number;
-  /** `messagesPrint` of the rows from `fromId` through `toId`, as they were read. */
-  print: string;
+  revision: number;
   /** `Store.changeStamp` when they were read (moved on each time it is checked). */
   stamp: string;
   /** The tidied part (fold) the history used. */
@@ -391,7 +386,7 @@ function historyChanged(app: AppContext, store: Store, conversationId: string, s
   const stamp = store.changeStamp();
   if (stamp === src.stamp) return false;
   src.stamp = stamp;
-  if (store.messagesPrintNow(conversationId, src.fromId, src.toId) !== src.print) return true;
+  if (store.messageRevision(conversationId) !== src.revision) return true;
   if (src.foldId === undefined) return false;
   const fold = currentFold(app, conversationId);
   return fold?.id !== src.foldId || fold.summary === null;

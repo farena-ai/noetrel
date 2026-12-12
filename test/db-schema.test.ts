@@ -45,7 +45,7 @@ const key = (o: Obj) => `${o.type} ${o.name}`;
 // Triggers a bumped step rewrites on purpose (step name and version -> object keys). A trigger holds no
 // rows, so replacing its body loses nothing; every other object still must stay as it was.
 // store 2 (T180): closing a session no longer erases canon picked from its lines.
-const REPLACED: Record<string, Record<number, readonly string[]>> = { store: { 2: ['trigger scene_seat_scope'] } };
+const REPLACED: Record<string, Record<number, readonly string[]>> = { store: { 2: ['trigger scene_seat_scope'], 3: ['trigger scene_seat_scope'] } };
 
 function installWithDeps(db: DatabaseSync, step: SchemaStep, done = new Set<string>()): void {
   for (const dep of step.after()) if (!done.has(dep.name)) installWithDeps(db, dep, done);

@@ -243,6 +243,7 @@ export function renderThankYouHtml(form: HostedForm): string {
 /** Agent tool to publish generated HTML forms live, inspect submissions, and pipe leads into Business Tables & TaskFlows. */
 export function createFormHostTool(getApp: () => AppContext): Tool {
   return {
+    changes: (args) => ['publish', 'unpublish'].includes(String(args.action)),
     defaultPermission: 'auto',
     spec: {
       name: 'form_host',

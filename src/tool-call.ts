@@ -4,6 +4,7 @@
  * src/chat.ts; runTurnInner fills the env with getters over its own variables.
  */
 import { commandEnvFor } from './platform/secrets.ts';
+import { captureFileEdit } from './time-travel.ts';
 import { hostLabel } from './workspace-host.ts';
 import { toolAlias } from './tool-alias.ts';
 import { audit } from './audit-trail.ts';
@@ -26,6 +27,7 @@ import { isCloudModelName } from './model-names.ts';
 import { RUN_CODE, CodeRun, codeOutput } from './code-mode.ts';
 import { familyOf, FIND_TOOLS, schemaHint, argErrorHint, writeLoad, type TurnTools } from './lean.ts';
 import { CHANGES_FILES } from './codemap/tools.ts';
+import { waitWhilePaused } from './mission-control.ts';
 import { TurnChecks, type ChecksCard } from './diagnostics.ts';
 import type { ProjectHookTurn } from './project-hooks.ts';
 import { type Conversation, type StoredMessage, type Store } from './store.ts';
@@ -53,6 +55,7 @@ import { interruptible } from './pending.ts';
 import { blockedOutput, LOOP_NOTE, LoopGuard, toolsPausedNote, type GuardHit } from './loop-guard.ts';
 import { EDITOR_TOOLS, editorCalls } from './editor-link.ts';
 import type { DocsFirstTurn } from './docs-first.ts';
+import { runWorkerTurn } from './devloop/worker-turn.ts';
 import { withProgress } from './tool-progress.ts';
 import { BOT_WALL_TOOLS, cutOffCall, cutOffLine, NOT_IN_TIME, OFFSERVER_TOOL, PEER_ANSWER_TOOLS, prepareCall, READ_AFTER_PEER, TOOL_RESULT_LIMIT, UI_OUTPUT_LIMIT, verifyDeps, type AfterTool, type AppContext, type BeforeModelCall, type BeforeTool, type BeforeToolResult, type CallEnd, type ChatEvent, type CodeInner, type TurnHooks, type TurnOptions } from './chat.ts';
 
@@ -77,6 +80,8 @@ export interface ToolCallEnv {
   readonly saved: StoredMessage;
   readonly ownerWord: string;
   wsDir: string;
+  readonly worker?: boolean;
+  readonly workerMission?: string;
   readonly sandbox: SandboxInfo;
   readonly rec: RunRecorder;
   readonly turnCause: ActionCause;
@@ -277,6 +282,7 @@ function startCall(env: ToolCallEnv, asked: ToolCall, callIdx: number, parent: s
   // G15: a change or command in a workspace on another machine says where (the step and its approval card).
   const onHost = tool && !env.opts.editor && (tool.runsCommands || SNAPSHOT_TOOLS.has(call.name) || call.name.startsWith('git')) ? hostLabel(env.wsDir) : undefined;
   if (onHost) summary = `${summary} · on ${onHost}`;
+  if (env.worker) summary = '[Worker] ' + summary;
   const shownArgs = env.app.redactor.redactValue(call.arguments);
   // C8: a paid tool's price tag (none for free tools: their step is unchanged).
   const price = tool ? priceTagFor({ settings: env.app.settings.get(), tool }, call.name) : undefined;
@@ -456,7 +462,7 @@ async function* askBeforeRun(env: ToolCallEnv, st: CallState): AsyncGenerator<Ch
   admit(env, st);
   // Phase 78 seam 2: before the tool runs (the Phase 77 plan check is the first hook).
   st.approval = 'auto';
-  const pre = await env.hooks.beforeTool({ step: env.step, call, summary: st.summary, args: st.shownArgs, permission: st.permission === 'ask' ? 'ask' : 'auto', messageId: env.saved.id });
+  const pre = await env.hooks.beforeTool({ step: env.step, ...(env.worker ? { workerDir: env.wsDir } : {}), call, summary: st.summary, args: st.shownArgs, permission: st.permission === 'ask' ? 'ask' : 'auto', messageId: env.saved.id });
   admit(env, st);
   for (const ev of pre.events ?? []) yield ev;
   admit(env, st);
@@ -569,6 +575,7 @@ async function* tryInSandbox(env: ToolCallEnv, st: CallState, asked: Asked): Asy
   const { call } = st;
   yield { type: 'sandbox_running', id: call.id, label: gate.isolation.label, isolated: gate.isolation.isolated };
   try {
+    await waitWhilePaused(env.conv.id, env.signal, Infinity, env.workerMission);
     admit(env, st);
     st.tried = await gate.run(env.signal);
     st.sbRisk = gate.risk;
@@ -611,6 +618,7 @@ async function* tryInSandbox(env: ToolCallEnv, st: CallState, asked: Asked): Asy
     }
     if (st.sbDecision === 'applied' || st.sbDecision === 'auto-applied') {
       try {
+        await waitWhilePaused(env.conv.id, env.signal, Infinity, env.workerMission);
         admit(env, st);
         st.applied = await applySandbox(tried, () => admit(env, st));
       } catch (err) {
@@ -654,6 +662,7 @@ function settledWithoutRun(env: ToolCallEnv, st: CallState, asked: Asked): boole
 /** Step 6: the run itself: the snapshot, the before-commit hook, interrupt and stop signals, the editor or the tool. 'end' when the turn is over. */
 async function* runTool(env: ToolCallEnv, st: CallState): AsyncGenerator<ChatEvent, 'end' | undefined> {
   const { call } = st;
+  if (env.conv.mode === 'coding') await waitWhilePaused(env.conv.id, env.signal, Infinity, env.workerMission);
   const tool = st.tool!; // refuseEarly ended every call without a tool
   admit(env, st);
   // G15: on another machine a snapshot is the only way back, so coding chats there get one too.
@@ -671,7 +680,7 @@ async function* runTool(env: ToolCallEnv, st: CallState): AsyncGenerator<ChatEve
   const preCommit = env.projectHooks && call.name === 'git_commit' ? yield* env.projectHooks.beforeCommit(call, (c) => runToolCall(env, c, -1, call.id)) : undefined;
   if (preCommit === 'end') return 'end';
   env.checks?.before(call.name, call.arguments);
-  if (!env.opts.replay) st.tlBefore = timelineBefore(env.app, call.name, call.arguments);
+  if (!env.worker && !env.opts.replay) st.tlBefore = timelineBefore(env.app, call.name, call.arguments);
   // Interrupt now: a read-only call may be cancelled; a command may be stopped by the owner
   // (its own cancel); anything else that changes things always finishes.
   const cutOk = interruptible(call.name, tool);
@@ -683,7 +692,12 @@ async function* runTool(env: ToolCallEnv, st: CallState): AsyncGenerator<ChatEve
     const editorAsk = call.name !== RUN_CODE && env.opts.editor && EDITOR_TOOLS.has(call.name) ? editorCalls.open(env.conv.id, env.signal) : undefined;
     if (editorAsk) yield { type: 'editor_call', callId: editorAsk.id, id: call.id, name: call.name, summary: st.summary, args: call.arguments, approved: st.explicitlyApproved };
     if (preCommit?.fail) throw new ToolError(preCommit.fail);
-    if (call.name === RUN_CODE && !st.parent) {
+    if (call.name === 'delegate_workers') {
+      if (st.parent) throw new ToolError('Workers require a direct turn.');
+      const result = yield* runWorkerTurn(env, call, toolSignal, () => admit(env, st));
+      st.output = result.output;
+      if (!result.ok) st.status = 'error';
+    } else if (call.name === RUN_CODE && !st.parent) {
       // EC21: the script's calls come back through oneCall (the same path as hers).
       const r = yield* env.codeCall(call);
       if (r === 'end') return 'end';
@@ -716,12 +730,16 @@ function toolContext(env: ToolCallEnv, st: CallState, toolSignal: AbortSignal): 
   const { sessionContinuity, sceneCanon } = st;
   return {
     workspaceDir: env.wsDir,
+    ...((tool.spec.name === 'write_file' || tool.spec.name === 'edit_file') && env.conv.mode === 'coding'
+      && !env.worker && !env.app.demo && !env.app.member && !env.app.offRecord && !env.conv.private && !env.conv.partner
+      && !env.opts.replay && !env.opts.outside && !env.opts.group && !env.opts.externalApp
+      ? { beginFileEdit: captureFileEdit(env.app, env.wsDir, env.rec.on ? env.rec.id : undefined, env.conv.id) } : {}),
     signal: toolSignal,
     sandbox: env.sandbox,
     conversationId: env.conv.id,
     companionName: env.app.persona.name,
     // T208 D item 28: the project's secrets go into the environment of her commands, read when one runs.
-    commandEnv: () => commandEnvFor(env.app, env.conv),
+    ...(env.worker ? {} : { commandEnv: () => commandEnvFor(env.app, env.conv) }),
     webTurn: env.webTurn,
     outsideWords: env.outsideWords,
     attachImage: (id) => { env.attachedThisTurn++; env.pendingImages.push(id); st.newImages.push(id); },
@@ -802,7 +820,7 @@ async function* checkAfterRun(env: ToolCallEnv, st: CallState): AsyncGenerator<C
     st.scopeValid = false;
   }
   // Phase 50: files may have changed: the code map looks again (in the background).
-  if (st.scopeValid && st.status !== 'denied' && CHANGES_FILES(call.name) && !env.opts.replay) env.app.codemap?.touch(env.wsDir);
+  if (!env.worker && st.scopeValid && st.status !== 'denied' && CHANGES_FILES(call.name) && !env.opts.replay) env.app.codemap?.touch(env.wsDir);
   // G18: "After each edit run …": once for this edit call, before the checks (they see a formatter's change).
   if (env.projectHooks && st.ranTool && st.status === 'ok' && st.scopeValid && !env.signal.aborted) {
     const hooked = yield* env.projectHooks.afterEdit(call, env.wsDir, (c) => runToolCall(env, c, -1, call.id));
@@ -894,11 +912,11 @@ async function storeResult(env: ToolCallEnv, st: CallState) {
   // C13: starting or finishing a task worktree moves her tools for the rest of the turn.
   if (st.status === 'ok' && (call.name === 'worktree_start' || call.name === 'worktree_finish')) env.wsDir = env.worktreeFolder();
   if (!env.store.getConversation(env.conv.id)) return 'end' as const;
-  const toolMsg = env.store.addMessage(env.conv.id, 'tool', stored, { toolCallId: call.id, name: call.name, args: st.shownArgs, summary: st.summary, status: st.status, ms: st.ms, ...(st.timedOut ? { timedOut: true } : {}), ...(loadedSkill ? { skill: loadedSkill } : {}), ...(st.snapshotId ? { snapshotId: st.snapshotId } : {}), ...(st.shown.length ? { images: st.shown } : {}), ...(card ? { card } : {}), ...(flagged?.length ? { contradiction: flagged[0] } : {}), ...(sbRecord ? { sandbox: sbRecord } : {}), ...(st.advisoryStop ? { advisory: { ...st.advisoryStop, ...(st.advisoryAnswer ? { answer: st.advisoryAnswer } : {}) } } : {}), ...(guardRec ? { guard: { kind: guardRec.kind, quote: guardRec.quote } } : {}), ...(st.checksCard ? { checksCard: st.checksCard } : {}), ...(st.checkBlock ? { checked: true } : {}), ...(st.codeInner ? { inner: st.codeInner } : {}), ...(st.parent ? { codeOf: st.parent } : {}) });
+  const toolMsg = env.store.addMessage(env.conv.id, 'tool', stored, { toolCallId: call.id, name: call.name, args: st.shownArgs, summary: st.summary, status: st.status, ms: st.ms, ...(st.timedOut ? { timedOut: true } : {}), ...(loadedSkill ? { skill: loadedSkill } : {}), ...(st.snapshotId ? { snapshotId: st.snapshotId } : {}), ...(st.shown.length ? { images: st.shown } : {}), ...(card ? { card } : {}), ...(flagged?.length ? { contradiction: flagged[0] } : {}), ...(sbRecord ? { sandbox: sbRecord } : {}), ...(st.advisoryStop ? { advisory: { ...st.advisoryStop, ...(st.advisoryAnswer ? { answer: st.advisoryAnswer } : {}) } } : {}), ...(guardRec ? { guard: { kind: guardRec.kind, quote: guardRec.quote } } : {}), ...(st.checksCard ? { checksCard: st.checksCard } : {}), ...(st.checkBlock ? { checked: true } : {}), ...(st.codeInner ? { inner: st.codeInner } : {}), ...(st.parent ? { codeOf: st.parent } : {}), ...(env.worker ? { worker: true } : {}) });
   // V5.1: what she changed goes on the action timeline (src/timeline.ts), with its undo when one exists.
   // W0.7: one audit row per call that skipped its card because Always allow everything is on.
   if (st.ranTool && st.allowAllSkipped) noteAlwaysAllowed(env.app, call.name, st.summary, env.conv.channel || 'web');
-  if (st.ranTool && st.status === 'ok' && !env.opts.replay) noteAction(env.app, { name: call.name, args: call.arguments, output: st.output, summary: st.summary, conversationId: env.conv.id, workspace: env.conv.workspace, ...(st.snapshotId ? { snapshotId: st.snapshotId } : {}), before: st.tlBefore, why: { cause: env.turnCause, rule: ruleOf({ approved: st.explicitlyApproved, allowAll: st.allowAllSkipped, ahead: st.allowedAhead, task: Boolean(st.prep?.auto) && st.set === 'ask', set: st.set, ownerSet: env.app.settings.get().toolPermissions?.[call.name] === 'auto' }) } });
+  if (!env.worker && st.ranTool && st.status === 'ok' && !env.opts.replay) noteAction(env.app, { name: call.name, args: call.arguments, output: st.output, summary: st.summary, conversationId: env.conv.id, workspace: env.conv.workspace, ...(st.snapshotId ? { snapshotId: st.snapshotId } : {}), before: st.tlBefore, why: { cause: env.turnCause, rule: ruleOf({ approved: st.explicitlyApproved, allowAll: st.allowAllSkipped, ahead: st.allowedAhead, task: Boolean(st.prep?.auto) && st.set === 'ask', set: st.set, ownerSet: env.app.settings.get().toolPermissions?.[call.name] === 'auto' }) } });
   env.receipts.push({ name: call.name, status: st.status, args: call.arguments, output: st.output });
   if (st.checkBlock && env.rec.on) env.rec.tool({ id: `${call.id}-diagnostics`, name: 'diagnostics', summary: 'Checked her edits', args: { files: [...(env.checks?.touched ?? [])] }, status: 'ok', output: env.app.redactor.redact(st.checkBlock), ms: 0, messageId: toolMsg.id });
   debugLine(env.app.log, () => `turn ${env.conv.id.slice(0, 8)}: tool result saved in ${(performance.now() - started).toFixed(2)} ms`);

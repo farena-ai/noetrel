@@ -206,7 +206,7 @@ export interface TurnResult {
   error?: string;
   /** She is waiting for the owner's OK in Sara (the turn goes on there). */
   waiting?: string;
-  usage?: { input: number; output: number };
+  usage?: { input: number; output: number; cached?: number };
   busy?: boolean;
 }
 
@@ -281,7 +281,7 @@ export async function externalTurn(
     hooks.onText?.(MINOR_BLOCK_REPLY);
   }
   const after = app.usage?.forConversation(conversationId);
-  if (before && after && after.calls > before.calls) out.usage = { input: after.input - before.input, output: after.output - before.output };
+  if (before && after && after.calls > before.calls) out.usage = { input: after.input - before.input, output: after.output - before.output, ...(after.cached > before.cached ? { cached: after.cached - before.cached } : {}) };
   // UX 14: a turn that failed before she said anything leaves no trace: the app shows the error (with
   // the AI notice in it) and sends the message again, so her history keeps neither a dangling line
   // nor a notice the app never showed (it is shown again on the next turn). The web app's retry

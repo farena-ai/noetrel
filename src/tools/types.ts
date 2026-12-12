@@ -21,6 +21,8 @@ export type DescribeKind = 'page' | 'picture' | 'screen';
 export interface ToolContext {
   /** Absolute path of the conversation's workspace directory (created if missing). */
   workspaceDir: string;
+  /** Owner coding edits only. Complete after the entire write succeeds. */
+  beginFileEdit?: (target: string, content: string) => Promise<() => Promise<void>>;
   signal: AbortSignal;
   sandbox: SandboxInfo;
   /** Allow web_fetch to reach private/loopback addresses (off by default). */
@@ -106,10 +108,11 @@ export interface Tool {
   interruptible?: boolean;
   /**
    * fixreceipts: true = a call changes something (it backs "I did it" claims), false = it only reads
-   * or looks. Most tools need not say: src/tools/effects.ts works it out (asks first, interruptible,
+   * or looks. Mixed tools can classify the requested action with a pure predicate.
+   * Most tools need not say: src/tools/effects.ts works it out (asks first, interruptible,
    * the verb in the name); say it when the name can't tell (test/fixreceipts.test.ts lists those).
    */
-  changes?: boolean;
+  changes?: boolean | ((args: Record<string, unknown>) => boolean);
   /**
    * Phase 73: calls that ask the owner first even when the tool is set to run on its own (the
    * "ask first" list: e.g. ssh_run with rm -rf, shutdown, a changed firewall).

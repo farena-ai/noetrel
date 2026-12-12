@@ -1,0 +1,33 @@
+[
+  {
+    "id": "standup",
+    "start": "2026-01-05",
+    "time": "09:30",
+    "duration": 15,
+    "repeat": { "every": "week", "on": ["MO", "TU", "WE", "TH", "FR"] },
+    "skip_holidays": true
+  },
+  {
+    "id": "review",
+    "start": "2026-01-08",
+    "time": "14:00",
+    "duration": 60,
+    "repeat": { "every": "week", "interval": 2 },
+    "moves": { "2026-01-22": "2026-01-23T09:00" }
+  },
+  {
+    "id": "on-call",
+    "start": "2026-01-02",
+    "time": "22:00",
+    "duration": 600,
+    "repeat": { "every": "day", "interval": 3 }
+  },
+  {
+    "id": "retro",
+    "start": "2026-01-01",
+    "time": "16:00",
+    "duration": 90,
+    "repeat": { "every": "month", "nth": -1, "weekday": "FR" },
+    "count": 6
+  }
+]

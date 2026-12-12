@@ -424,8 +424,8 @@ test('strict Anthropic validation still rejects malformed known counters and agg
   const collect = async (strictUsage = true) => { const events: StreamEvent[] = []; for await (const event of provider.stream({ model: 'fixture', messages: [], strictUsage })) events.push(event); return events.find(event => event.type === 'usage') as Extract<StreamEvent, { type: 'usage' }>; };
   try {
     setNetTransport(async () => anthropicResponse({ input_tokens: 20, output_tokens: 1, cache_read_input_tokens: 4, cache_creation_input_tokens: 6, cache_creation: { ephemeral_5m_input_tokens: 6, ephemeral_1h_input_tokens: 0 }, service_tier: 'standard' }));
-    assert.deepEqual(await collect(), { type: 'usage', input: 30, output: 5, cached: 4 });
-    assert.deepEqual(await collect(false), { type: 'usage', input: 30, output: 5, cached: 4 });
+    assert.deepEqual(await collect(), { type: 'usage', input: 30, output: 5, cached: 4, cacheCreated: 6 });
+    assert.deepEqual(await collect(false), { type: 'usage', input: 30, output: 5, cached: 4, cacheCreated: 6 });
     const malformed: [Record<string, unknown>, Record<string, unknown>][] = [
       [{ output_tokens: 1 }, { output_tokens: 5 }],
       [{ input_tokens: '20' }, { output_tokens: 5 }],

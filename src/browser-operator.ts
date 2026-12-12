@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AppContext } from './chat.ts';
 import { findChromiumBinary } from './documents/studio-pdf.ts';
+import { checkOutbound, netFetch, privateLocalOn } from './net-guard.ts';
 import { ToolError, type Tool } from './tools/types.ts';
 
 export interface SetOfMarkElement {
@@ -170,9 +171,11 @@ export async function inspectPageWithProfile(
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new ToolError('Only http:// and https:// URLs are supported.');
   }
+  checkOutbound(parsed, 'browser inspection');
   const prof = ensureBrowserProfile(app, profileName);
   let html = '';
-  const bin = findChromiumBinary();
+  // Chromium's subresource requests do not pass through the in-process guard.
+  const bin = privateLocalOn() ? undefined : findChromiumBinary();
   if (bin) {
     try {
       html = execFileSync(
@@ -194,7 +197,7 @@ export async function inspectPageWithProfile(
     }
   }
   if (!html) {
-    const r = await fetch(parsed.toString(), { signal: AbortSignal.timeout(8000) });
+    const r = await netFetch(parsed, { signal: AbortSignal.timeout(8000), redirect: privateLocalOn() ? 'error' : 'follow' });
     html = await r.text();
   }
   const { title, marks } = extractSetOfMarkElements(html.slice(0, 200_000));
@@ -210,6 +213,7 @@ export async function inspectPageWithProfile(
 /** Agent tool for persistent-profile browser inspection, Set-of-Mark element grounding, and financial/destructive guard checks. */
 export function createBrowserOperatorTool(getApp: () => AppContext): Tool {
   return {
+    changes: (args) => ['create_profile', 'delete_profile'].includes(String(args.action)),
     defaultPermission: 'auto',
     spec: {
       name: 'browser_operator',

@@ -5,6 +5,7 @@
 //   4. Live 1-Click "Benchmark My Models" Runner + Backup Manager in Settings → Updates
 //   5. Per-Workspace Container Sandbox Execution Toggle
 //   6. GitHub Issue-to-PR Workflow Drawer + Global Instant Search (Ctrl+Shift+F)
+import { scoped } from './coding-state.js';
 import { t } from './naming.js';
 
 const el = (tag, cls, text) => {
@@ -21,6 +22,7 @@ export function initNoetrel49({ getConv, getWorkspace, getInput, openConv } = {}
   wired49 = true;
 
   const getWs = () => (typeof getWorkspace === 'function' ? getWorkspace() : '') || 'main';
+  const taskId = () => getConv?.()?.mode === 'coding' ? getConv().id : null;
   const getInp = () => (typeof getInput === 'function' ? getInput() : document.getElementById('input'));
   const putPrompt = (text) => {
     const inp = getInp();
@@ -33,6 +35,12 @@ export function initNoetrel49({ getConv, getWorkspace, getInput, openConv } = {}
   const dlg = el('dialog', 'n49-dlg');
   dlg.id = 'n49-dlg';
   document.body.append(dlg);
+  let scope;
+  window.addEventListener('noetrel:conversation', () => {
+    const next = getWs() + '/' + taskId();
+    if (dlg.open && next !== scope) dlg.close();
+    scope = next;
+  });
   const showModal = (title, bodyNode) => {
     dlg.replaceChildren();
     const head = el('div', 'n49-dlg-head');
@@ -105,21 +113,25 @@ export function initNoetrel49({ getConv, getWorkspace, getInput, openConv } = {}
   // --- 2. Workspace File Explorer Drawer ---
   const openFiles = async () => {
     const ws = getWs();
+    const id = taskId();
+    let selection = 0;
     const wrap = el('div', 'n49-split');
     const left = el('div', 'n49-tree');
     const right = el('div', 'n49-preview');
     right.append(el('p', 'muted small', t('Select a file to preview or pin to chat.')));
     wrap.append(left, right);
     showModal(`${t('Workspace Files')} (${ws})`, wrap);
-    const res = await fetch(`/api/workspaces/${encodeURIComponent(ws)}/tree`, { credentials: 'same-origin' }).catch(() => null);
+    const res = await fetch(scoped(`/api/workspaces/${encodeURIComponent(ws)}/tree`, taskId()), { credentials: 'same-origin' }).catch(() => null);
     const data = res?.ok ? await res.json() : { entries: [] };
     for (const item of data.entries ?? []) {
       const btn = el('button', `n49-tree-item ${item.kind}`, `${'  '.repeat(item.depth)}${item.kind === 'dir' ? '▸ ' : ''}${item.name}`);
       btn.type = 'button';
       if (item.kind === 'file') {
         btn.addEventListener('click', async () => {
-          const fr = await fetch(`/api/workspaces/${encodeURIComponent(ws)}/file?path=${encodeURIComponent(item.path)}`, { credentials: 'same-origin' }).catch(() => null);
+          const ticket = ++selection;
+          const fr = await fetch(scoped(`/api/workspaces/${encodeURIComponent(ws)}/file?path=${encodeURIComponent(item.path)}`, id), { credentials: 'same-origin' }).catch(() => null);
           const fd = fr?.ok ? await fr.json() : null;
+          if (ticket !== selection || id !== taskId()) return;
           right.replaceChildren();
           const bar = el('div', 'n49-row');
           bar.append(el('strong', 'small', item.path));
@@ -157,13 +169,14 @@ export function initNoetrel49({ getConv, getWorkspace, getInput, openConv } = {}
       if (!command) return;
       out.textContent = '';
       stopBtn.disabled = false;
-      const res = await fetch(`/api/workspaces/${encodeURIComponent(ws)}/terminal/stream`, {
+      const res = await fetch(scoped(`/api/workspaces/${encodeURIComponent(ws)}/terminal/stream`, taskId()), {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ command }),
       }).catch(() => null);
-      if (!res?.body) {
+      if (!res?.ok || !res.body) {
+        out.textContent = t('Command failed to start.');
         stopBtn.disabled = true;
         return;
       }
@@ -189,6 +202,7 @@ export function initNoetrel49({ getConv, getWorkspace, getInput, openConv } = {}
       }
       stopBtn.disabled = true;
       curSession = '';
+      window.dispatchEvent(new Event('noetrel:edited'));
     };
     runBtn.addEventListener('click', () => void exec());
     cmdIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') void exec(); });
@@ -212,7 +226,7 @@ export function initNoetrel49({ getConv, getWorkspace, getInput, openConv } = {}
     const ws = getWs();
     const wrap = el('div', 'n49-body');
     showModal(`${t('Side-by-Side Diff')} (${ws})`, wrap);
-    const res = await fetch(`/api/workspaces/${encodeURIComponent(ws)}/diff-split`, { credentials: 'same-origin' }).catch(() => null);
+    const res = await fetch(scoped(`/api/workspaces/${encodeURIComponent(ws)}/diff-split`, taskId()), { credentials: 'same-origin' }).catch(() => null);
     const data = res?.ok ? await res.json() : { files: [] };
     if (!data.files?.length) {
       wrap.append(el('p', 'muted small', t('No unstaged diff in this workspace.')));

@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import { runTurn } from '../src/chat.ts';
 import { checkClaims, judgedClaim, type Receipt } from '../src/receipts.ts';
 import { asksSecondOpinion, secondOpinionOfferText } from '../src/second-opinion.ts';
+import { createTimeTravelTool } from '../src/time-travel.ts';
 import { createCanvasTools } from '../src/tools/canvas.ts';
 import { toolChanges, toolEffect } from '../src/tools/effects.ts';
 import { ToolRegistry } from '../src/tools/registry.ts';
@@ -87,6 +88,19 @@ test('fixreceipts: effects come from the tools\' own metadata (ask = changes, in
   assert.equal(toolEffect(t('purchases_list')), 'reads');
   assert.equal(toolChanges('mcp_github_create_issue'), true);
   assert.equal(toolChanges('web_search'), false);
+});
+
+test('fixreceipts: a time-travel preview or history lookup never backs a successful write', () => {
+  const tool = createTimeTravelTool(() => { throw new Error('This check must not run a tool.'); });
+  new ToolRegistry([tool]);
+  const claim = 'I have updated the file plan.md.';
+  const receipt = (action: string) => ok('time_travel', 'ok', { action });
+  assert.equal(toolEffect(tool), 'changes', 'mixed tools must stay out of read-only plans');
+  for (const action of ['preview', 'timeline', 'unknown']) {
+    assert.ok(writes(claim, [receipt(action)]).length, action);
+    assert.ok(judgedClaim(claim, 'write', [receipt(action)]), action);
+  }
+  assert.deepEqual(writes(claim, [receipt('rollback')]), []);
 });
 
 /** Boots the real server (src/main.ts) on a scratch data folder and reads GET /api/tools. */

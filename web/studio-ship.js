@@ -10,7 +10,7 @@ import { t } from './naming.js';
 import { btn, el, libraryPictures, picker, picUrl } from './studio.js';
 
 const COLOURS = ['primary', 'secondary', 'accent', 'background', 'text'];
-const COLOUR_NAME = () => ({ primary: t('Main colour'), secondary: t('Second colour'), accent: t('Accent'), background: t('Background'), text: t('Text') });
+const COLOUR_NAME = () => ({ primary: t('Main color'), secondary: t('Second color'), accent: t('Accent'), background: t('Background'), text: t('Text') });
 const ROLE = () => ({ main: t('Main logo'), mark: t('Small mark (square)'), light: t('For light backgrounds'), dark: t('For dark backgrounds') });
 const SET = () => ({ android: 'Android', ios: 'iOS', web: t('Web (favicon, app icons)'), windows: 'Windows', macos: 'macOS' });
 
@@ -83,7 +83,7 @@ export async function mountStudioShip(box, p, api) {
     const h = el('h3', '', t('Brand kit'));
     const tb = el('button', 'tip', '?');
     tb.type = 'button';
-    tb.dataset.tip = t('Logos, colours, fonts and voice for this project. Pictures, slides and the website she makes for it follow the kit where you turn it on. Colours and fonts are the same as the design system on the Build tab.');
+    tb.dataset.tip = t('Logos, colors, fonts and voice for this project. Pictures, slides and the website she makes for it follow the kit where you turn it on. Colors and fonts are the same as the design system on the Build tab.');
     h.append(' ', tb);
     brandCard.append(h);
     const name = input(b.name, { maxLength: 80 });
@@ -99,7 +99,7 @@ export async function mountStudioShip(box, p, api) {
     for (const k of COLOURS) {
       const c = input(b.colors[k], { type: 'color' });
       colours[k] = c;
-      cbox.append(row(COLOUR_NAME()[k], t('A brand colour. It changes the design system too, so the app and the website match.'), c));
+      cbox.append(row(COLOUR_NAME()[k], t('A brand color. It changes the design system too, so the app and the website match.'), c));
     }
     brandCard.append(cbox);
     const heading = input(b.fonts.heading, { maxLength: 120 });
@@ -124,8 +124,8 @@ export async function mountStudioShip(box, p, api) {
       prev.append(img);
     }
     if (prev.childElementCount) brandCard.append(prev);
-    const useImages = check(t('Pictures'), b.use.images, t('Pictures she makes for this project get the brand colours and feel in their words.'));
-    const useSlides = check(t('Slides'), b.use.slides, t('Slides she makes in a chat of this project use the colours, fonts and main logo.'));
+    const useImages = check(t('Pictures'), b.use.images, t('Pictures she makes for this project get the brand colors and feel in their words.'));
+    const useSlides = check(t('Slides'), b.use.slides, t('Slides she makes in a chat of this project use the colors, fonts and main logo.'));
     const useSites = check(t('Website'), b.use.sites, t('Websites and pages she builds for this project use the kit.'));
     const uses = el('div', 'cr-acts');
     uses.append(el('span', 'small', t('Use it for:')), useImages.l, useSlides.l, useSites.l);

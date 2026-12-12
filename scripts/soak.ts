@@ -145,10 +145,12 @@ export function startFakeModel(o: SoakOptions['model']): Promise<{ url: string; 
       // What to answer.
       let reply = '';
       let call: { name: string; args: Record<string, unknown> } | undefined;
-      if (/memory notes/i.test(sys)) {
+      // A tool description may mention memory or JSON. Honor the explicit test request first.
+      const toolRequest = tools.has('remind') && /\[(?:remind|list)\]/.test(text(lastUser));
+      if (!toolRequest && /memory notes/i.test(sys)) {
         stats.memory++;
         reply = JSON.stringify({ summary: 'They talked about the day, the garden and a meeting.', facts: [], sara: [], dates: [], decisions: [], promises: [], milestones: [] });
-      } else if (/only (valid )?JSON|Return only the JSON|JSON object/i.test(sys + text(lastUser)) || j.response_format) {
+      } else if (!toolRequest && (/only (valid )?JSON|Return only the JSON|JSON object/i.test(sys + text(lastUser)) || j.response_format)) {
         stats.json++;
         reply = '{}';
       } else {

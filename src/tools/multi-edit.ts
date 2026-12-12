@@ -11,7 +11,7 @@
 // edit, the rule check, the read-back line, team and review summaries).
 import { readFile, writeFile } from './workspace-fs.ts';
 import { unifiedDiff } from '../run-diff.ts';
-import { assertFresh, noteSeen, syntaxNote } from './edit-guard.ts';
+import { assertFresh, guardSnapshotWait, noteSeen, syntaxNote } from './edit-guard.ts';
 import { formatPostEditDiagnostics } from '../post-edit-diag.ts';
 import { ToolError, type ToolContext } from './types.ts';
 import { assertWritable, displayPath, resolveInside } from './workspace.ts';
@@ -112,6 +112,7 @@ export async function runEdits(args: Record<string, unknown>, ctx: ToolContext):
   });
   if (files.size > MULTI_EDIT.maxFiles) throw new ToolError(`Too many files in one call (${files.size}; at most ${MULTI_EDIT.maxFiles}).`);
   const list = [...files.values()];
+  const recheck = list.map(f => guardSnapshotWait(ctx, f.abs));
   // Work every edit out in memory first: one that misses changes nothing anywhere.
   for (const f of list) {
     await assertFresh(ctx, f.abs, f.shown, { overwrite: false }).catch((err: Error) => {
@@ -134,9 +135,13 @@ export async function runEdits(args: Record<string, unknown>, ctx: ToolContext):
   }
   if (ctx.signal.aborted) throw new ToolError('Cancelled. Nothing was changed.');
   // Then write them all; a write that fails puts the earlier ones back.
+  const finish = await Promise.all(list.map((f) => ctx.beginFileEdit?.(f.shown, f.after)));
+  if (ctx.signal.aborted) throw new ToolError('Cancelled. Nothing was changed.');
+  for (const check of recheck) check?.();
   const written: FileWork[] = [];
   try {
-    for (const f of list) {
+    for (const [index, f] of list.entries()) {
+      recheck[index]?.();
       await writeFile(f.abs, f.after);
       written.push(f);
     }
@@ -144,6 +149,7 @@ export async function runEdits(args: Record<string, unknown>, ctx: ToolContext):
     for (const f of written) await writeFile(f.abs, f.before).catch(() => undefined);
     throw new ToolError(`Could not write ${list[written.length]?.shown ?? 'a file'} (${(err as Error).message}). The files already written were put back: nothing was changed.`);
   }
+  await Promise.all(finish.map((record) => record?.()));
   let notes = '';
   for (let i = 0; i < list.length; i++) {
     const f = list[i];

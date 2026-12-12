@@ -1,5 +1,28 @@
 # Results
 
+## Coding workspace qualification, December 12, 2026
+
+On the 14 JavaScript and Python repository tasks in bench/tasks, two runs per Noetrel version passed every hidden suite on the first attempt. Both builds ran project tests after the final edit on all 28 attempts. The pooled median fell from 32 to 21.5 seconds (32.8%) and measured uncached input per solve fell 35.7%. Individual tasks still varied widely. One Python task took 144 seconds and then 48 seconds.
+
+| Harness | Passed | Median seconds per task, by run | Model calls | Mean uncached input per solve |
+|---|---:|---:|---:|---:|
+| Noetrel 6.0.0, instrumentation only | 14/14 twice | 29 and 33 | 160 and 160 | 23,811 |
+| Noetrel 6.1 candidate | 14/14 twice | 20 and 21.5 | 121 and 102 | 15,314 |
+| OpenClaw 2026.12.10 | 14/14 | 42 | unavailable | unavailable |
+| Hermes Agent v1.0.0+619.gddf75b3 | 14/14 | 97 | unavailable | unavailable |
+
+All rows used the same DeepSeek V4.1 Flash cloud subscription model, fresh task folders and the same hidden grading code. Noetrel used the normal agent benchmark with a 240-second task timeout. OpenClaw used its coding profile and Hermes used its file and terminal tools in one-shot mode. The competitors' times include CLI startup and exclude hidden grading. Noetrel runs in one process and includes hidden grading. Requests sometimes overlapped. Provider-side caches and load could not be reset or held constant. These times describe this setup only. The suite was too small to distinguish the harnesses by correctness. No external-engine delegation was used.
+
+Two earlier development runs scored 14/14 at 35 seconds and 13/14 at 20.5 seconds. The faster intermediate build missed a specification boundary. The revised build surfaces project specifications alongside relevant code and tests. For a local rerun, use the command below with a configured compatible model serving only disposable projects.
+
+```sh
+node scripts/bench-tasks.ts --mode agent --model deepseek-v4.1-flash:1017-cloud --timeout 240
+```
+
+On synthetic signed-in Chromium sessions at desktop and phone widths, the coding entry loaded 30,148 encoded JavaScript bytes in five scripts, compared with 1,753,143 bytes in 376 scripts for the full app. This is a 98.3% reduction on the coding route. The full app still loads separately. The browser checks used a scripted provider and emulated viewports.
+
+## Other evaluations
+
 What Sara scores on a public coding benchmark and on her own memory, library and code-map evals,
 exactly as run, with the scripts to run them yourself. Nothing here is cherry-picked: each number
 is the latest full run of that script, and the summaries of those runs are in

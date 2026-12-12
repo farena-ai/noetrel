@@ -39,6 +39,9 @@ export interface UsageScope {
 
 /** Phase 78: one provider call as the meter saw it (for the run recorder, src/runs.ts). */
 export interface CallInfo {
+  cacheReported?: boolean;
+  cacheCreated?: number;
+  timing?: { loadMs: number; promptMs: number; decodeMs: number };
   model: string;
   provider: string;
   providerId: string;
@@ -396,7 +399,7 @@ export function mergeSummaries(parts: { id: string; name: string; summary: Usage
 /** Phase 78: who else hears about each call (the run recorder), and the run id for its usage rows. */
 export interface MeterHook {
   runId?: number;
-  onCall?: (c: CallInfo) => void;
+  onCall?: (c: CallInfo, request?: ChatRequest) => void;
 }
 
 /**
@@ -418,6 +421,7 @@ export function metered(provider: Provider, store: UsageStore, tag: { purpose?: 
       const t0 = Date.now();
       let first: number | undefined;
       let seen = false;
+      let metrics: Pick<CallInfo, 'cacheReported' | 'cacheCreated' | 'timing'> = {};
       let row: UsageRow | undefined;
       let ok = true;
       let error: string | undefined;
@@ -426,6 +430,11 @@ export function metered(provider: Provider, store: UsageStore, tag: { purpose?: 
           first ??= Date.now() - t0;
           if (ev.type === 'usage') {
             seen = true;
+            metrics = {
+              ...(ev.cached !== undefined ? { cacheReported: true } : {}),
+              ...(ev.cacheCreated !== undefined ? { cacheCreated: ev.cacheCreated } : {}),
+              ...(ev.timing ? { timing: ev.timing } : {}),
+            };
             row = store.record(provider.config, req.model, ev, { ...scope, purpose: scope?.purpose ?? tag.purpose ?? 'other', conversationId: scope?.conversationId ?? tag.conversationId, ...(runId ? { runId } : {}) });
             if (scope) {
               scope.tokens = (scope.tokens ?? 0) + row.input + row.output;
@@ -442,10 +451,11 @@ export function metered(provider: Provider, store: UsageStore, tag: { purpose?: 
         throw err;
       } finally {
         if (!seen && scope) scope.unreported = (scope.unreported ?? 0) + 1;
-        const info: CallInfo = { model: req.model, provider: provider.config.label, providerId: provider.config.id, billing: billingOf(provider.config), in: row?.input ?? 0, out: row?.output ?? 0, cached: row?.cached ?? 0, usd: row ? row.usd : null, reported: seen, ms: Date.now() - t0, ...(first !== undefined ? { firstMs: first } : {}), ok, ...(error ? { error } : {}) };
+        const info: CallInfo = { ...metrics, model: req.model, provider: provider.config.label, providerId: provider.config.id, billing: billingOf(provider.config), in: row?.input ?? 0, out: row?.output ?? 0, cached: row?.cached ?? 0, usd: row ? row.usd : null, reported: seen, ms: Date.now() - t0, ...(first !== undefined ? { firstMs: first } : {}), ok, ...(error ? { error } : {}) };
         if (onCall) {
           try {
-            onCall(info);
+            if (hook?.onCall) hook.onCall(info, req);
+            else onCall(info);
           } catch {
             /* recording never breaks a call */
           }

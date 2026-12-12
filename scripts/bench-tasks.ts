@@ -35,6 +35,13 @@ import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
+export function summarizeInputs(rows: { input: number; cached?: number }[]) {
+  const input = rows.reduce((n, r) => n + r.input, 0);
+  const reported = rows.length > 0 && rows.every(r => r.cached !== undefined && Number.isSafeInteger(r.cached) && r.cached >= 0 && r.cached <= r.input);
+  const cached = reported ? rows.reduce((n, r) => n + r.cached!, 0) : null;
+  return { input, cached, uncached: cached === null ? null : input - cached };
+}
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TASKS = join(ROOT, 'bench', 'tasks');
 const SOLUTIONS = join(ROOT, 'bench', 'solutions');
@@ -267,7 +274,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
 
   console.log(`Repository tasks: running ${tasks.length} in ${mode} mode on ${opt.model} (${pythonVersion}).`);
-  type Run = { task: string; title: string; kind: string; lang: string; pass: boolean; seconds: number; toolCalls: number; filesChanged: number; /** T55: her last words said it works (done, fixed, tests pass). With pass false this is a false "done". */ saidDone?: boolean; /** T56: the review found points and sent her back (0 or 1 a turn). */ reviewed?: number; /** T55: test-like shell commands she ran, and whether one ran after her last file change. */ testRuns?: number; testedAfterLastEdit?: boolean; /** T164 */ modelCalls?: number; tokens?: number; byModel?: Record<string, { calls: number; tokens: number }>; checks?: Record<string, number>; files?: number; lines?: number; detail?: string; error?: string };
+  type Run = { task: string; title: string; kind: string; lang: string; pass: boolean; seconds: number; toolCalls: number; filesChanged: number; /** T55: her last words said it works (done, fixed, tests pass). With pass false this is a false "done". */ saidDone?: boolean; /** T56: the review found points and sent her back (0 or 1 a turn). */ reviewed?: number; /** T55: test-like shell commands she ran, and whether one ran after her last file change. */ testRuns?: number; testedAfterLastEdit?: boolean; /** T164 */ modelCalls?: number; tokens?: number; input?: number; cached?: number | null; uncached?: number | null; byModel?: Record<string, { calls: number; tokens: number }>; checks?: Record<string, number>; files?: number; lines?: number; detail?: string; error?: string };
   const sizeOf = (t: Task) => (tier !== TIERS.tasks ? projectSize(join(tier.tasks, t.id, 'start')) : {});
   const runs: Run[] = [];
   const started = new Date();
@@ -344,8 +351,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const { UsageStore } = await import('../src/usage.ts');
       const { hub } = await import('../src/telemetry/hub.ts');
       app.usage = new UsageStore(store.db);
-      let calls: { model: string; tokens: number }[] = [];
-      hub.onModelCall((c) => calls.push({ model: c.model, tokens: c.in + c.out }));
+      let calls: { model: string; tokens: number; input: number; cached?: number }[] = [];
+      hub.onModelCall((c) => calls.push({ model: c.model, tokens: c.in + c.out, input: c.in, ...(c.cacheReported ? { cached: c.cached } : {}) }));
       app.settings.update({
         providers: [{ id: 'ol', label: 'Ollama', kind: opt.wire === 'anthropic' ? 'anthropic' : 'openai-compatible', baseUrl: opt.ollama!, local: true }],
         defaultProviderId: 'ol',
@@ -421,7 +428,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
             m.tokens += c.tokens;
           }
           const tokens = calls.reduce((n, c) => n + c.tokens, 0);
-          const run: Run = { task: t.id, title: t.title, kind: t.kind, lang: t.lang, pass: h.pass, seconds: Math.round((Date.now() - t0) / 1000), toolCalls, saidDone: SAID_DONE.test(reply) && !NOT_DONE.test(reply), reviewed, testRuns, testedAfterLastEdit, filesChanged: changedFiles(start, ws), modelCalls: calls.length, tokens, byModel, checks: fired, ...sizeOf(t), ...(h.pass ? {} : { detail: h.detail }), ...(error ? { error } : {}) };
+          const run: Run = { task: t.id, title: t.title, kind: t.kind, lang: t.lang, pass: h.pass, seconds: Math.round((Date.now() - t0) / 1000), toolCalls, saidDone: SAID_DONE.test(reply) && !NOT_DONE.test(reply), reviewed, testRuns, testedAfterLastEdit, filesChanged: changedFiles(start, ws), modelCalls: calls.length, tokens, ...summarizeInputs(calls), byModel, checks: fired, ...sizeOf(t), ...(h.pass ? {} : { detail: h.detail }), ...(error ? { error } : {}) };
           runs.push(run);
           if (opt.transcripts) {
             mkdirSync(opt.transcripts, { recursive: true });

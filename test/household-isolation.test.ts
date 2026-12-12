@@ -76,7 +76,11 @@ async function call(who: Person | null, method: string, path: string, body?: unk
     }
   }
   const r = await fetch(`${base}${path}`, { method, headers: h, ...(payload !== undefined && method !== 'GET' && method !== 'HEAD' ? { body: payload as RequestInit['body'] } : {}), signal: AbortSignal.timeout(timeoutMs) });
-  const text = await r.text();
+  // Read one event from an open-ended stream. Error responses still follow the normal path.
+  const streamed = path === '/api/mission-control/stream' && r.headers.get('content-type')?.startsWith('text/event-stream');
+  const reader = streamed ? r.body?.getReader() : undefined;
+  const text = reader ? new TextDecoder().decode((await reader.read()).value) : await r.text();
+  await reader?.cancel();
   let json: Res['json'] = {};
   try {
     json = JSON.parse(text);
@@ -260,7 +264,12 @@ function routeFamilies(): Map<string, Set<string>> {
   return fam;
 }
 /** Owner-only route families (a member gets 403 ownerOnly). Every family must be in one of the two lists. */
-const OWNER_ONLY = [/* T208 F */ 'project-ease', 'asks', /* T207 */ 'project-home', /* T208 */ 'project-plan', /* T208e */ 'doc-projects', 'doc-formats', 'devlog', 'project-templates', 'shipping', 'todo-sync', 'creations', 'batches', 'family-screen', 'mcp-oauth', 'workspace-hosts', 'wsview', 'repair', 'records', 'friend-time', 'sso', /* T212 B */ 'gitlab', 'market', 'shared-projects', 'phone-calls', 'quality', 'worktrees', 'coding-depth', 'device-approvals', 'device-approval', 'audit', 'data-rights', 'readiness', 'isolation', 'secrets', 'lean', 'pickup', 'backups', 'update', 'doctor', 'logs', 'status', 'health', 'access', 'private-local', 'local-models', 'subscriptions', 'mcp', 'bridges', 'chats', 'github', 'github-watch', 'google', 'spotify', 'home', 'ssh', 'workspaces', 'jobs', 'previews', 'team', 'team-runs', 'codemap', 'code-projects', 'starters', 'recipes', 'model-jobs', 'tools', 'search', 'desktop-apps', 'claim', 'demo', 'public', 'login', 'telegram', 'discord', 'budgets', 'sandbox', 'security-pass', 'findings', 'threat-model', 'evals', 'redteam',
+const OWNER_ONLY = [
+  'models', 'checkpoints', 'mission-control', 'spaces', 'canvas', 'updates', 'right-panel',
+  'scorecard', 'self-improve', 'brand-kits', 'pty-sessions', 'swarm-workers', 'taskflows',
+  'ops-tables', 'hosted-forms', 'folder-watches', 'blueprints', 'memory-markdown', 'skill-scan',
+  'browser-operator', 'procedural-skills', 'omnichannel', 'time-travel',
+  /* T208 F */ 'project-ease', 'asks', /* T207 */ 'project-home', /* T208 */ 'project-plan', /* T208e */ 'doc-projects', 'doc-formats', 'devlog', 'project-templates', 'shipping', 'todo-sync', 'creations', 'batches', 'family-screen', 'mcp-oauth', 'workspace-hosts', 'wsview', 'repair', 'records', 'friend-time', 'sso', /* T212 B */ 'gitlab', 'market', 'shared-projects', 'phone-calls', 'quality', 'worktrees', 'coding-depth', 'device-approvals', 'device-approval', 'audit', 'data-rights', 'readiness', 'isolation', 'secrets', 'lean', 'pickup', 'backups', 'update', 'doctor', 'logs', 'status', 'health', 'access', 'private-local', 'local-models', 'subscriptions', 'mcp', 'bridges', 'chats', 'github', 'github-watch', 'google', 'spotify', 'home', 'ssh', 'workspaces', 'jobs', 'previews', 'team', 'team-runs', 'codemap', 'code-projects', 'starters', 'recipes', 'model-jobs', 'tools', 'search', 'desktop-apps', 'claim', 'demo', 'public', 'login', 'telegram', 'discord', 'budgets', 'sandbox', 'security-pass', 'findings', 'threat-model', 'evals', 'redteam',
   // Phase 98 (ST3): plugins: install, enable, settings, update, rollback, remove, log, calls (owner only).
   'plugins',
   // Phase 102 (ST7): webhooks: list, make, change, rotate, test, log, enable, remove (owner only).

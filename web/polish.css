@@ -310,7 +310,7 @@ button svg.ic + span, button > svg.ic:first-child:not(:only-child) { margin-righ
     top: 5px;
     bottom: 5px;
     left: 5px;
-    width: calc((100% - 10px) / 4);
+    width: calc((100% - 10px) / var(--bb-count));
     border-radius: 20px;
     background: var(--bbar-lit), color-mix(in srgb, var(--accent-solid) 10%, transparent);
     box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent-text) 80%, transparent);

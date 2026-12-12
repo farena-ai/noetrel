@@ -627,7 +627,8 @@ button.brand:focus-visible { outline: 2px solid var(--accent-solid); outline-off
   #main { grid-template-rows: minmax(0, 1fr) auto; }
   .bottom-bar {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    --bb-count: 5;
+    grid-template-columns: repeat(var(--bb-count), minmax(0, 1fr));
     position: relative;
     z-index: 8;
     padding: 4px max(6px, env(safe-area-inset-left)) var(--safe-b) max(6px, env(safe-area-inset-right));

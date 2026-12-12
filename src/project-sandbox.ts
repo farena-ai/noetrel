@@ -181,6 +181,7 @@ export async function runInProjectSandbox(
 /** Agent tool to inspect or execute commands inside an isolated per-project Docker/Podman container sandbox. */
 export function createSandboxExecTool(): Tool {
   return {
+    changes: (args) => ['run'].includes(String(args.action)),
     defaultPermission: 'auto',
     spec: {
       name: 'sandbox_exec',

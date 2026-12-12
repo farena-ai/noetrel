@@ -29,6 +29,8 @@ import { Updater } from '../src/updates.ts';
 import { xaiSpeak } from '../src/voice.ts';
 import { uploadOffsite } from '../src/offsite.ts';
 import { makeApp, ROOT, tempDir } from './helpers.ts';
+import { inspectPageWithProfile } from '../src/browser-operator.ts';
+import { runFullStackBrowserQa } from '../src/visual-verify.ts';
 
 /** A fake network: records every address and answers 200 {}. Loopback calls the test makes itself pass through. */
 const realFetch = globalThis.fetch.bind(globalThis);
@@ -52,6 +54,20 @@ after(() => setNetTransport());
 const blocked = async (p: Promise<unknown>) => {
   await assert.rejects(p, (err: unknown) => isPrivateLocalError(err) || /private local mode/i.test(String((err as Error)?.message)));
 };
+
+test('browser inspection and local QA use guarded HTTP only in private local mode', async t => {
+  const { dir, cleanup } = tempDir();
+  const app = makeApp(dir, { now: new Date() });
+  t.after(() => { app.store.close(); cleanup(); });
+  setPrivateLocal(true);
+  await blocked(inspectPageWithProfile(app, 'https://example.invalid/'));
+  assert.deepEqual(seen, []);
+  const url = 'http://localhost:4111/';
+  await inspectPageWithProfile(app, url);
+  const result = await runFullStackBrowserQa(url, { app });
+  assert.match(result.summary, /HTTP only/);
+  assert.deepEqual(seen, [url, url]);
+});
 
 test('the guard: only literal loopback hosts pass while the mode is on, decided before any DNS lookup', async () => {
   for (const ok of ['http://127.0.0.1:11434/api/tags', 'http://127.8.9.10/', 'http://localhost:7860/x', 'http://LOCALHOST./', 'http://[::1]:8080/', 'http://[::ffff:127.0.0.1]/', 'http://2130706433/', 'ws://localhost:9222/devtools', 'data:text/plain,hi']) {

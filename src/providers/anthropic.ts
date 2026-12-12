@@ -304,7 +304,7 @@ export class AnthropicProvider implements Provider {
       yield { type: 'reasoning', chars: Math.max(thoughtChars, thought.length) };
       yield { type: 'thinking', kept: { model, blocks: thought } };
     };
-    let used: { input: number; output: number; cached: number } | undefined;
+    let used: { input: number; output: number; cached?: number; cacheCreated?: number } | undefined;
     let strictUsageInvalid = false;
     let strictInput = false;
     let strictOutput = false;
@@ -317,10 +317,11 @@ export class AnthropicProvider implements Provider {
           if (value !== undefined && (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)) strictUsageInvalid = true;
         }
       }
-      used ??= { input: 0, output: 0, cached: 0 };
+      used ??= { input: 0, output: 0 };
       if (u.input_tokens !== undefined || u.cache_read_input_tokens !== undefined || u.cache_creation_input_tokens !== undefined) {
         used.input = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) || used.input;
         used.cached = u.cache_read_input_tokens ?? used.cached;
+        if (u.cache_creation_input_tokens !== undefined) used.cacheCreated = u.cache_creation_input_tokens;
       }
       if (u.output_tokens !== undefined) used.output = u.output_tokens;
     };
@@ -420,7 +421,7 @@ export class AnthropicProvider implements Provider {
           yield* sayThought(req.model);
           if (!thoughtSaid && thoughtChars) yield { type: 'reasoning', chars: thoughtChars };
           if (req.strictUsage && (strictUsageInvalid || !strictInput || !strictOutput || !used || !Number.isSafeInteger(used.input) || !Number.isSafeInteger(used.output))) yield { type: 'usage', input: NaN, output: NaN };
-          else if (used) yield { type: 'usage', input: used.input, output: used.output, ...(used.cached ? { cached: used.cached } : {}) };
+          else if (used) yield { type: 'usage', input: used.input, output: used.output, ...(used.cached !== undefined ? { cached: used.cached } : {}), ...(used.cacheCreated !== undefined ? { cacheCreated: used.cacheCreated } : {}) };
           return;
       }
     }

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Noetrel</title>
+  <link rel="icon" href="/app-icon.png?s=64" sizes="64x64" type="image/png">
+  <link rel="apple-touch-icon" href="/app-icon.png?s=180&amp;shape=square">
+  <script src="/theme-boot.js"></script>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/coding.css">
+  <script type="module" src="/coding.js"></script>
+</head>
+<body>
+  <header>
+    <a id="home" href="/">← Noetrel</a>
+    <select id="workspace" data-raw></select>
+    <code id="branch" data-raw></code>
+    <span id="model" data-raw></span>
+    <button id="pause" hidden></button>
+    <button id="stop" hidden></button>
+  </header>
+  <div id="error" role="alert" hidden></div>
+  <main hidden>
+    <aside>
+      <div class="row"><label for="tasks"></label><button id="new"></button></div>
+      <select id="tasks" data-raw></select>
+      <nav id="recent" data-raw></nav>
+      <details id="browse"><summary></summary><input type="search" id="search"><div id="files" data-raw></div></details>
+    </aside>
+    <section id="chat">
+      <h1 id="task-title" data-raw></h1>
+      <div class="row"><strong id="status" role="status"></strong><span id="detail" data-raw></span><a id="resume" hidden></a></div>
+      <details id="scope"><summary></summary><small data-raw></small><p data-raw></p></details>
+      <details id="approval" hidden><summary></summary><pre data-raw></pre><a target="_blank" rel="noopener"></a></details>
+      <article id="log" tabindex="0" data-raw></article>
+      <form>
+        <textarea id="draft" rows="2" required></textarea>
+        <div class="row"><a id="terminal"></a><a id="history"></a><button id="send"></button></div>
+      </form>
+    </section>
+    <section id="review">
+      <div class="row" role="group"><button id="changes"></button><button id="checks"></button><button id="preview"></button><button id="reload">↻</button></div>
+      <div id="patch" data-raw></div>
+      <div id="commands" data-raw hidden></div>
+      <div id="apps" data-raw hidden></div>
+    </section>
+  </main>
+  <dialog><form method="dialog"><div class="row"><strong data-raw></strong><button></button></div><pre tabindex="0" data-raw></pre></form></dialog>
+</body>
+</html>

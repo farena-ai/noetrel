@@ -1,7 +1,7 @@
 // 4.7.0 Sprint 2: Token-efficient Symbol / Repo Map for Coding Accuracy.
 // Scans workspace source files (skipping build/vendor folders) and extracts exported
 // functions, classes, interfaces, types, and Python/Go/Rust definitions into a compact index.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, lstatSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 
 export interface RepoSymbolFile {
@@ -60,7 +60,7 @@ export function buildRepoMap(workspaceDir: string, maxChars = 4000): RepoMapResu
       const full = join(dir, name);
       let st;
       try {
-        st = statSync(full);
+        st = lstatSync(full);
       } catch {
         continue;
       }
@@ -70,7 +70,7 @@ export function buildRepoMap(workspaceDir: string, maxChars = 4000): RepoMapResu
         filesScanned++;
         try {
           const syms = extractSymbols(readFileSync(full, 'utf8'));
-          if (syms.length) {
+          if (syms.length || /(?:test|spec)/i.test(name) || depth <= 1) {
             entries.push({ file: relative(workspaceDir, full).replace(/\\/g, '/'), symbols: syms });
           }
         } catch {

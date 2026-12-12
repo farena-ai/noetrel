@@ -159,6 +159,7 @@ function stepCard(run, step, api, named, branchable, ctx, replan = false) {
       for (const c of step.calls) {
         const li = el('li', `run-call${c.ok ? '' : ' bad'}`);
         li.append(el('strong', '', c.model), el('span', 'muted small', ` ${c.provider}`), el('span', 'small', ` · ${tokens(c.in)} ${t('in')} · ${tokens(c.out)} ${t('out')} · ${costWords([c])} · ${fmtDuration(c.ms)}${c.firstMs !== undefined ? ` (${t('first word after {s}', { s: fmtDuration(c.firstMs) })})` : ''}`));
+        if (c.cacheReported) li.append(chip(t('Cached input') + ' ' + tokens(c.cached) + ' / ' + tokens(c.in)));
         if (c.purpose) li.append(chip(PURPOSE[c.purpose]?.() ?? c.purpose));
         if (!c.ok) li.append(el('span', 'run-err small', ` ${t('failed')}: ${c.error ?? ''}`));
         ul.append(li);
