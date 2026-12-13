@@ -315,6 +315,12 @@ export function checkTimeClaims(reply: string, events: TimeEvent[], now: Date, t
 // ---------------------------------------------------------------------------------------------
 const NOW_TAIL = /\n\n(\[Now: [^\n]*\])$/;
 
+/** Preserve the movable clock suffix when adding a final instruction. */
+export function beforeClock(system: string, note: string): string {
+  const end = NOW_TAIL.exec(system)?.index ?? system.length;
+  return system.slice(0, end) + '\n' + note + system.slice(end);
+}
+
 /**
  * The clock line ends her instructions (nowLine above) and changes every minute. A model reuses
  * what it has already read only up to the first changed byte, so with the line inside the first

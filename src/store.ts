@@ -873,7 +873,9 @@ export class Store {
   }
 
   /** Persistent source predicates; filtering precedes the bounded newest-row selection. */
-  followUpEvidenceSince(iso: string, opts: { workspace: string; until: string; conversationId?: string; messageId?: number }): StoredMessage[] {
+  followUpEvidenceSince(iso: string, opts: { workspace: string; until: string; conversationId?: string; messageId?: number; topics?: string[] }): StoredMessage[] {
+    const terms = opts.topics?.filter(x => /^[\p{L}\p{N}]{2,64}$/u.test(x)).slice(0, 8);
+    const query = terms?.map(x => '"' + x + '"').join(' OR ');
     const rooms = this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='rooms'").get();
     const roomFilter = rooms ? "AND NOT EXISTS (SELECT 1 FROM rooms r WHERE r.key = c.channel_key AND r.bridge = CASE WHEN c.channel LIKE 'telegram%' THEN 'telegram' WHEN c.channel LIKE 'discord%' THEN 'discord' ELSE c.channel END AND r.kind <> 'dm')" : '';
     return (this.db.prepare(`SELECT m.* FROM messages m JOIN conversations c ON c.id=m.conversation_id
@@ -886,7 +888,8 @@ AND (m.meta IS NULL OR (json_valid(m.meta) AND json_type(m.meta)='object'))
 AND NOT EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(m.meta) THEN m.meta ELSE '{}' END) j
   WHERE j.key IN ('group','groupFrom','untrusted','hookFrom','importedFrom','forgotten','skipped','external','externalApp','replay','resume','outside','clientHistory','clientNote','roomId','roomNote','roomNow','roomCrisis','voiceRoom','persist','recorder'))
 ${roomFilter} ${opts.conversationId ? 'AND c.id=?' : ''} ${opts.messageId !== undefined ? 'AND m.id=?' : ''}
-ORDER BY m.id DESC LIMIT 200`).all(iso, opts.until, opts.workspace, ...(opts.conversationId ? [opts.conversationId] : []), ...(opts.messageId !== undefined ? [opts.messageId] : [])) as Row[]).reverse().map(toMessage);
+${query ? 'AND m.id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)' : ''}
+ORDER BY m.id DESC LIMIT 200`).all(iso, opts.until, opts.workspace, ...(opts.conversationId ? [opts.conversationId] : []), ...(opts.messageId !== undefined ? [opts.messageId] : []), ...(query ? [query] : [])) as Row[]).reverse().map(toMessage);
   }
 
   /** Time of the latest owner message (any owner conversation) before a given message id. */

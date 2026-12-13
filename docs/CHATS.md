@@ -4,6 +4,40 @@ Sara answers you in Telegram and Discord the same way she does in the app (set u
 Connections → Apps and services → Telegram / Discord**). Since 2.40.0 those chats have **commands**: a way to start fresh
 when a chat is long or stuck, stop her, and see what she is using, without leaving the chat app.
 
+## Companion Studio (6.3)
+
+Open **Settings → Name and personality → Personality → Companion Studio**. Twelve additional
+dials run from 0 (low) through 5 (character default) to 10 (high). Manual editing remains
+available when a dial is locked against adaptation or chat tuning. Describe tastes, interests
+and values under Opinions and reasons. Leave secrets out. Your model sees these details
+during personal conversations and Studio comparisons.
+
+**Compare replies** sends a short message to the configured model, comparing the opening
+character sheet with your edits. Identical sheets share one answer. This uses the usual model
+allowance, uses no tools and creates no chat. Use the links to review relationships and rooms.
+
+**Shared history** shows direct reports in the current personal workspace and project.
+Search with a distinctive word of four letters or longer. Select a result to review, edit
+or forget the original message. Dates show when you spoke. Memory and inner life must be
+enabled. The eight meters estimate character state from settings, time and interactions.
+They are simulated and say nothing about anyone's mental health or consciousness.
+
+With human typing and Studio texting style at 8–10, Discord and Telegram can split short
+paragraphs into two messages, reference the speaker in shared chats and turn an emoji
+into a reaction. Rooms that keep up use recent first-person preferences such as “Please
+do not tease me” for that speaker, identified by platform ID.
+
+For optional stickers and GIFs, place reaction-media.json in the companion's data directory.
+Map each destination and emoji to an approved native media ID. Telegram accepts animation
+and sticker IDs. Discord accepts sticker IDs. Replace these placeholders with your own values.
+
+```json
+{
+  "telegram": { "CHAT_ID": { "👍": { "kind": "animation", "id": "YOUR_TELEGRAM_FILE_ID" } } },
+  "discord": { "CHANNEL_ID": { "👍": { "kind": "sticker", "id": "YOUR_STICKER_ID" } } }
+}
+```
+
 ## A more conversational voice (6.2)
 
 In the character editor, use **How she talks** for lasting preferences. Give a few examples
@@ -29,7 +63,9 @@ The companion remains an AI. Its phrasing depends on the model and it can still 
 With memory and inner life enabled, a personal chat can use up to three recent, related things
 you told this companion. Try "Remember the Sunbird?" after discussing a restoration.
 The companion can connect progress across your web, Telegram and Discord chats in the same
-workspace and project. The feature looks back through up to 200 eligible messages over 90 days.
+workspace and project. The recent view covers up to 200 messages over 90 days. For a callback or progress update,
+6.3 also searches older retained messages for the topic, examining up to 200 matching reports
+before additional filters.
 It distinguishes direct reports, partial matches and missing evidence. Saying something today
 doesn't establish that it happened today. Corrections matter. Editing or forgetting a source
 changes what this feature can use next time. Saved notes and normal conversation history have

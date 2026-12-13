@@ -18,7 +18,7 @@ Where: **Settings → Connections → Computer use → Always allow everything**
    nothing until the switch ends (it ends with its time, or the next time the switch is turned on it
    is a new stretch and the computer asks once again).
 
-While it is on, a red **Always allow is on** bar with **Turn off** sits above the chat box, and the Windows
+While it is on, a compact **Always allow is on** control sits above the chat box. Open it for the expiry and **Turn off**. It starts collapsed and stays collapsed when refreshed. The Windows
 tray menu and the Mac menu bar menu show **Always allow is on — Turn off** right under her name (W0.5; the
 menus check about every 45 seconds, so the entry can show up to a minute late). Turning it off (there or in
 Settings) takes effect at once; nothing asks for a password to turn it off.

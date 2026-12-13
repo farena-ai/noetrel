@@ -1,6 +1,19 @@
 # Roadmap
 
-## 6.2.0 — Companion conversations (2026-12-12)
+## 6.3 — Living Companion (release candidate)
+
+- [x] Measure greeting, banter, recall, work and safety turns against a fixed set of synthetic exchanges. Track prompt size, first token and model variability.
+- [x] Replace the recurring permission banner with a quiet status and immediate off action. Add twelve expressive controls and per-dial adaptation locks.
+- [x] Extend personal recall beyond the short window with source-linked history, corrections, filtering and deletion checks.
+- [x] Give each companion a persistent set of opinions, interests and reasons. Preserve owner control.
+- [x] Derive transient energy, curiosity, reflection and social tone from current evidence and inner state.
+- [x] Read individual conversational preferences in the current room using speaker IDs and revocable evidence.
+- [x] Improve Discord and Telegram pacing, replies, reactions and silence while retaining channel rules and delivery controls.
+- [x] Route low-risk chatter separately, keep actionable turns fully equipped, and reuse bounded work with invalidation.
+- [x] Bring controls, memory, relationships, mood and custom model comparisons into Companion Studio.
+- [ ] Run regression, browser, translation, privacy and subscription checks. Report measured results separately from goals. Release when authorized.
+
+## 6.2.0 — Companion conversations (released 2026-12-12)
 
 - [x] Connect related experiences across eligible personal chats.
 - [x] Adapt style from repeated approval within character and dial limits.

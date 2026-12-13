@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 6.2.0 — **Conversazioni con il tuo compagno** · Collega le esperienze recenti tra le chat personali e mantieni le battute di ogni gruppo nella sua stanza. [Vedi cosa è cambiato](#novità)
+> **Stato:** 6.3.0 — **Studio del compagno** · Cerca nella storia condivisa e apri il messaggio originale. [Vedi cosa è cambiato](#novità)
 >
 > Consulta i programmi di installazione disponibili e le firme nella [versione più recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guide di un minuto, registrate su un server di prova con un modello locale (in i
 
 ## Novità
 
+- **6.3.0** · Apri lo Studio del compagno per confrontare le risposte e bloccare i cursori della personalità.
 - **6.2.0** · Collega le esperienze recenti tra le chat personali e mantieni le battute di ogni gruppo nella sua stanza.
 - **6.1.0** · Esamina le modifiche, i controlli registrati e le anteprime di ogni attività.
-- **6.0.0** · Profili del browser, attività condivise e cronologia delle azioni.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versioni recenti · 12 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutt
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[6.3.0](https://github.com/farena-ai/noetrel/releases/tag/v6.3.0)** | Apri lo Studio del compagno per confrontare le risposte e bloccare i cursori della personalità. Cerca nella storia condivisa e apri il messaggio originale. |
 | **[6.2.0](https://github.com/farena-ai/noetrel/releases/tag/v6.2.0)** | Scegli un compagno, sposta un cursore della personalità e attendi la conferma del salvataggio. Riapri lo stesso compagno nelle impostazioni. Il numero e l’intervallo corrispondono all’ultima modifica. |
 | **[6.1.0](https://github.com/farena-ai/noetrel/releases/tag/v6.1.0)** | Apri **Area di sviluppo** nella barra laterale o salva `/coding.html` tra i preferiti. Vai alla riga in errore, prepara una nuova esecuzione nella chat e controlla cosa verrà annullato in **Cronologia e recupero**. Se il file è cambiato di nuovo, vedrai un avviso di conflitto. |
 | **[6.0.0](https://github.com/farena-ai/noetrel/releases/tag/v6.0.0)** | Profili del browser, attività condivise e cronologia delle azioni. |

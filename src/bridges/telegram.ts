@@ -22,7 +22,7 @@ import type { HubEvent } from '../events.ts';
 import { disclosureText, MINOR_BLOCK_REPLY } from '../safety.ts';
 import { isPaste, RecentFiles, takeSharedFiles, withShared, type ChatFile, type Shared } from './chat-files.ts';
 import { speechOf } from '../speech.ts';
-import { isSafetyText, paceLikeTyping, typedParts, typingPaced } from './pace.ts';
+import { isSafetyText, paceLikeTyping, naturalParts, reactionEmoji, reactionMedia, typingPaced } from './pace.ts';
 import { identityOf } from '../persona.ts';
 import type { Conversation } from '../store.ts';
 import { takeChatDocument, type SharedDoc } from '../library/intake.ts';
@@ -1144,6 +1144,7 @@ export class TelegramBridge {
     const out = new Outgoing();
     const progress = where && isOwner && progressOn(app, 'telegram', String(chatId), where.place) ? this.#progress(conv, chatId) : undefined;
     let pictureError = false;
+    let roomCrisis = false;
     // Phase 115: app lines (errors) never become a picture's caption.
     const errorLines = new Set<string>();
     const typing = setInterval(() => void this.#call('sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => undefined), 4500);
@@ -1197,6 +1198,7 @@ export class TelegramBridge {
       const now = chatId < 0 && where ? await roomTurn(app, 'telegram', String(chatId), { replyTo: where.replyTo ?? null, callerId: where.msgId ?? null, conversationId: conv.id }).catch(() => ({}) as Awaited<ReturnType<typeof roomTurn>>) : {};
       const note = now.roomNow ? undefined : roomNote(app, room);
       timer.roomReady();
+      roomCrisis = !!now.roomCrisis;
       const opts = { ...extra, ...(docs.length ? { docs } : {}), ...(note ? { roomNote: note } : {}), ...(now.roomNow ? { roomNow: now.roomNow } : {}), ...(now.roomId !== undefined ? { roomId: now.roomId } : {}), ...(now.roomCrisis ? { roomCrisis: true } : {}) };
       if (app.runTracked) await app.runTracked(conv.id, content, onEvent, opts);
       else {
@@ -1242,13 +1244,28 @@ export class TelegramBridge {
         if (await this.sendVoice(chatId, t)) continue;
       }
       const human = paced && !errorLines.has(t) && !isSafetyText(t) && t !== extras?.before;
-      for (const part of human ? typedParts(t) : [t]) {
+      const texting = app.persona.expression?.texting ?? 5;
+      const native = human && !voice && texting >= 8 && outgoing.length === 1 && !out.items.length && !roomCrisis && !app.member?.child?.();
+      let referenced = false;
+      if (native && where?.msgId && reactionEmoji(t)) {
+        const emoji = t.trim();
+        const media = reactionMedia(app.dataDir, 'telegram', String(chatId), emoji);
+        if (media) {
+          await this.#sendNative(media.kind === 'animation' ? 'sendAnimation' : 'sendSticker', { chat_id: chatId, [media.kind]: media.id, reply_parameters: { message_id: Number(where.msgId), allow_sending_without_reply: true } });
+          continue;
+        }
+        const reacted = await this.#call('setMessageReaction', { chat_id: chatId, message_id: Number(where.msgId), reaction: [{ type: 'emoji', emoji }] }).then(() => true, () => false);
+        if (reacted) continue;
+      }
+      for (const part of human ? naturalParts(t, texting) : [t]) {
         if (human) {
           const w0 = Date.now();
           await paceLikeTyping(app, part, since, () => void this.#call('sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => undefined));
           timer.paced(Date.now() - w0);
         }
-        await this.send(chatId, part);
+        const reply = native && !referenced && where?.msgId && conv.partner ? { reply_parameters: { message_id: Number(where.msgId), allow_sending_without_reply: true } } : {};
+        await this.send(chatId, part, reply);
+        referenced = true;
         since = Date.now();
       }
     }

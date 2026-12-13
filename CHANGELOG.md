@@ -3,6 +3,16 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 6.3.0 (2026-12-12)
+
+- New: Open Companion Studio to compare replies and lock personality dials.
+- New: Search shared history and open the original message.
+
+- The recurring red Always allow banner is now a compact status control. Open it to turn access off. The permission rules are unchanged.
+- Tune twelve aspects of expression, keep character opinions consistent and see estimated mood, energy and familiarity.
+- Discord and Telegram can respond with reactions, reply to the right speaker and use approved stickers or animations. Human typing and a high texting setting enable these options.
+- Simple social acknowledgments skip the tool catalog. Personal recall can find older reports, check edits and respect requests for less teasing.
+
 ## 6.2.0 (2026-12-12)
 
 - New: Choose a companion, move a personality dial and wait for the save confirmation.

@@ -14729,6 +14729,151 @@ function lifeInputs(box, target, onChange) {
 }
 const refreshLife = (box, p) => box.querySelectorAll('input[data-life]').forEach((i) => (i.value = p.life?.[i.dataset.life] ?? ''));
 
+// Companion Studio shares the character editor's draft, undo and serialized save queue.
+let studioGeneration = 0;
+function renderCompanionStudio(p) {
+  const epoch = ++studioGeneration;
+  const id = yours.companionId;
+  const controls = [
+    ['profanity', t('Profanity')],
+    ['sarcasm', t('Sarcasm')],
+    ['sass', t('Sass')],
+    ['agreeable', t('Agreeableness')],
+    ['dark', t('Dark humor')],
+    ['emotion', t('Emotional expression')],
+    ['spontaneous', t('Spontaneity')],
+    ['opinions', t('Opinion strength')],
+    ['social', t('Social confidence')],
+    ['texting', t('Texting style')],
+    ['nostalgia', t('Sentimentality')],
+    ['competitive', t('Competitiveness')],
+  ];
+  const grid = $('#lc-expression');
+  const locks = $('#lc-locks');
+  grid.replaceChildren();
+  locks.replaceChildren();
+  const change = () => {
+    if (epoch === studioGeneration && p === studio.draft) studioChanged();
+  };
+  function tip(msg) {
+    const b = el('button', 'tip', '?');
+    b.type = 'button';
+    b.dataset.tip = msg;
+    b.setAttribute('aria-label', msg);
+    return b;
+  }
+  for (const [key, title] of controls) {
+    const item = el('div', 'lc-control');
+    const label = el('label', '', title);
+    const input = el('input');
+    input.type = 'range';
+    input.min = '0';
+    input.max = '10';
+    input.value = p.expression?.[key] ?? 5;
+    input.id = label.htmlFor = 'lc-' + key;
+    const value = el('output', '', input.value);
+    value.htmlFor = input.id;
+    input.oninput = () => {
+      value.textContent = input.value;
+      (p.expression ??= {})[key] = Number(input.value);
+      change();
+    };
+    item.append(label, tip(t('Move a dial from 0 to 10. The middle follows the character sheet.')), value, input);
+    grid.append(item);
+  }
+  for (const [key, title] of [...controls, ...studio.defs.traits.map(d => [d.id, t(d.label)])]) {
+    const label = el('label', 'lc-lock');
+    const input = el('input');
+    input.type = 'checkbox';
+    input.checked = p.locks?.includes(key) ?? false;
+    input.onchange = () => {
+      p.locks = [...(p.locks ?? []).filter(x => x !== key), ...(input.checked ? [key] : [])];
+      if (!p.locks.length) delete p.locks;
+      change();
+    };
+    label.append(input, document.createTextNode(title));
+    const item = el('div', 'lc-control');
+    item.append(label, tip(t('Lock a dial to keep learned preferences and chat commands from adjusting it. You can still edit it here.')));
+    locks.append(item);
+  }
+  const identity = $('#lc-identity');
+  identity.value = p.convictions ?? '';
+  identity.oninput = () => {
+    if (identity.value.trim()) p.convictions = identity.value.trim();
+    else delete p.convictions;
+    change();
+  };
+  const query = $('#lc-query');
+  const question = $('#lc-question');
+  const history = $('#lc-history');
+  const meters = $('#lc-state');
+  const rooms = $('#lc-rooms');
+  const compare = $('#lc-compare');
+  const feedback = $('#lc-feedback');
+  const samples = $('#lc-samples');
+  samples.hidden = true;
+  samples.replaceChildren();
+  feedback.textContent = query.value = question.value = '';
+  compare.disabled = false;
+  history.replaceChildren();
+  meters.replaceChildren();
+  rooms.replaceChildren();
+  $('#lc-relationship').onclick = () => document.dispatchEvent(new CustomEvent('sara:open-settings', { detail: 'her-relationship' }));
+  const stillHere = () => epoch === studioGeneration && id === yours.companionId;
+  let request = 0;
+  async function refresh() {
+    const ticket = ++request;
+    const conv = state.currentId;
+    history.replaceChildren();
+    feedback.textContent = '';
+    try {
+      const data = await api('/persona/studio/insights', { method: 'POST', body: { expectedCompanionId: id, conversationId: conv, query: query.value } });
+      if (!stillHere() || request !== ticket || state.currentId !== conv) return;
+      const names = [t('Energy'), t('Mood'), t('Curiosity'), t('Inspiration'), t('Social energy'), t('Amusement'), t('Reflection'), t('Familiarity')];
+      meters.replaceChildren(...data.values.map((value, i) => {
+        const l = el('label', 'lc-meter', names[i]);
+        const meter = el('meter');
+        meter.max = 100;
+        meter.value = value;
+        l.append(meter);
+        return l;
+      }));
+      rooms.replaceChildren(...data.rooms.map(r => btn(r.name, () => void openRoom(r.id))));
+      if (!data.events.length) history.append(el('p', 'muted small', t('No matching personal reports.')));
+      for (const e of data.events) {
+        const b = el('button', 'ghost lc-event');
+        b.type = 'button';
+        b.append(el('time', 'muted small', e.date), el('span', '', e.text));
+        b.onclick = () => {
+          if (!stillHere()) return;
+          $('#settings').close();
+          void openConversation(e.conversation).then(() => jumpToMessage(e.id));
+        };
+        history.append(b);
+      }
+    } catch (err) { if (stillHere() && ticket === request) feedback.textContent = err.message; }
+  }
+  const panel = $('#lc-studio');
+  panel.ontoggle = () => { if (panel.open) void refresh(); };
+  if (panel.open) void refresh();
+  $('#lc-search').onclick = refresh;
+  query.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); void refresh(); } };
+  compare.onclick = async () => {
+    const custom = question.value.trim();
+    if (!custom) return question.focus();
+    compare.disabled = true;
+    samples.hidden = true;
+    feedback.textContent = t('Asking her… (a few seconds per answer)');
+    try {
+      const result = await api('/persona/studio/try', { method: 'POST', body: { expectedCompanionId: id, persona: p, before: studio.opened, custom } });
+      if (!stillHere()) return;
+      feedback.textContent = '';
+      renderSamples(samples, result.samples, p.name);
+    } catch (err) { if (stillHere()) feedback.textContent = err.message; }
+    finally { if (stillHere()) compare.disabled = false; }
+  };
+}
+
 function buildStudio() {
   buildBond();
   if ($('#st-dials').childElementCount) return;
@@ -14808,6 +14953,7 @@ function renderStudio() {
   syncYouTwo($('#st-rel').closest('.settings-page')); // T151 (P6): "You two: …" under Personality
   $('#st-talk').value = p.talk ?? '';
   $('#st-humour').value = p.humour ?? 'own';
+  renderCompanionStudio(p);
   refreshDials($('#st-dials'));
   refreshDials($('#st-work-dials'));
   refreshDials($('#pj-work-dials'));

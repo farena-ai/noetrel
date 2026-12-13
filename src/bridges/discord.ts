@@ -25,7 +25,7 @@ import type { HubEvent } from '../events.ts';
 import { disclosureText, MINOR_BLOCK_REPLY } from '../safety.ts';
 import { asksAboutFile, EARLIER_MAX_AGE_MS, EARLIER_MESSAGES, isPaste, isVideo, pickEarlier, RecentFiles, takeSharedFiles, withShared, type ChatFile, type EarlierCandidate, type Shared } from './chat-files.ts';
 import { speechOf } from '../speech.ts';
-import { isSafetyText, paceLikeTyping, typedParts, typingPaced } from './pace.ts';
+import { isSafetyText, paceLikeTyping, naturalParts, reactionEmoji, reactionMedia, typingPaced } from './pace.ts';
 import { identityOf } from '../persona.ts';
 import type { Conversation } from '../store.ts';
 import { takeChatDocument, type SharedDoc } from '../library/intake.ts';
@@ -1836,6 +1836,7 @@ export class DiscordBridge {
     const out = new Outgoing();
     const progress = where && isOwner && progressOn(app, 'discord', channelId, where.place) ? this.#progress(conv, channelId) : undefined;
     let pictureError = false;
+    let roomCrisis = false;
     // Phase 115: app lines (errors) never become a picture's caption.
     const errorLines = new Set<string>();
     void this.#rest('POST', `/channels/${channelId}/typing`).catch(() => undefined);
@@ -1891,6 +1892,7 @@ export class DiscordBridge {
       const now = where && where.place !== 'owner-dm' ? await roomTurn(app, 'discord', channelId, { replyTo: where.replyTo ?? null, callerId: where.msgId ?? null, conversationId: conv.id }).catch(() => ({}) as Awaited<ReturnType<typeof roomTurn>>) : {};
       const note = now.roomNow ? undefined : roomNote(app, room);
       timer.roomReady();
+      roomCrisis = !!now.roomCrisis;
       const opts = { ...extra, ...(docs.length ? { docs } : {}), ...(note ? { roomNote: note } : {}), ...(now.roomNow ? { roomNow: now.roomNow } : {}), ...(now.roomId !== undefined ? { roomId: now.roomId } : {}), ...(now.roomCrisis ? { roomCrisis: true } : {}) };
       const runOnce = async (turnOpts: typeof opts) => {
         if (app.runTracked) await app.runTracked(conv.id, content, onEvent, turnOpts);
@@ -1942,13 +1944,28 @@ export class DiscordBridge {
       if (extras?.drop && t === extras.drop) continue;
       if (voice && t.length <= 1200 && !t.includes('```') && (await this.sendVoice(channelId, t))) continue;
       const human = paced && !errorLines.has(t) && !isSafetyText(t) && t !== extras?.before;
-      for (const part of human ? typedParts(t) : [t]) {
+      const texting = app.persona.expression?.texting ?? 5;
+      const native = human && !voice && texting >= 8 && outgoing.length === 1 && !out.items.length && !roomCrisis && !app.member?.child?.();
+      let referenced = false;
+      if (native && where?.msgId && reactionEmoji(t)) {
+        const emoji = t.trim();
+        const media = reactionMedia(app.dataDir, 'discord', String(channelId), emoji);
+        if (media) {
+          await this.#sendNative(channelId, { sticker_ids: [media.id], message_reference: { message_id: where.msgId, fail_if_not_exists: false }, allowed_mentions: { parse: [] } });
+          continue;
+        }
+        const reacted = await this.#rest('PUT', `/channels/${channelId}/messages/${where.msgId}/reactions/${encodeURIComponent(emoji)}/@me`).then(() => true, () => false);
+        if (reacted) continue;
+      }
+      for (const part of human ? naturalParts(t, texting) : [t]) {
         if (human) {
           const w0 = Date.now();
           await paceLikeTyping(app, part, since, () => void this.#rest('POST', `/channels/${channelId}/typing`).catch(() => undefined));
           timer.paced(Date.now() - w0);
         }
-        await this.send(channelId, part);
+        const reply = native && !referenced && where?.msgId && conv.partner ? { message_reference: { message_id: where.msgId, fail_if_not_exists: false } } : {};
+        await this.send(channelId, part, reply);
+        referenced = true;
         since = Date.now();
       }
     }

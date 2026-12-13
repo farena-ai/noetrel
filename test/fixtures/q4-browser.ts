@@ -108,6 +108,14 @@ export async function startBrowserFixture() {
       });
       app.script.push([{type:'text',text:'Synthetic resumed response.'}]);
     },
+    enableStudio() {
+      app.settings.update({
+        persona: { innerLife: true, typing: 'instant' },
+        providers: [{ id: 'studio', label: 'Synthetic', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:9/v1', defaultModel: 'fixture' }],
+        defaultProviderId: 'studio', defaultModel: 'fixture',
+      });
+      app.script.push([{ type: 'text', text: 'Old sample.' }], [{ type: 'text', text: 'New sample.' }]);
+    },
     enableCodingReply() {
       codingReply = true;
       app.settings.update({

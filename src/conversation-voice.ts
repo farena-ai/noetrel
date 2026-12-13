@@ -1,6 +1,7 @@
 import type { AppContext, TurnOptions } from './chat.ts';
 import type { Conversation } from './store.ts';
 import { band, type Traits } from './traits.ts';
+import { smallTalk } from './expression.ts';
 import { companionOffIn } from './companion-switch.ts';
 import { isForgotten } from './memory-worker.ts';
 
@@ -22,11 +23,17 @@ export function quietReplyHint(traits?: Traits): string | undefined {
 
 /** Bring only the relevant part of the active sheet back into focus on the first reply. */
 export function replyFocus(app: AppContext, line: string, system: string, voice: string, personal: boolean): string | undefined {
+  if (vent.test(line)) return 'They asked to vent. Give one short acknowledgement, then stop. No questions or suggestions.';
+  if (smallTalk(line) && band(app.persona.traits?.curiosity ?? 5) <= 2) {
+    const texting = (app.persona.expression?.texting ?? 5) >= 8;
+    return 'A simple social beat. Reply in a few words without questions, invented activities, small talk or a new topic. End on a statement.' +
+      (texting && /lol|haha|lmao|😂|🤣|thanks|thank you/iu.test(line) ? ' A single fitting emoji can be the entire reply.' : '');
+  }
   if (voice.includes('Acknowledge the loss')) return 'Offer sympathy in one simple statement. No questions, extra details, advice or invitations to talk.';
   if (voice.includes('Say plainly that you are an AI')) return 'Answer the identity question directly as an AI companion. End there.';
   if (personal) {
     const words = new Set(line.slice(0, 500).toLowerCase().match(/\p{L}{5,}/gu) ?? []);
-    const taste = app.persona.personality.find(s => s.length <= 180 && system.includes(s) &&
+    const taste = [...(app.persona.convictions?.split('\n') ?? []), ...app.persona.personality].find(s => s.length <= 180 && system.includes(s) &&
       /\b(?:love[sd]?|like[sd]?|dislikes?|hate[sd]?|loathes?|prefers?|adores?|can['\u2019]t stand)\b/i.test(s) &&
       (s.toLowerCase().match(/\p{L}{5,}/gu) ?? []).some(w => words.has(w)));
     if (taste) return 'Your stated taste is relevant here. Give your own take consistently with this character detail: ' + JSON.stringify(taste);
@@ -53,7 +60,7 @@ export function conversationVoice(app: AppContext, conv: Conversation, opts: Tur
   const recent = app.store.messagesPage(conv.id, { limit: 10 }).messages.filter(m => !isForgotten(m) && !m.meta?.importedFrom);
   const replies = recent.filter(m => m.role === 'assistant' && m.content.trim()).slice(-2);
   const serious = loss.test(line.replace(/\b(?:phone|battery|car|truck|laptop|server|printer|computer|game|process|wifi|internet) (?:just )?died\b/gi, ''));
-  const requestedClean = clean.test(line) || recent.some(m => m.role === 'user' && clean.test(m.content));
+  const requestedClean = (app.persona.expression?.profanity ?? 5) < 4 || clean.test(line) || recent.some(m => m.role === 'user' && clean.test(m.content));
   const lines = [
     '## Conversation rhythm',
     'Speak in your established voice. Respond to what they actually said. A plausible detail is not a memory. Have your own preferences and disagree naturally. No biography, service patter, stage directions or automatic agreement.',
@@ -78,7 +85,7 @@ export function conversationVoice(app: AppContext, conv: Conversation, opts: Tur
   }
   if (serious) {
     lines.push('Acknowledge the loss simply, then stop. Do not assume how or when it happened. No jokes, swearing, silver linings or questions.');
-  } else if (!shared && casual >= 2 && (casual > 2 || rough.test(line)) &&
+  } else if (!shared && casual >= 2 && (casual > 2 || rough.test(line) || (app.persona.expression?.profanity ?? 5) > 6) &&
       !requestedClean) {
     lines.push('Swearing can be natural here. If it fits your voice, say the actual word instead of censoring it or sounding corporate. Never force it, target a person or override a preference.');
   }

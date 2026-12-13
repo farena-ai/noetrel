@@ -1888,8 +1888,26 @@ body:not(.member) [data-member-only] { display: none !important; }
 .hf-banner { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; margin: 0 0 var(--s-2); padding: var(--s-15) var(--s-15) var(--s-15) var(--s-3); border: 1px solid var(--accent); border-radius: 14px; background: var(--surface-2); }
 .hf-banner.done { border-color: var(--line); }
 /* W0.7: Always allow everything is on. */
-.alw-banner { border-color: var(--danger); }
-.alw-banner .cu-badge-dot { background: var(--danger); }
+.lc-studio { border: 1px solid var(--line); border-radius: 14px; margin-block: 14px; background: var(--surface-2); }
+.lc-studio summary { padding: 12px; cursor: pointer; font-weight: 600; }
+.lc-studio > summary { color: var(--accent); }
+.lc-studio > .lc-panel { padding: 14px; border-top: 1px solid var(--line); min-width: 0; }
+.lc-studio textarea { width: 100%; box-sizing: border-box; margin-block: 8px; }
+.lc-grid { display: grid; gap: 10px 18px; grid-template-columns: repeat(auto-fit,minmax(min(200px,100%),1fr)); margin-block: 10px; }
+.lc-control, .lc-lock, .lc-search { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lc-control output { margin-left: auto; font-variant-numeric: tabular-nums; }
+.lc-control input[type="range"] { flex-basis: 100%; width: 100%; margin: 0; accent-color: var(--accent); }
+.lc-search input { flex: 1 1 130px; min-width: 0; }
+.lc-event { width: 100%; display: grid; gap: 4px; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.lc-meter { display: grid; gap: 5px; }
+.lc-meter meter { width: 100%; }
+#lc-feedback:not(:empty) { padding: 12px; }
+#lc-history { max-height: 280px; overflow-y: auto; }
+.alw-chip { width: fit-content; max-width: 100%; color: var(--text-2); font-size: .8rem; margin: 0 0 4px auto; }
+.alw-chip summary { cursor: pointer; padding: 4px 10px; border-radius: 16px; background: var(--surface-2); }
+.alw-chip summary::marker { color: var(--warn); }
+.alw-chip[open] { border: 1px solid var(--line); border-radius: 12px; padding: 6px; }
+.alw-chip div { max-width: 42ch; padding: 6px; }
 dialog#alw-warn:not(#_) { position: fixed; inset: 0; margin: auto; width: min(520px, calc(100vw - 32px)); max-width: none; height: fit-content; max-height: calc(100dvh - 32px); overflow: auto; }
 dialog#alw-warn:not(#_) > p:first-of-type { padding-right: 36px; }
 .hf-banner.done .cu-badge-dot { animation: none; background: var(--text-3); }

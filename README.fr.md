@@ -24,7 +24,7 @@
 
 **Mettre à jour :** sur un serveur Linux, `sudo noetrel update` (sauvegarde d’abord, revient en arrière s’il ne répond pas) · Docker : `sudo git pull && sudo docker compose up -d --build` · apps Windows et Mac : Réglages → Données et santé → Mises à jour · Android : Google Play. [Mettre à niveau](docs/INSTALL.md#upgrading).
 
-> **État :** 6.2.0 — **Conversations avec votre compagnon** · Reliez vos expériences récentes entre vos discussions personnelles et gardez les plaisanteries de chaque groupe dans son salon. [Voir les nouveautés](#quoi-de-neuf)
+> **État :** 6.3.0 — **Studio du compagnon** · Recherchez dans l’histoire commune et ouvrez le message d’origine. [Voir les nouveautés](#quoi-de-neuf)
 >
 > Consultez les programmes d’installation et leurs signatures dans la [dernière version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Des tutoriels d'une minute, enregistrés sur un serveur de test avec un modèle 
 
 ## Quoi de neuf
 
+- **6.3.0** · Ouvrez le Studio du compagnon pour comparer les réponses et verrouiller les curseurs de personnalité.
 - **6.2.0** · Reliez vos expériences récentes entre vos discussions personnelles et gardez les plaisanteries de chaque groupe dans son salon.
 - **6.1.0** · Examinez les modifications, les contrôles enregistrés et les aperçus de chaque tâche.
-- **6.0.0** · Profils de navigateur, fil d’activité partagé et historique des actions.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versions récentes · 12 décembre 2026. [Journal complet](CHANGELOG.md) · [Tou
 
 | Version | Ce qui change pour vous |
 |---|---|
+| **[6.3.0](https://github.com/farena-ai/noetrel/releases/tag/v6.3.0)** | Ouvrez le Studio du compagnon pour comparer les réponses et verrouiller les curseurs de personnalité. Recherchez dans l’histoire commune et ouvrez le message d’origine. |
 | **[6.2.0](https://github.com/farena-ai/noetrel/releases/tag/v6.2.0)** | Choisissez un compagnon, déplacez un curseur de personnalité et attendez la confirmation de l’enregistrement. Rouvrez le même compagnon dans les paramètres. Le nombre et la plage correspondent à votre dernière modification. |
 | **[6.1.0](https://github.com/farena-ai/noetrel/releases/tag/v6.1.0)** | Ouvrez **Espace de développement** dans la barre latérale ou ajoutez `/coding.html` à vos favoris. Accédez à la ligne en erreur, préparez une nouvelle exécution dans le chat et vérifiez les modifications dans **Historique et récupération** avant de les annuler. Si le fichier a changé, un conflit est signalé. |
 | **[6.0.0](https://github.com/farena-ai/noetrel/releases/tag/v6.0.0)** | Profils de navigateur, fil d’activité partagé et historique des actions. |

@@ -473,21 +473,23 @@ test('send_file: a workspace PDF goes out with sendDocument, a shared_files row 
   // Not offered: partner chats (no tools), private conversations, private local mode.
   const offered = () => (app.requests.at(-1)!.tools ?? []).map((x) => x.name);
   const partner = app.store.createConversation({ title: 'p', channel: 'telegram', channelKey: '3', partner: 'Ann' });
-  for await (const ev of runTurn(app, partner.id, 'hi')) void ev;
+  for await (const ev of runTurn(app, partner.id, 'send me the report')) void ev;
   assert.ok(!offered().includes('send_file'));
   const priv = app.store.createConversation({ title: 'p', private: true });
   app.settings.update({ providers: [{ id: 'p', label: 'P', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:9', local: true }] } as never);
-  for await (const ev of runTurn(app, priv.id, 'hi')) void ev;
+  for await (const ev of runTurn(app, priv.id, 'send me the report')) void ev;
   assert.ok(!offered().includes('send_file'));
   setPrivateLocal(true);
   try {
-    for await (const ev of runTurn(app, conv0.id, 'hi')) void ev;
+    for await (const ev of runTurn(app, conv0.id, 'send me the report')) void ev;
     assert.ok(!offered().includes('send_file'));
   } finally {
     setPrivateLocal(false);
   }
-  for await (const ev of runTurn(app, conv0.id, 'hi')) void ev;
+  for await (const ev of runTurn(app, conv0.id, 'send me the report')) void ev;
   assert.ok(offered().includes('send_file'), 'offered in his own chat');
+  for await (const ev of runTurn(app, conv0.id, 'hi')) void ev;
+  assert.deepEqual(offered(), [], 'standalone greeting omits tools');
 });
 
 // ------------------------------------------------------------------ the progress message

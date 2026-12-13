@@ -453,6 +453,7 @@ export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOption
   const focusNow = priv && focusShortNow(app) ? currentFocus(app) : undefined;
   return opts.replay ? replaySystem : buildSystemPrompt(app.persona, {
     conversationVoice: x.conversationVoice,
+    personalCharacter: !!x.conversationVoice && priv && !opts.externalApp && !opts.group && !opts.outside && !opts.partnerAuthor && !opts.kidSafe,
     now,
     timeZone: s.timeZone,
     // Phase 100: an outside request knows the owner only by the label he chose for it.

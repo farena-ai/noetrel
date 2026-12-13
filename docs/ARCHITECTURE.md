@@ -2,6 +2,20 @@
 
 ## Companion conversation
 
+In 6.3, expression.ts validates twelve optional intensity settings, locks and character
+opinions on the existing persona. It derives eight transient indicators from the same
+state that informs the conversation. Studio comparisons reuse the model sample path.
+The insights route reads personal evidence only in the current companion and workspace.
+
+Seven roles reuse existing stores. History supplies working context, indexed owner messages
+supply episodic evidence, notes hold facts, People and rooms scope relationships, character
+sheets hold opinions, skills hold procedures and Life and Planner handle future events.
+The companion view combines recent evidence with FTS5 topic matches. Its per-store cache
+holds hashes and clause offsets for up to 400 messages. Permissions and sources are checked
+afresh. Exact social acknowledgements on Telegram and Discord omit the tool list before
+prompt construction. Other requests continue through existing recall, tool and coding routes.
+Reaction IDs come only from a local mapping indexed by bridge, destination and emoji.
+
 At the first provider call and on retries, chat.ts rebuilds a small continuity view from
 companion-continuity.ts. The existing direct owner evidence query limits eligible source
 rows. Additional gates exclude work, other projects, unmarked sources, coding, private

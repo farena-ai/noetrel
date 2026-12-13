@@ -2,6 +2,28 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "6.3.0",
+   "date": "2026-12-12",
+   "title": "",
+   "items": [
+    {
+     "id": "6-3-0-open-companion-studio-to-compare",
+     "kind": "new",
+     "text": "Open Companion Studio to compare replies and lock personality dials.",
+     "link": "#view=settings:her-character",
+     "owner": true,
+     "try": [
+      "companion-studio"
+     ]
+    },
+    {
+     "id": "6-3-0-search-shared-history-and-open",
+     "kind": "new",
+     "text": "Search shared history and open the original message."
+    }
+   ]
+  },
+  {
    "version": "6.2.0",
    "date": "2026-12-12",
    "title": "",
@@ -100,18 +122,6 @@
      "id": "5-3-0-save-colors-and-logos-in",
      "kind": "new",
      "text": "Save colors and logos in a brand kit."
-    }
-   ]
-  },
-  {
-   "version": "5.2.0",
-   "date": "2026-12-11",
-   "title": "",
-   "items": [
-    {
-     "id": "5-2-0-create-pdf-forms-with-fillable",
-     "kind": "new",
-     "text": "Create PDF forms with fillable fields."
     }
    ]
   }

@@ -8,6 +8,7 @@
 // cards or private notes, so the partner side can have it too. ≤ 3,000 characters, fenced by the
 // caller (roomNoteSection / roomNowSection), never stored in a conversation.
 import type { AppContext } from '../chat.ts';
+import { roomPreference } from '../expression.ts';
 import { topicWords } from '../titles.ts';
 import { agoWords, codeTopic, crisisPending, hhmm, keepDb, keepRoomByKey, latestSummary, lineByPlatformId, lineText, linesAfter, reading, recentLines, refreshSummary, roomMemory, roomName, roomPerson, summaryRunning, SUMMARY_MIN_LINES, PRE_TURN_TIMEOUT_MS, takeCrisis, type KeepRoom, type RoomLine } from './keepup.ts';
 
@@ -103,6 +104,10 @@ export function nowBlock(app: AppContext, room: KeepRoom, opts: NowOptions = {})
   const speakerIndex = opts.callerId ? lines.findIndex(l => l.platformId === opts.callerId) : -1;
   const social = speakerIndex >= 0 ? socialRead(lines.slice(0, speakerIndex + 1)) : undefined;
   if (social) parts.push(social);
+  if (speakerIndex >= 0) {
+    const preference = roomPreference(lines.slice(0, speakerIndex + 1), lines[speakerIndex].authorId);
+    if (preference) parts.push(preference);
+  }
   // Since she last spoke.
   let stale = false;
   let sinceLines = lines.length;

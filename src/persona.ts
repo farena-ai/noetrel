@@ -6,6 +6,7 @@ import { AWAY, bondLines, cleanIntimacy, CONFLICT, type Intimacy, OTHERS } from 
 import { nowSentence } from './time-sense.ts';
 import { addendumSection } from './persona-addendum.ts';
 import { cleanStyle, type PersonaStyleFile } from './persona-style-file.ts';
+import { characterExtras, expressionLines, type Expression } from './expression.ts';
 import { cleanLife, cleanTraits, HUMOURS, type Life, lifeLines, QUIET_FOCUS, traitLines, type Traits, workLines } from './traits.ts';
 
 export interface Persona {
@@ -22,6 +23,9 @@ export interface Persona {
   boundaries: string[];
   /** Phase 34: personality dials, 0-10 (5 = middle). Missing = middle. */
   traits?: Traits;
+  expression?: Expression;
+  locks?: string[];
+  convictions?: string;
   /** Phase 34: humour style (HUMOURS id). */
   humour?: string;
   /** Phase 34: her life details (job, hometown, family…). */
@@ -108,6 +112,7 @@ export function validatePersona(raw: unknown): Persona {
     speech: strList(o.speech, 'How they talk'),
     boundaries: strList(o.boundaries ?? [], 'Boundaries'),
     ...studioFields(o),
+    ...characterExtras(o),
   };
 }
 
@@ -160,6 +165,7 @@ export const PLAIN: unique symbol = Symbol('plain');
 
 export interface PromptContext {
   conversationVoice?: string;
+  personalCharacter?: boolean;
   now: Date;
   /** Phase 53: the line telling her which language to reply in (only when it isn't English). */
   language?: string;
@@ -312,6 +318,10 @@ export function buildSystemPrompt(sheet: Persona, ctx: PromptContext): string {
   const plain = ctx.plain === true || (sheet as { [PLAIN]?: boolean })[PLAIN] === true;
   const w = ctx.atWork === true || plain;
   const dialLines = plain ? [] : traitLines(p.traits, p.humour);
+  if (!w && !ctx.coding && !ctx.work) {
+    dialLines.push(...expressionLines(p));
+    if (p.convictions && ctx.personalCharacter && !ctx.partner) dialLines.push('Your established views and reasons, as character details only. Hold them consistently under pressure. Revise a view for evidence, never to flatter. Do not present tastes as facts: ' + JSON.stringify(p.convictions));
+  }
   const parts = plain ? [
     `You are ${p.name}, an AI assistant. You work for ${owner}: coding, research, files, planning and everyday tasks.`,
     `## How you work and talk

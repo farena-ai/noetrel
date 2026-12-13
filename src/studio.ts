@@ -9,7 +9,7 @@ import { type AppContext, bondContext, resolveFor } from './chat.ts';
 import { isRomantic } from './bond.ts';
 import { forms, personalize, type Pronouns } from './identity.ts';
 import { buildSystemPrompt, type Persona, validatePersona } from './persona.ts';
-import { ADULT_OFF_NOTE } from './safety.ts';
+import { ADULT_OFF_NOTE, detectCrisis, detectMinorSexualContent, MINOR_BLOCK_REPLY } from './safety.ts';
 import { adultModeOn } from './settings.ts';
 import type { Conversation } from './store.ts';
 import { type Tool, ToolError } from './tools/types.ts';
@@ -387,14 +387,16 @@ export function scenariosFor(p: Persona, set: 'personality' | 'bond' | 'work' = 
 }
 
 /** Sample replies to a few everyday moments, with the new sheet next to the current one. */
-export async function trySamples(app: AppContext, before: Persona, after: Persona, only?: string[], set: 'personality' | 'bond' | 'work' = 'personality'): Promise<{ id: string; label: string; text: string; before?: string; after: string }[]> {
+export async function trySamples(app: AppContext, before: Persona, after: Persona, only?: string[], set: 'personality' | 'bond' | 'work' = 'personality', custom?: string): Promise<{ id: string; label: string; text: string; before?: string; after: string }[]> {
   const s = app.settings.get();
   const ctx = { now: app.now(), timeZone: s.timeZone, ownerName: s.ownerName, memory: false, safetyNotes: adultModeOn(s) ? [] : [ADULT_OFF_NOTE], ...bondContext(app, app.inner?.get().closeness) };
   const same = JSON.stringify(before) === JSON.stringify(after);
-  const scen = (only?.length ? SCENARIOS.filter((x) => only.includes(x.id)) : scenariosFor(after, set));
+  const question = custom?.trim();
+  if (question && (question.length > 500 || detectCrisis(question) || detectMinorSexualContent(question))) throw new ToolError('Choose a short everyday message for this preview.');
+  const scen: Scenario[] = question ? [{ id: 'custom', label: after.name, text: question, set: 'personality' }] : (only?.length ? SCENARIOS.filter((x) => only.includes(x.id)) : scenariosFor(after, set));
   // Phase 51: work samples are asked in a coding conversation (the work dials only apply there).
   const one = (p: Persona, text: string, x?: Scenario) =>
-    ask(app, 'turn', buildSystemPrompt(p, { ...ctx, ...(x?.set === 'work' ? { coding: true, focused: x.focused === true } : {}) }), text, 260).catch((err: Error) => `(couldn't get a reply: ${err.message})`);
+    ask(app, 'turn', buildSystemPrompt(p, { ...ctx, personalCharacter: true, ...(x?.set === 'work' ? { coding: true, focused: x.focused === true } : {}) }), text, 260).then(reply => detectMinorSexualContent(reply, { fromHer: true }) ? MINOR_BLOCK_REPLY : reply).catch((err: Error) => `(couldn't get a reply: ${err.message})`);
   return Promise.all(
     scen.map(async (x) => {
       const [b, a] = await Promise.all([same ? Promise.resolve(undefined) : one(before, x.text, x), one(after, x.text, x)]);
@@ -428,6 +430,7 @@ export function tuneChange(p: Persona, args: Record<string, unknown>): { trait?:
     return { humour: h, text: `humour style: ${HUMOURS[p.humour ?? 'own']?.label ?? 'her own mix'} → ${HUMOURS[h].label}` };
   }
   const id = String(args.dial ?? '') as TraitId;
+  if (p.locks?.includes(id)) throw new ToolError('This dial is locked in Settings.');
   const def = traitDef(id);
   if (!def) throw new ToolError(`Unknown dial "${id}". Dials: ${DIAL_LIST}.`);
   const from = p.traits?.[id] ?? TRAIT_MID;

@@ -569,7 +569,7 @@
       <div id="jobs-strip" class="jobs-strip" hidden></div>
       <div id="hf-banner" class="hf-banner" role="status" hidden><span class="cu-badge-dot" aria-hidden="true"></span><span id="hf-text" class="hf-text"></span> <button id="hf-log" type="button" class="ghost small">Steps</button> <button id="hf-stop" type="button" class="danger small">Stop</button><ol id="hf-steps" class="hf-steps" hidden></ol></div>
       <!-- W0.7: Always allow everything is on (web/always-allow.js). -->
-      <div id="alw-banner" class="hf-banner alw-banner" role="status" hidden><span class="cu-badge-dot" aria-hidden="true"></span><span id="alw-banner-text" class="hf-text"></span> <button id="alw-banner-off" type="button" class="ghost small">Turn off</button> <button id="alw-banner-x" type="button" class="ghost icon small" aria-label="Dismiss"><i class="ic" data-icon="close"></i></button></div>
+      <details id="alw-status-chip" class="alw-chip" hidden><summary id="alw-chip-label"></summary><div><span id="alw-banner-text"></span> <button id="alw-banner-off" type="button" class="ghost small">Turn off</button></div></details>
       <div id="cu-badge" class="cu-badge" role="status" hidden><span class="cu-badge-dot" aria-hidden="true"></span><span id="cu-badge-text" class="cu-badge-text"></span> <button id="cu-badge-stop" type="button" class="danger small">Stop</button></div>
       <div id="cu-live" class="cu-live" role="region" aria-label="Live view" hidden>
         <img id="cu-live-img" class="cu-live-img" alt="What Sara sees in the {brand} browser">
@@ -4043,6 +4043,33 @@
         <p id="st-humour-say" class="dial-say small" aria-live="polite"></p>
         <h3>Personality dials <button type="button" class="tip" data-tip="Slide each dial toward the words that fit her. The line under each dial shows how she'd sound there; the shaded middle is her usual self and adds nothing. Try it asks her for real, with every dial at once.">?</button> <a class="small" href="/help#shaping" target="_blank" rel="noopener">Guide</a></h3>
         <p class="dial-sofar"><span class="dial-sofar-title">Your Sara so far</span> <span id="st-sofar" class="dial-sofar-words"></span></p>
+        <details id="lc-studio" class="lc-studio">
+          <summary>Companion Studio</summary>
+          <div class="lc-panel">
+            <h4>Voice and personality <button type="button" class="tip" data-tip="Move a dial from 0 to 10. The middle follows the character sheet.">?</button></h4>
+            <p class="muted small">Move a dial from 0 to 10. The middle follows the character sheet.</p>
+            <div id="lc-expression" class="lc-grid"></div>
+            <details><summary>Lock adaptations</summary><p class="muted small">Lock a dial to keep learned preferences and chat commands from adjusting it. You can still edit it here.</p><div class="lc-grid" id="lc-locks"></div></details>
+            <label for="lc-identity">Opinions and reasons</label> <button type="button" class="tip" data-tip="Add tastes, interests or values and why they matter. These details go to the selected model.">?</button>
+            <textarea rows="3" maxlength="1200" id="lc-identity"></textarea>
+            <button type="button" class="ghost small" id="lc-relationship">Edit relationship</button>
+          </div>
+          <div class="lc-panel" data-noauto data-nodirty>
+            <label for="lc-question">Compare replies</label> <button type="button" class="tip" data-tip="Enter an everyday message. The model compares your current settings with the ones you opened. This does not create a chat.">?</button>
+            <div class="lc-search"><input aria-describedby="lc-question-help" id="lc-question" maxlength="500" type="text"><button type="button" id="lc-compare">Compare replies</button></div>
+            <p id="lc-question-help" class="muted small">Enter an everyday message. The model compares your current settings with the ones you opened. This does not create a chat.</p>
+            <div id="lc-samples" class="samples" aria-live="polite" hidden></div>
+          </div>
+          <div class="lc-panel" data-noauto data-nodirty>
+            <label for="lc-query">Shared history</label> <button type="button" class="tip" data-tip="Search direct reports in personal chats from this workspace and project. Open a source to review or forget it.">?</button>
+            <div class="lc-search"><input aria-describedby="lc-query-help" type="search" maxlength="120" id="lc-query"><button type="button" class="ghost" id="lc-search">Search history</button></div>
+            <p id="lc-query-help" class="muted small">Search direct reports in personal chats from this workspace and project. Open a source to review or forget it.</p>
+            <div id="lc-history" aria-live="polite"></div>
+            <h4>Simulated state</h4><p class="muted small">These are estimates from recent state and the character sheet.</p><div id="lc-state" class="lc-grid"></div>
+            <h4>Room preferences</h4><p class="muted small">Open the room to review what is known about each speaker.</p><div id="lc-rooms"></div>
+          </div>
+          <p id="lc-feedback" class="small" role="status"></p>
+        </details>
         <div id="st-dials" class="dials"></div>
         </div>
         <div data-hc="life">

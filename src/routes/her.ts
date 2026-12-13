@@ -1,5 +1,8 @@
 // Her: persona, character files and cards, look, avatar, together, gallery, adult mode, companions, phone widgets.
 // Moved from src/server.ts unchanged (wave 3); shared state comes from the RouteCtx (src/routes/context.ts).
+import { timeline } from '../companion-continuity.ts';
+import { stateView } from '../expression.ts';
+import { detectCrisis, detectMinorSexualContent } from '../safety.ts';
 import { policy } from '../policy-profile.ts';
 import { ALIVE_AUTOS, type AliveAuto, AliveError, aliveFor, aliveSettings, type EngineChoice } from '../alive.ts';
 import { continueHereOf } from '../continue-here.ts';
@@ -33,7 +36,7 @@ import { receptionFor } from '../reception.ts';
 import { writingFor } from '../humanize.ts';
 import { talksHere } from '../private-local.ts';
 import { badgeCount } from '../shortcuts.ts';
-import { detectMinorSexualContent } from '../safety.ts';
+import { listRooms, reading, roomName } from '../bridges/keepup.ts';
 import { adultModeOn, type Settings } from '../settings.ts';
 import { appearanceFor, DEFAULT_LOOK_IDS, DEFAULT_LOOKS, defaultLookFor, toDefaultLookSetting } from '../default-look.ts';
 import { cleanCompanionName, namedPersona } from '../name-first.ts';
@@ -287,12 +290,28 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
         const p = draftOf(body.persona);
         return send(res, 200, body.write === true ? await fillLife(app, p) : { persona: fillLifeQuick(p), written: false });
       }
+      if (c === 'insights' && method === 'POST') {
+        if (opts.demo || app.demo || opts.member || app.member || app.offRecord || app.settings.get().companion?.on === false) throw new HttpError(403, 'Not available here.');
+        const body = await readJson(req);
+        if (body.expectedCompanionId !== (app.companionId ?? MAIN_ID)) throw new HttpError(409, 'The active companion changed. Reopen Settings before saving.');
+        const now = app.now();
+        const values = app.inner && app.settings.get().persona?.innerLife !== false ? stateView(app.inner.get(now), app.persona, now, app.settings.get().timeZone) : [];
+        const events = timeline(app, String(body.conversationId ?? ''), String(body.query ?? '').slice(0, 120));
+        const rooms = listRooms(app).filter(reading).slice(0, 20).map(r => ({ id: r.id, name: roomName(r) }));
+        return send(res, 200, { values, events, rooms });
+      }
       if (c === 'try' && method === 'POST') {
         const body = await readJson(req);
+        const custom = typeof body.custom === 'string' ? body.custom.trim() : '';
+        if (custom) {
+          if (opts.demo || app.demo || opts.member || app.member || app.offRecord) throw new HttpError(403, 'Not available here.');
+          if (body.expectedCompanionId !== (app.companionId ?? MAIN_ID)) throw new HttpError(409, 'The active companion changed. Reopen Settings before saving.');
+          if (custom.length > 500 || detectCrisis(custom) || detectMinorSexualContent(custom)) throw new HttpError(400, 'Choose a short everyday message for this preview.');
+        }
         const only = Array.isArray(body.scenarios) ? body.scenarios.map(String) : undefined;
         // "Before" is how she was when the owner opened the page (settings save by themselves).
         const before = body.before && typeof body.before === 'object' ? draftOf(body.before) : app.persona;
-        return send(res, 200, { samples: await trySamples(app, before, draftOf(body.persona), only, body.set === 'bond' ? 'bond' : body.set === 'work' ? 'work' : 'personality') });
+        return send(res, 200, { samples: await trySamples(app, before, draftOf(body.persona), only, body.set === 'bond' ? 'bond' : body.set === 'work' ? 'work' : 'personality', custom) });
       }
       if (c === 'check' && method === 'PUT') {
         const v = String((await readJson(req)).inCharacter);

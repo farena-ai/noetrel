@@ -135,6 +135,21 @@ async function telegramSetup(t: { after: (fn: () => void) => void }, o: { canRea
 let uid = 1;
 const group = (txt: string, from = { id: 2002, first_name: 'Priya' }, extra: Record<string, unknown> = {}) => ({ update_id: uid++, message: { message_id: ++uid, chat: { id: -500, type: 'supergroup' as const, title: 'Book club' }, from, text: txt, ...extra } });
 
+test('high texting with human pacing routes a single emoji to the triggering message on each bridge', async t => {
+  const discord = await discordSetup(t);
+  const telegram = await telegramSetup(t);
+  for (const { app } of [discord, telegram]) {
+    app.persona.expression = { texting: 9 };
+    app.settings.update({ persona: { typing: 'human' } });
+    app.script.push(text('👍'));
+  }
+  await discord.bridge.handleMessage(dmsg({ id: '67890', content: '<@900> cheers', mentions: [BOT] }));
+  const m = group('@sara_test_bot cheers');
+  await telegram.bridge.handle(m);
+  assert.ok(discord.rest.sent.some(s => s.path.includes('/messages/67890/reactions/') && s.method === 'PUT'));
+  assert.ok(telegram.tg.sent.some(s => s.method === 'setMessageReaction' && s.body.message_id === m.message.message_id));
+});
+
 test('room silence works on actual bot mentions and does not mute the next request', async t => {
   const discord = await discordSetup(t);
   const telegram = await telegramSetup(t);
