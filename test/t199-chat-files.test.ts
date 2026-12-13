@@ -157,6 +157,8 @@ test("discord: someone else's PDF in a channel that called her reaches the model
   // Stored: only the line with the file's name; the text rode on the turn alone.
   const conv = app.store.findChannelConversation('discord', '200')!;
   const stored = app.store.messages(conv.id).find((m) => m.role === 'user')!;
+  assert.equal(stored.meta?.discordReceipt, 'file');
+  assert.ok(!JSON.stringify(stored.meta).includes('what does DNS do'));
   assert.ok(!stored.content.includes('what does DNS do'), 'the file text is never stored');
   assert.equal(app.library!.list().length, 0, "nothing of someone else's lands in the library");
   assert.ok(rest.texts('200').some((x) => /DNS, say it turns names/.test(x)), 'answered in the channel');

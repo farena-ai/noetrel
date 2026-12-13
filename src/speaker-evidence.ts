@@ -48,7 +48,7 @@ export function evidenceFor(rows: readonly StoredMessage[], conversationId: stri
     if (row.conversationId !== conversationId || row.id > through || row.role !== 'user' ||
         row.meta?.forgotten || row.meta?.importedFrom || row.meta?.untrusted) continue;
     const parts = /^\[([^\]\r\n]{1,80})\]:[ \t]*([\s\S]*)$/u.exec(row.content);
-    if (!parts || /\(bot\)$/i.test(parts[1])) continue;
+    if (!parts || row.meta?.discordBot || /\(bot\)$/i.test(parts[1])) continue;
     const [, name, quote] = parts;
     const key = row.meta?.discordSpeaker;
     const account = typeof key === 'string' && /^[a-f0-9]{32}$/.test(key) ? key : '';

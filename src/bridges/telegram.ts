@@ -88,6 +88,7 @@ export interface TurnExtra {
   planChat?: true;
   /** T199: a shared file's text for this turn only (never stored), src/bridges/chat-files.ts. */
   readOnce?: string;
+  discordTurn?: import('./discord-floor.ts').DiscordTurn;
   /** T205: the owner's role note for the Discord server this turn happens in (src/bridges/discord-servers.ts). */
   serverRole?: string;
   /** 4.8.2: optional per-turn model override (e.g. Discord Always Respond model selector). */

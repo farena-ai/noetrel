@@ -1,5 +1,11 @@
 # Architecture
 
+## Discord conversation continuity (6.5.1)
+
+The Discord bridge passes trusted turn flags into chat and turn-context. After a successful model turn the user message can carry a discordReceipt indicating visual input, a description or file content. A work-room mirror copies the receipt category alongside the existing public exchange. The receipt contains no file reference or provider name. History processing adds the receipt only to a message that survives history selection. A bot flag excludes bot testimony independently of its displayed name.
+
+discord-floor.ts keeps up to 512 expiring per-bridge channel and speaker entries. The bridge compares concurrent peer answers only while generating a response. The owner activity list uses recordAnalysis with fixed reasons. Existing address, bot, safety and channel policy checks still apply.
+
 ## Companion intelligence (6.5)
 
 The owner route in routes/connections.ts validates intelligence.ts settings, the short activity log and speaker evidence actions. Discord registration, room permission checks, background processing and replies are distinct. discord-perception.ts handles restricted embeds, bounded transfer, interrupted job references and a serial queue. Per-bridge observations are temporary and fenced. chat-files.ts and media.ts share perception.ts helpers for limited FFmpeg processing, retrieval and expiring per-app cache entries. Every cache lookup requires the input bytes and scope. The speaker evidence view is rebuilt from retained history. Exclusions use message metadata. Conversation voice and turn routing respect companion boundaries and explicit model choices.

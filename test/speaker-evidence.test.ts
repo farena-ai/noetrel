@@ -196,3 +196,13 @@ test('explicit room sharing is for general context within one bridge only', t =>
   app.people.setRoomSwitches(person.id, other.id, { shareRooms: false });
   assert.doesNotMatch(nowBlock(app, here, { callerId: 'start' }).text, /SharedHobby/);
 });
+
+test('a trusted bot flag survives a display-name change and cannot establish a relationship', t => {
+  const { app, room, say } = fixture(t);
+  const bot = say('bot-one', 'My sister is Avery.', 'Friendly');
+  app.store.updateMessageMeta(bot.id, { discordBot: true });
+  say('human', 'My sister is Casey.', 'Friendly');
+  const rows = speakerAudit(app, room.id);
+  assert.equal(rows.length, 1);
+  assert.match(rows[0].quote, /Casey/);
+});

@@ -2,6 +2,24 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "6.5.1",
+   "date": "2026-12-13",
+   "title": "",
+   "items": [
+    {
+     "id": "6-5-1-keep-track-of-what-an",
+     "kind": "fixed",
+     "text": "Keep track of what an agent saw earlier when a different model replies."
+    },
+    {
+     "id": "6-5-1-give-other-speakers-room-to",
+     "kind": "fixed",
+     "text": "Give other speakers room to finish a conversation or lead a quiz.",
+     "link": "#view=study"
+    }
+   ]
+  },
+  {
    "version": "6.5.0",
    "date": "2026-12-13",
    "title": "",
@@ -146,18 +164,6 @@
      "id": "6-0-0-inspect-the-steps-of-a",
      "kind": "new",
      "text": "Inspect the steps of a task in the workbench."
-    }
-   ]
-  },
-  {
-   "version": "5.6.0",
-   "date": "2026-12-11",
-   "title": "",
-   "items": [
-    {
-     "id": "5-6-0-use-a-blueprint-to-set",
-     "kind": "new",
-     "text": "Use a blueprint to set up a workspace."
     }
    ]
   }

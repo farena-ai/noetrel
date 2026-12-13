@@ -4,6 +4,14 @@ Sara answers you in Telegram and Discord the same way she does in the app (set u
 Connections → Apps and services → Telegram / Discord**). Since 2.40.0 those chats have **commands**: a way to start fresh
 when a chat is long or stuck, stop her, and see what she is using, without leaving the chat app.
 
+## Discord conversations (6.5.1)
+
+In **Discord → Companion intelligence**, leave social cues enabled for turn taking in Always Respond channels. A direct mention or reply invites an agent back. Short follow-ups to someone else yield for up to 90 seconds. Recognized quiz prompts establish a lead for up to three minutes. An agent can let a closing remark stand. These cues use English patterns and may miss informal phrasing. Independent bots outside this harness decide for themselves.
+
+The activity list shows participation decisions such as a direct call, a peer turn, another quiz leader or a duplicate answer. Ready means admitted for processing. It does not confirm delivery. The list is temporary and shares the 50-entry, one-hour limit with media diagnostics.
+
+Earlier messages may indicate visual input, a description or file content. A later model can use what the agent said publicly without getting an extra copy of the attachment. Ask about the original file again to check a new detail. The receipt alone cannot establish what was legible or whether a whole video or document was covered.
+
 ## Companion Studio (6.3)
 
 Open **Settings → Name and personality → Personality → Companion Studio**. Twelve additional

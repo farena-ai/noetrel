@@ -61,7 +61,7 @@ export function speakerHistory(rows: StoredMessage[], current: StoredMessage, in
       const source = index?.entries.get(row.id);
       const report = source?.claim.target;
       hidden = !!row.meta?.speakerExcluded || source?.evidence.state === 'superseded';
-      if (hidden || (personal && (speaker !== key || report || row.meta?.forgotten || row.meta?.importedFrom ||
+      if (hidden || (personal && (row.meta?.discordBot || speaker !== key || report || row.meta?.forgotten || row.meta?.importedFrom ||
           row.meta?.untrusted || /^\[[^\]]+ \(bot\)\]:/.test(row.content)))) continue;
       let label = 'unverified speaker';
       if (speaker === key) label = 'same account as latest sender';
@@ -72,7 +72,8 @@ export function speakerHistory(rows: StoredMessage[], current: StoredMessage, in
       const name = /^\[([^\]]+)\]:/.exec(row.content)?.[1];
       if (name && (index?.aliases.get(normalName(name))?.size ?? 0) > 1) label += ', shared display name';
       if (report) label += source.evidence.confidence === 'corroborated' ? ', independently corroborated report' : ', third-party report only';
-      if (source?.claim.relation) label += ', relationship described by this speaker';
+      if (row.meta?.discordBot) label += ', bot commentary only, never a human memory';
+      if (source?.claim.relation) label += ', relationship described by this speaker' + (report ? ' about another person' : ', do not transfer it to another account');
       history.push({ ...row, content: '(' + label + ') ' + row.content });
     } else if (!personal && !hidden) history.push(row);
   }

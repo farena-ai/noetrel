@@ -14,6 +14,7 @@ import { PRIO_EDIT, type Priority } from './sendq.ts';
 // per channel keeps two bots from talking forever: after botTurnLimit bot-triggered replies she
 // waits for a person to write there, and botHourlyCap caps bot-triggered replies per hour.
 import { accessInfo } from '../platform.ts';
+import { Floor, duplicate } from './discord-floor.ts';
 import { copyOwnerTurnToRoom, roomConversation, roomNote } from './room.ts';
 import { netFetch, openWebSocket, privateLocalOn } from '../net-guard.ts';
 import { randomInt } from 'node:crypto';
@@ -295,6 +296,8 @@ export class DiscordBridge {
   /** T205: the servers her bot is in (from GUILD_CREATE), with their text channels, for Settings → Discord → Servers. */
   readonly #guilds = new Map<string, { name: string; channels: { id: string; name: string }[] }>();
   /** T205: a thread's channel, so a server's channel list covers its threads. */
+  readonly #floor = new Floor();
+  readonly #pendingPeers = new Map<string, Set<string[]>>();
   readonly #addresses = new DiscordAddresses();
   readonly #threadParent = new Map<string, string>();
   /** T205: when the owner was last told Discord refused her message in a channel (one notice per channel in 6 hours). */
@@ -614,6 +617,8 @@ export class DiscordBridge {
 
   stop(): void {
     this.#addresses.clear();
+    this.#floor.clear();
+    this.#pendingPeers.clear();
     this.resetAwareness();
     this.#stopped = true;
     this.#run++;
@@ -1695,8 +1700,39 @@ export class DiscordBridge {
         msg.author.id,
         msg.attachments.filter((a) => !(a.content_type ?? '').startsWith('audio/')),
       );
+    const socialRoom = !isDm && intelligence(this.#app).social &&
+      alwaysRespondInChannel(cfg, msg.guild_id, msg.channel_id, this.#threadParent.get(msg.channel_id));
+    let reason = 'open';
+    if (socialRoom && !linkedRoom(this.#app, 'discord', msg.channel_id) &&
+        !detectCrisis(msg.content) && !detectMinorSexualContent(msg.content)) {
+      const me = this.#me?.id;
+      const reply = msg.referenced_message?.author?.id;
+      const addressed = this.#addresses.target(msg.channel_id, msg.content, this.#app.persona.name, this.#app.now().getTime());
+      const target = me && (msg.content.includes('<@' + me + '>') || msg.content.includes('<@!' + me + '>')) ? 'self'
+        : addressed !== 'open' ? addressed : reply ? (reply === me ? 'self' : 'other')
+        : msg.mentions?.some(u => u.id === me) ? 'self' : msg.mentions?.length || /<@!?\d+>/.test(msg.content) ? 'other' : 'open';
+      if (isBot && !this.#botAllowed(msg, cfg)) {
+        recordAnalysis(this.#app, 'participation', 'skipped', 'bot policy');
+        return;
+      }
+      if (isBot) for (const peers of this.#pendingPeers.get(msg.channel_id) ?? []) {
+        if (peers.length < 8 && msg.content.length <= 800) peers.push(msg.content);
+      }
+      reason = this.#floor.decide(msg.channel_id, msg.author.id, msg.content, isBot, target, this.#app.now().getTime());
+      if (['peer', 'closed', 'other leader', 'follow-up elsewhere'].includes(reason) && !msg.attachments?.length) {
+        recordAnalysis(this.#app, 'participation', 'skipped', reason);
+        if (!isBot) {
+          this.#personSpoke(msg.channel_id);
+          if (!isDiscordOwner(cfg, msg.author.id)) this.#remember(msg);
+        }
+        return;
+      }
+    }
     if (isBot) {
-      if (!this.#botMayCall(msg, cfg)) return;
+      if (!this.#botMayCall(msg, cfg)) {
+        if (socialRoom) recordAnalysis(this.#app, 'participation', 'skipped', 'bot policy');
+        return;
+      }
     } else if (!isDm) this.#personSpoke(msg.channel_id);
     let text = msg.content.trim();
     // C24: a channel linked to a group chat: someone joined the server (its welcome line), and bots never start a round there.
@@ -1762,6 +1798,7 @@ export class DiscordBridge {
         /* already checked in #botMayCall (servers on, or a channel an owner works in) */
       } else if (!cfg.allowServers && !ownerWork) return;
       else if (!this.#called(msg, cfg)) {
+        if (socialRoom) recordAnalysis(this.#app, 'participation', 'skipped', reason === 'addressed elsewhere' ? reason : 'address or participation policy');
         if (!ownerWork) this.#remember(msg);
         return;
       }
@@ -1847,6 +1884,7 @@ export class DiscordBridge {
     const place: Place = isOwnerDm ? 'owner-dm' : ownerWork ? 'work-room' : 'room';
     let extra: TurnExtra = {};
     const context = { scope: scope + ':' + conv.id, private: isDm || !!conv.private, senderId: msg.author.id, query: heard || text, diagnostics: !isDm };
+    let described = false;
     let pictureText = '';
     let shared: Shared | undefined;
     const alwaysPersonality = !isDm && alwaysRespondInChannel(cfg, msg.guild_id, msg.channel_id, this.#threadParent.get(msg.channel_id));
@@ -1929,10 +1967,12 @@ export class DiscordBridge {
               [...assets, ...earlier.frames],
             );
             if (taken.blocked) return void (await this.send(msg.channel_id, taken.blocked.reply));
+            described ||= Boolean(taken.described);
             extra.readOnce = [extra.readOnce, taken.described || 'No visual details available. Do not guess.'].join('\n');
           } else extra.readOnce += '\nPictures unavailable. Do not guess.';
         } else pictures.push(...previousPics);
         shared = {
+          extracted: shared?.extracted || earlier.extracted,
           said: [shared?.said, own].filter(Boolean).join('\n'),
           readOnce: extra.readOnce ?? '',
           frames: [...(shared?.frames ?? []), ...(!theirs ? earlier.frames : [])],
@@ -1986,6 +2026,7 @@ export class DiscordBridge {
           const taken = await takeIncoming(this.#app, conv, { ...context, bridge: 'discord', chatKey: msg.channel_id, who, name: shown, place, adult }, got);
           if (taken.blocked)
             return void (await this.send(msg.channel_id, taken.blocked.why === 'minor' ? taken.blocked.reply : say(this.#app, lang, taken.blocked.reply)));
+          described ||= Boolean(taken.described);
           for (const r of taken.refused) await line(r);
           if (fit.length > MAX_VISUALS_IN || got.length > MAX_VISUALS_IN) await line(en('Only the first 16 pictures or frames fit in this message.'));
           extra = {
@@ -2066,6 +2107,13 @@ export class DiscordBridge {
           .filter(Boolean)
           .join('\n');
     }
+    if (!isDm) {
+      extra.discordTurn = {
+        bot: isBot, social: socialRoom, direct: reason === 'direct', farewell: reason === 'farewell',
+        input: described ? 'description' : shared?.extracted || docs.length ? 'file' : undefined,
+      };
+      recordAnalysis(this.#app, 'participation', 'ready', socialRoom ? reason : 'channel rules');
+    }
     if (!isDm) extra = await this.#serverExtra(msg, cfg, extra, { isOwner, isBot, asked: heard || text });
     const where = {
       place: (isOwnerDm ? 'owner-dm' : ownerWork ? 'work-room' : 'room') as Place,
@@ -2126,6 +2174,10 @@ export class DiscordBridge {
 
   /** Phase 47: a bot's message reaches her only when bots are on, it's allowed, in a server channel she's in, and she's called. */
   #botMayCall(msg: DMessage, cfg: DiscordSettings): boolean {
+    return this.#botAllowed(msg, cfg) && this.#called(msg, cfg);
+  }
+
+  #botAllowed(msg: DMessage, cfg: DiscordSettings): boolean {
     if (!msg.guild_id || !cfg.answerBots) return false; // DMs from bots: always ignored
     // 4.8.4: never trigger on another bot's harness queue/loop-guard status lines.
     const trimmed = msg.content.trim();
@@ -2140,8 +2192,7 @@ export class DiscordBridge {
     }
     // A server channel she's in: servers allowed, or a channel where an owner works with her.
     const workChannel = cfg.ownerWorkInServers === true && Boolean(this.#app.store.findChannelConversation('discord-work', msg.channel_id) || this.#app.store.findChannelConversation('discord-work-nsfw', msg.channel_id));
-    if (!cfg.allowServers && !workChannel) return false;
-    return this.#called(msg, cfg);
+    return Boolean(cfg.allowServers || workChannel);
   }
 
   /** A person wrote in the channel: the bot count starts again. */
@@ -2300,6 +2351,12 @@ export class DiscordBridge {
     const typing = setInterval(() => void this.#rest('POST', `/channels/${channelId}/typing`).catch(() => undefined), 8000);
     let reply = '';
     const outgoing: string[] = [];
+    const peers: string[] = [];
+    if (extra.discordTurn?.social && !extra.discordTurn.direct && !isOwner) {
+      const pending = this.#pendingPeers.get(channelId) ?? new Set<string[]>();
+      pending.add(peers);
+      this.#pendingPeers.set(channelId, pending);
+    }
     const sends: Promise<unknown>[] = [];
     const flush = () => {
       if (reply.trim()) outgoing.push(reply.trim());
@@ -2374,8 +2431,23 @@ export class DiscordBridge {
         const { modelOverride: _drop, ...fallbackOpts } = opts;
         await runOnce(fallbackOpts);
       }
-      copyOwnerTurnToRoom(app, room, content, outgoing.join('\n\n'));
+      if (outgoing.length === 1 && !errorLines.size && !roomCrisis && !isSafetyText(outgoing[0]) &&
+          !detectCrisis(content) && !detectMinorSexualContent(content) && peers.some(p => duplicate(p, outgoing[0]))) {
+        outgoing.length = 0;
+        recordAnalysis(app, 'participation', 'skipped', 'duplicate peer answer');
+      }
+      const answer = outgoing.join('\n\n');
+      if (extra.discordTurn?.social && answer && where) this.#floor.sent(channelId, answer, app.now().getTime(), where.userId);
+      if (conv.channel.startsWith('discord-work')) {
+        const last = app.store.messagesPage(conv.id, { limit: 12 }).messages.findLast(m => m.role === 'user');
+        const receipt = last?.content === content && !errorLines.size ? last.meta?.discordReceipt : undefined;
+        const partner = app.store.currentChannelConversation(conv.channel.replace('-work', ''), channelId, 'partner');
+        copyOwnerTurnToRoom(app, partner ?? (receipt ? this.#newConversation(conv.channel.replace('-work', ''), channelId, false, false) : undefined), content, answer, receipt);
+      }
     } finally {
+      const waiting = this.#pendingPeers.get(channelId);
+      waiting?.delete(peers);
+      if (!waiting?.size) this.#pendingPeers.delete(channelId);
       clearInterval(typing);
       timer.modelDone();
     }

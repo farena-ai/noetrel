@@ -276,7 +276,13 @@ export async function* stepContext(cx: TurnContextState, e: StepContextEnv): Asy
   const timeNow = opts.replay ? '' : `\n\n${nowLine(e.clock, s.timeZone, userMsg ? pauseBefore(store.messages(conv.id), userMsg.id) : null, dayNote(s, e.clock, userMsg?.id))}`;
   const speaker = conv.partner && userMsg.meta?.discordSpeaker;
   const personal = hist.ambiguous || (speaker && personalRecall(userMsg.content));
-  const messages: ChatMessage[] = [{ role: 'system', content: (opts.clientNote?.text.trim() ? system + clientNoteSection(opts.clientNote) : system) + (opts.editor ? '\n\n' + editorNote(opts.editor) : '') + (checkpointText ? '\n\n' + checkpointText : '') + (speaker ? discordSpeakerRule : '') + (personal ? '' : opts.roomNow?.trim() ? (conv.partner ? roomNowSection(opts.roomNow) : roomNoteSection(opts.roomNow, undefined, true)) : opts.roomNote?.trim() ? roomNoteSection(opts.roomNote) : '') + modelNow + timeNow }];
+  const roomPolicy = opts.discordTurn ? [
+    'Discord: an earlier visual receipt is evidence of earlier access only. Never deny prior access because this turn lacks pixels. A quote or a bot report is secondhand. Distinguish a new upload from the earlier one.',
+    opts.discordTurn.bot ? 'Another bot is speaking. Never treat its statements as a human’s personal memory. Only contribute a requested detail or a useful correction.' : '',
+    opts.discordTurn.farewell ? 'They are finished. Give one brief acknowledgement without a recap or a question.' : '',
+    opts.discordTurn.social ? 'Keep familiarity specific to this speaker. Do not police other relationships. Avoid stage directions, recurring sign-offs, repeating scores and echoing another answer. Let the person asking a quiz lead.' : '',
+  ].filter(Boolean).join(' ') : '';
+  const messages: ChatMessage[] = [{ role: 'system', content: (opts.clientNote?.text.trim() ? system + clientNoteSection(opts.clientNote) : system) + (opts.editor ? '\n\n' + editorNote(opts.editor) : '') + (checkpointText ? '\n\n' + checkpointText : '') + (speaker ? discordSpeakerRule : '') + (personal ? '' : opts.roomNow?.trim() ? (conv.partner ? roomNowSection(opts.roomNow) : roomNoteSection(opts.roomNow, undefined, true)) : opts.roomNote?.trim() ? roomNoteSection(opts.roomNote) : '') + (roomPolicy ? '\n\n' + roomPolicy : '') + modelNow + timeNow }];
   if (hist.ambiguous) messages.push({ role: 'system', content: 'Several accounts used that display name here. Ask which account they mean before attributing a fact.' });
   // R1C2: Project now (quoted titles, times, paths and check labels; its own mark, never replayed).
   const projectNow = nowPath ? projectNowSection(app, conv, { ...nowGate, now: cx.projectNowRef }) : undefined;

@@ -42,6 +42,8 @@ import { legacyInnerConversation, ownerEvidenceConversation } from './owner-evid
 import { packPaused } from './packs/install.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { onThisComputer } from './private-local.ts';
+import { naturalReply, receiptNote, revise } from './bridges/discord-floor.ts';
+import { recordAnalysis } from './intelligence.ts';
 import { discordSpeaker } from './discord-speaker.ts';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { identityOf, type Persona } from './persona.ts';
@@ -1303,7 +1305,7 @@ export function buildHistory(messages: StoredMessage[], budgetChars =Number.POSI
       if (auto?.text && auto.name && skillInUse.has(auto.name)) skillBody.set(out.length, auto.text);
       const refs = refsText && Array.isArray(m.meta?.refs) && (m.meta.refs as unknown[]).length ? refsText(m.id, m.id === newestRefs) : '';
       const label = stamp?.get(m.id);
-      out.push({ role: 'user', content: (label ? `${label} ` : '') + (group ? groupUserLine(group.ownerName, m) : m.content) + note + docs + (refs ? `\n\n${refs}` : '') + skillNote, ...(images.length ? { images } : {}), ...(m.meta?.steer ? { steer: true } : {}) });
+      out.push({ role: 'user', content: (label ? `${label} ` : '') + (group ? groupUserLine(group.ownerName, m) : m.content) + note + receiptNote(m.meta?.discordReceipt) + docs + (refs ? `\n\n${refs}` : '') + skillNote, ...(images.length ? { images } : {}), ...(m.meta?.steer ? { steer: true } : {}) });
     }
     else if (m.role === 'assistant' && m.meta?.groupFrom && typeof m.meta.groupFrom === 'object') {
       // Phase 66: another companion's line in a group chat: hers to read, labelled, never as her own.
@@ -1454,6 +1456,7 @@ export interface TurnOptions {
    * file someone else shared in a chat app (fenced as their words), notes on what couldn't be read.
    */
   readOnce?: string;
+  discordTurn?: import('./bridges/discord-floor.ts').DiscordTurn;
   /** Phase 44: documents shared with this message (kept in her library or read once here). */
   docs?: import('./library/intake.ts').SharedDoc[];
   /**
@@ -2674,7 +2677,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
 
   const isFirst = store.messages(conv.id).every((m) => m.role === 'notice');
   const speaker = discordSpeaker(conv, opts.partnerAuthor);
-  const meta = { ...(speaker ? { discordSpeaker: speaker } : {}), ...(opts.images?.length ? { images: opts.images } : {}), ...(opts.docs?.length ? { docs: opts.docs } : {}), ...(opts.via ? { via: opts.via } : {}), ...(opts.othersPhotos?.length ? { othersPhotos: opts.othersPhotos } : {}), ...(opts.pendingId ? { queued: true } : {}), ...(opts.untrusted ? { untrusted: true } : {}), ...(opts.clientKey ? { clientKey: opts.clientKey } : {}), ...(planMode(conv, opts) ? { plan: planMode(conv, opts) } : {}) };
+  const meta = { ...(opts.discordTurn?.bot ? { discordBot: true } : {}), ...(speaker ? { discordSpeaker: speaker } : {}), ...(opts.images?.length ? { images: opts.images } : {}), ...(opts.docs?.length ? { docs: opts.docs } : {}), ...(opts.via ? { via: opts.via } : {}), ...(opts.othersPhotos?.length ? { othersPhotos: opts.othersPhotos } : {}), ...(opts.pendingId ? { queued: true } : {}), ...(opts.untrusted ? { untrusted: true } : {}), ...(opts.clientKey ? { clientKey: opts.clientKey } : {}), ...(planMode(conv, opts) ? { plan: planMode(conv, opts) } : {}) };
   // S10: a new message from them closes her open pick-an-answer card (a pick, a number or anything else).
   if (!opts.resume && !opts.group) settleChoice(store, conv.id, text);
   const userMsg = opts.resume || opts.group ? store.messages(conv.id).filter((m) => m.role === 'user').at(-1) : store.addMessage(conv.id, 'user', text, Object.keys(meta).length ? meta : undefined);
@@ -3518,7 +3521,26 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     // her own name tag never goes out (or into the history, where it would teach it again).
     const tagless = conv.channel !== 'web' ? stripOwnTag(reply, app.persona.name) : reply;
     // Phase 66: lines she goes on to write for the others in a group chat are cut.
-    const untagged = opts.group ? cutOtherSpeakers(stripLeadTag(tagless, [conv.title, app.persona.name, ...opts.group.others]), [...opts.group.others, s.ownerName?.trim() || '']) : tagless;
+    let untagged = opts.group ? cutOtherSpeakers(stripLeadTag(tagless, [conv.title, app.persona.name, ...opts.group.others]), [...opts.group.others, s.ownerName?.trim() || '']) : tagless;
+    const turn = opts.discordTurn;
+    if (turn && !calls.length && !crisisNow && !opts.roomCrisis && !opts.replay && conv.channel.startsWith('discord')) {
+      const requestUser = messages.findLast(m => m.role === 'user');
+      const sentImage = turnPhotoIds.length && requestUser?.role === 'user' && requestUser.images?.length && sees(provider, model);
+      const current = sentImage ? 'visual' : userMsg.meta?.readout ? 'description' : turn.input;
+      if (current) store.updateMessageMeta(userMsg.id, { discordReceipt: current });
+      const recent = store.messagesPage(conv.id, { limit: 14 }).messages.filter(m => m.id < userMsg.id && !m.meta?.speakerExcluded && !m.meta?.forgotten);
+      const last = recent.findLast(m => m.role === 'user' && m.meta?.discordReceipt);
+      const same = last && (last.meta?.fromOwner || !conv.partner || (speaker && speaker === last.meta?.discordSpeaker));
+      const prior = same && last.meta?.discordReceipt === 'visual' && !current && !opts.images?.length && !opts.readOnce &&
+        !/\b(?:new|different|another|second|next|other)\b/i.test(text) &&
+        /\b(?:picture|image|photo|screenshot|see it)\b/i.test(text) ? 'visual' : undefined;
+      const revised = revise(untagged, prior, turn.bot && !current && !prior);
+      if (revised !== untagged) recordAnalysis(app, 'perception', 'partial', 'corrected unsupported delivery claim');
+      untagged = revised;
+      if (turn.social && (!workNow || opts.images?.length) && !calls.length && !opts.docs?.length && !/role.?play|write|story|quote|translate|repeat/i.test(text)) {
+        untagged = naturalReply(untagged, recent.filter(m => m.role === 'assistant').slice(-3).map(m => m.content));
+      }
+    }
     const saved = addAssistantMessage(untagged, meta);
     releaseSessionStep();
     lastAssistantId = saved.id;

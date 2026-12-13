@@ -1,5 +1,12 @@
 # Roadmap
 
+## 6.5.1 — Discord conversations (2026-12-13)
+
+- [x] 1–2. Retain evidence of media access alongside public answers across model switches.
+- [x] 3–5. Track directed follow-ups, yield to quiz leaders, limit duplicate answers and recognize closing remarks.
+- [x] 6–7. Reduce repeated endings and stage directions. Separate bot commentary from personal evidence and relationships.
+- [x] 8–10. Check delivery contradictions before sending, replay synthetic conversations and explain participation in recent activity.
+
 ## 6.5.0 — Companion intelligence and awareness (2026-12-13)
 
 - [x] 1–4 Perception. Refresh expired Discord links, read screenshots, sample video scenes and speech, select document passages and scans.

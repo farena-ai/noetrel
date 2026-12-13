@@ -882,3 +882,28 @@ test('T165 discord: the crisis help shows again when danger comes back after a c
     assert.equal(helps().length, [1, 1, 2, 2][i], `after turn ${i + 1}`);
   }
 });
+
+test('Discord model switch preserves only a room receipt and publicly discussed details', async t => {
+  const { app, bridge, rest } = await dcSetup(t);
+  app.settings.update({ discord: { ...app.settings.get().discord!, allowServers: true, ownerWorkInServers: true, alwaysRespond: true, answerBots: true } });
+  rest.cdn.set('/cdn/post.png', png(600));
+  app.script.push(text('A purple dot.'), text("The photo didn't land on my side."));
+  const room = { channel_id: '930', guild_id: 'g' };
+  await bridge.handleMessage({ ...room, id: '91', author: DC_OWNER, content: 'Look at this!', attachments: [
+    { id: 'p1', url: rest.url + '/cdn/post.png', filename: 'post.png', content_type: 'image/png', size: 600 },
+  ] } as never);
+  assert.equal(lastUser(app.requests.at(-1))?.images?.length, 1);
+  const partner = app.store.currentChannelConversation('discord', '930', 'partner')!;
+  assert.ok(partner);
+  const copy = app.store.messages(partner.id)[0];
+  assert.deepEqual(copy.meta, { fromOwner: true, discordReceipt: 'visual' });
+  app.settings.update({ defaultModel: 'different-model' });
+  await bridge.handleMessage({ ...room, id: '92', author: { id: '301', username: 'Lee', bot: true }, content: '<@900> Did the photo arrive?', mentions: [{ id: '900', username: 'Sara', bot: true }] } as never);
+  const request = app.requests.at(-1)!;
+  assert.equal(request.model, 'different-model');
+  assert.match(JSON.stringify(request.messages), /earlier turn received visual input/);
+  assert.doesNotMatch(JSON.stringify(request.messages), /post\.png|data:image/);
+  assert.equal(request.tools?.length ?? 0, 0);
+  assert.match(app.store.messages(partner.id).at(-1)!.content, /visual input earlier/);
+  assert.ok(rest.posts('930').some(p => String(p.body.content).includes('visual input earlier')));
+});

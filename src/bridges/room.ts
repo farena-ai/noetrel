@@ -26,9 +26,9 @@ export function roomConversation(app: AppContext, base: 'discord' | 'telegram', 
 }
 
 /** Copies the owner's line and her reply into the room, so the room's side knows he spoke. */
-export function copyOwnerTurnToRoom(app: AppContext, room: Conversation | undefined, line: string, reply: string): void {
+export function copyOwnerTurnToRoom(app: AppContext, room: Conversation | undefined, line: string, reply: string, receipt?: unknown): void {
   if (!room || !line.trim()) return;
-  app.store.addMessage(room.id, 'user', line, { fromOwner: true });
+  app.store.addMessage(room.id, 'user', line, { fromOwner: true, ...(['visual', 'file', 'description'].includes(String(receipt)) ? { discordReceipt: receipt } : {}) });
   if (reply.trim()) app.store.addMessage(room.id, 'assistant', reply.trim(), { fromOwner: true });
 }
 

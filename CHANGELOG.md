@@ -5,6 +5,11 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 6.5.1 (2026-12-13)
+
+- Fixed: Keep track of what an agent saw earlier when a different model replies.
+- Fixed: Give other speakers room to finish a conversation or lead a quiz.
+
 ## 6.5.0 (2026-12-13)
 
 - New: Review who said what in Discord and exclude mistaken sources from personal recall.

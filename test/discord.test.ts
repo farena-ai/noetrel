@@ -491,3 +491,40 @@ test('Discord speaker identity follows account and channel, never the displayed 
   assert.match(renamed, /MapleJet/);
   assert.doesNotMatch(renamed, /LunarSky|222222222222222222/);
 });
+
+test('Discord replay: a bot reply cannot reopen another agent’s directed exchange', async t => {
+  const { app, bridge } = await setup(t, { alwaysRespond: true, answerBots: true, answerName: true });
+  const line = (id: string, content: string, author = OWNER) => msg({ id, channel_id: '914', guild_id: 'g', author, content });
+  await bridge.handleMessage(line('801', 'Lee, can you see the photo?'));
+  await bridge.handleMessage(line('802', 'Yes I can!', { id: '301', username: 'Lee', global_name: 'Lee', bot: true } as typeof OWNER));
+  await bridge.handleMessage(line('803', 'What about now?'));
+  assert.equal(app.requests.length, 0);
+  app.script.push(text('I can help.'));
+  await bridge.handleMessage(line('804', 'Sara, can you help?'));
+  assert.equal(app.requests.length, 1);
+  const { analysisLog } = await import('../src/intelligence.ts');
+  const log = analysisLog(app);
+  assert.ok(log.some(e => e.status === 'skipped' && e.detail === 'follow-up elsewhere'));
+  assert.ok(log.some(e => e.status === 'ready' && e.detail === 'direct'));
+  assert.doesNotMatch(JSON.stringify(log), /can you help|photo|Lee/);
+});
+
+test('Discord replay: a guest can answer a peer quiz without calling every bot, then invite this one back', async t => {
+  const { app, bridge } = await setup(t, { alwaysRespond: true, answerBots: true, answerName: true, botAllowList: ['212'] });
+  let next = 1100;
+  const line = (content: string, author: typeof OWNER = OWNER) => msg({ id: String(next++), channel_id: '913', guild_id: 'g', author, content });
+  const host = { id: '212', username: 'lee', global_name: 'Lee', bot: true };
+  const quiz = 'Question 3. Pick one. A) North B) South';
+  await bridge.handleMessage(line(quiz, { ...host, id: '999' } as typeof OWNER));
+  app.script.push(text('Hello.'));
+  await bridge.handleMessage(line('B'));
+  assert.equal(app.requests.length, 1, 'a disallowed bot cannot take the lead');
+  await bridge.handleMessage(line(quiz, host));
+  await bridge.handleMessage(line('B'));
+  await bridge.handleMessage(line('all done thanks'));
+  await bridge.handleMessage(line('Sara, already answered.', host));
+  assert.equal(app.requests.length, 1);
+  app.script.push(text('Ready.'));
+  await bridge.handleMessage(line('Sara, are you there?'));
+  assert.equal(app.requests.length, 2);
+});

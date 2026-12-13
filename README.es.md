@@ -24,7 +24,7 @@
 
 **Actualizar:** en un servidor Linux, `sudo noetrel update` (antes hace una copia de seguridad y vuelve atrás si el servidor no responde) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows y Mac: Ajustes → Datos y salud → Actualizaciones · Android: Google Play. [Cómo actualizar](docs/INSTALL.md#upgrading).
 
-> **Estado:** 6.5.0 — **Inteligencia de la compañera** · Pregunta por capturas de pantalla anteriores y examina escenas seleccionadas de vídeos y páginas escaneadas. [Ver qué cambió](#novedades)
+> **Estado:** 6.5.1 — **Conversaciones de Discord** · Conserva lo que vio el agente cuando responde otro modelo. [Ver qué cambió](#novedades)
 >
 > Consulta los instaladores y sus firmas en la [última versión](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,16 +161,17 @@ Guías de un minuto, grabadas en un servidor de prueba con un modelo local (en i
 
 ## Novedades
 
+- **6.5.1** · Deja que los demás terminen una conversación o dirijan un cuestionario.
 - **6.5.0** · Pregunta por capturas de pantalla anteriores y examina escenas seleccionadas de vídeos y páginas escaneadas.
 - **6.4.1** · Respuesta Automática omite los mensajes claramente dirigidos a otra persona.
-- **6.4.0** · Escribe a lo ancho de la pantalla y encuentra las demás herramientas en Más.
 
 <!-- sara:recent-releases:start -->
 
-Versiones recientes · 12 de diciembre de 2026. [Historial completo](CHANGELOG.md) · [Todas las descargas](https://github.com/farena-ai/noetrel/releases).
+Versiones recientes · 13 de diciembre de 2026. [Historial completo](CHANGELOG.md) · [Todas las descargas](https://github.com/farena-ai/noetrel/releases).
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[6.5.1](https://github.com/farena-ai/noetrel/releases/tag/v6.5.1)** | Conserva lo que vio el agente cuando responde otro modelo. Deja que los demás terminen una conversación o dirijan un cuestionario. |
 | **[6.5.0](https://github.com/farena-ai/noetrel/releases/tag/v6.5.0)** | Revisa quién dijo qué en Discord y excluye las fuentes erróneas de los recuerdos personales. Elige cómo sigue un agente la actividad de un canal y cuándo interviene en la conversación. |
 | **[6.4.1](https://github.com/farena-ai/noetrel/releases/tag/v6.4.1)** | Respuesta Automática omite los mensajes claramente dirigidos a otra persona. En Discord, los recuerdos personales se buscan por la cuenta de quien escribe, aunque dos personas usen el mismo nombre visible. |
 | **[6.4.0](https://github.com/farena-ai/noetrel/releases/tag/v6.4.0)** | Escribe a lo ancho de la pantalla y encuentra las demás herramientas en Más. Busca un ajuste o un control deslizante y ábrelo directamente. |

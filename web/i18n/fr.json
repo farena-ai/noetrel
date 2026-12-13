@@ -60,7 +60,6 @@
 "Open the coding workspace to review changes and checks together.": "Ouvrez l’espace de développement pour examiner les modifications et les tests ensemble.",
 "Preview an eligible file restore before undoing an edit.": "Prévisualisez la restauration du fichier avant d’annuler une modification.",
 "Inspect the steps of a task in the workbench.": "Consultez les étapes d’une tâche dans l’espace de travail.",
-"Use a blueprint to set up a workspace.": "Utilisez un modèle pour configurer un espace de travail.",
 "The interrupted task changed. Refresh before continuing.": "La tâche interrompue a changé. Actualisez la page avant de continuer.",
 "Cached input": "Entrée en cache",
 "Preview unavailable. Download this file to play it.": "Aperçu indisponible. Téléchargez ce fichier pour le lire.",
@@ -29905,5 +29904,7 @@
 "That picture is too big for me (up to 20 MB).": "Cette image est trop volumineuse pour moi (20 Mo maximum).",
 "Review who said what in Discord and exclude mistaken sources from personal recall.": "Vérifiez qui a dit quoi sur Discord et écartez les sources erronées des souvenirs personnels.",
 "Ask about earlier screenshots and inspect sampled video scenes and scanned pages.": "Posez des questions sur des captures d’écran antérieures et examinez une sélection de scènes vidéo ainsi que des pages numérisées.",
-"Choose how an agent follows a channel and when it joins the conversation.": "Choisissez comment un agent suit un salon et quand il intervient dans la conversation."
+"Choose how an agent follows a channel and when it joins the conversation.": "Choisissez comment un agent suit un salon et quand il intervient dans la conversation.",
+"Keep track of what an agent saw earlier when a different model replies.": "Gardez la trace de ce que l’agent a vu quand un autre modèle répond.",
+"Give other speakers room to finish a conversation or lead a quiz.": "Laissez les autres terminer une conversation ou animer un quiz."
 }
