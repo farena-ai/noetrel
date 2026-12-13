@@ -5,6 +5,12 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 6.5.0 (2026-12-13)
+
+- New: Review who said what in Discord and exclude mistaken sources from personal recall.
+- New: Ask about earlier screenshots and inspect sampled video scenes and scanned pages.
+- New: Choose how an agent follows a channel and when it joins the conversation.
+
 ## 6.4.1 (2026-12-13)
 
 - Fixed: Always Respond skips messages clearly addressed to someone else.

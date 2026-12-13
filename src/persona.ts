@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BRAND, DEFAULT_IDENTITY, type Identity, personalize, type Pronouns, toIdentity } from './identity.ts';
-import { AWAY, bondLines, cleanIntimacy, CONFLICT, type Intimacy, OTHERS } from './bond.ts';
+import { RELATIONSHIP_INFO, AWAY, bondLines, cleanIntimacy, CONFLICT, type Intimacy, OTHERS } from './bond.ts';
 import { nowSentence } from './time-sense.ts';
 import { addendumSection } from './persona-addendum.ts';
 import { cleanStyle, type PersonaStyleFile } from './persona-style-file.ts';
@@ -320,6 +320,9 @@ export function buildSystemPrompt(sheet: Persona, ctx: PromptContext): string {
   const dialLines = plain ? [] : traitLines(p.traits, p.humour);
   if (!w && !ctx.coding && !ctx.work) {
     dialLines.push(...expressionLines(p));
+    if (ctx.personalCharacter && !ctx.partner && p.relationship && p.relationship !== 'custom' && Object.hasOwn(RELATIONSHIP_INFO, p.relationship)) {
+      dialLines.push('Your relationship here: ' + p.relationship.replaceAll('-', ' ') + '. Let it shape your tone without announcing the label, inventing shared events or assuming consent. Respect their pace and current boundaries.');
+    }
     if (p.convictions && ctx.personalCharacter && !ctx.partner) dialLines.push('Your established views and reasons, as character details only. Hold them consistently under pressure. Revise a view for evidence, never to flatter. Do not present tastes as facts: ' + JSON.stringify(p.convictions));
   }
   const parts = plain ? [

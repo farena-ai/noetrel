@@ -444,6 +444,35 @@ test('Discord Always Respond yields to another addressee for owners and guests, 
   }
 });
 
+test('Discord optional room context remembers a side conversation, never answers it, honours deletion and first-person boundaries',async t=>{
+  const {app,bridge}=await setup(t,{alwaysRespond:true});
+  const {cleanIntelligence}=await import('../src/intelligence.ts');
+  app.settings.update({intelligence:cleanIntelligence({channels:'910',awareness:'context',participation:'direct'})});
+  const post=(id:string,content:string,channel_id='910')=>bridge.handleMessage(msg({id,channel_id,guild_id:'90',author:OWNER,content}));
+  await post('200','Stacy, the blue truck has Moonbeam wheels.');
+  await post('201','Stacy, the yellow truck has Daylight wheels.');
+  await post('202','Stacy, the other room has Crystal wheels.','912');
+  bridge.handleDelete({channel_id:'910',id:'201'});
+  assert.equal(app.requests.length,0);
+  app.script.push(text('Hello.'),text('Not sure.'));
+  await post('203','<@900> What do you think of the truck?');
+  const first=JSON.stringify(app.requests.at(-1)?.messages);
+  assert.match(first,/Moonbeam/);
+  assert.doesNotMatch(first,/Daylight|Crystal/);
+  await post('204','<@900> What is my favourite truck?');
+  assert.doesNotMatch(JSON.stringify(app.requests.at(-1)?.messages),/Moonbeam|Daylight|Crystal/);
+});
+
+test('Discord short bursts join only the same speaker in the same room',async t=>{
+  const {app,bridge}=await setup(t,{alwaysRespond:true});
+  const {cleanIntelligence}=await import('../src/intelligence.ts');
+  app.settings.update({intelligence:cleanIntelligence({delay:800})});
+  app.script.push(text('Done.'));
+  await Promise.all(['FirstThought','NextThought'].map((content,i)=>bridge.handleMessage(msg({id:String(i+700),channel_id:'910',guild_id:'90',author:OWNER,content}))));
+  assert.equal(app.requests.length,1);
+  assert.match(JSON.stringify(app.requests.at(-1)?.messages),/FirstThought.*NextThought/);
+});
+
 test('Discord speaker identity follows account and channel, never the displayed name', async t => {
   const { app, bridge } = await setup(t, { ownerUserId: OWNER.id, alwaysRespond: true });
   const scott = { id: '222222222222222222', username: 'scott', global_name: 'Alex' };

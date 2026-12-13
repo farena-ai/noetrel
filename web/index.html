@@ -6783,6 +6783,33 @@
       <label>Always Respond channel IDs (leave empty for all allowed channels) <button type="button" class="tip" data-tip="Optional comma-separated Discord channel IDs where Always Respond is active. Threads follow their parent channel. Leave empty for all allowed channels.">?</button> <input id="dc-ar-channels" placeholder="e.g. 123456789012345678" spellcheck="false" inputmode="numeric"></label>
       </div>
       </div>
+      <details class="kit-card" id="intel-panel" hidden>
+        <summary>Companion intelligence</summary>
+        <div class="stack">
+          <label>Channel awareness <button type="button" class="tip" data-tip="Only selected channels. Media may send attachments to the configured models. Context expires after 15 minutes.">?</button> <select id="intel-awareness" data-ci="awareness"><option value="off">Off</option><option value="context">Text only</option><option value="media">Text and media</option></select></label>
+          <label>Observed channel IDs <button type="button" class="tip" data-tip="Comma-separated Discord channel IDs. Empty means none.">?</button> <input id="intel-channels" data-ci="channels" type="text"></label>
+          <label>Participation <button type="button" class="tip" data-tip="Controls open conversations with Always Respond. Direct mentions still work.">?</button> <select id="intel-participation" data-ci="participation"><option value="normal">Normal</option><option value="selective">Questions and files</option><option value="direct">Direct only</option></select></label>
+          <label>Reply delay <button type="button" class="tip" data-tip="Combine up to four short messages from the same speaker.">?</button> <select id="intel-delay" data-ci="delay"><option value="0">Off</option><option value="800">800 ms</option><option value="2000">2 s</option></select></label>
+          <label>Media detail <button type="button" class="tip" data-tip="Deep checks more frames, pages and earlier messages. It can take longer.">?</button> <select id="intel-depth" data-ci="depth"><option value="quick">Quick</option><option value="balanced">Balanced</option><option value="deep">Deep</option></select></label>
+          <label class="row"><input id="intel-ocr" data-ci="ocr" type="checkbox"> Read small text <button type="button" class="tip" data-tip="Inspect fine print in screenshots and scans.">?</button></label>
+          <label>Media cache (minutes) <button type="button" class="tip" data-tip="Reuse eligible results for up to 60 minutes. Zero disables reuse.">?</button> <input id="intel-cacheMinutes" data-ci="cacheMinutes" type="number" min="0" max="60" step="1"></label>
+          <label>Personal recall <button type="button" class="tip" data-tip="Choose how much verified history to use for personal questions.">?</button> <select id="intel-recall" data-ci="recall"><option value="strict">Strict</option><option value="balanced">Balanced</option><option value="rich">Extended</option></select></label>
+          <label class="row"><input id="intel-social" data-ci="social" type="checkbox"> Social cues <button type="button" class="tip" data-tip="Adapt tone and timing to recent conversation.">?</button></label>
+          <label class="row"><input id="intel-routing" data-ci="routing" type="checkbox"> Smart routing <button type="button" class="tip" data-tip="Use eligible Quick and Planning models for greetings and complex questions.">?</button></label>
+          <div class="row"><span role="status" id="intel-status"></span></div>
+          <details><summary>Media activity</summary>
+            <button type="button" id="intel-refresh">Refresh</button>
+            <ol id="intel-history"></ol>
+          </details>
+          <details><summary>Review speaker history</summary>
+            <label>Discord channel <button type="button" class="tip" data-tip="Exclude or restore a source for personal recall. The original message stays intact.">?</button>
+              <select id="intel-room" data-nodirty></select>
+            </label>
+            <button type="button" id="intel-review">Review</button>
+            <ol id="intel-evidence"></ol>
+          </details>
+        </div>
+      </details>
       <!-- T205: one bot in many servers, each with its own setup (web/discord-servers.js). -->
       <div class="kit-card">
       <h3>Servers <button type="button" class="tip" data-tip="Her bot can be in as many servers as you like. Open a server to give it its own setup: answer there or not, which channels, and her role there. A server without its own setup follows the switches above.">?</button></h3>

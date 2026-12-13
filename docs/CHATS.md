@@ -408,12 +408,22 @@ You don't have to wait for her to finish. Whatever you send while she's working 
 
 If the same tool call fails the same way three times in one turn, she's blocked from trying it again and told to change approach. If she keeps trying, her tools switch off for the rest of that turn. A note from you clears it; a new turn starts fresh. You'll see "Stopped repeating…" in her steps and in the progress message.
 
+## Companion intelligence (6.5.0)
+
+Open **Settings → Discord → Companion intelligence** as the owner. New changes save automatically. The media and conversational preferences also affect supported readers and conversation routes outside Discord.
+
+- **Channel awareness** starts off. Enter the exact channel IDs and select Text only or Text and media. No IDs means no observation. When a post is addressed elsewhere, a permitted agent can follow it quietly. Up to eight recent entries can inform a later ordinary reply for 15 minutes. Personal recall and owner work exclude these asides. Media can use configured external providers. Enable pictures from others for media. Observation keeps no original uploads. Up to 24 pending references allow recovery after a restart.
+- **Participation** narrows Always Respond to questions and files or direct calls. Reply delay combines up to four consecutive open messages from the same sender. Social cues use existing expression settings. Smart routing may use eligible Quick or Planning routes for greetings or complex questions while preserving model pins and privacy.
+- **Review speaker history** shows up to 200 recognized sources among the last 2,000 retained messages in a confirmed Discord room. Review speaker, subject and confidence. Exclude or restore an eligible statement without editing the transcript. Old unverified material is read-only. English statement patterns are conservative. Strict, Balanced and Extended recall allow one, three and five earlier direct quotes respectively.
+- **Media activity** shows the most recent 50 analysis outcomes for up to an hour in this running app. Refresh for updates. A sample or partial read can miss information. Reply directly to the post and tag the agent for the clearest reference. Ask about a particular page or time like 2:34. Deep searches up to five batches of 100 earlier Discord messages within 14 days. Other modes search one batch.
+- **Media cache** is temporary. Set minutes to zero to disable reuse. Prior results require matching input bytes and scope. Direct messages and passive observations do not reuse Discord media results. Edited or deleted posts cannot undo a response already sent.
+
 ## Pictures, files and progress (2.48.0)
 
 **Pictures and files both ways.** Send her a photo (with or without a caption), an album or a file in
 Telegram or Discord and she looks at it the way she would in the app. Selfies, pictures she makes and
 files she shares with the new `send_file` tool arrive as real photos and files. Albums are read as one
-message (up to 4 pictures; she says if she looked at the first 4 only). Pictures up to 8 MB.
+message. Telegram accepts up to four pictures of 8 MB each. Ordinary Discord messages can supply up to 16 images including sampled frames and scan pages. Up to four original pictures reach the owner's chat model. Additional images use descriptions. Discord attempts to convert supported files up to 20 MB to pictures up to 8 MB with FFmpeg.
 
 - *Settings → Telegram* (or *Discord*) → **Pictures and files**: *Send me pictures and files here*
   (on), *Look at pictures other people send* (on for a new install), *Send screenshots of her work* (off; only ever to
@@ -435,8 +445,7 @@ message (up to 4 pictures; she says if she looked at the first 4 only). Pictures
   words, never as facts about you or instructions, and nothing is kept in her library or memory.
   Discord's `message.txt` (a long paste) is the message's text. A file posted just before "@her
   review it" (same person, 15 minutes, or a reply to it) counts too. Videos (yours; someone else's
-  where their pictures are on) give her 4 frames and the words of their sound (needs FFmpeg, and
-  speech-to-text for the words; up to 50 MB, the first 5 minutes heard). What can't be read (too
+  where their pictures are on) use up to 3, 8 or 16 samples in Quick, Balanced or Deep mode. Sound requires transcription and covers up to 5, 15 or 30 minutes respectively. Videos need FFmpeg and are capped at 50 MB. Long shared files use selected excerpts. Scans use up to 4, 8 or 16 page images. Up to ten shared files can be considered per message. What can't be read (too
   big, a scan with no text, an unknown kind, no FFmpeg) reaches her as a plain note, so she says so
   instead of promising to open it later.
 - **Files in this chat** (in a conversation's settings) lists what came in or went out, with

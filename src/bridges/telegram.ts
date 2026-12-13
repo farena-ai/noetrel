@@ -74,6 +74,7 @@ export interface TelegramSettings {
 
 /** Phase 115: what a chat-app turn adds to the turn options (pictures, where it came from). */
 export interface TurnExtra {
+  outsideContent?: boolean;
   images?: string[];
   othersPhotos?: string[];
   via?: string;

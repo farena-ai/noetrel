@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 6.4.1 — **Conversas no Discord** · Responder sempre ignora mensagens claramente dirigidas a outra pessoa. [Veja o que mudou](#novidades)
+> **Status:** 6.5.0 — **Inteligência da companheira** · Pergunte sobre capturas de tela anteriores e examine cenas selecionadas de vídeos e páginas digitalizadas. [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
+- **6.5.0** · Pergunte sobre capturas de tela anteriores e examine cenas selecionadas de vídeos e páginas digitalizadas.
 - **6.4.1** · Responder sempre ignora mensagens claramente dirigidas a outra pessoa.
 - **6.4.0** · Digite na linha inteira e encontre as outras ferramentas em Mais.
-- **6.3.0** · Abra o Estúdio do companheiro para comparar respostas e bloquear controles de personalidade.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versões recentes · 12 de dezembro de 2026. [Histórico completo](CHANGELOG.md)
 
 | Versão | O que muda para você |
 |---|---|
+| **[6.5.0](https://github.com/farena-ai/noetrel/releases/tag/v6.5.0)** | Confira quem disse o quê no Discord e exclua fontes incorretas das lembranças pessoais. Escolha como um agente acompanha um canal e quando entra na conversa. |
 | **[6.4.1](https://github.com/farena-ai/noetrel/releases/tag/v6.4.1)** | Responder sempre ignora mensagens claramente dirigidas a outra pessoa. No Discord, as lembranças pessoais são buscadas pela conta de quem escreve, mesmo quando duas pessoas têm o mesmo nome de exibição. |
 | **[6.4.0](https://github.com/farena-ai/noetrel/releases/tag/v6.4.0)** | Digite na linha inteira e encontre as outras ferramentas em Mais. Pesquise um controle deslizante ou uma configuração e abra o controle correspondente. |
 | **[6.3.0](https://github.com/farena-ai/noetrel/releases/tag/v6.3.0)** | Abra o Estúdio do companheiro para comparar respostas e bloquear controles de personalidade. Pesquise a história compartilhada e abra a mensagem original. |

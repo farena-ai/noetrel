@@ -19,7 +19,7 @@ import { fitSmallPrompt, smallPromptChars } from './small-prompt.ts';
 import { turnHooks } from './turn-hooks.ts';
 import { smallTalk } from './expression.ts';
 import { continuity } from './companion-continuity.ts';
-import { conversationVoice, quietReplyHint, replyFocus } from './conversation-voice.ts';
+import { actionStatusHint, conversationVoice, quietReplyHint, replyFocus } from './conversation-voice.ts';
 import { turnMemory, turnReminders } from './turn-memory.ts';
 import { turnRoute } from './turn-route.ts';
 import { turnSections, turnToolsFor } from './turn-sections.ts';
@@ -2187,7 +2187,7 @@ function noteTurnError(app: AppContext, conversationId: string, rec: { on: boole
 }
 
 /** T51: what the turn knew: `explicit` is an explicit turn where adult is allowed; `research` its research yes (words or meaning). */
-interface ModelAuthorityInput { photos: boolean; explicit: boolean; research: boolean; quick: boolean }
+interface ModelAuthorityInput { hint?: 'quick' | 'planning'; photos: boolean; explicit: boolean; research: boolean; quick: boolean }
 /** The exact budget handed to the meter, including explicit overrides and its default ladder. */
 // G2: `billing` (how the turn's model is paid for) picks the long-run limits on models with no per-use cost.
 export function effectiveTurnBudget(s: ReturnType<SettingsStore['get']>, c: Conversation, opts: TurnOptions, billing?: Billing): Budget | undefined {
@@ -2217,7 +2217,7 @@ export function modelAuthorityOf(app: AppContext, s: ReturnType<SettingsStore['g
   const adult = adultModeOn(s) && input.explicit;
   // T51: the same decision as the turn (src/route-resolve.ts); only the pick differs, Auto is
   // recorded (`auto`) and not asked, and a turn that would be refused is an empty list.
-  const { job } = turnJob(s, c, { photos: input.photos, adult, research: input.research, quick: input.quick });
+  const { job } = turnJob(s, c, { hint: input.hint, photos: input.photos, adult, research: input.research, quick: input.quick });
   let selected: Choice[];
   try {
     selected = resolveRoute<Choice>(s, c, job, adult, {
@@ -2873,7 +2873,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   const routeConv = opts.modelOverride?.providerId && opts.modelOverride?.model
     ? { ...conv, providerId: opts.modelOverride.providerId, model: opts.modelOverride.model }
     : conv;
-  const route = await turnRoute(app, routeConv, opts, rec, { text, userMsg, adultOn });
+  const route = await turnRoute(app, routeConv, opts, rec, { text, userMsg, adultOn, skipHint: workNow || detectCrisis(text) || label === 'CRISIS' });
   if ('error' in route) {
     yield { type: 'error', message: String(route.error) };
     return;
@@ -2885,7 +2885,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   let pictureRead: 'pending' | 'read' | 'none' = 'pending';
 
   const s = app.settings.get();
-  const authorityInput = { photos: photosNow, explicit: explicitTurn && adultOn, research: researchAsked, quick: Boolean(opts.quickModel) || saverQuick };
+  const authorityInput = { hint: route.hint, photos: photosNow, explicit: explicitTurn && adultOn, research: researchAsked, quick: Boolean(opts.quickModel) || saverQuick };
   const initialModelAuthority = sessionContinuity ? modelAuthorityOf(app, s, conv, authorityInput, opts) : undefined;
   const modelKey = `${provider.config.id}/${model}`;
   const noTools = app.noToolModels ?? (app.noToolModels = new Set());
@@ -3412,6 +3412,12 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
           messages.push(instruction);
           contextNotes.push(instruction);
         }
+      }
+      const status = chatVoice && !crisisSteer && actionStatusHint(text, messages);
+      if (status) {
+        const note: ChatMessage = { role: 'system', content: status };
+        messages.push(note);
+        contextNotes.push(note);
       }
       if (!rec.on) return;
       const sent = new Set<ChatMessage>(ctx.hist.messages);

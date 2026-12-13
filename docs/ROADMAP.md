@@ -1,5 +1,13 @@
 # Roadmap
 
+## 6.5.0 — Companion intelligence and awareness (2026-12-13)
+
+- [x] 1–4 Perception. Refresh expired Discord links, read screenshots, sample video scenes and speech, select document passages and scans.
+- [x] 5–6 Awareness and recall. Separate noticing from answering in selected channels. Track speakers, subjects, corrections and reversible exclusions.
+- [x] 7–9 Character and reasoning. Apply individual expression, response timing and eligible model routes to each situation.
+- [x] 10–12 Cache and verification. Reuse scoped readings, ground status claims, expose owner controls and test synthetic rooms and browser reloads.
+- [ ] Extended coverage. Native whole-video inputs, exhaustive frame and document inspection beyond the bounded readers, unattended linked sites and semantic attribution across all languages are outside this build.
+
 ## 6.4.1 — Discord conversations (2026-12-13)
 
 - [x] Respect direct addresses and distinguish senders in shared channels.

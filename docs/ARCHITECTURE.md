@@ -1,5 +1,9 @@
 # Architecture
 
+## Companion intelligence (6.5)
+
+The owner route in routes/connections.ts validates intelligence.ts settings, the short activity log and speaker evidence actions. Discord registration, room permission checks, background processing and replies are distinct. discord-perception.ts handles restricted embeds, bounded transfer, interrupted job references and a serial queue. Per-bridge observations are temporary and fenced. chat-files.ts and media.ts share perception.ts helpers for limited FFmpeg processing, retrieval and expiring per-app cache entries. Every cache lookup requires the input bytes and scope. The speaker evidence view is rebuilt from retained history. Exclusions use message metadata. Conversation voice and turn routing respect companion boundaries and explicit model choices.
+
 ## Discord addressees and speaker identity
 
 The bridge checks direct tags, replies, channel-local name cues and then the open-chat fallback. The name cache is bounded, in memory only and ignored for authorization. Partner user rows carry a conversation-scoped digest of the account in message metadata. Model history marks other speakers without exposing this key. First-person recall excludes other accounts and unverified history, room summaries and unattributed notes. Discord weekly People notes require account-linked evidence before raw-line deletion. The archive still supports topic summaries after that evidence expires.

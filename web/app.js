@@ -6992,7 +6992,105 @@ function renderDiscord(dc) {
     });
   }
 }
+// Companion intelligence uses its own owner-only route. No bot reconnect on save.
+const intelligencePath = '/bridges/intelligence';
+let intelligenceRead = 0;
+let intelligenceDirty = false;
+async function loadIntelligence(save = false, refresh = false) {
+  const panel = $('#intel-panel');
+  if (!panel || (save && (!intelligenceDirty || panel.hidden))) return;
+  const seq = ++intelligenceRead;
+  const fields = Array.from(panel.querySelectorAll('[data-ci]'));
+  const status = $('#intel-status');
+  if (save && fields.some((f) => !f.reportValidity())) return;
+  const body = Object.fromEntries(
+    fields.map((f) => [f.dataset.ci, f.type === 'checkbox' ? f.checked : ['cacheMinutes', 'delay'].includes(f.dataset.ci) ? Number(f.value) : f.value]),
+  );
+  try {
+    const result = await api(intelligencePath, save ? { method: 'PUT', body } : {});
+    if (seq !== intelligenceRead) return;
+    panel.hidden = false;
+    if (!refresh && (!intelligenceDirty || save)) {
+      if (save) intelligenceDirty = false;
+      for (const field of fields) {
+        const value = result.settings[field.dataset.ci];
+        if (field.type === 'checkbox') field.checked = value;
+        else field.value = Array.isArray(value) ? value.join(', ') : String(value);
+      }
+      status.textContent = save ? t('Saved') : '';
+      $('#intel-evidence').replaceChildren();
+      $('#intel-room').replaceChildren(...result.rooms.map((r) => new Option(r.name, r.id)));
+      $('#intel-review').disabled = !result.rooms.length;
+    }
+    const activity = $('#intel-history');
+    activity.replaceChildren();
+    const labels = { ready: t('Ready'), skipped: t('Skipped'), partial: t('Partial'), failed: t('Failed') };
+    for (const item of result.history) {
+      const line = document.createElement('li');
+      line.textContent = [new Date(item.at).toLocaleTimeString(), item.name, labels[item.status], item.detail].filter(Boolean).join(' · ');
+      activity.append(line);
+    }
+    if (!activity.children.length) activity.textContent = t('No recent activity');
+  } catch (err) {
+    if (seq !== intelligenceRead) return;
+    if (!save && !refresh) panel.hidden = true;
+    status.textContent = err.message;
+    if (save) throw err;
+  }
+}
+let reviewRead = 0;
+async function reviewSpeaker(messageId, enabled) {
+  const conversationId = $('#intel-room').value;
+  if (!conversationId) return;
+  const seq = ++reviewRead;
+  const list = $('#intel-evidence');
+  list.replaceChildren();
+  try {
+    const { rows } = await api(intelligencePath + '/evidence', { method: 'POST', body: { conversationId, messageId, enabled } });
+    if (seq !== reviewRead || $('#intel-room').value !== conversationId) return;
+    const labels = {
+      active: t('Active'),
+      superseded: t('Replaced'),
+      excluded: t('Excluded'),
+      unverified: t('Unverified'),
+      direct: t('Direct'),
+      reported: t('Reported'),
+      corroborated: t('Confirmed'),
+      unknown: t('Unknown'),
+    };
+    for (const row of rows) {
+      const line = document.createElement('li');
+      line.textContent = [new Date(row.date).toLocaleDateString(), row.speaker + ' → ' + row.subject, labels[row.state], labels[row.confidence], row.quote].join(' · ');
+      if (row.state !== 'unverified') {
+        const action = document.createElement('button');
+        action.type = 'button';
+        const restore = row.state === 'excluded';
+        action.textContent = restore ? t('Restore') : t('Exclude');
+        action.addEventListener('click', () => reviewSpeaker(row.messageId, restore));
+        line.append(' ', action);
+      }
+      list.append(line);
+    }
+    if (!rows.length) list.textContent = t('No recent activity');
+  } catch (err) {
+    if (seq === reviewRead) list.textContent = err.message;
+  }
+}
+for (const event of ['input', 'change'])
+  $('#intel-panel')?.addEventListener(event, (e) => {
+    if (e.target.matches('[data-ci]')) {
+      intelligenceDirty = true;
+      ++intelligenceRead;
+    }
+  });
+$('#intel-refresh')?.addEventListener('click', () => loadIntelligence(false, true));
+$('#intel-room')?.addEventListener('change', () => {
+  ++reviewRead;
+  $('#intel-evidence').replaceChildren();
+});
+$('#intel-review')?.addEventListener('click', () => reviewSpeaker());
 async function loadDiscord() {
+  void loadIntelligence();
   try {
     renderDiscord(await api('/bridges/discord'));
   } catch {
@@ -11039,7 +11137,7 @@ const SETTINGS_SAVERS = {
   'ab-github': [() => saveGitHubWatch().catch((err) => ($('#ghw-status').textContent = err.message))],
   'her-voice': [saveVoice],
   'co-telegram': [saveTelegram, () => saveChatCommands('tg'), () => saveChatMedia('tg')],
-  'co-discord': [saveDiscord, () => saveChatCommands('dc'), () => saveChatMedia('dc')],
+  'co-discord': [() => loadIntelligence(true), saveDiscord, () => saveChatCommands('dc'), () => saveChatMedia('dc')],
   'co-phone': [savePush],
   'dh-usage': [saveUsage],
   'dh-health': [saveRuns, saveLogLevel, saveRepair],

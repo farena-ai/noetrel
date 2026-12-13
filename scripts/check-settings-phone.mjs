@@ -68,6 +68,7 @@ try {
     assert.ok(input.width > width * .83, 'phone text area uses the row');
     assert.ok((await box('send')).y >= input.y + input.height - 1);
     assert.equal(await box('n50-rail'), null);
+    await page.locator('#bottom-bar').waitFor();
     const bar = await box('bottom-bar');
     assert.ok(Math.abs(bar.y + bar.height - height) < 2, 'one navigation row at the visible bottom');
     assert.ok((await box('composer')).y > 0);
@@ -472,6 +473,26 @@ try {
     ...[...expectedFields.values(), ...savedGroups.values()].flatMap(fields => Object.keys(fields)),
     ...await page.locator('#lc-locks input:checked').evaluateAll(nodes => nodes.map(n => n.id)),
   ]);
+  await boot();
+  await open('co-discord');
+  const panel = page.locator('#intel-panel');
+  await panel.locator('summary').first().click();
+  const choices = { awareness:'context', participation:'selective', delay:'800', depth:'deep', recall:'strict' };
+  for (const [key,value] of Object.entries(choices)) await page.selectOption('#intel-'+key, value);
+  for (const key of ['social','ocr','routing']) await page.uncheck('#intel-'+key);
+  await page.fill('#intel-channels','101, 202');
+  const savedIntel = page.waitForResponse(r=>r.url().endsWith('/api/bridges/intelligence') && r.request().method()==='PUT' && r.request().postDataJSON().cacheMinutes===9);
+  await page.fill('#intel-cacheMinutes','9');
+  await page.locator('#intel-cacheMinutes').blur();
+  assert.ok((await savedIntel).ok());
+  await boot();
+  await open('co-discord');
+  await panel.locator('summary').first().click();
+  for (const [key,value] of Object.entries({...choices, channels:'101, 202', cacheMinutes:'9'})) assert.equal(await page.inputValue('#intel-'+key),value);
+  for (const key of ['social','ocr','routing']) assert.equal(await page.isChecked('#intel-'+key),false);
+  console.log('Companion intelligence: ten controls persisted across reload');
+  await boot();
+  for (const key of [...Object.keys(choices),'channels','cacheMinutes','ocr','routing','social']) roundTrips.add('intel-'+key);
   for (const p of inventory.pages) for (const c of p.controls) {
     c.roundTrip = Boolean(c.id && roundTrips.has(c.id));
   }

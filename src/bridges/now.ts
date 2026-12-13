@@ -9,8 +9,11 @@
 // caller (roomNoteSection / roomNowSection), never stored in a conversation.
 import type { AppContext } from '../chat.ts';
 import { roomPreference } from '../expression.ts';
+import { personalRecall } from '../discord-speaker.ts';
+import { intelligence } from '../intelligence.ts';
+import { normalName } from '../speaker-claims.ts';
 import { topicWords } from '../titles.ts';
-import { agoWords, codeTopic, crisisPending, hhmm, keepDb, keepRoomByKey, latestSummary, lineByPlatformId, lineText, linesAfter, reading, recentLines, refreshSummary, roomMemory, roomName, roomPerson, summaryRunning, SUMMARY_MIN_LINES, PRE_TURN_TIMEOUT_MS, takeCrisis, type KeepRoom, type RoomLine } from './keepup.ts';
+import { agoWords, codeTopic, crisisPending, hhmm, keepDb, keepRoom, keepRoomByKey, latestSummary, lineByPlatformId, lineText, linesAfter, reading, recentLines, refreshSummary, roomMemory, roomName, roomPerson, summaryRunning, SUMMARY_MIN_LINES, PRE_TURN_TIMEOUT_MS, takeCrisis, type KeepRoom, type RoomLine } from './keepup.ts';
 
 export const NOW_CHARS = 3000;
 export const LAST_LINES = 12;
@@ -84,8 +87,20 @@ export function socialRead(rows: readonly RoomLine[]): string | undefined {
 export function nowBlock(app: AppContext, room: KeepRoom, opts: NowOptions = {}): NowBlock {
   const tz = app.settings.get().timeZone;
   const now = app.now();
-  const lines = recentLines(app, room.id, 60).filter((l) => !l.flags.removed);
-  const summary = latestSummary(app, room.id);
+  // A queued turn must not accidentally answer a later speaker.
+  const caller = opts.callerId ? lineByPlatformId(app, room.id, opts.callerId) : undefined;
+  const lines = recentLines(app, room.id, 60, caller?.id).filter((l) => !l.flags.removed);
+  const latest = latestSummary(app, room.id);
+  const summary = caller && latest && latest.throughLine > caller.id ? undefined : latest;
+  const accounts = new Map<string, Set<string>>();
+  for (const l of lines) {
+    const alias = normalName(l.author);
+    const ids = accounts.get(alias) ?? new Set<string>();
+    ids.add(l.authorId);
+    accounts.set(alias, ids);
+  }
+  const identity = (l: RoomLine) => !caller?.authorId || !l.authorId || l.who === 'her' ? ''
+    : l.authorId === caller.authorId ? 'same account as sender' : 'different account';
   const sinceSummary = summary ? lines.filter((l) => l.id > summary.throughLine).length : lines.length;
   const fromSummary = Boolean(summary && sinceSummary < SUMMARY_MIN_LINES);
   const topic = (fromSummary ? summary!.topic : codeTopic(lines)) || 'nothing in particular yet';
@@ -102,7 +117,7 @@ export function nowBlock(app: AppContext, room: KeepRoom, opts: NowOptions = {})
   parts.push(`In ${roomName(room)}, now (${hhmm(now, tz)}): talking about ${topic}${whoTopic.length ? ` (${whoTopic.slice(0, 4).join(', ')})` : ''}${fromSummary ? '' : ' (from the last lines)'}.`);
   if (fromSummary && summary!.threads.length > 1) parts.push(`Earlier: ${summary!.threads.slice(1, 4).map((t) => `${t.topic} (${t.open ? 'open' : 'done'})`).join(', ')}.`);
   const speakerIndex = opts.callerId ? lines.findIndex(l => l.platformId === opts.callerId) : -1;
-  const social = speakerIndex >= 0 ? socialRead(lines.slice(0, speakerIndex + 1)) : undefined;
+  const social = speakerIndex >= 0 && intelligence(app).social ? socialRead(lines.slice(0, speakerIndex + 1)) : undefined;
   if (social) parts.push(social);
   if (speakerIndex >= 0) {
     const preference = roomPreference(lines.slice(0, speakerIndex + 1), lines[speakerIndex].authorId);
@@ -129,10 +144,13 @@ export function nowBlock(app: AppContext, room: KeepRoom, opts: NowOptions = {})
   let replyPart = 'none';
   if (opts.replyTo) {
     const r = lineByPlatformId(app, room.id, opts.replyTo);
-    if (r && r.who === 'her') {
+    if (r && !r.flags.removed && r.who === 'her' && (!caller || r.id < caller.id)) {
       repliesToHer = true;
       replyPart = `your line at ${hhmm(r.at, tz)} ("${r.text.replace(/\s+/g, ' ').slice(0, 120)}"): here the old topic is the right one`;
-    } else if (r && !r.flags.removed) replyPart = `a line by ${r.author} at ${hhmm(r.at, tz)}`;
+    } else if (r && !r.flags.removed && !r.flags.crisis && (!caller || r.id < caller.id)) {
+      const who = identity(r);
+      replyPart = `a line by ${r.author}${who ? ' (' + who + ')' : ''} at ${hhmm(r.at, tz)}: ${JSON.stringify(r.text.replace(/\s+/g, ' ').slice(0, 140))}. Follow that exchange before the general topic`;
+    }
   }
   parts.push(`This message replies to: ${replyPart}.  |  Active now: ${active.length ? active.map(([n, ms]) => `${n} (${agoWords(ms)})`).join(', ') : 'nobody'}.`);
   // Room memory: up to 3 lines (the latest week, and weeks whose topics match the current one).
@@ -150,9 +168,12 @@ export function nowBlock(app: AppContext, room: KeepRoom, opts: NowOptions = {})
     if (!line || line.who !== 'person' || matching.some(l => l.authorId !== line.authorId)) continue;
     const rp = roomPerson(app, room.id, line.authorId);
     const notes = [...(rp?.notes ?? [])].reverse().slice(0, 2).map((n) => `${n.note} (week ${n.week.slice(-2)})`);
-    if (notes.length < 2 && app.people && rp?.personId) {
+    if (notes.length < 2 && room.kind === 'room' && app.people && rp?.personId && !(caller && personalRecall(caller.text))) {
       for (const link of app.people.rooms(rp.personId)) {
         if (link.roomId === room.id || !link.shareRooms || link.platformUserId !== line.authorId) continue;
+        // Platform IDs are only comparable within one service. A DM is never a shared room.
+        const source = keepRoom(app, link.roomId);
+        if (source?.kind !== 'room' || source.bridge !== room.bridge) continue;
         for (const n of [...(roomPerson(app, link.roomId, link.platformUserId)?.notes ?? [])].reverse()) if (notes.length < 2) notes.push(`${n.note} (another room, week ${n.week.slice(-2)})`);
       }
     }
@@ -173,7 +194,9 @@ export function nowBlock(app: AppContext, room: KeepRoom, opts: NowOptions = {})
     if (last.length >= LAST_LINES) break;
     if (l.platformId && l.platformId === opts.callerId) continue;
     if (inHistory(l)) continue;
-    const t = lineText(l, tz);
+    const who = identity(l);
+    const repeated = (accounts.get(normalName(l.author))?.size ?? 0) > 1;
+    const t = lineText(who && repeated ? { ...l, author: l.author + ' (' + who + ')' } : l, tz);
     if (size + t.length > LAST_CHARS && last.length) break;
     last.unshift(t);
     size += t.length;

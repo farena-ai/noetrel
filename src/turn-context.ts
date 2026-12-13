@@ -17,7 +17,9 @@ import { SHARED_SCENE_MARK } from './shared-scenes-policy.ts';
 import { type Settings } from './settings.ts';
 import { checkpointSection } from './project-checkpoints.ts';
 import { currentFold, foldFor } from './compact.ts';
-import { discordSpeakerRule, personalRecall, speakerHistory } from './discord-speaker.ts';
+import { ambiguousQuestion, discordSpeakerRule, personalRecall, speakerCallback, speakerHistory } from './discord-speaker.ts';
+import { evidenceFor } from './speaker-evidence.ts';
+import { intelligence } from './intelligence.ts';
 import { roomCallback } from './room-recall.ts';
 import { RECALL_MARK } from './triggers.ts';
 import { type Conversation, type StoredMessage, type Store } from './store.ts';
@@ -140,7 +142,7 @@ export class StepContext {
       messages.push({ role: 'user', content: '[Note from the app: even after the tidied part, this conversation is long, so some messages after it are left out here.]' });
     } else if (hist.dropped) {
       // Older parts didn't fit: say so, with this conversation's own summary if there is one.
-      const summary = e.app.memory?.list({ kind: 'summary', limit: 20 }).find((m) => m.conversationId === conv.id && (m.sourceMessageId ?? 0) < hist.firstKeptId);
+      const summary = conv.partner || conv.private ? undefined : e.app.memory?.list({ kind: 'summary', limit: 20 }).find((m) => m.conversationId === conv.id && (m.sourceMessageId ?? 0) < hist.firstKeptId);
       messages.push({ role: 'user', content: `[Note from the app: this conversation is long, so its earliest part is left out here.${summary ? ` Summary of it: ${summary.content}` : ''}]` });
     }
     // 3.4.3: this turn's photos didn't reach the model and nothing could read them: she is told
@@ -206,7 +208,7 @@ export class StepContext {
       }
     }
     // T199: a file someone shared in a chat app, read once: on this message only (never stored).
-    if (opts.readOnce) {
+    if (opts.readOnce && !h.ambiguous) {
       const i = h.messages.findLastIndex((m) => m.role === 'user');
       if (i >= 0) {
         const m = h.messages[i] as Extract<ChatMessage, { role: 'user' }>;
@@ -273,8 +275,9 @@ export async function* stepContext(cx: TurnContextState, e: StepContextEnv): Asy
   const modelNow = opts.replay ? '' : `\n\n${modelLine(model, provider.config.label)}`;
   const timeNow = opts.replay ? '' : `\n\n${nowLine(e.clock, s.timeZone, userMsg ? pauseBefore(store.messages(conv.id), userMsg.id) : null, dayNote(s, e.clock, userMsg?.id))}`;
   const speaker = conv.partner && userMsg.meta?.discordSpeaker;
-  const personal = speaker && personalRecall(userMsg.content);
+  const personal = hist.ambiguous || (speaker && personalRecall(userMsg.content));
   const messages: ChatMessage[] = [{ role: 'system', content: (opts.clientNote?.text.trim() ? system + clientNoteSection(opts.clientNote) : system) + (opts.editor ? '\n\n' + editorNote(opts.editor) : '') + (checkpointText ? '\n\n' + checkpointText : '') + (speaker ? discordSpeakerRule : '') + (personal ? '' : opts.roomNow?.trim() ? (conv.partner ? roomNowSection(opts.roomNow) : roomNoteSection(opts.roomNow, undefined, true)) : opts.roomNote?.trim() ? roomNoteSection(opts.roomNote) : '') + modelNow + timeNow }];
+  if (hist.ambiguous) messages.push({ role: 'system', content: 'Several accounts used that display name here. Ask which account they mean before attributing a fact.' });
   // R1C2: Project now (quoted titles, times, paths and check labels; its own mark, never replayed).
   const projectNow = nowPath ? projectNowSection(app, conv, { ...nowGate, now: cx.projectNowRef }) : undefined;
   if (projectNow) messages.push({ role: 'system', content: projectNow });
@@ -350,12 +353,17 @@ interface StepHistoryEnv {
  * A client that keeps its own history (Open Responses) gets that history and this turn's own rows;
  * everyone else gets the stored conversation, cut to the budget, with the tidied part folded.
  */
-function stepHistory(env: StepHistoryEnv): ReturnType<typeof buildHistory> & { source: HistorySource } {
+function stepHistory(env: StepHistoryEnv): ReturnType<typeof buildHistory> & { source: HistorySource; ambiguous: boolean } {
   const { app, store, conv, opts, userMsg, stepBudget, canSee, s, refsText, activeFold, clock } = env;
   // C7: what this history is read from, so the turn can tell before each model call if it changed.
   const stamp = store.changeStamp();
   const stored = store.messages(conv.id);
-  const rows = conv.partner && userMsg.meta?.discordSpeaker ? speakerHistory(stored, userMsg) : stored;
+  const room = conv.partner && !conv.private && /^discord(?:-nsfw)?$/.test(conv.channel) && opts.alwaysRespondMemory &&
+    !opts.replay && !opts.clientHistory && !opts.outside && !opts.externalApp && app.memory && memorySettings(app).enabled;
+  const evidence = room && userMsg.meta?.discordSpeaker ? evidenceFor(stored, conv.id, userMsg.id) : undefined;
+  const ambiguous = !!evidence && ambiguousQuestion(evidence, userMsg);
+  const rows = ambiguous ? stored.filter(row => row.id >= userMsg.id)
+    : conv.partner && userMsg.meta?.discordSpeaker ? speakerHistory(stored, userMsg, evidence) : stored;
   const source: HistorySource = { revision: store.messageRevision(conv.id), stamp, foldId: activeFold?.id };
   const hist = opts.clientHistory
     ? (() => {
@@ -369,17 +377,18 @@ function stepHistory(env: StepHistoryEnv): ReturnType<typeof buildHistory> & { s
         }
         return { messages: [...earlier, ...own], firstKeptId: userMsg.id, dropped: 0 };
       })()
-    : buildHistory(rows, stepBudget, app.uploads && canSee ? (id) => app.uploads!.load(id) : undefined, opts.group ? { ownerName: s.ownerName?.trim() || 'the owner' } : undefined, opts.group ? undefined : refsText, userMsg.meta?.discordSpeaker && personalRecall(userMsg.content) ? undefined : activeFold, opts.replay ? undefined : { now: clock, timeZone: s.timeZone });
-  if (hist.dropped && conv.partner && !conv.private && /^discord(?:-nsfw)?$/.test(conv.channel) && opts.alwaysRespondMemory &&
-      !opts.replay && !opts.clientHistory && !activeFold && !opts.outside && !opts.externalApp &&
-      app.memory && memorySettings(app).enabled) {
+    : buildHistory(rows, stepBudget, app.uploads && canSee ? (id) => app.uploads!.load(id) : undefined, opts.group ? { ownerName: s.ownerName?.trim() || 'the owner' } : undefined, opts.group ? undefined : refsText, ambiguous || (userMsg.meta?.discordSpeaker && personalRecall(userMsg.content)) ? undefined : activeFold, opts.replay ? undefined : { now: clock, timeZone: s.timeZone });
+  if (hist.dropped && room && !activeFold) {
     const current = rows.findLast(row => row.id === userMsg.id);
-    const quote = current && roomCallback(rows, current, hist.firstKeptId);
+    const mode = intelligence(app).recall;
+    const direct = evidence && current && speakerCallback(evidence, current, hist.firstKeptId, mode);
+    const quote = direct ?? (current && mode !== 'strict' && !personalRecall(current.content)
+      ? roomCallback(rows, current, hist.firstKeptId) : undefined);
     if (quote && hist.messages.reduce((n, m) => n + m.content.length + 20, quote.length + 20) <= stepBudget) {
       hist.messages.unshift({ role: 'user', content: quote });
     }
   }
-  return { ...hist, source };
+  return { ...hist, source, ambiguous };
 }
 
 /** C7: what one step's history was read from (`stepHistory`). */

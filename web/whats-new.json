@@ -2,6 +2,28 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "6.5.0",
+   "date": "2026-12-13",
+   "title": "",
+   "items": [
+    {
+     "id": "6-5-0-review-who-said-what-in",
+     "kind": "new",
+     "text": "Review who said what in Discord and exclude mistaken sources from personal recall."
+    },
+    {
+     "id": "6-5-0-ask-about-earlier-screenshots-and",
+     "kind": "new",
+     "text": "Ask about earlier screenshots and inspect sampled video scenes and scanned pages."
+    },
+    {
+     "id": "6-5-0-choose-how-an-agent-follows",
+     "kind": "new",
+     "text": "Choose how an agent follows a channel and when it joins the conversation."
+    }
+   ]
+  },
+  {
    "version": "6.4.1",
    "date": "2026-12-13",
    "title": "",
@@ -136,18 +158,6 @@
      "id": "5-6-0-use-a-blueprint-to-set",
      "kind": "new",
      "text": "Use a blueprint to set up a workspace."
-    }
-   ]
-  },
-  {
-   "version": "5.5.0",
-   "date": "2026-12-11",
-   "title": "",
-   "items": [
-    {
-     "id": "5-5-0-organize-business-records-in-tables",
-     "kind": "new",
-     "text": "Organize business records in tables."
     }
    ]
   }

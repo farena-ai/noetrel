@@ -18,6 +18,7 @@
 import type { AppContext } from '../chat.ts';
 import { cheapCall, cheapRoute, fenceLines, isLocalModel, type CheapModel } from '../cheap.ts';
 import { localDate } from '../memory-worker.ts';
+import { speakerClaim } from '../speaker-claims.ts';
 import { privateLocalOn } from '../net-guard.ts';
 import { detectCrisis, detectExplicit, minorSexualMatch } from '../safety.ts';
 import type { Conversation } from '../store.ts';
@@ -362,8 +363,8 @@ export function deleteLine(app: AppContext, room: KeepRoom, platformId: string):
 }
 
 /** The newest `n` lines (oldest first), not yet archived. */
-export function recentLines(app: AppContext, roomId: number, n = 30): RoomLine[] {
-  return (keepDb(app).prepare('SELECT * FROM room_lines WHERE room_id = ? AND archived IS NULL ORDER BY id DESC LIMIT ?').all(roomId, n) as Row[]).map(toLine).reverse();
+export function recentLines(app: AppContext, roomId: number, n = 30, through = Number.MAX_SAFE_INTEGER): RoomLine[] {
+  return (keepDb(app).prepare('SELECT * FROM room_lines WHERE room_id = ? AND id <= ? AND archived IS NULL ORDER BY id DESC LIMIT ?').all(roomId, through, n) as Row[]).map(toLine).reverse();
 }
 export function linesAfter(app: AppContext, roomId: number, afterId: number, n = 400): RoomLine[] {
   return (keepDb(app).prepare('SELECT * FROM room_lines WHERE room_id = ? AND id > ? AND archived IS NULL ORDER BY id LIMIT ?').all(roomId, afterId, n) as Row[]).map(toLine);
@@ -1011,7 +1012,20 @@ async function foldWeek(app: AppContext, room: KeepRoom, docId: number, week: st
     const own = room.bridge === 'discord'
       ? (evidence.get(reg.platform_user_id) ?? []).map(l => l.text.replace(/\s+/g, ' ').trim()).filter(s => !detectCrisis(s))
       : allLines.filter(l => l.slice(8).startsWith(prefix) && !detectCrisis(l)).map(l => l.slice(8 + prefix.length));
+    // Do not reintroduce an old answer after a correction in the same week.
+    const current = new Map<string, string>();
+    if (room.bridge === 'discord') {
+      for (const line of own) {
+        const claim = speakerClaim(line);
+        if (claim?.single && !claim.target) current.set(claim.topic, line);
+      }
+    }
     const supported = (note: string, line: string) => {
+      if (room.bridge === 'discord') {
+        const claim = speakerClaim(line);
+        if (claim?.target || (claim?.single && current.get(claim.topic) !== line) ||
+            /[?？]|\b(?:said|says|told|heard|friend|sister|brother|mom|dad|partner|husband|wife)\b/iu.test(line)) return false;
+      }
       // Someone talking about a third party is not evidence about themselves.
       if (room.bridge === 'discord' && (!/^(?:i(?:\b|['’])|my\b|we\b|our\b)/iu.test(line) ||
           /(?:<@!?\d+>|(?:^|\s)@\S+)|\b(?:he|she|their|his|her|they)\b/iu.test(line))) return false;

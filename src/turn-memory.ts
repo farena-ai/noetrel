@@ -11,7 +11,8 @@ import { type MemoryVectors } from './embeddings.ts';
 import { type Conversation, type StoredMessage } from './store.ts';
 import { selectMemories, type Injection } from './memory.ts';
 import { autoRecall, lastTimeNote, sharedOwnerFacts, sharedWithApps } from './recall.ts';
-import { personalRecall } from './discord-speaker.ts';
+import { roomOfConversation } from './bridges/rooms.ts';
+import { ambiguousRoomQuestion, personalRecall } from './discord-speaker.ts';
 import { isForgotten, localDate, memorySettings } from './memory-worker.ts';
 import { decayPolicy } from './memory-rank.ts';
 import { historyFloor, ownerMemoryInput, type AppContext, type TurnOptions } from './chat.ts';
@@ -79,14 +80,15 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
       allow: (m) => m.kind === 'fact' && !m.supersededBy && Boolean(appSafe0?.(m) ?? sharedWithApps(m.conversationId ? store.getConversation(m.conversationId) : undefined)) && (!peopleGate || peopleGate.memory(m)),
     });
     usedMarked = true;
-  } else if (app.memory && memCfg.enabled && conv.partner && /^discord(?:-nsfw)?$/.test(conv.channel) && opts.alwaysRespondMemory) {
+  } else if (app.memory && memCfg.enabled && !conv.private && !external && !opts.clientHistory && conv.partner && /^discord(?:-nsfw)?$/.test(conv.channel) && opts.alwaysRespondMemory) {
     // A room is not an owner chat. Never search owner transcripts, global notes or
     // the owner's address book by display name, even for an explicit recall request.
     const { oldestHistoryId } = historyFloor(app, conv, budget);
     const author = opts.partnerAuthor;
     const speaker = userMsg.meta?.discordSpeaker;
-    const personal = speaker && personalRecall(text);
-    if (opts.roomId !== undefined && author?.platform === 'discord' && app.people) {
+    const personal = (speaker && personalRecall(text)) || ambiguousRoomQuestion(app, conv, text);
+    const room = opts.roomId !== undefined ? roomOfConversation(app, conv) : undefined;
+    if (!personal && room?.kind === 'room' && room.id === opts.roomId && author?.platform === 'discord' && app.people) {
       const person = app.people.personForRoomUser(author.id, opts.roomId);
       if (person) {
         const facts = app.people.facts(person.id)
@@ -105,10 +107,12 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
       extra: [],
       allow: m => {
         if (m.supersededBy || m.conversationId !== conv.id || (appSafe && !appSafe(m))) return false;
-        if (!personal) return true;
+        // Personal answers are grounded in the original messages in stepHistory.
+        // A derived note can paraphrase another subject or predate a correction.
+        if (personal) return false;
         const source = m.sourceMessageId ? store.messageById(m.sourceMessageId) : undefined;
-        return Boolean(source && source.conversationId === conv.id && source.role === 'user' &&
-          !source.meta?.importedFrom && !isForgotten(source) && source.meta?.discordSpeaker === speaker);
+        return !m.sourceMessageId || Boolean(source && source.conversationId === conv.id && source.role === 'user' &&
+          !source.meta?.importedFrom && !source.meta?.speakerExcluded && !isForgotten(source));
       },
     });
   } else if (app.memory && memCfg.enabled && !conv.partner) {

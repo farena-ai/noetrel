@@ -86,7 +86,8 @@ test('S6 turn function: the history of a step is its own function', () => {
   const src = readFileSync(join(ROOT, 'src', 'turn-context.ts'), 'utf8');
   const chat = readFileSync(join(ROOT, 'src', 'chat.ts'), 'utf8');
   // C7: it also says what it was read from (`source`), and the turn may build it again before a call.
-  assert.match(src, /\nfunction stepHistory\(env: StepHistoryEnv\): ReturnType<typeof buildHistory> & \{ source: HistorySource \} \{/);
+  assert.match(src, /\nfunction stepHistory\(env: StepHistoryEnv\): ReturnType<typeof buildHistory> & \{ source: HistorySource; ambiguous: boolean \} \{/);
+  assert.match(src, /return \{ \.\.\.hist, source, ambiguous \};/);
   assert.match(src, /const hist = stepHistory\(\{ app, store, conv, opts, userMsg, stepBudget, canSee: e\.canSee\(\), s, refsText, activeFold: cx\.activeFold, clock \}\);/);
   const inner = chat.slice(chat.indexOf('async function* runTurnInner('), chat.indexOf('\nexport function carUnread('));
   assert.ok(!/const hist = opts\.clientHistory/.test(inner) && !/stepHistory\(/.test(inner), 'and no longer written out inside the turn');

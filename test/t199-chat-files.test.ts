@@ -394,6 +394,37 @@ test('settings: pictures from other people are on for a first start; an existing
 // ------------------------------------------------------------------ T200: a file posted earlier, asked about later
 
 const SCOTT = { id: '8', username: 'scott6897', global_name: 'Scott6897 [COD]' };
+test('Discord watched media is processed silently, available in this room only, and deletions remove it', async t=>{
+  const {app,bridge,rest}=await dcSetup(t,{media:{photosFromOthers:'describe'}});
+  const {cleanIntelligence,analysisLog}=await import('../src/intelligence.ts');
+  app.settings.update({intelligence:cleanIntelligence({channels:'200',awareness:'media'})});
+  const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
+  rest.cdn.set('/cdn/view.png',bytes);
+  app.script.push(text('LABEL: ok\nDESCRIPTION: VioletBoat on the lake.'),text('Nice.'),text('Not sure.'));
+  await bridge.handleMessage(inRoom({id:'100',content:'StacyFriend, your holiday!',mentions:[],attachments:[{id:'1',filename:'view.png',url:rest.url+'/cdn/view.png',content_type:'image/png'}]}));
+  for(let i=0;i<100 && !analysisLog(app).length;i++)await new Promise(r=>setTimeout(r,20));
+  assert.equal(analysisLog(app)[0]?.status,'ready');
+  assert.equal(rest.texts('200').length,0);
+  await bridge.handleMessage(inRoom({id:'101',author:OWNER,content:'<@900> What do you think?'}));
+  assert.match(lastUser(app.requests.at(-1))!.content,/VioletBoat/);
+  bridge.handleDelete({channel_id:'200',id:'100'});
+  await bridge.handleMessage(inRoom({id:'102',author:OWNER,content:'<@900> And now?'}));
+  assert.doesNotMatch(JSON.stringify(app.requests.at(-1)!.messages),/VioletBoat/);
+});
+
+test('Discord earlier screenshot goes through the original poster’s description path, unrelated mentions do not fetch',async t=>{
+  const {app,bridge,rest}=await dcSetup(t,{media:{photosFromOthers:'describe'}});
+  const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
+  rest.cdn.set('/cdn/screen.png',bytes);
+  rest.history.push(earlierMsg(rest,{attachments:[{id:'p1',filename:'screen.png',content_type:'image/png',size:bytes.length,url:rest.url+'/cdn/screen.png'}]}));
+  app.script.push(text('Sure.'),text('LABEL: document\nDESCRIPTION: Error code ZB703.'),text('It says ZB703.'));
+  await bridge.handleMessage(inRoom({author:OWNER,content:'<@900> How do I take screenshots?'}));
+  assert.ok(!rest.sent.some(r=>r.path.includes('messages?')));
+  await bridge.handleMessage(inRoom({author:OWNER,content:'<@900> Check the screenshot Scott posted.'}));
+  assert.match(lastUser(app.requests.at(-1))!.content,/Scott6897.*ZB703/);
+  assert.ok(!lastUser(app.requests.at(-1))!.images?.length);
+});
+
 const earlierMsg = (rest: { url: string }, o: Record<string, unknown> = {}) => ({ id: '555', channel_id: '200', author: SCOTT, content: 'Stacy review these prep questions', timestamp: '2026-11-30T16:14:00Z', attachments: [{ id: 'a9', url: `${rest.url}/cdn/prep.pdf`, filename: 'Entry_Level_IT_Interview_Prep.pdf', content_type: 'application/pdf', size: PREP.length }], ...o });
 
 test("T200 discord: the owner asks a day later to read the PDF Scott posted: it is fetched again and read once, fenced as Scott's", async (t) => {

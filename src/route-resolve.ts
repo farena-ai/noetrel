@@ -31,6 +31,8 @@
  *
  * Which job a chat turn is (photos, research, quick) is `turnJob`, used by the turn and the witness.
  */
+import { billingOf } from './usage.ts';
+import { smallTalk } from './expression.ts';
 import { autoOn, isAutoJob, type AutoJob, type PickCost } from './auto-route.ts';
 import { isCloudModelName } from './model-names.ts';
 import { privateLocalOn } from './net-guard.ts';
@@ -189,7 +191,36 @@ export function routeIsLocal(s: Settings, route: { providerId: string; model: st
   return Boolean(config?.local) && !isCloudModelName(route.model);
 }
 
+/** Lightweight hints only. The resolver checks configured routes and scope again for waiting turns. */
+export function conversationJob(line: string): 'quick' | 'planning' | undefined {
+  const body = line.trim().replace(/^\[[^\]\n]{1,80}\]:\s*/, '');
+  if (smallTalk(body) || /^(?:good evening|night|ty|cheers|got it|nice|yep|gracias|hola|merci|bonjour|danke|hallo|obrigad[oa]|oi|grazie|ciao|👏|🙌|❤️)[! .]*$/iu.test(body)) return 'quick';
+  if (/\b(?:trade[ -]?offs?|pros and cons|step[- ]by[- ]step|reason (?:it |this |that )?(?:through|out)|root cause|weigh (?:the |my )?options|compare .{1,120} (?:and|with|versus|vs\.?) |(?:make|build|work out|design|draft) (?:me )?(?:a |the )?(?:\w+ ){0,3}plan|paso a paso|étape par étape|schritt für schritt|passo a passo|passo dopo passo)\b/i.test(body)) return 'planning';
+  return;
+}
+
+function conversationalRoute(s: Settings, hint: TurnJobInput['hint']): Job {
+  const route = hint && s.routes?.[hint];
+  if (!hint || !route || s.intelligence?.routing === false || s.companionModel) return 'turn';
+  // No new metered calls or cloud destination from a conversational cue. A subscription
+  // already receiving this chat can also serve its own quick or planning model.
+  // Keep an explicit chat provider and its recovery path even for a brief greeting.
+  if (s.routes?.chat?.providerId && route.providerId !== s.routes.chat.providerId) return 'turn';
+  const chatId = s.routes?.chat?.providerId ?? s.defaultProviderId;
+  const chatModel = s.routes?.chat?.model ?? s.defaultModel;
+  const chat = s.providers.find(p => p.id === chatId);
+  for (const target of [route, ...(route.fallbacks ?? [])]) {
+    const provider = s.providers.find(p => p.id === target.providerId);
+    if (!provider) return 'turn';
+    const cost = billingOf(provider, target.model);
+    if (cost === 'local') continue;
+    if (cost !== 'subscription' || chat !== provider || autoOn(s, 'chat') || billingOf(chat, chatModel) !== 'subscription') return 'turn';
+  }
+  return hint;
+}
+
 export interface TurnJobInput {
+  hint?: 'quick' | 'planning';
   photos: boolean;
   /** An adult turn: adult on, allowed here, and an explicit message. */
   adult: boolean;
@@ -204,7 +235,7 @@ export interface TurnJobInput {
  * pictures; not in a coding conversation), research asks to the research model; an adult turn with an
  * Adult route stays a turn.
  */
-export function turnJob(s: Settings, conv: Pick<Conversation, 'mode' | 'private'>, input: TurnJobInput): { job: Job; privateVisionOff: boolean; toVision: boolean; researchSet: boolean } {
+export function turnJob(s: Settings, conv: Pick<Conversation, 'mode' | 'private'> & Partial<Pick<Conversation, 'providerId' | 'model'>>, input: TurnJobInput): { job: Job; privateVisionOff: boolean; toVision: boolean; researchSet: boolean } {
   const routes = s.routes ?? {};
   const visionSet = Boolean(routes.vision && s.providers.some((p) => p.id === routes.vision!.providerId));
   // Phase 115 (BR1, §4.5): a private conversation with a picture model that isn't on this computer
@@ -215,7 +246,9 @@ export function turnJob(s: Settings, conv: Pick<Conversation, 'mode' | 'private'
   // (often a small model without tools) took over the whole coding turn.
   const toVision = input.photos && conv.mode !== 'coding' && (visionSet || autoOn(s, 'vision')) && !privateVisionOff;
   const researchSet = conv.mode !== 'coding' && Boolean(routes.research || autoOn(s, 'research'));
-  const job: Job = input.adult && routes.adult ? 'turn' : toVision ? 'vision' : researchSet && input.research ? 'research' : input.quick ? 'quick' : 'turn';
+  const job: Job = input.adult && routes.adult ? 'turn' : toVision ? 'vision' : researchSet && input.research ? 'research' : input.quick ? 'quick'
+    : conv.mode === 'chat' && !conv.private && !conv.providerId && !conv.model && !input.photos && !input.adult && !input.research
+      ? conversationalRoute(s, input.hint) : 'turn';
   return { job, privateVisionOff, toVision, researchSet };
 }
 

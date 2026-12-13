@@ -1,5 +1,8 @@
 // Connections: Google, Home Assistant, chat bridges, Alexa, other apps, reports, the event stream.
 // Moved from src/server.ts unchanged (wave 3); shared state comes from the RouteCtx (src/routes/context.ts).
+import { intelligence, cleanIntelligence, analysisLog } from '../intelligence.ts';
+import { speakerAudit, speakerAuditRooms, setSpeakerEvidence } from '../speaker-evidence.ts';
+import { pendingReads } from '../bridges/discord-perception.ts';
 import { CalLinkError } from '../calendar-links.ts';
 import { randomBytes } from 'node:crypto';
 import { closeSync, createReadStream, existsSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
@@ -331,6 +334,30 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
       return send(res, r.ok ? 200 : 502, { ...r, menu: bridge.status().menu });
     }
 
+    if (a === 'bridges' && b === 'intelligence') {
+      if (opts.demo || opts.member) throw new HttpError(403, 'Only the owner of this server can use this.', { ownerOnly: true });
+      if (c === 'evidence' && method === 'POST') {
+        const body = await readJson(req);
+        const id = String(body.conversationId ?? '');
+        if (!speakerAuditRooms(app).some((room) => room.id === id)) throw new HttpError(404, 'Not here.');
+        if (body.messageId !== undefined && (typeof body.enabled !== 'boolean' || !setSpeakerEvidence(app, id, Number(body.messageId), body.enabled)))
+          throw new HttpError(400, 'Not here.');
+        return send(res, 200, { rows: speakerAudit(app, id).slice(0, 200) });
+      }
+      if (!c && (method === 'GET' || method === 'PUT')) {
+        if (method === 'PUT') {
+          const body = await readJson(req);
+          const before = intelligence(app);
+          const next = cleanIntelligence({ ...before, ...body });
+          if (before.awareness !== next.awareness || before.channels.join() !== next.channels.join()) {
+            app.bridges?.discord?.resetAwareness?.();
+            pendingReads(app.dataDir, () => []);
+          }
+          app.settings.update({ intelligence: next });
+        }
+        return send(res, 200, { settings: intelligence(app), history: analysisLog(app), rooms: speakerAuditRooms(app) });
+      }
+    }
     if (a === 'bridges' && b === 'discord') {
       const dc = app.bridges?.discord;
       if (!dc) throw new HttpError(404, 'Discord bridge is not available');

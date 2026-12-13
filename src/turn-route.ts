@@ -5,7 +5,7 @@
  */
 import { saverNow } from './spend.ts';
 import { modelSees } from './picture-reader.ts';
-import { turnJob } from './route-resolve.ts';
+import { conversationJob, turnJob } from './route-resolve.ts';
 import { seesPictures, type ImageData, type Provider } from './providers/types.ts';
 import { isWorkChannel, detectExplicit } from './safety.ts';
 import { embedTarget } from './embeddings.ts';
@@ -36,7 +36,7 @@ import { RESEARCH_RE, resolveChain, type AppContext, type Job, type ModelChoice,
  * the screen for a model that can't see. Moved unchanged out of runTurnInner. A turn no model may
  * answer comes back as `{ error }` (the message the turn shows).
  */
-export async function turnRoute(app: AppContext, conv: Conversation, opts: TurnOptions, rec: RunRecorder, x: { text: string; userMsg: StoredMessage; adultOn: boolean }) {
+export async function turnRoute(app: AppContext, conv: Conversation, opts: TurnOptions, rec: RunRecorder, x: { text: string; userMsg: StoredMessage; adultOn: boolean; skipHint?: boolean }) {
   const { store } = app;
   const { text, userMsg, adultOn } = x;
   let provider: Provider;
@@ -47,6 +47,8 @@ export async function turnRoute(app: AppContext, conv: Conversation, opts: TurnO
   const jobRoutes = app.settings.get().routes ?? {};
   const visionSet = Boolean(jobRoutes.vision && app.settings.get().providers.some((p) => p.id === jobRoutes.vision!.providerId));
   const photosNow = (Array.isArray(userMsg?.meta?.images) && (userMsg.meta.images as unknown[]).length > 0) || Boolean(opts.liveFrame);
+  const hint = !x.skipHint && !opts.roomCrisis && !opts.group?.crisis && !opts.replay && !opts.outside &&
+    !opts.externalApp && !opts.docs?.length && !opts.resume && !isWorkChannel(conv.channel) ? conversationJob(text) : undefined;
   let job: Job = 'turn';
   let explicitTurn = false;
   let researchAsked = false;
@@ -61,7 +63,7 @@ export async function turnRoute(app: AppContext, conv: Conversation, opts: TurnO
     const adult = adultOn && explicitTurn;
     // T51: the job from src/route-resolve.ts (turnJob), shared with the witness (modelAuthorityOf).
     const sJob = app.settings.get();
-    const asked = { photos: photosNow, adult, research: RESEARCH_RE.test(text), quick: Boolean(opts.quickModel) || saverQuick };
+    const asked = { hint, photos: photosNow, adult, research: RESEARCH_RE.test(text), quick: Boolean(opts.quickModel) || saverQuick };
     let picked = turnJob(sJob, conv, asked);
     privateVisionOff = picked.privateVisionOff;
     // S1: a research ask said without the usual words ("look into which air purifiers are worth
@@ -127,5 +129,5 @@ export async function turnRoute(app: AppContext, conv: Conversation, opts: TurnO
       /* no screen model usable here (e.g. private local mode without a local one) */
     }
   }
-  return { provider, model, chain, job, explicitTurn, researchAsked, privateVisionOff, photosNow, saver, saverQuick, visionSet, sees, seesShots, describeImage, screenModel };
+  return { provider, model, chain, job, hint, explicitTurn, researchAsked, privateVisionOff, photosNow, saver, saverQuick, visionSet, sees, seesShots, describeImage, screenModel };
 }
