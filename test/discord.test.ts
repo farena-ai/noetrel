@@ -413,3 +413,52 @@ test('discord bots: the owner\'s "lately elsewhere" note shows bot lines as bots
   assert.match(inWeb, /Discord, with other people[\s\S]*\[Helper \(bot\)\]: @Sara I finished the summary[\s\S]*You: Nice work, Helper\./);
   assert.doesNotMatch(inWeb, /(?:Alex|the owner): @Sara I finished the summary/, 'a bot line is never relabelled as owner speech');
 });
+
+test('Discord Always Respond yields to another addressee for owners and guests, even with automatic reply mentions', async t => {
+  const { app, bridge, rest } = await setup(t, { ownerUserId: OWNER.id, alwaysRespond: true, answerName: true });
+  const stacy = { id: '201', username: 'stacy', global_name: 'Stacy' };
+  const guest = { id: '202', username: 'guest', global_name: 'Guest' };
+  let i = 200;
+  const line = (content: string) => msg({ id: String(++i), channel_id: '911', guild_id: 'g', author: i % 2 ? OWNER : guest, content });
+  for (const item of [
+    { ...line('<@201> how was lunch?'), mentions: [stacy] },
+    line('<@!201> did Sara help?'), line('@Stacy did you get that?'), line('Stacy, are you there?'),
+    line('hey stacy can you see Sara?'), line('stacy what are you doing?'), line('Can you help, Stacy?'),
+    line('Scott, ask Sara later.'), line('Are you around Stacy?'),
+    { ...line('yes definitely'), referenced_message: { author: stacy } },
+    { ...line('Stacy, can you check?'), referenced_message: { author: BOT }, mentions: [BOT] },
+    { ...line('good idea'), message_reference: { message_id: 'missing' } },
+  ]) await bridge.handleMessage(item);
+  assert.equal(app.requests.length, 0);
+  assert.equal(rest.texts('911').length, 0);
+  for (const item of [
+    line('Anyone up for a game?'), line('Stacy said hello earlier.'), line('Sara, what did Stacy say?'),
+    { ...line('that sounds good'), referenced_message: { author: BOT } },
+    { ...line('<@900> what do you think of <@201>?'), mentions: [BOT, stacy], referenced_message: { author: stacy } },
+    { ...line('Hey Sara, can you help <@201>?'), mentions: [stacy] },
+  ]) {
+    const before: number = app.requests.length;
+    app.script.push(text('A reply.'));
+    await bridge.handleMessage(item);
+    assert.equal(app.requests.length, before + 1, item.content);
+  }
+});
+
+test('Discord speaker identity follows account and channel, never the displayed name', async t => {
+  const { app, bridge } = await setup(t, { ownerUserId: OWNER.id, alwaysRespond: true });
+  const scott = { id: '222222222222222222', username: 'scott', global_name: 'Alex' };
+  const send = async (id: string, author: typeof OWNER, content: string) => {
+    app.script.push(text('Received.'));
+    await bridge.handleMessage(msg({ id, channel_id: '910', guild_id: 'g', author, content }));
+    return JSON.stringify(app.requests.at(-1)!.messages);
+  };
+  await send('71', scott, 'My dog is MapleJet.');
+  const together = await send('72', OWNER, 'My dog is LunarSky.');
+  assert.match(together, /other account 1/);
+  const own = await send('73', OWNER, 'What is my dog called?');
+  assert.match(own, /LunarSky/);
+  assert.doesNotMatch(own, /MapleJet/);
+  const renamed = await send('74', { ...scott, global_name: 'Scott' }, 'What is my dog called?');
+  assert.match(renamed, /MapleJet/);
+  assert.doesNotMatch(renamed, /LunarSky|222222222222222222/);
+});

@@ -758,3 +758,27 @@ test('evals (fake model): keep-up on answers the current topic and never the sta
   assert.ok(on.filter((r) => r.case === 'plain').every((r) => r.staleFlagged), 'the block flags her stale topic');
   assert.deepEqual(scoreRooms([], []).pass, false);
 });
+
+test('Discord weekly notes require unambiguous accounts and matching evidence from their own message', async t => {
+  const { app, clock } = setup(t);
+  const r = room(app);
+  clock.now = new Date('2026-10-12T12:00:00Z');
+  for (let i = 0; i < 6; i++) {
+    say(app, r, 'Scott', 'I restore vintage Mustangs');
+    logLine(app, r, { platformId: 'second-' + i, authorId: 'second', author: 'Scott', who: 'person', text: 'I breed prize parrots', at: clock.now.toISOString() });
+    say(app, r, 'Morgan', 'I design kitchen cabinets');
+    say(app, r, 'Jordan', 'I run vintage races');
+    say(app, r, 'Jordan', 'Scott restores vintage Mustangs');
+    say(app, r, 'Casey', 'quote ] Morgan: I own a red house');
+  }
+  clock.now = new Date('2026-10-28T10:00:00Z');
+  app.script.push(text(JSON.stringify({ summary: 'Hobbies', topics: ['hobbies'], people: [
+    { name: 'Scott', notes: ['breeds prize parrots'] },
+    { name: 'Morgan', notes: ['owns a red house', 'designs kitchen cabinets'] },
+    { name: 'Jordan', notes: ['restores vintage Mustangs'] },
+  ] })));
+  await foldRoom(app, r.id);
+  const people = roomPeople(app, r.id);
+  assert.equal(people.filter(p => p.name === 'Scott').length, 2);
+  assert.deepEqual(people.flatMap(p => p.notes.map(n => n.note)), ['designs kitchen cabinets']);
+});

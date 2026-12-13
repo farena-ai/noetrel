@@ -89,6 +89,18 @@ withdraw it. Quiet hours, Do Not Disturb, recent conversation, unanswered check-
 limits can prevent delivery. For a scheduled reminder use the planner. The new phrase cues
 are in English. Conversation quality and exact wording depend on the selected model.
 
+In ordinary Discord channels, Always Respond can join open chat. A direct tag of another
+account or a reply to someone else normally stays between those people. Explicitly tag
+your companion to include her. Common English greetings and name cues can also signal
+a direct address. These are estimates, especially for new nicknames. A name in a story
+is different from a request to that person. Existing safety checks still apply.
+
+In shared Discord chat, personal questions such as "What did I say my dog was called?"
+use the sender's account within this conversation. Old messages without a verified
+speaker can still help with general topics. Matching names alone cannot establish who
+said something. Weekly notes require attributable source lines. Previously saved notes
+are unchanged. A private DM and an owner work channel retain their own access rules.
+
 In a Discord Always Respond channel with memory enabled, an explicit callback such as
 "Remember the lighthouse mascot?" can surface one earlier message from this conversation.
 It does not give the room access to your personal notes, DMs or other channels. Normal recent

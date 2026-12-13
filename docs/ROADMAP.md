@@ -1,5 +1,9 @@
 # Roadmap
 
+## 6.4.1 — Discord conversations (2026-12-13)
+
+- [x] Respect direct addresses and distinguish senders in shared channels.
+
 ## 6.4.0 — Settings and phone usability (2026-12-12)
 
 - [x] Walk the personal web owner's searchable settings pages, record controls without values and distinguish direct listeners from delegated and page saves.

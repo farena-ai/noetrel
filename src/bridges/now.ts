@@ -145,8 +145,9 @@ export function nowBlock(app: AppContext, room: KeepRoom, opts: NowOptions = {})
   // People here: for each person active now, up to 2 notes from this room (and, with "Share between rooms", from others).
   const here: string[] = [];
   for (const [name] of active) {
-    const line = [...lines].reverse().find((l) => l.author === name && l.who === 'person');
-    if (!line) continue;
+    const matching = lines.filter(l => l.author.normalize('NFKC').toLowerCase() === name.normalize('NFKC').toLowerCase());
+    const line = matching.at(-1);
+    if (!line || line.who !== 'person' || matching.some(l => l.authorId !== line.authorId)) continue;
     const rp = roomPerson(app, room.id, line.authorId);
     const notes = [...(rp?.notes ?? [])].reverse().slice(0, 2).map((n) => `${n.note} (week ${n.week.slice(-2)})`);
     if (notes.length < 2 && app.people && rp?.personId) {

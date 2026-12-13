@@ -1,5 +1,9 @@
 # Architecture
 
+## Discord addressees and speaker identity
+
+The bridge checks direct tags, replies, channel-local name cues and then the open-chat fallback. The name cache is bounded, in memory only and ignored for authorization. Partner user rows carry a conversation-scoped digest of the account in message metadata. Model history marks other speakers without exposing this key. First-person recall excludes other accounts and unverified history, room summaries and unattributed notes. Discord weekly People notes require account-linked evidence before raw-line deletion. The archive still supports topic summaries after that evidence expires.
+
 ## Settings and phone layout
 
 Space colors are scoped to the switcher. Briefing controls stay disabled until the current request succeeds. The browser test discards each document before testing restoration.

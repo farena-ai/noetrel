@@ -1,4 +1,6 @@
 {
+"She can join open conversation without a tag. She stays quiet on replies and messages clearly addressed to someone else. Tag her directly to bring her in.": "Noetrel pode participar sem menção. Não responde a mensagens dirigidas a outra pessoa. Para incluir Noetrel, use uma menção direta.",
+"In Discord, Always Respond lets her join open conversation. She skips replies and clear requests to someone else. Mention her directly to include her. She uses the sender’s account to tell people apart, even if they share a display name.": "No Discord, Responder sempre permite que Noetrel participe de conversas abertas. Respostas e pedidos dirigidos a outra pessoa são ignorados. Para incluir Noetrel, use uma menção direta. Noetrel distingue as pessoas pela conta mesmo quando têm o mesmo nome de exibição.",
 "Your selected accent color stays applied after you reload the app.": "A cor de destaque escolhida permanece ao recarregar o aplicativo.",
 "Check your accent color": "Verifique a cor de destaque",
 "Choose an accent color in Appearance.": "Escolha uma cor de destaque em Aparência.",
@@ -60,7 +62,6 @@
 "Inspect the steps of a task in the workbench.": "Veja as etapas de uma tarefa no espaço de trabalho.",
 "Use a blueprint to set up a workspace.": "Use um modelo para configurar um espaço de trabalho.",
 "Organize business records in tables.": "Organize os registros da empresa em tabelas.",
-"Keep terminal sessions open across commands.": "Mantenha as sessões do terminal abertas entre comandos.",
 "The interrupted task changed. Refresh before continuing.": "A tarefa interrompida mudou. Atualize a página antes de continuar.",
 "Cached input": "Entrada em cache",
 "Preview unavailable. Download this file to play it.": "Prévia indisponível. Baixe o arquivo para reproduzi-lo.",
@@ -29643,7 +29644,6 @@
 "Respond naturally to people and bots without being mentioned": "Responder naturalmente a pessoas e bots sem menção",
 "Always Respond server IDs (leave empty for all allowed servers)": "IDs de servidores de Resposta Contínua (vazio = todos os permitidos)",
 "Always Respond channel IDs (leave empty for all allowed channels)": "IDs de canais de Resposta Contínua (vazio = todos os permitidos)",
-"Lets her talk like a person in chosen Discord servers and channels with both people and bots, including seeing images and reading PDFs or Word docs, without needing an @mention or her name.": "Permite que {p, select, she {ela} he {ele} other {Noetrel}} converse como uma pessoa nos servidores e canais do Discord escolhidos com pessoas e bots, vendo imagens e lendo PDFs ou docs Word, sem @menção ou seu nome.",
 "Optional comma-separated Discord server IDs where Always Respond is active. Leave empty to allow every server she is in (except servers set to No).": "IDs de servidores do Discord opcionais separados por vírgula onde Resposta Contínua fica ativa. Deixe vazio para todos os servidores (exceto os definidos como Não).",
 "Optional comma-separated Discord channel IDs where Always Respond is active. Threads follow their parent channel. Leave empty for all allowed channels.": "IDs de canais do Discord opcionais separados por vírgula onde Resposta Contínua fica ativa. Tópicos seguem o canal principal. Deixe vazio para todos os canais permitidos.",
 "Pick servers and channels below (none ticked = all allowed servers and channels):": "Escolha servidores e canais abaixo (nenhum marcado = todos os servidores e canais permitidos):",
@@ -29860,5 +29860,8 @@
 "Owner only.": "Só para o proprietário.",
 "Coding task not found.": "Tarefa de programação não encontrada.",
 "Task workspace changed.": "O espaço de trabalho da tarefa mudou.",
-"Local task workspace unavailable.": "O espaço de trabalho local da tarefa está indisponível."
+"Local task workspace unavailable.": "O espaço de trabalho local da tarefa está indisponível.",
+"Always Respond skips messages clearly addressed to someone else.": "Responder sempre ignora mensagens claramente dirigidas a outra pessoa.",
+"Personal recall in Discord uses the sender’s account, even when two people share a display name.": "No Discord, as lembranças pessoais são buscadas pela conta de quem escreve, mesmo quando duas pessoas têm o mesmo nome de exibição.",
+"Weekly Discord notes skip facts when the speaker is unclear.": "As notas semanais do Discord omitem fatos quando não está claro quem os compartilhou."
 }

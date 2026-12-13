@@ -169,3 +169,25 @@ test('grief has priority over jokes and swearing', async t => {
   assert.match(sys.content, /Acknowledge the loss/);
   assert.doesNotMatch(sys.content, /Swearing can|Play along/);
 });
+
+test('personal Discord recall filters other speakers, summaries and unverified room facts', async t => {
+  const { app, close } = setup();
+  t.after(close);
+  const room = app.store.createConversation({ channel: 'discord', partner: 'a public room' });
+  const opts = (id: string) => ({ alwaysRespondMemory: true, noTools: true, partnerAuthor: { platform: 'discord' as const, id, name: 'Sam' } });
+  await ask(app, room.id, '[Sam]: My lighthouse mascot is BlueKite.', opts('12'));
+  await ask(app, room.id, '[Sam]: My lighthouse mascot is RedKite.', opts('13'));
+  const users = app.store.messages(room.id).filter(m => m.role === 'user');
+  for (const [source, label] of [[users[0].id, 'BlueNote'], [users[1].id, 'RedNote'], [null, 'UnknownNote']] as const) {
+    app.memory!.add({ kind: 'fact', content: 'The lighthouse mascot is ' + label, conversationId: room.id, sourceMessageId: source, happenedOn: '2026-12-01' });
+  }
+  for (let i = 0; i < 130; i++) {
+    app.store.addMessage(room.id, 'user', '[Sam]: More news.', users[0].meta);
+    app.store.addMessage(room.id, 'assistant', 'Thanks.');
+  }
+  const req = await ask(app, room.id, '[Sam]: Do you remember my lighthouse mascot?', { ...opts('12'), roomNow: 'Sam likes RedSummary.' });
+  const prompt = JSON.stringify(req);
+  assert.match(prompt, /BlueKite/);
+  assert.doesNotMatch(prompt, /RedKite|RedNote|UnknownNote|RedSummary/);
+  assert.ok(!prompt.includes(String(users[0].meta?.discordSpeaker)));
+});

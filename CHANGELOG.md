@@ -3,6 +3,14 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## Unreleased
+
+## 6.4.1 (2026-12-13)
+
+- Fixed: Always Respond skips messages clearly addressed to someone else.
+- Fixed: Personal recall in Discord uses the sender’s account, even when two people share a display name.
+- Fixed: Weekly Discord notes skip facts when the speaker is unclear.
+
 ## 6.4.0 (2026-12-12)
 
 - New: Type across the full row and find the other tools in More.

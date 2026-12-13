@@ -42,6 +42,7 @@ import { legacyInnerConversation, ownerEvidenceConversation } from './owner-evid
 import { packPaused } from './packs/install.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { onThisComputer } from './private-local.ts';
+import { discordSpeaker } from './discord-speaker.ts';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { identityOf, type Persona } from './persona.ts';
 import { redactTypedPassword } from './ssh.ts';
@@ -2672,7 +2673,8 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   }
 
   const isFirst = store.messages(conv.id).every((m) => m.role === 'notice');
-  const meta = { ...(opts.images?.length ? { images: opts.images } : {}), ...(opts.docs?.length ? { docs: opts.docs } : {}), ...(opts.via ? { via: opts.via } : {}), ...(opts.othersPhotos?.length ? { othersPhotos: opts.othersPhotos } : {}), ...(opts.pendingId ? { queued: true } : {}), ...(opts.untrusted ? { untrusted: true } : {}), ...(opts.clientKey ? { clientKey: opts.clientKey } : {}), ...(planMode(conv, opts) ? { plan: planMode(conv, opts) } : {}) };
+  const speaker = discordSpeaker(conv, opts.partnerAuthor);
+  const meta = { ...(speaker ? { discordSpeaker: speaker } : {}), ...(opts.images?.length ? { images: opts.images } : {}), ...(opts.docs?.length ? { docs: opts.docs } : {}), ...(opts.via ? { via: opts.via } : {}), ...(opts.othersPhotos?.length ? { othersPhotos: opts.othersPhotos } : {}), ...(opts.pendingId ? { queued: true } : {}), ...(opts.untrusted ? { untrusted: true } : {}), ...(opts.clientKey ? { clientKey: opts.clientKey } : {}), ...(planMode(conv, opts) ? { plan: planMode(conv, opts) } : {}) };
   // S10: a new message from them closes her open pick-an-answer card (a pick, a number or anything else).
   if (!opts.resume && !opts.group) settleChoice(store, conv.id, text);
   const userMsg = opts.resume || opts.group ? store.messages(conv.id).filter((m) => m.role === 'user').at(-1) : store.addMessage(conv.id, 'user', text, Object.keys(meta).length ? meta : undefined);

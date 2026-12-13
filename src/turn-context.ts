@@ -17,6 +17,7 @@ import { SHARED_SCENE_MARK } from './shared-scenes-policy.ts';
 import { type Settings } from './settings.ts';
 import { checkpointSection } from './project-checkpoints.ts';
 import { currentFold, foldFor } from './compact.ts';
+import { discordSpeakerRule, personalRecall, speakerHistory } from './discord-speaker.ts';
 import { roomCallback } from './room-recall.ts';
 import { RECALL_MARK } from './triggers.ts';
 import { type Conversation, type StoredMessage, type Store } from './store.ts';
@@ -271,7 +272,9 @@ export async function* stepContext(cx: TurnContextState, e: StepContextEnv): Asy
   // answered). A fact for when she is asked; it changes only when the model does, so it sits before the clock.
   const modelNow = opts.replay ? '' : `\n\n${modelLine(model, provider.config.label)}`;
   const timeNow = opts.replay ? '' : `\n\n${nowLine(e.clock, s.timeZone, userMsg ? pauseBefore(store.messages(conv.id), userMsg.id) : null, dayNote(s, e.clock, userMsg?.id))}`;
-  const messages: ChatMessage[] = [{ role: 'system', content: (opts.clientNote?.text.trim() ? system + clientNoteSection(opts.clientNote) : system) + (opts.editor ? '\n\n' + editorNote(opts.editor) : '') + (checkpointText ? '\n\n' + checkpointText : '') + (opts.roomNow?.trim() ? (conv.partner ? roomNowSection(opts.roomNow) : roomNoteSection(opts.roomNow, undefined, true)) : opts.roomNote?.trim() ? roomNoteSection(opts.roomNote) : '') + modelNow + timeNow }];
+  const speaker = conv.partner && userMsg.meta?.discordSpeaker;
+  const personal = speaker && personalRecall(userMsg.content);
+  const messages: ChatMessage[] = [{ role: 'system', content: (opts.clientNote?.text.trim() ? system + clientNoteSection(opts.clientNote) : system) + (opts.editor ? '\n\n' + editorNote(opts.editor) : '') + (checkpointText ? '\n\n' + checkpointText : '') + (speaker ? discordSpeakerRule : '') + (personal ? '' : opts.roomNow?.trim() ? (conv.partner ? roomNowSection(opts.roomNow) : roomNoteSection(opts.roomNow, undefined, true)) : opts.roomNote?.trim() ? roomNoteSection(opts.roomNote) : '') + modelNow + timeNow }];
   // R1C2: Project now (quoted titles, times, paths and check labels; its own mark, never replayed).
   const projectNow = nowPath ? projectNowSection(app, conv, { ...nowGate, now: cx.projectNowRef }) : undefined;
   if (projectNow) messages.push({ role: 'system', content: projectNow });
@@ -351,7 +354,8 @@ function stepHistory(env: StepHistoryEnv): ReturnType<typeof buildHistory> & { s
   const { app, store, conv, opts, userMsg, stepBudget, canSee, s, refsText, activeFold, clock } = env;
   // C7: what this history is read from, so the turn can tell before each model call if it changed.
   const stamp = store.changeStamp();
-  const rows = store.messages(conv.id);
+  const stored = store.messages(conv.id);
+  const rows = conv.partner && userMsg.meta?.discordSpeaker ? speakerHistory(stored, userMsg) : stored;
   const source: HistorySource = { revision: store.messageRevision(conv.id), stamp, foldId: activeFold?.id };
   const hist = opts.clientHistory
     ? (() => {
@@ -365,7 +369,7 @@ function stepHistory(env: StepHistoryEnv): ReturnType<typeof buildHistory> & { s
         }
         return { messages: [...earlier, ...own], firstKeptId: userMsg.id, dropped: 0 };
       })()
-    : buildHistory(rows, stepBudget, app.uploads && canSee ? (id) => app.uploads!.load(id) : undefined, opts.group ? { ownerName: s.ownerName?.trim() || 'the owner' } : undefined, opts.group ? undefined : refsText, activeFold, opts.replay ? undefined : { now: clock, timeZone: s.timeZone });
+    : buildHistory(rows, stepBudget, app.uploads && canSee ? (id) => app.uploads!.load(id) : undefined, opts.group ? { ownerName: s.ownerName?.trim() || 'the owner' } : undefined, opts.group ? undefined : refsText, userMsg.meta?.discordSpeaker && personalRecall(userMsg.content) ? undefined : activeFold, opts.replay ? undefined : { now: clock, timeZone: s.timeZone });
   if (hist.dropped && conv.partner && !conv.private && /^discord(?:-nsfw)?$/.test(conv.channel) && opts.alwaysRespondMemory &&
       !opts.replay && !opts.clientHistory && !activeFold && !opts.outside && !opts.externalApp &&
       app.memory && memorySettings(app).enabled) {

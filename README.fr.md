@@ -24,7 +24,7 @@
 
 **Mettre à jour :** sur un serveur Linux, `sudo noetrel update` (sauvegarde d’abord, revient en arrière s’il ne répond pas) · Docker : `sudo git pull && sudo docker compose up -d --build` · apps Windows et Mac : Réglages → Données et santé → Mises à jour · Android : Google Play. [Mettre à niveau](docs/INSTALL.md#upgrading).
 
-> **État :** 6.4.0 — **Réglages et chat mobile** · Écrivez sur toute la largeur et retrouvez les autres outils dans Plus. [Voir les nouveautés](#quoi-de-neuf)
+> **État :** 6.4.1 — **Conversations Discord** · Toujours répondre ignore les messages clairement adressés à une autre personne. [Voir les nouveautés](#quoi-de-neuf)
 >
 > Consultez les programmes d’installation et leurs signatures dans la [dernière version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Des tutoriels d'une minute, enregistrés sur un serveur de test avec un modèle 
 
 ## Quoi de neuf
 
+- **6.4.1** · Toujours répondre ignore les messages clairement adressés à une autre personne.
 - **6.4.0** · Écrivez sur toute la largeur et retrouvez les autres outils dans Plus.
 - **6.3.0** · Ouvrez le Studio du compagnon pour comparer les réponses et verrouiller les curseurs de personnalité.
-- **6.2.0** · Reliez vos expériences récentes entre vos discussions personnelles et gardez les plaisanteries de chaque groupe dans son salon.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versions récentes · 12 décembre 2026. [Journal complet](CHANGELOG.md) · [Tou
 
 | Version | Ce qui change pour vous |
 |---|---|
+| **[6.4.1](https://github.com/farena-ai/noetrel/releases/tag/v6.4.1)** | Toujours répondre ignore les messages clairement adressés à une autre personne. Sur Discord, les souvenirs personnels sont associés au compte de la personne qui écrit, même si deux personnes ont le même nom affiché. |
 | **[6.4.0](https://github.com/farena-ai/noetrel/releases/tag/v6.4.0)** | Écrivez sur toute la largeur et retrouvez les autres outils dans Plus. Recherchez un curseur ou un réglage pour accéder directement à sa commande. |
 | **[6.3.0](https://github.com/farena-ai/noetrel/releases/tag/v6.3.0)** | Ouvrez le Studio du compagnon pour comparer les réponses et verrouiller les curseurs de personnalité. Recherchez dans l’histoire commune et ouvrez le message d’origine. |
 | **[6.2.0](https://github.com/farena-ai/noetrel/releases/tag/v6.2.0)** | Choisissez un compagnon, déplacez un curseur de personnalité et attendez la confirmation de l’enregistrement. Rouvrez le même compagnon dans les paramètres. Le nombre et la plage correspondent à votre dernière modification. |

@@ -22,7 +22,7 @@ import { passBridgeFilesToCall } from '../live-files.ts';
 import { debugLine } from '../log.ts';
 import type { AppContext, ChatEvent } from '../chat.ts';
 import type { HubEvent } from '../events.ts';
-import { disclosureText, MINOR_BLOCK_REPLY } from '../safety.ts';
+import { detectCrisis, detectMinorSexualContent, disclosureText, MINOR_BLOCK_REPLY } from '../safety.ts';
 import { asksAboutFile, EARLIER_MAX_AGE_MS, EARLIER_MESSAGES, isPaste, isVideo, pickEarlier, RecentFiles, takeSharedFiles, withShared, type ChatFile, type EarlierCandidate, type Shared } from './chat-files.ts';
 import { speechOf } from '../speech.ts';
 import { isSafetyText, paceLikeTyping, naturalParts, reactionEmoji, reactionMedia, typingPaced } from './pace.ts';
@@ -38,7 +38,8 @@ import { exclusivityOf, partnerAllowed } from '../exclusivity.ts';
 import { PENDING_LINES, pendingFor, snippet, whileBusySettings, type PendingItem } from '../pending.ts';
 import { adultModeOn } from '../settings.ts';
 import { readFileSync } from 'node:fs';
-import { nameCalled, roomAside } from './rules.ts';
+import { roomAside } from './rules.ts';
+import { DiscordAddresses } from './discord-address.ts';
 import { choiceButton } from '../choices.ts';
 import { afterTurnExtras, askerLanguage, BUSY_COMMANDS, chatButton, chatsSettings, OWNER_ONLY_COMMANDS, commandAllowed, DESCRIPTIONS, DISCORD_LOCALES, DISCORD_NAMES, isCommandName, MENU_COMMANDS, menuHash, modelChoices, nearlyFullOffer, nextSession, OTHER_LANGS, ownerLanguage, parseCommand, planGoTarget, runCommand, say, setSessionModel, type Asker, type BridgeAdapter, type CommandReply, type ModelPick, type ParsedCommand, type Place } from './commands.ts';
 import { channelProjectId, discordRoomName, noteRoom, roomOf, roomStale } from './rooms.ts';
@@ -226,6 +227,7 @@ interface DMessage {
   channel_id: string;
   guild_id?: string;
   author: DUser;
+  member?: { nick?: string | null };
   content: string;
   mentions?: DUser[];
   mention_everyone?: boolean;
@@ -285,6 +287,7 @@ export class DiscordBridge {
   /** T205: the servers her bot is in (from GUILD_CREATE), with their text channels, for Settings → Discord → Servers. */
   readonly #guilds = new Map<string, { name: string; channels: { id: string; name: string }[] }>();
   /** T205: a thread's channel, so a server's channel list covers its threads. */
+  readonly #addresses = new DiscordAddresses();
   readonly #threadParent = new Map<string, string>();
   /** T205: when the owner was last told Discord refused her message in a channel (one notice per channel in 6 hours). */
   readonly #refusedAt = new Map<string, number>();
@@ -602,6 +605,7 @@ export class DiscordBridge {
   }
 
   stop(): void {
+    this.#addresses.clear();
     this.#stopped = true;
     this.#run++;
     clearInterval(this.#heartbeat);
@@ -1006,10 +1010,18 @@ export class DiscordBridge {
     };
   }
 
+  #mentionNames(msg: Partial<DMessage>, text: string): string {
+    const users = new Map((msg.mentions ?? []).map(u => [u.id, u]));
+    return text.replace(/<@!?(\d+)>/g, (_, id: string) => {
+      if (id === this.#me?.id) return '@' + this.#app.persona.name;
+      const u = users.get(id);
+      return '@' + ((u?.global_name || u?.username || '').replace(/[[\]\r\n|]/g, '').trim().slice(0, 60) || 'someone');
+    });
+  }
+
   /** A message's text as the log keeps it: mentions by name, attachments as [photo] [file: x.pdf] [voice message]. */
   #logText(msg: Partial<DMessage>): string {
-    let t = String(msg.content ?? '');
-    for (const u of msg.mentions ?? []) t = t.replace(new RegExp(`<@!?${u.id}>`, 'g'), `@${u.id === this.#me?.id ? this.#app.persona.name : u.global_name || u.username}`);
+    const t = this.#mentionNames(msg, String(msg.content ?? ''));
     const marks = (msg.attachments ?? []).map((a) => {
       const ct = a.content_type ?? '';
       if ((msg.flags ?? 0) & 8192 || ct.startsWith('audio/')) return '[voice message]';
@@ -1428,7 +1440,10 @@ export class DiscordBridge {
     // T205: a server with its own setup (answer there or not, triggers, channels) on top of the main switches.
     const cfg = forServer(discordSettings(this.#app), msg.guild_id, msg.channel_id, this.#threadParent.get(msg.channel_id));
     const isDm = !msg.guild_id;
-    if (!isDm && roomAside(msg.content ?? '')) return;
+    if (!isDm) {
+      this.#addresses.observe(msg.channel_id, [msg.author, ...(msg.mentions ?? []), ...(msg.referenced_message?.author ? [msg.referenced_message.author] : [])], this.#app.now().getTime(), msg.member?.nick ?? undefined);
+      if (roomAside(msg.content ?? '')) return;
+    }
     const isBot = Boolean(msg.author.bot || msg.webhook_id);
     // T199: a person's files, kept (links only) for the next message of theirs that calls her.
     if (!isBot && !isDm && msg.attachments?.some((a) => !(a.content_type ?? '').startsWith('audio/'))) this.#recent.note(msg.channel_id, msg.author.id, msg.attachments.filter((a) => !(a.content_type ?? '').startsWith('audio/')));
@@ -1514,6 +1529,7 @@ export class DiscordBridge {
       }
       if (!heard) return void (await this.send(msg.channel_id, isOwnerDm ? this.#tr("I couldn't make out any words in that one. Try again?") : say(this.#app, this.#otherLang(msg.author.id, msg.guild_id), en("I couldn't make out any words in that one. Try again?"))));
     }
+    if (heard && !isDm && !detectCrisis(heard) && !detectMinorSexualContent(heard) && this.#addresses.target(msg.channel_id, heard, this.#app.persona.name, this.#app.now().getTime()) === 'other') return;
     const isOwner = isOwnerDm || ownerWork;
     // T199: this message's files, or (none, but words) the files of the same person's message just before.
     const attachments = isBot ? [] : this.#filesFor(msg, Boolean(text || heard));
@@ -1633,9 +1649,9 @@ export class DiscordBridge {
     if (!text && !heard && !docs.length && !shared?.said && !extra.images && !extra.othersPhotos) return;
     const said = (withShared(heard ? `🎤 ${heard}` : text, { said: shared?.said ?? '' }) || (docs.length ? `📄 ${docs.map((d) => d.name).join(', ')}` : extra.images || extra.othersPhotos ? '(photo)' : '')) + pictureText;
     // Bots are tagged as bots; a person can't pass as one by naming themselves "… (bot)".
-    const shown = (msg.author.global_name || msg.author.username).replace(/\s*\(bot\)\s*$/i, '').replace(/[[\]]/g, '') || msg.author.username;
+    const shown = (msg.author.global_name || msg.author.username).replace(/\s*\(bot\)\s*$/i, '').replace(/[[\]\r\n|]/g, '').trim().slice(0, 60) || 'someone';
     const name = isBot ? `${shown} (bot)` : shown;
-    const content = isDm ? said : `[${name}]: ${said.replace(new RegExp(`<@!?${this.#me?.id}>`, 'g'), `@${this.#app.persona.name}`)}`;
+    const content = isDm ? said : `[${name}]: ${this.#mentionNames(msg, said)}`;
     const voice = speechOf(this.#app).replyWithVoice(Boolean(heard));
     if (isBot && !(await this.#takeBotTurn(msg.channel_id, cfg, alwaysPersonality))) return;
     if (!isDm) extra = await this.#serverExtra(msg, cfg, extra, { isOwner, isBot, asked: heard || text });
@@ -1774,12 +1790,20 @@ export class DiscordBridge {
 
   /** In a server: @mention, a reply to her, and (when switched on) her name or @everyone / @here. */
   #called(msg: DMessage, cfg: DiscordSettings): boolean {
-    if (msg.mentions?.some((u) => u.id === this.#me?.id) || msg.referenced_message?.author?.id === this.#me?.id) return true;
-    if (cfg.answerName && nameCalled(msg.content, this.#app.persona.name)) return true;
-    if (cfg.answerEveryone && msg.mention_everyone) return true;
-    // 4.8.2: Always Respond Personality Mode (per-server & per-channel, people and bots; bots still respect botAllowList and loop guard).
-    if (alwaysRespondInChannel(cfg, msg.guild_id, msg.channel_id, this.#threadParent.get(msg.channel_id))) return true;
-    return false;
+    const me = this.#me?.id;
+    const reply = msg.referenced_message?.author?.id;
+    const mentions = msg.mentions ?? [];
+    const tags = [...msg.content.matchAll(/<@!?(\d+)>/g)].map(m => m[1]);
+    // Replies can add their author to mentions without an actual tag in the text.
+    if (me && (tags.includes(me) || (reply !== me && mentions.some(u => u.id === me)))) return true;
+    const target = this.#addresses.target(msg.channel_id, msg.content, this.#app.persona.name, this.#app.now().getTime());
+    const always = alwaysRespondInChannel(cfg, msg.guild_id, msg.channel_id, this.#threadParent.get(msg.channel_id));
+    if (target === 'self' && (cfg.answerName || always)) return true;
+    if (always && (detectCrisis(msg.content) || detectMinorSexualContent(msg.content))) return true;
+    if (target === 'other' || tags.length || mentions.some(u => u.id !== me)) return false;
+    if (reply) return reply === me;
+    if (msg.message_reference?.message_id && !msg.referenced_message) return false;
+    return Boolean(cfg.answerEveryone && msg.mention_everyone) || always;
   }
 
   #conversation(msg: DMessage, isOwnerDm: boolean, nsfw: boolean, ownerWork = false): Conversation {

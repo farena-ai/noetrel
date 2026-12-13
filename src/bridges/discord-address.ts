@@ -1,0 +1,68 @@
+// Only the channel's recent public names are needed for untagged addresses.
+// Names help decide when to stay quiet. They never establish identity or permissions.
+type User = { id: string; username: string; global_name?: string | null };
+type Target = 'self' | 'other' | 'open';
+const normalize = (s: string) => s.normalize('NFKC').toLowerCase().trim();
+const generic = /^(?:i|i'm|i’m|we|it|this|that|they|he|she|my|you|your|one|can|could|did|do|would|will|does|are|is|what|who|where|when|how|why|anybody|anyone|somebody|someone|everybody|everyone|all|guys|folks|people|team|chat|y'all|y’all|here|there|hey|hello|hi|yo|morning|today|tomorrow|yes|no|yeah|yep|nope|well|so|ok|okay|please|thanks|thank|sorry|wait|wow|lol|haha|happy|any|awesome|fantastic|actually|also|anyway|look|listen|right|sure|nice|good|great|cool|fine|damn|shit|fuck|question|update|random|help)$/iu;
+const startsName = (s: string, name: string) => s === name || (s.startsWith(name) && /^[\s,.:!?;…—-]/u.test(s.slice(name.length)));
+
+export class DiscordAddresses {
+  readonly #channels = new Map<string, Map<string, number>>();
+
+  clear() { this.#channels.clear(); }
+
+  observe(channel: string, users: User[], now: number, nickname?: string) {
+    const names = this.#channels.get(channel) ?? new Map<string, number>();
+    this.#channels.delete(channel);
+    this.#channels.set(channel, names);
+    if (this.#channels.size > 128) this.#channels.delete(this.#channels.keys().next().value!);
+    for (const raw of [nickname, ...users.flatMap(u => [u.username, u.global_name])]) {
+      if (!raw) continue;
+      const n = normalize(raw);
+      if (!n || generic.test(n) || n.length > 64) continue;
+      names.delete(n);
+      names.set(n, now);
+      if (names.size > 64) names.delete(names.keys().next().value!);
+    }
+  }
+
+  target(channel: string, text: string, name: string, now: number): Target {
+    const raw = text.trim().normalize('NFKC');
+    const lead = raw.replace(/^(?:hey|hi|hello|yo|thanks|thank you|good (?:morning|evening|night))[,! ]+\s*/iu, '');
+    const greeting = lead !== raw;
+    const first = normalize(lead);
+    const self = normalize(name);
+    if (self && startsName(first, '@' + self)) return 'self';
+    if (self && startsName(first, self)) {
+      if (!greeting && /^\s+(?:is|was|has|said|told|asked|thinks|wants|did|went)\b(?!\s+you\b)/u.test(first.slice(self.length))) return 'open';
+      return 'self';
+    }
+    if (/^@(?!everyone\b|here\b|all\b)[\p{L}\p{N}_]/iu.test(first)) return 'other';
+    const known = this.#channels.get(channel);
+    const recent = (n: string) => now - (known?.get(n) ?? -Infinity) < 6 * 60 * 60 * 1000;
+    for (const n of known?.keys() ?? []) {
+      if (!recent(n) || !startsName(first, n)) continue;
+      if (greeting || /^(?:$|[,!?;:]|\s+(?:can|could|will|would|do|did|are|have|you|please|what|where|why|how)\b)/u.test(first.slice(n.length))) return 'other';
+    }
+    // A previously unseen name needs a stronger cue than a capitalized word.
+    const vocative = /^(\p{L}[\p{L}'’-]{1,31})(.*)$/u.exec(lead);
+    if (vocative && !generic.test(vocative[1])) {
+      const tail = vocative[2];
+      if (/^\s+(?:(?:can|could|will|would|do|did|are|have)\s+you\b|you\s+(?:there|around|free)\b)/iu.test(tail) ||
+          (/^\s+(?:what|when|where|why|how|who)(?:['’]s|\s+(?:are|do|did|would|is|was|can|have|will))\b/iu.test(tail)) ||
+          (/^[,:]/u.test(tail) && (/^\p{Lu}/u.test(lead) || greeting || /^[,:]\s*(?:can|could|will|would|do|did|are|have|what|why|how|you|please)\b/iu.test(tail))) ||
+          (greeting && (!tail || /^[!?.]/u.test(tail) || /^\p{Lu}/u.test(lead)))) return 'other';
+    }
+    const end = /,\s*@?([\p{L}][\p{L}'’-]{1,31})[?!.]*$/u.exec(raw)?.[1];
+    if (end && !generic.test(end)) {
+      if (normalize(end) === self) return 'self';
+      if (recent(normalize(end)) || /^\p{Lu}/u.test(end)) return 'other';
+    }
+    const last = /\s+([\p{L}][\p{L}'’-]{1,31})[?!]*$/u.exec(raw)?.[1];
+    if (last && /\byou\b/iu.test(raw) && !generic.test(last)) {
+      if (normalize(last) === self) return 'self';
+      if (recent(normalize(last)) || (/\?$/u.test(raw) && /^\p{Lu}/u.test(last))) return 'other';
+    }
+    return 'open';
+  }
+}

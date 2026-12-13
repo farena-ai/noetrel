@@ -11,7 +11,8 @@ import { type MemoryVectors } from './embeddings.ts';
 import { type Conversation, type StoredMessage } from './store.ts';
 import { selectMemories, type Injection } from './memory.ts';
 import { autoRecall, lastTimeNote, sharedOwnerFacts, sharedWithApps } from './recall.ts';
-import { localDate, memorySettings } from './memory-worker.ts';
+import { personalRecall } from './discord-speaker.ts';
+import { isForgotten, localDate, memorySettings } from './memory-worker.ts';
 import { decayPolicy } from './memory-rank.ts';
 import { historyFloor, ownerMemoryInput, type AppContext, type TurnOptions } from './chat.ts';
 
@@ -83,6 +84,8 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
     // the owner's address book by display name, even for an explicit recall request.
     const { oldestHistoryId } = historyFloor(app, conv, budget);
     const author = opts.partnerAuthor;
+    const speaker = userMsg.meta?.discordSpeaker;
+    const personal = speaker && personalRecall(text);
     if (opts.roomId !== undefined && author?.platform === 'discord' && app.people) {
       const person = app.people.personForRoomUser(author.id, opts.roomId);
       if (person) {
@@ -100,7 +103,13 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
       policy: decayPolicy(memCfg),
       today: localDate(now.toISOString(), s.timeZone),
       extra: [],
-      allow: m => !m.supersededBy && m.conversationId === conv.id && (!appSafe || appSafe(m)),
+      allow: m => {
+        if (m.supersededBy || m.conversationId !== conv.id || (appSafe && !appSafe(m))) return false;
+        if (!personal) return true;
+        const source = m.sourceMessageId ? store.messageById(m.sourceMessageId) : undefined;
+        return Boolean(source && source.conversationId === conv.id && source.role === 'user' &&
+          !source.meta?.importedFrom && !isForgotten(source) && source.meta?.discordSpeaker === speaker);
+      },
     });
   } else if (app.memory && memCfg.enabled && !conv.partner) {
     const { visible, oldestHistoryId } = historyFloor(app, conv, budget);

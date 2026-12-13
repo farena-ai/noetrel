@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 6.4.0 — **Impostazioni e chat mobile** · Scrivi su tutta la riga e trova gli altri strumenti in Altro. [Vedi cosa è cambiato](#novità)
+> **Stato:** 6.4.1 — **Conversazioni su Discord** · Rispondi sempre ignora i messaggi chiaramente rivolti ad altre persone. [Vedi cosa è cambiato](#novità)
 >
 > Consulta i programmi di installazione disponibili e le firme nella [versione più recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guide di un minuto, registrate su un server di prova con un modello locale (in i
 
 ## Novità
 
+- **6.4.1** · Rispondi sempre ignora i messaggi chiaramente rivolti ad altre persone.
 - **6.4.0** · Scrivi su tutta la riga e trova gli altri strumenti in Altro.
 - **6.3.0** · Apri lo Studio del compagno per confrontare le risposte e bloccare i cursori della personalità.
-- **6.2.0** · Collega le esperienze recenti tra le chat personali e mantieni le battute di ogni gruppo nella sua stanza.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versioni recenti · 12 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutt
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[6.4.1](https://github.com/farena-ai/noetrel/releases/tag/v6.4.1)** | Rispondi sempre ignora i messaggi chiaramente rivolti ad altre persone. Su Discord, i ricordi personali vengono cercati in base all’account di chi scrive, anche se due persone hanno lo stesso nome visualizzato. |
 | **[6.4.0](https://github.com/farena-ai/noetrel/releases/tag/v6.4.0)** | Scrivi su tutta la riga e trova gli altri strumenti in Altro. Cerca un cursore o una preferenza per aprire il controllo corrispondente. |
 | **[6.3.0](https://github.com/farena-ai/noetrel/releases/tag/v6.3.0)** | Apri lo Studio del compagno per confrontare le risposte e bloccare i cursori della personalità. Cerca nella storia condivisa e apri il messaggio originale. |
 | **[6.2.0](https://github.com/farena-ai/noetrel/releases/tag/v6.2.0)** | Scegli un compagno, sposta un cursore della personalità e attendi la conferma del salvataggio. Riapri lo stesso compagno nelle impostazioni. Il numero e l’intervallo corrispondono all’ultima modifica. |

@@ -1,4 +1,6 @@
 {
+"She can join open conversation without a tag. She stays quiet on replies and messages clearly addressed to someone else. Tag her directly to bring her in.": "Noetrel può intervenire senza una menzione. Non risponde ai messaggi rivolti ad altri. Per coinvolgere Noetrel, usa una menzione diretta.",
+"In Discord, Always Respond lets her join open conversation. She skips replies and clear requests to someone else. Mention her directly to include her. She uses the sender’s account to tell people apart, even if they share a display name.": "Su Discord, Rispondi sempre consente a Noetrel di partecipare alle conversazioni aperte. Ignora le risposte e le richieste rivolte ad altre persone. Per coinvolgere Noetrel, usa una menzione diretta. Noetrel distingue le persone dal loro account anche se hanno lo stesso nome visualizzato.",
 "Your selected accent color stays applied after you reload the app.": "Il colore principale scelto rimane attivo quando ricarichi l’app.",
 "Check your accent color": "Controlla il colore principale",
 "Choose an accent color in Appearance.": "Scegli un colore principale in Aspetto.",
@@ -60,7 +62,6 @@
 "Inspect the steps of a task in the workbench.": "Esamina i passaggi di un’attività nell’area di lavoro.",
 "Use a blueprint to set up a workspace.": "Usa un modello per configurare uno spazio di lavoro.",
 "Organize business records in tables.": "Organizza i dati aziendali in tabelle.",
-"Keep terminal sessions open across commands.": "Mantieni aperte le sessioni del terminale tra i comandi.",
 "The interrupted task changed. Refresh before continuing.": "L’attività interrotta è cambiata. Aggiorna la pagina prima di continuare.",
 "Cached input": "Input in cache",
 "Preview unavailable. Download this file to play it.": "Anteprima non disponibile. Scarica il file per riprodurlo.",
@@ -29643,7 +29644,6 @@
 "Respond naturally to people and bots without being mentioned": "Rispondi in modo naturale a persone e bot senza menzione",
 "Always Respond server IDs (leave empty for all allowed servers)": "ID server Risposta continua (vuoto = tutti i server consentiti)",
 "Always Respond channel IDs (leave empty for all allowed channels)": "ID canali Risposta continua (vuoto = tutti i canali consentiti)",
-"Lets her talk like a person in chosen Discord servers and channels with both people and bots, including seeing images and reading PDFs or Word docs, without needing an @mention or her name.": "Le consente di parlare come una persona nei server e canali Discord scelti con persone e bot, vedendo immagini e leggendo PDF o documenti Word, senza @menzione o il suo nome.",
 "Optional comma-separated Discord server IDs where Always Respond is active. Leave empty to allow every server she is in (except servers set to No).": "ID server Discord opzionali separati da virgola in cui Risposta continua è attiva. Lascia vuoto per tutti i server (tranne quelli impostati su No).",
 "Optional comma-separated Discord channel IDs where Always Respond is active. Threads follow their parent channel. Leave empty for all allowed channels.": "ID canali Discord opzionali separati da virgola in cui Risposta continua è attiva. I thread seguono il canale principale. Lascia vuoto per tutti i canali consentiti.",
 "Pick servers and channels below (none ticked = all allowed servers and channels):": "Scegli server e canali qui sotto (nessuno selezionato = tutti i server e canali consentiti):",
@@ -29860,5 +29860,8 @@
 "Owner only.": "Solo per il proprietario.",
 "Coding task not found.": "Attività di sviluppo non trovata.",
 "Task workspace changed.": "L’area di lavoro dell’attività è cambiata.",
-"Local task workspace unavailable.": "L’area di lavoro locale dell’attività non è disponibile."
+"Local task workspace unavailable.": "L’area di lavoro locale dell’attività non è disponibile.",
+"Always Respond skips messages clearly addressed to someone else.": "Rispondi sempre ignora i messaggi chiaramente rivolti ad altre persone.",
+"Personal recall in Discord uses the sender’s account, even when two people share a display name.": "Su Discord, i ricordi personali vengono cercati in base all’account di chi scrive, anche se due persone hanno lo stesso nome visualizzato.",
+"Weekly Discord notes skip facts when the speaker is unclear.": "Le note settimanali di Discord omettono i fatti quando non è chiaro chi li abbia riferiti."
 }
