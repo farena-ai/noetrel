@@ -24,7 +24,7 @@
 
 **Actualizar:** en un servidor Linux, `sudo noetrel update` (antes hace una copia de seguridad y vuelve atrás si el servidor no responde) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows y Mac: Ajustes → Datos y salud → Actualizaciones · Android: Google Play. [Cómo actualizar](docs/INSTALL.md#upgrading).
 
-> **Estado:** 6.3.0 — **Estudio de acompañantes** · Busca en la historia compartida y abre el mensaje original. [Ver qué cambió](#novedades)
+> **Estado:** 6.4.0 — **Ajustes y chat móvil** · Escribe a lo ancho de la pantalla y encuentra las demás herramientas en Más. [Ver qué cambió](#novedades)
 >
 > Consulta los instaladores y sus firmas en la [última versión](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guías de un minuto, grabadas en un servidor de prueba con un modelo local (en i
 
 ## Novedades
 
+- **6.4.0** · Escribe a lo ancho de la pantalla y encuentra las demás herramientas en Más.
 - **6.3.0** · Abre el Estudio de acompañantes para comparar respuestas y bloquear los controles de personalidad.
 - **6.2.0** · Conecta experiencias recientes entre tus chats personales y mantén las bromas de cada grupo en su sala.
-- **6.1.0** · Revisa los cambios, las comprobaciones registradas y las vistas previas de una tarea.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versiones recientes · 12 de diciembre de 2026. [Historial completo](CHANGELOG.m
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[6.4.0](https://github.com/farena-ai/noetrel/releases/tag/v6.4.0)** | Escribe a lo ancho de la pantalla y encuentra las demás herramientas en Más. Busca un ajuste o un control deslizante y ábrelo directamente. |
 | **[6.3.0](https://github.com/farena-ai/noetrel/releases/tag/v6.3.0)** | Abre el Estudio de acompañantes para comparar respuestas y bloquear los controles de personalidad. Busca en la historia compartida y abre el mensaje original. |
 | **[6.2.0](https://github.com/farena-ai/noetrel/releases/tag/v6.2.0)** | Elige un acompañante, ajusta un control de personalidad y espera la confirmación de guardado. Vuelve a abrir el mismo acompañante en Ajustes. El número y el intervalo coinciden con el último cambio. |
 | **[6.1.0](https://github.com/farena-ai/noetrel/releases/tag/v6.1.0)** | Abre **Espacio de programación** en la barra lateral o guarda `/coding.html`. Ve a la línea del error, prepara una nueva ejecución en el chat y consulta la reversión en **Historial y recuperación**. Si el archivo volvió a cambiar, verás un conflicto. |

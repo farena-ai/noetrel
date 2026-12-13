@@ -778,3 +778,71 @@ body.n50-wb-open #chat {
   #n50-workbench { width: 100vw; top: 46px; bottom: 52px; }
   body.n50-wb-open #chat { padding-right: 0; }
 }
+
+/* The workspace tint respects the appearance settings and leaves the chosen accent intact. */
+:root[data-decor="off"] #n50-aura, :root[data-palette="classic"] #n50-aura { display: none; }
+:root[data-motion="off"] #n50-aura { transition: none; }
+
+/* A single phone navigation row. Dock-only tools live in the More drawer. */
+@media (max-width: 720px) {
+  body.n50-ready #n50-rail { display: none; }
+  body.n50-ready #main { padding-bottom: 0; }
+  #sidebar .phone-tools { display: flex; flex: none; justify-content: space-evenly; border-bottom: 1px solid var(--line); padding-block: 4px; }
+  #sidebar .phone-tools button { width: 44px; height: 44px; min-width: 0; color: var(--text-1); }
+  #n50-comp-pop { left: 12px; bottom: calc(var(--bbar-h) + 8px); max-width: calc(100vw - 24px); max-height: 60%; overflow-y: auto; }
+  body.n50-ready #composer { flex-wrap: wrap; align-items: center; justify-content: flex-end; row-gap: 2px; padding: 6px 8px; margin-bottom: 8px; }
+  body.n50-ready #composer > textarea#input { order: -1; flex: 1 0 100%; width: 100%; min-width: 0; overflow-y: auto; max-height: min(200px, 25dvh, calc(var(--visible-h, 100dvh) * .25)); font-size: max(16px, var(--chat-size, 15px)); padding: 9px 10px; }
+  #composer > .plus-wrap { margin-inline-end: auto; }
+  #composer .composer-menu { left: 0; right: auto; max-width: calc(100vw - 40px); max-height: calc(var(--visible-h, 100dvh) - 140px); overflow-y: auto; }
+  body.n50-ready #composer :is(#composer-plus, #send, button.icon) { min-width: 44px; min-height: 44px; }
+  body.n50-ready #n50-workbench { inset: var(--visible-y, 0px) 0 auto; height: var(--visible-h, 100dvh); padding-block: var(--safe-t) var(--safe-b); z-index: 60; }
+  html.app-doc body.n50-ready:has(> #main) #settings.settings-dialog:modal {
+    inset: var(--visible-y, 0px) 0 auto; width: 100%; max-width: 100%; margin: 0;
+    height: var(--visible-h, 100dvh); max-height: var(--visible-h, 100dvh);
+    padding-block: var(--safe-t) var(--safe-b); border: 0; border-radius: 0;
+  }
+  #settings .settings-layout, #settings .settings-main, #settings .settings-pages { min-width: 0; min-height: 0; }
+  #settings .settings-pages { overscroll-behavior: contain; }
+}
+@media (pointer: coarse), (max-width: 720px) {
+  html.app-doc body { position: fixed; inset: var(--visible-y, 0px) 0 auto; height: var(--visible-h, 100%); }
+  html.app-doc body #settings :is(input:not([type=checkbox],[type=radio]), textarea, select), #n50-quick-overlay input { font-size: max(16px, 1em); }
+  html.app-doc.kb-up body dialog:modal:not(.ring, .lightbox, .cmdbar, #settings) { top: var(--visible-y, 0px); bottom: auto; max-height: calc(var(--visible-h, 100dvh) - var(--safe-t) - var(--safe-b)); margin-block: var(--safe-t) 0; }
+  html.app-doc.kb-up { --safe-b: 0px; }
+}
+html.app-doc body:has(> #main) dialog#n50-quick-overlay:modal { width: 100%; max-width: none; height: var(--visible-h, 100dvh); max-height: var(--visible-h, 100dvh); top: var(--visible-y, 0px); padding: 0; margin: 0; border: 0; color: inherit; }
+dialog#n50-quick-overlay:not([open]) { display: none; }
+dialog#n50-quick-overlay button { min-height: 44px; }
+dialog#n50-quick-overlay .n50-quick-sheet { padding-block: var(--safe-t) var(--safe-b); }
+dialog#n50-quick-overlay::backdrop { background: transparent; }
+
+/* Keep search reachable when the list is long. The results replace navigation on phones. */
+body.demo #settings [data-hide-demo] { display: none; }
+#settings .settings-nav { min-height: 0; }
+:root:not([data-palette="classic"]) #settings .settings-nav .s3-search {
+  position: sticky; top: 0; z-index: 2; background: var(--surface-1); padding-block: 3px;
+}
+@media (max-width: 720px) {
+  html.app-doc body #settings .settings-nav .s3-search input[type="search"] { font-size: 16px; min-height: 44px; padding-right: 12px; }
+  html.app-doc body #settings :is(.settings-nav-head, .settings-nav-item, .s3-hit-item, .settings-result, .s3-ov-link, .ap-seg-opt) { min-height: 44px; }
+  html.app-doc body #settings.page-open:has(#settings-results:not([hidden])) #settings-nav-list { display: none; }
+  html.app-doc body #settings.page-open:has(#settings-results:not([hidden])) .settings-nav { padding: 6px 56px 4px 12px; }
+  #settings.page-open .settings-nav > h2 { display: none; }
+  #settings .settings-main { overflow-y: auto; overscroll-behavior: contain; }
+  html.app-doc.kb-up #settings .settings-main > .settings-pages { flex: 1 0 auto; overflow: visible; }
+  :root:not([data-palette="classic"]) #settings .s3-hit-item { flex-wrap: wrap; }
+  :root:not([data-palette="classic"]) #settings .s3-hit-text { flex: 1 1 150px; }
+}
+
+/* Nested CSS zoom shifts tap coordinates inside scrolling phone panels. Enlarge the
+   controls themselves and keep the scroller in the same coordinate system as the viewport. */
+@media (max-width: 720px), (pointer: coarse) {
+  html.app-doc[data-large="on"] body :is(#settings .settings-page, #settings .s3-rail, #composer, #messages > *, #conversations, #side-nav, .td-scroll > *, dialog:not(#settings) .settings-body > *) { zoom: 1; }
+  html.app-doc[data-large="on"] body #settings .settings-page :is(label, .label-words, p, button:not(.tip), input, textarea, select),
+  html.app-doc[data-large="on"] body :is(#side-nav, #conversations, .td-scroll, dialog:not(#settings) .settings-body) :is(button:not(.tip), label, p) { font-size: max(16px, 1rem); }
+  html.app-doc[data-large="on"] body #settings .settings-page :is(button:not(.tip), select, input:not([type="checkbox"], [type="radio"])) { min-height: 48px; }
+  html.app-doc[data-large="on"] body #chat #composer #input,
+  html.app-doc[data-large="on"] body #messages .msg { font-size: max(18px, var(--chat-size, 15px)); }
+  html.app-doc[data-large="on"] body #settings .settings-page .add-row:has(> label) > label { flex-wrap: wrap; min-width: 0; }
+  html.app-doc[data-large="on"] body #settings .settings-page .add-row > label > :is(input:not([type=checkbox], [type=radio]), select) { flex: 1 0 100%; width: 100%; min-width: 0; }
+}

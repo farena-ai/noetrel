@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 6.3.0 — **Begleiterstudio** · Durchsuche die gemeinsame Geschichte und öffne die ursprüngliche Nachricht. [Was sich geändert hat](#was-ist-neu)
+> **Status:** 6.4.0 — **Einstellungen und mobiler Chat** · Nutze die ganze Zeile zum Tippen und finde weitere Werkzeuge unter Mehr. [Was sich geändert hat](#was-ist-neu)
 >
 > Verfügbare Installationsprogramme und Angaben zur Signatur findest du in der [aktuellen Version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Einminütige Anleitungen, aufgenommen auf einem Testserver mit einem lokalen Mod
 
 ## Was ist neu
 
+- **6.4.0** · Nutze die ganze Zeile zum Tippen und finde weitere Werkzeuge unter Mehr.
 - **6.3.0** · Öffne das Begleiterstudio, um Antworten zu vergleichen und Persönlichkeitsregler zu sperren.
 - **6.2.0** · Verknüpfe aktuelle Erlebnisse aus persönlichen Chats. Gruppenwitze bleiben im jeweiligen Raum.
-- **6.1.0** · Prüfe Änderungen, protokollierte Tests und Vorschauen für eine Aufgabe.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Aktuelle Releases · 12. Dezember 2026. [Vollständiges Änderungsprotokoll](CHA
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[6.4.0](https://github.com/farena-ai/noetrel/releases/tag/v6.4.0)** | Nutze die ganze Zeile zum Tippen und finde weitere Werkzeuge unter Mehr. Suche nach einem Regler oder einer Einstellung und öffne das passende Bedienelement. |
 | **[6.3.0](https://github.com/farena-ai/noetrel/releases/tag/v6.3.0)** | Öffne das Begleiterstudio, um Antworten zu vergleichen und Persönlichkeitsregler zu sperren. Durchsuche die gemeinsame Geschichte und öffne die ursprüngliche Nachricht. |
 | **[6.2.0](https://github.com/farena-ai/noetrel/releases/tag/v6.2.0)** | Wähle einen Begleiter, verschiebe einen Persönlichkeitsregler und warte auf die Speicherbestätigung. Öffne denselben Begleiter erneut in den Einstellungen. Zahl und Bereich entsprechen deiner letzten Änderung. |
 | **[6.1.0](https://github.com/farena-ai/noetrel/releases/tag/v6.1.0)** | Öffne den **Programmierbereich** in der Seitenleiste oder speichere `/coding.html` als Lesezeichen. Springe zur Fehlerzeile, bereite einen neuen Testlauf im Chat vor und prüfe unter **Verlauf und Wiederherstellung**, was rückgängig gemacht wird. Wurde die Datei erneut geändert, erscheint ein Konflikthinweis. |

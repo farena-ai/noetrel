@@ -3,8 +3,18 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { OwnerAuth } from '../../src/auth.ts';
+import { SandboxGate, sandboxGateSettings } from '../../src/sandbox-run.ts';
+import { FindingStore } from '../../src/security/findings.ts';
+import { MediaStudio } from '../../src/media-studio.ts';
+import { OsvClient } from '../../src/security/advisories.ts';
+import { SecurityPass } from '../../src/security/pass.ts';
+import { ThreatPass } from '../../src/security/threats.ts';
+import { RedTeam } from '../../src/redteam.ts';
+import { DiscordBridge } from '../../src/bridges/discord.ts';
+import { TelegramBridge } from '../../src/bridges/telegram.ts';
 import { createSaraServer } from '../../src/server.ts';
 import { deliveryFor } from '../../src/delivery.ts';
+import { LibraryStore } from '../../src/library/store.ts';
 import { LookBuilder } from '../../src/look.ts';
 import { TeamManager } from '../../src/team.ts';
 import { createCodingTools } from '../../src/tools/coding.ts';
@@ -107,6 +117,27 @@ export async function startBrowserFixture() {
         summary: JSON.stringify({ userMessageId, workspace: 'fixture', worktreeId: null }),
       });
       app.script.push([{type:'text',text:'Synthetic resumed response.'}]);
+    },
+    enableMediaSettings() {
+      app.media = new MediaStudio(app, app.store.db);
+      app.media.setPrefs({ checkpoint: 'offline.safetensors', videoWorkflow: 'offline.json', seconds: 3 });
+    },
+    enableProjectSettings() {
+      app.sandboxGate = new SandboxGate(join(temp.dir, 'sandbox-runs'), app.sandbox,
+        () => sandboxGateSettings(app.settings.get()), () => ({ driver: 'copy', isolated: false, label: 'Fixture' }));
+      app.findings = new FindingStore(app.store.db, app.now);
+      app.security = new SecurityPass(app, app.findings, new OsvClient(app.store.db, { baseUrl: origin }));
+      app.threats = new ThreatPass(app, app.findings);
+      app.redteam = new RedTeam(app, app.findings, app.store.db);
+    },
+    attachOfflineBridges() {
+      app.bridges = {
+        telegram: new TelegramBridge(app, { apiBase: origin }),
+        discord: new DiscordBridge(app, { api: origin, gateway: origin.replace('http:', 'ws:') }),
+      };
+    },
+    enableLibrary() {
+      app.library = new LibraryStore(app.store.db, temp.dir, () => clock.now);
     },
     enableStudio() {
       app.settings.update({

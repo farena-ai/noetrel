@@ -417,9 +417,15 @@ export async function loadMediaSettings() {
     o.value = name;
     ck.append(o);
   }
-  if (!ck.options.length) ck.append(el('option', '', t('None found')));
-  ck.value = caps?.checkpoint ?? '';
+  const selected = d.prefs?.checkpoint || caps?.checkpoint || '';
+  if (![...ck.options].some(o => o.value === selected)) {
+    const fallback = new Option(selected || (ck.options.length ? t('Automatic') : t('None found')), selected);
+    fallback.disabled = Boolean(selected);
+    ck.prepend(fallback);
+  }
+  ck.value = selected;
   ck.disabled = !caps?.checkpoints?.length;
+  $('#mx-s-seconds').disabled = !d.prefs;
   $('#mx-s-seconds').value = String(d.prefs?.seconds ?? 3);
   const vid = $('#mx-s-video');
   const keep = d.prefs?.videoWorkflow ?? '';
@@ -432,12 +438,18 @@ export async function loadMediaSettings() {
       vid.append(o);
     }
   } catch {}
+  if (keep && ![...vid.options].some(o => o.value === keep)) {
+    const missing = new Option(keep, keep);
+    missing.disabled = true;
+    vid.append(missing);
+  }
   vid.value = keep;
+  vid.disabled = !d.prefs;
 }
-async function saveMediaPrefs() {
+async function saveMediaPrefs(body) {
   const st = $('#mx-s-status');
   try {
-    await api('/media/prefs', { method: 'PUT', body: { checkpoint: $('#mx-s-ckpt').value, videoWorkflow: $('#mx-s-video').value, seconds: Number($('#mx-s-seconds').value) } });
+    await api('/media/prefs', { method: 'PUT', body });
     caps = null;
     st.textContent = t('Saved.');
   } catch (err) {
@@ -463,7 +475,12 @@ export function initMediaStudio() {
       editing = null;
     });
   }
-  for (const id of ['#mx-s-ckpt', '#mx-s-video', '#mx-s-seconds']) $(id)?.addEventListener('change', () => void saveMediaPrefs());
+  for (const [id, key] of [['#mx-s-ckpt', 'checkpoint'], ['#mx-s-video', 'videoWorkflow'], ['#mx-s-seconds', 'seconds']]) {
+    $(id)?.addEventListener('change', e => {
+      const value = e.target.value;
+      void saveMediaPrefs({ [key]: key === 'seconds' ? Number(value) : value });
+    });
+  }
   $('#mx-s-check')?.addEventListener('click', async () => {
     caps = null;
     await api('/media?fresh=1').catch(() => {});

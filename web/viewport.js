@@ -90,6 +90,22 @@
     window.visualViewport.addEventListener('resize', settle);
     window.visualViewport.addEventListener('scroll', later(settle, 250));
   }
+  // Mobile browsers may pan the visual viewport without resizing the layout viewport.
+  // Keep the shell and its modal surfaces on the same visible rectangle.
+  var syncFrame = function () {
+    var vv = window.visualViewport;
+    if (!vv || !root.style || vv.scale > 1.01 || !(vv.height > 0)) return;
+    root.style.setProperty('--visible-h', Math.round(vv.height) + 'px');
+    root.style.setProperty('--visible-y', Math.max(0, Math.round(vv.offsetTop || 0)) + 'px');
+  };
+  syncFrame();
+  window.addEventListener('pageshow', syncFrame);
+  window.addEventListener('resize', syncFrame);
+  document.addEventListener('focusout', later(syncFrame, 350));
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncFrame);
+    window.visualViewport.addEventListener('scroll', syncFrame);
+  }
   document.addEventListener('DOMContentLoaded', shortView);
   window.saraViewport = { settle: settle, typing: typing, ios: ios };
 })();

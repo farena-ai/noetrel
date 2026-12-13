@@ -2,6 +2,31 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "6.4.0",
+   "date": "2026-12-12",
+   "title": "",
+   "items": [
+    {
+     "id": "6-4-0-type-across-the-full-row",
+     "kind": "new",
+     "text": "Type across the full row and find the other tools in More."
+    },
+    {
+     "id": "6-4-0-search-for-a-dial-or",
+     "kind": "new",
+     "text": "Search for a dial or setting and jump to its control."
+    },
+    {
+     "id": "6-4-0-your-selected-accent-color-stays",
+     "kind": "fixed",
+     "text": "Your selected accent color stays applied after you reload the app.",
+     "try": [
+      "settings-accent"
+     ]
+    }
+   ]
+  },
+  {
    "version": "6.3.0",
    "date": "2026-12-12",
    "title": "",
@@ -110,18 +135,6 @@
      "id": "5-4-0-keep-terminal-sessions-open-across",
      "kind": "new",
      "text": "Keep terminal sessions open across commands."
-    }
-   ]
-  },
-  {
-   "version": "5.3.0",
-   "date": "2026-12-11",
-   "title": "",
-   "items": [
-    {
-     "id": "5-3-0-save-colors-and-logos-in",
-     "kind": "new",
-     "text": "Save colors and logos in a brand kit."
     }
    ]
   }

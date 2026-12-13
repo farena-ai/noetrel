@@ -18,7 +18,12 @@ export function initLean(c) {
   $('#ctx-tidy')?.addEventListener('click', () => void tidyNow());
   $('#ctx-new')?.addEventListener('click', () => ctx.newSession());
   $('#ctx-what')?.addEventListener('click', () => void toggleWhat());
-  for (const id of ['lean-mode', 'lean-above', 'lean-sticky', 'lean-localcore', 'lean-codemode', 'compact-auto', 'compact-at', 'compact-keep', 'compact-model', 'compact-runs', 'compact-tokens', 'compact-crisis']) $(`#${id}`)?.addEventListener('change', () => void saveLean());
+  for (const id of Object.keys(LEAN_FIELDS)) {
+    const input = $('#' + id);
+    if (!input) continue;
+    input.disabled = true;
+    input.addEventListener('change', () => void saveLean(id));
+  }
 }
 
 const el = (tag, cls, text) => ctx.el(tag, cls, text);
@@ -152,27 +157,21 @@ export function dimFolded(container, messages) {
 // ---------- Settings ----------
 
 export async function loadLean() {
+  const revision = ++leanRevision;
+  await pending;
   const r = await ctx.api('/lean').catch(() => null);
-  if (!r) return;
+  if (revision !== leanRevision) return;
+  if (!r) {
+    for (const id of Object.keys(LEAN_FIELDS)) if ($('#' + id)) $('#' + id).disabled = true;
+    for (const id of ['tools-result', 'compact-result']) if ($('#' + id)) $('#' + id).textContent = t('Unavailable');
+    return;
+  }
   settings = r.settings;
-  const set = (id, v) => {
-    const e = $(`#${id}`);
-    if (!e) return;
-    if (e.type === 'checkbox') e.checked = Boolean(v);
-    else e.value = String(v);
-  };
-  set('lean-mode', settings.tools.mode);
-  set('lean-above', settings.tools.aboveTokens);
-  set('lean-sticky', settings.tools.stickyTurns);
-  set('lean-localcore', settings.tools.localCore);
-  set('lean-codemode', settings.tools.codeMode);
-  set('compact-auto', settings.compact.auto);
-  set('compact-at', settings.compact.at);
-  set('compact-keep', settings.compact.keepTurns);
-  set('compact-model', settings.compact.model);
-  set('compact-runs', settings.compact.dailyCap.runs);
-  set('compact-tokens', settings.compact.dailyCap.tokens);
-  set('compact-crisis', settings.compact.crisisKeepHours);
+  for (const id of Object.keys(LEAN_FIELDS)) {
+    paintLean(settings, id);
+    if ($('#' + id)) $('#' + id).disabled = false;
+  }
+  for (const id of ['tools-result', 'compact-result']) if ($('#' + id)) $('#' + id).textContent = '';
   const m = await ctx.api('/lean/measure').catch(() => null);
   const line = $('#lean-measure');
   // PL2c (N24): in words first; the token numbers go under the ?.
@@ -186,12 +185,40 @@ export async function loadLean() {
   }
 }
 
-async function saveLean() {
-  const v = (id) => $(`#${id}`);
-  const body = {
-    tools: { mode: v('lean-mode').value, aboveTokens: Number(v('lean-above').value), stickyTurns: Number(v('lean-sticky').value), localCore: v('lean-localcore').checked, codeMode: v('lean-codemode').checked },
-    compact: { auto: v('compact-auto').checked, at: Number(v('compact-at').value), keepTurns: Number(v('compact-keep').value), model: v('compact-model').value, crisisKeepHours: Number(v('compact-crisis').value), dailyCap: { runs: Number(v('compact-runs').value), tokens: Number(v('compact-tokens').value) } },
-  };
-  const r = await ctx.api('/lean', { method: 'PUT', body }).catch(() => null);
-  if (r) settings = r.settings;
+const LEAN_FIELDS = {
+  'lean-mode': ['tools', 'mode'], 'lean-above': ['tools', 'aboveTokens'], 'lean-sticky': ['tools', 'stickyTurns'],
+  'lean-localcore': ['tools', 'localCore'], 'lean-codemode': ['tools', 'codeMode'],
+  'compact-auto': ['compact', 'auto'], 'compact-at': ['compact', 'at'], 'compact-keep': ['compact', 'keepTurns'],
+  'compact-model': ['compact', 'model'], 'compact-crisis': ['compact', 'crisisKeepHours'],
+  'compact-runs': ['compact', 'dailyCap', 'runs'], 'compact-tokens': ['compact', 'dailyCap', 'tokens'],
+};
+let leanRevision = 0;
+let pending = Promise.resolve();
+function paintLean(data, id) {
+  const input = $('#' + id);
+  if (!input) return;
+  const value = LEAN_FIELDS[id].reduce((o, k) => o[k], data);
+  if (input.type === 'checkbox') input.checked = Boolean(value);
+  else input.value = String(value);
+}
+function saveLean(id) {
+  const input = $('#' + id);
+  const path = LEAN_FIELDS[id];
+  const value = input.type === 'checkbox' ? input.checked : ['lean-mode', 'compact-model'].includes(id) ? input.value : Number(input.value);
+  const body = path.reduceRight((obj, key) => ({ [key]: obj }), value);
+  const status = $('#' + path[0] + '-result');
+  const revision = ++leanRevision;
+  input.dataset.revision = status.dataset.revision = String(revision);
+  status.textContent = t('Saving…');
+  pending = pending.then(async () => {
+    try {
+      const r = await ctx.api('/lean', { method: 'PUT', body });
+      settings = r.settings;
+      if (status.dataset.revision === String(revision)) status.textContent = t('Saved');
+    } catch (err) {
+      if (status.dataset.revision === String(revision)) status.textContent = t('Not saved: {message}', { message: err.message });
+    }
+    if (settings && input.dataset.revision === String(revision)) paintLean(settings, id);
+  });
+  return pending;
 }

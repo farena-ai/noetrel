@@ -33,7 +33,8 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
     if (!sp?.id) return;
     document.documentElement.dataset.space = sp.id;
     const pal = SPACE_PALETTES[sp.id] || SPACE_PALETTES['deep-code'];
-    const rootStyle = document.documentElement.style;
+    // Space colors belong to the switcher. The document accent comes from Appearance.
+    const rootStyle = spacesBar.style;
     rootStyle.setProperty('--accent-solid', pal.solid);
     rootStyle.setProperty('--accent-soft', pal.soft);
     rootStyle.setProperty('--acc-glow', pal.glow);

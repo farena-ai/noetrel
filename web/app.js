@@ -5798,7 +5798,10 @@ $('#jobs-recommend').addEventListener('click', async () => {
       r.el.classList.add('picked');
       done.push(t(r.job.label));
     }
-    if (done.length) markDirty($('#settings'));
+    if (done.length) {
+      markSettingsArea('models-routes');
+      markDirty($('#settings'));
+    }
     st.textContent = done.length ? `${t('Filled in')}: ${done.join(', ')}.` : t('Nothing to add: every job already has a model, or nothing better is connected.');
   } catch (err) {
     st.textContent = err.message;
@@ -5864,6 +5867,7 @@ $('#cmpx-run').addEventListener('click', async () => {
           r.el.classList.add('picked');
         }
         $('#cmpx-status').textContent = `${t('Picked')}: ${x.model}.`;
+        markSettingsArea('models-routes');
         markDirty($('#settings'));
       });
       card.append(head, body, meta, btn);
@@ -6553,7 +6557,10 @@ async function loadVoice() {
   $('#v-stt').value = v.stt;
   $('#v-tts').value = v.tts;
   $('#v-voice').replaceChildren(...(d.voices.length ? d.voices.map((x) => new Option(x.label, x.id)) : [new Option(t('Not installed on this server'), '')]));
-  $('#v-voice').value = v.localVoice;
+  const voicePicker = $('#v-voice');
+  if (d.voices.length && !d.voices.some(x => x.id === v.localVoice)) voicePicker.prepend(new Option(t('Unavailable'), ''));
+  voicePicker.value = d.voices.some(x => x.id === v.localVoice) ? v.localVoice : '';
+  voicePicker.disabled = !d.voices.length;
   $('#v-speed').value = v.speed;
   $('#v-expressive').value = v.expressive ?? 'subtle';
   $('#v-tone').value = v.tone ?? 'natural';
@@ -6635,7 +6642,7 @@ function renderOpenAiLive(d) {
   const oaSpeech = /^https:\/\/api\.openai\.com(\/|$)/.test(v.openai?.baseUrl ?? '');
   // The key box is the speech API key, so it only shows while that speech API is OpenAI's.
   $('#v-oalive-key-row').hidden = !oaSpeech;
-  $('#v-oalive-key').placeholder = k?.source === 'voice' ? t('saved (leave empty to keep)') : k?.source === 'provider' ? t('not needed: uses the key of "{provider}" (Models)', { provider: k.provider }) : t('paste an OpenAI API key (sk-…)');
+  if (oaSpeech) $('#v-oa-key').placeholder = k?.source === 'voice' ? t('saved (leave empty to keep)') : k?.source === 'provider' ? t('not needed: uses the key of "{provider}" (Models)', { provider: k.provider }) : t('paste an OpenAI API key (sk-…)');
   $('#v-oalive-note').textContent = k
     ? `${k.source === 'voice' ? t('Billed per use to your OpenAI API account (the key saved here).') : t('Billed per use to your OpenAI API account (the key of "{provider}" in Models).', { provider: k.provider })} ${t("The sample is made with OpenAI's text-to-speech in the same voice, so it is close to, not exactly, how she sounds on a call.")}`
     : oaSpeech
@@ -6739,6 +6746,11 @@ $('#v-expressive-try').addEventListener('click', async () => {
   }
 });
 
+// Live calls and speech share one credential. Keep a single editable field.
+$('#v-oalive-key').addEventListener('click', () => showMe('#v-oa-key'));
+$('#v-oa-url').addEventListener('input', () => {
+  $('#v-oalive-key-row').hidden = !/^https:\/\/api\.openai\.com(\/|$)/.test($('#v-oa-url').value.trim());
+});
 async function saveVoice() {
   const body = {
     stt: $('#v-stt').value,
@@ -6761,16 +6773,14 @@ async function saveVoice() {
     openaiRealtime: { voiceId: $('#v-oalive-voice').value || 'marin', model: $('#v-oalive-model').value || 'gpt-realtime-1.5' },
     noteReplies: $('#v-notes').value,
   };
-  // Phase 48: the OpenAI key box on the live-calls card is the speech API key (OpenAI's).
-  if (!$('#v-oalive-key-row').hidden && $('#v-oalive-key').value.trim()) body.openaiKey = $('#v-oalive-key').value.trim();
   if ($('#v-xai-key').value.trim()) body.xaiKey = $('#v-xai-key').value.trim();
   if ($('#v-oa-key').value.trim()) body.openaiKey = $('#v-oa-key').value.trim();
   if ($('#v-el-key').value.trim()) body.elevenlabsKey = $('#v-el-key').value.trim();
   await api('/voice', { method: 'PUT', body });
-  $('#v-oa-key').value = '';
-  $('#v-el-key').value = '';
-  $('#v-xai-key').value = '';
-  if (body.openaiKey) $('#v-oalive-key').value = '';
+  // Do not erase a newer entry typed while a previous save was in flight.
+  for (const [id, key] of [['#v-oa-key', 'openaiKey'], ['#v-el-key', 'elevenlabsKey'], ['#v-xai-key', 'xaiKey']]) {
+    if (body[key] && $(id).value.trim() === body[key]) $(id).value = '';
+  }
   await initVoice();
   // Who pays for live calls may have changed (a key was added): refresh that card only.
   if (voice.cfg?.openaiLive) renderOpenAiLive(voice.cfg);
@@ -10556,7 +10566,7 @@ function showSettingsTab(page, opts = {}) {
   if (shown.has('ab-budgets')) void loadBudgets();
   if (pick === 'ab-persist') void loadPersistSettings();
   // Phase 123: the Short tool list and Tidy long chats cards.
-  if (pick === 'ab-tools' || pick === 'models-default') void loadLean();
+  if ((pick === 'ab-tools' || pick === 'models-default') && !isMember() && !document.body.classList.contains('demo')) void loadLean();
   if (pick === 'models-default') void paintFitness($('#model-fitness'));
   if (pick === 'you-about') void paintGuideCard();
   if (pick === 'ab-precise') void loadPreciseSettings();
@@ -10801,7 +10811,16 @@ function settingsLoading(state) {
   $('#settings').setAttribute('aria-busy', String(Boolean(state)));
 }
 async function openSettings(tab, opts = {}) {
-  nameNow(); // D7: named on first open, not at start (web/naming.js)
+  nameNow(); // Apply companion names before the first render and in-dialog navigation.
+  if (!$('#settings').open) {
+    briefingRequest++;
+    briefingAvailable(false);
+  }
+  // An in-dialog link changes pages without starting a second load over pending edits.
+  if ($('#settings').open && typeof tab === 'string') {
+    showSettingsTab(tab, { howto: opts.howto ?? '' });
+    return;
+  }
   $('#settings-search').value = '';
   $('#settings-elsewhere').hidden = true;
   restoreSettingsOrder();
@@ -10826,6 +10845,7 @@ async function openSettings(tab, opts = {}) {
     if (run === settingsLoad) settingsLoading('');
     // SETTINGS3 S6: the overview shows the model and owner once they are loaded.
     if (run === settingsLoad && !$('#settings-overview').hidden) drawOverview();
+    if (run === settingsLoad && !$('#settings-results').hidden && $('#settings-search').value.trim()) paintSettingsResults($('#settings-search').value.trim());
   }
   loadModels();
 }
@@ -10868,7 +10888,7 @@ async function loadSettingsPages(onCore = () => {}) {
   // Phase 71: a household member's space answers only their own pages; the owner's are skipped.
   if (isMember()) return void (await Promise.all([loadDevices().catch(() => {}), loadPhotos().catch(() => {}), loadBriefing(), loadVoice().catch(() => {}), loadCalls().catch(() => {}), loadPush(), loadAdult(), loadReports(), loadLeaveBy(), loadBusinessDetails(), loadMyDetails(), loadWritingStyle(), loadFacts(), loadReview(), loadSecurity(), renderCompanionsPage(), loadDesktop(), loadDataSources()]));
   await tools;
-  await Promise.all([loadDevices().catch(() => {}), loadDeviceApproval(), loadPhotos(), loadOffsite(), loadBriefing(), loadSearch(), loadMcp(), renderRoutes(), loadVoice(), loadMeetingPrefs().catch(() => {}), loadCalls(), loadTelegram(), loadDiscord(), loadChatCommands(), loadChatMedia(), loadTitleSettings(), loadWhileBusy(), loadPush(), loadHealth(), loadBackups(), loadSubs(), loadGitHub(), loadHome(), loadGoogle(), loadSpotify(), loadAdult(), loadApns(), loadReports(), loadLeaveBy(), loadBusinessDetails(), loadMyDetails(), loadWritingStyle(), loadFacts(), loadReview(), loadSecurity(), renderCompanionsPage(), loadDesktop(), loadDesktopGet(), loadHistory(), loadUsage(), loadMcpPresets(), loadDataSources(), loadDataSources()]);
+  await Promise.all([loadDevices().catch(() => {}), loadDeviceApproval(), loadPhotos(), loadOffsite(), loadBriefing(), loadSearch(), loadMcp(), renderRoutes(), loadVoice(), loadMeetingPrefs().catch(() => {}), loadCalls(), loadTelegram(), loadDiscord(), loadChatCommands(), loadChatMedia(), loadTitleSettings(), loadWhileBusy(), loadPush(), loadHealth(), loadBackups(), loadSubs(), loadGitHub(), loadHome(), loadGoogle(), loadSpotify(), loadAdult(), loadApns(), loadReports(), loadLeaveBy(), loadBusinessDetails(), loadMyDetails(), loadWritingStyle(), loadFacts(), loadReview(), loadSecurity(), renderCompanionsPage(), loadDesktop(), loadDesktopGet(), loadHistory(), loadUsage(), loadMcpPresets(), loadDataSources()]);
 }
 /**
  * M9: text drawn from data before a language change stays in the old language, so the open
@@ -10945,41 +10965,43 @@ $('#history-budget')?.addEventListener('change', async (e) => {
   if (b && $('#history-budget').value === v) paintBudgetNote(b, v);
 });
 
-async function saveCoreSettings() {
+async function saveCoreSettings(pages = ['models-default']) {
   const before = currentLang();
   const modelRevision = defaultModelRevision;
-  const saveModel = modelRevision !== savedDefaultModelRevision && !$('#model-configured').hidden;
-  await api('/settings', {
-    method: 'PUT',
-    body: {
-      ownerName: $('#owner-name').value.trim(),
-      timeZone: $('#time-zone').value.trim(),
-      language: $('#ui-language').value,
-      talkLanguage: $('#talk-language').value,
-      storyYearly: $('#story-yearly').checked,
-      ...(saveModel ? {
-        defaultProviderId: $('#default-provider').value || null,
-        defaultModel: $('#default-model').value.trim() || null,
-      } : {}),
-      // 3.4.1: Auto / the full window, or a fixed size.
-      ...(['auto', 'full'].includes($('#history-budget').value) ? { historyBudgetMode: $('#history-budget').value } : { historyBudgetMode: 'fixed', historyBudgetChars: Number($('#history-budget').value) }),
-      modelAutoSwitch: $('#model-auto-switch').checked,
-      thinking: $('#thinking-level').value,
-      lookFirst: $('#look-first').value,
-      nextAsk: { mode: $('#next-ask').value, paid: $('#next-ask-paid').checked },
-      ...($('#companion-on') ? { companion: { on: $('#companion-on').checked } } : {}),
-    },
+  const models = pages.includes('models-default');
+  const about = pages.includes('you-about');
+  const saveModel = models && modelRevision !== savedDefaultModelRevision && !$('#model-configured').hidden;
+  // Each page owns its own keys. A background refresh on another page may be stale.
+  const body = {};
+  if (about) Object.assign(body, {
+    ownerName: $('#owner-name').value.trim(),
+    timeZone: $('#time-zone').value.trim(),
+    language: $('#ui-language').value,
+    talkLanguage: $('#talk-language').value,
   });
-  // T54: switching the companion side changes what the whole screen shows: start it fresh.
-  const companionShown = globalThis.document?.documentElement?.dataset?.companion;
-  if (companionShown && ($('#companion-on')?.checked ? 'on' : 'off') !== companionShown) return void globalThis.location?.reload();
+  if (pages.includes('you-briefing')) body.storyYearly = $('#story-yearly').checked;
+  if (models) Object.assign(body, {
+    ...(saveModel ? {
+      defaultProviderId: $('#default-provider').value || null,
+      defaultModel: $('#default-model').value.trim() || null,
+    } : {}),
+    // 3.4.1: Auto / the full window, or a fixed size.
+    ...(['auto', 'full'].includes($('#history-budget').value) ? { historyBudgetMode: $('#history-budget').value } : { historyBudgetMode: 'fixed', historyBudgetChars: Number($('#history-budget').value) }),
+    modelAutoSwitch: $('#model-auto-switch').checked,
+    thinking: $('#thinking-level').value,
+    lookFirst: $('#look-first').value,
+    nextAsk: { mode: $('#next-ask').value, paid: $('#next-ask-paid').checked },
+  });
+  await api('/settings', { method: 'PUT', body });
   if (saveModel) savedDefaultModelRevision = modelRevision;
-  // T101 (C3): the header's own-level word compares against the new level at once.
-  if (state.providers) state.providers.thinking = $('#thinking-level').value;
-  renderConvSummary();
-  // Phase 53: a new app language shows at once (this window included).
-  await applyLanguage($('#ui-language').value, $('#ui-language').value === 'auto' ? '' : undefined);
-  if (currentLang() !== before) await rerenderAfterLanguage();
+  if (models) {
+    if (state.providers) state.providers.thinking = $('#thinking-level').value;
+    renderConvSummary();
+  }
+  if (about) {
+    await applyLanguage($('#ui-language').value, $('#ui-language').value === 'auto' ? '' : undefined);
+    if (currentLang() !== before) await rerenderAfterLanguage();
+  }
 }
 
 // T125: the companion switch saves only itself (the page's other fields are not written again), then
@@ -11034,7 +11056,10 @@ const settingsChanged = new Set();
 function markSettingsArea(page) {
   if (page) settingsChanged.add(page);
 }
-for (const type of ['input', 'change', 'click']) $('#settings').addEventListener(type, (e) => markSettingsArea(e.target instanceof Element ? e.target.closest('.settings-page')?.dataset.page : ''), true);
+for (const type of ['input', 'change']) $('#settings').addEventListener(type, (e) => {
+  if (!(e.target instanceof Element) || e.target.closest('[data-nodirty], [data-noauto], input[type=search], input[type=file]')) return;
+  markSettingsArea(e.target.closest('.settings-page')?.dataset.page);
+}, true);
 
 async function saveSettings() {
   $('#settings-error').textContent = '';
@@ -11044,7 +11069,7 @@ async function saveSettings() {
   const run = new Set([saveYours]); // her name/character and studio drafts (does nothing when unchanged)
   for (const p of pages) for (const fn of SETTINGS_SAVERS[p] ?? []) run.add(fn);
   try {
-    for (const fn of run) await fn();
+    for (const fn of run) await (fn === saveCoreSettings ? saveCoreSettings(pages) : fn());
     if (pages.includes('models-default')) await loadProviders();
   } catch (err) {
     for (const p of pages) settingsChanged.add(p); // try these again next time
@@ -11167,6 +11192,7 @@ function priceRow(p = {}) {
   del.title = t('Remove this price');
   del.addEventListener('click', () => {
     row.remove();
+    markSettingsArea('dh-usage');
     markDirty($('#settings'));
   });
   row.append(model, prov, mk('up-in', t('$ input / 1M'), p.inPerM), mk('up-out', t('$ output / 1M'), p.outPerM), mk('up-cached', t('$ cached / 1M'), p.cachedInPerM), del);
@@ -12029,6 +12055,7 @@ $('#v4-theme')?.addEventListener('click', () => {
   const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
   look.set('sara.theme', next);
   if ($('#ap-theme')) $('#ap-theme').value = next;
+  for (const sync of apSegSync) sync();
   applyAppearance();
   syncThemeToggle();
 });
@@ -12267,6 +12294,14 @@ $('#ap-reset').addEventListener('click', () => {
   localStorage.setItem('sara.v1Notice', 'seen');
   applyAppearance();
   showAppearance();
+  $('#ap-chat-width').value = 'wide';
+  $('#ap-chat-width').dispatchEvent(new Event('change'));
+  $('#ap-motion').value = 'on';
+  $('#ap-motion').dispatchEvent(new Event('change'));
+  $('#ap-runs').value = 'folded';
+  $('#ap-herpic').value = state.customAvatar ? 'own' : herOwnLook() ? 'portrait' : 'orb';
+  syncAvatarRows();
+  if (state.lastFace) setFace(state.lastFace);
   $('#ap-density').value = 'comfy';
   $('#ap-chatbg').value = 'none';
   $('#ap-size').value = look.get('sara.textSize') ?? '15';
@@ -12857,16 +12892,26 @@ for (const [inp, btn] of [['#pp-task', '#pp-task-add'], ['#pp-note', '#pp-note-a
 }
 
 // ---------- morning briefing ----------
+let briefingRequest = 0;
+function briefingAvailable(ready) {
+  for (const id of ['br-enabled', 'br-time', 'br-place', 'br-units', 'br-send']) {
+    document.getElementById(id).disabled = !ready;
+  }
+}
 async function loadBriefing() {
+  const request = ++briefingRequest;
+  briefingAvailable(false);
   try {
     const b = await api('/briefing');
+    if (request !== briefingRequest) return;
     $('#br-enabled').checked = b.enabled;
     $('#br-time').value = b.time;
     $('#br-place').value = b.place?.name ?? '';
     $('#br-units').value = b.units;
+    briefingAvailable(true);
     $('#br-status').textContent = b.place ? t('Weather for {name}.', { name: b.place.name }) : '';
   } catch (err) {
-    $('#br-status').textContent = err.message;
+    if (request === briefingRequest) $('#br-status').textContent = err.message;
   }
 }
 // Passkeys and two-step sign-in (Phase 24).
@@ -13664,6 +13709,7 @@ async function saveLeaveBy() {
 }
 
 async function saveBriefing() {
+  if ($('#br-enabled').disabled) return;
   const b = await api('/briefing', { method: 'PUT', body: { enabled: $('#br-enabled').checked, time: $('#br-time').value, place: $('#br-place').value.trim(), units: $('#br-units').value } });
   $('#br-place').value = b.place?.name ?? '';
 }
@@ -14785,6 +14831,7 @@ function renderCompanionStudio(p) {
     const label = el('label', 'lc-lock');
     const input = el('input');
     input.type = 'checkbox';
+    input.id = 'lc-lock-' + key;
     input.checked = p.locks?.includes(key) ?? false;
     input.onchange = () => {
       p.locks = [...(p.locks ?? []).filter(x => x !== key), ...(input.checked ? [key] : [])];

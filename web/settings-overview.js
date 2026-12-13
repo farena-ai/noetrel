@@ -95,7 +95,13 @@ export function buildOverview(box, ctx) {
     const text = el('span', 's3-ov-row-text');
     text.append(el('span', 's3-ov-row-label', t(q.label)), el('span', 's3-ov-row-where', t(q.where)));
     row.append(text);
-    if (q.choices) {
+    // These cards own their API reads, consent or validation. Never mirror an unloaded value.
+    if (['wk-on', 'compact-auto', 'cl-on'].includes(q.id)) {
+      if (q.id === 'compact-auto' && (ctx.member || document.body.classList.contains('demo'))) continue;
+      const go = link(t('Open'), q.page);
+      go.setAttribute('aria-label', t(q.label));
+      row.append(go);
+    } else if (q.choices) {
       const seg = el('div', 's3-ov-seg');
       seg.setAttribute('role', 'radiogroup');
       seg.setAttribute('aria-label', t(q.label));
@@ -116,7 +122,7 @@ export function buildOverview(box, ctx) {
       const c = el('input');
       c.type = 'checkbox';
       c.checked = real.checked;
-      c.disabled = real.disabled;
+      c.disabled = real.disabled || real.closest('.settings-page')?.inert;
       c.setAttribute('aria-label', t(q.label));
       c.addEventListener('change', () => applyQuick(q, c.checked));
       l.append(c);

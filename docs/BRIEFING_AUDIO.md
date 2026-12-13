@@ -1,5 +1,7 @@
 # Morning briefing as audio, and the weekly life review (V2.4)
 
+If the briefing settings do not load, the controls stay disabled. Reopen Settings after reconnecting.
+
 ## For you
 
 **Listen to your briefing.** Settings → You → Briefing and reminders → *Listen to your briefing*.

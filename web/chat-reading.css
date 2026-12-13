@@ -19,14 +19,14 @@
 :where(:root:not([data-palette="classic"])) #chat #composer #input {
   min-inline-size: 0;
   color: var(--text-1);
-  font-size: var(--fs-body);
+  font-size: var(--chat-size, var(--fs-body));
   line-height: 1.5;
 }
 
 :where(:root:not([data-palette="classic"])) #chat #composer #input::placeholder { color: var(--text-2); }
 
-@media (max-width: 520px) {
-  :where(:root:not([data-palette="classic"])) #chat #composer #input { font-size: max(1rem, var(--fs-body)); }
+@media (max-width: 720px), (pointer: coarse) {
+  :where(:root:not([data-palette="classic"])) #chat #composer #input { font-size: max(1rem, 16px, var(--chat-size, var(--fs-body))); }
 }
 
 @media (prefers-reduced-motion: reduce) {

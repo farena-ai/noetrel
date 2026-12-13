@@ -4563,7 +4563,7 @@
           <label>Model <select id="v-oalive-model"></select></label>
           <button id="v-oalive-listen" type="button" class="ghost">▶ Hear a sample</button>
         </div>
-        <label id="v-oalive-key-row">OpenAI API key <input id="v-oalive-key" type="password" autocomplete="off"></label>
+        <div id="v-oalive-key-row"><button type="button" id="v-oalive-key" class="ghost small" aria-controls="v-oa-key">OpenAI API key</button></div>
         <p id="v-oalive-note" class="muted small"></p>
       </div>
       <label>Voice notes on Telegram and Discord <select id="v-notes"><option value="voice">Answer a voice note with a voice note</option><option value="always">Always answer with a voice note</option><option value="never">Always answer in text</option></select></label>
@@ -4941,7 +4941,8 @@
         </select>
       </label>
       <p id="history-budget-note" class="muted small" role="status"></p>
-      <div class="lean-card">
+      <div class="lean-card" data-hide-demo data-owner-only data-noauto data-nodirty>
+        <p role="status" class="muted small" id="compact-result"></p>
         <h3>Tidy long chats <button type="button" class="tip" data-tip="Folds the older part of this chat into a short summary she reads instead, so the thread stays in view. Your messages stay right where they are, and Undo puts everything back.">?</button></h3>
         <label class="row"><input id="compact-auto" type="checkbox"> Tidy long chats on their own</label>
         <label>When the chat is
@@ -5750,7 +5751,8 @@
       <p id="sandbox-status" class="muted"></p>
       <p id="sandbox-safety" class="small" hidden></p>
       <p id="sandbox-note" class="small" hidden></p>
-      <div class="lean-card">
+      <div class="lean-card" data-hide-demo data-owner-only data-noauto data-nodirty>
+        <p role="status" class="muted small" id="tools-result"></p>
         <h3>Short tool list <button type="button" class="tip" data-tip="With many tools (MCP servers, plugins), sending every one with every message fills a small model's memory. She gets the ones this message needs and looks up the rest. Nothing is switched off: your approvals work the same.">?</button></h3>
         <label>Send her
           <select id="lean-mode">
@@ -6109,7 +6111,7 @@
       <!-- T141: installed versions and real signatures after a write that uses a package (src/docs-first.ts). -->
       <label class="row"><input id="pc-docs" type="checkbox"> Library facts while she codes <button type="button" class="tip" data-tip="When she writes code that uses a package from the project (npm, Python, Go, Rust), she gets its installed version and the real signatures of what she used, read from the project's own files. A few lines, no extra model calls.">?</button></label>
       <h3>Projects <button type="button" class="tip" data-tip="Some checkers run code from your project (an ESLint config, mypy plugins, Rust build scripts). That's why each project asks once. Off any time here.">?</button></h3>
-      <div class="add-row"><label>Workspace <button type="button" class="tip" data-tip="The workspace whose projects are listed below, with the checkers found in each, their exact commands and the last result.">?</button> <select id="pc-ws"></select></label></div>
+      <div class="add-row"><label>Workspace <button type="button" class="tip" data-tip="The workspace whose projects are listed below, with the checkers found in each, their exact commands and the last result.">?</button> <select id="pc-ws" data-nodirty data-noauto></select></label></div>
       <div id="pc-projects" class="pc-projects"></div>
       <p class="muted small">Sara never downloads or installs a checker.</p>
       <h3>Attach with @</h3>

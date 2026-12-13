@@ -1,5 +1,16 @@
 # Architecture
 
+## Settings and phone layout
+
+Space colors are scoped to the switcher. Briefing controls stay disabled until the current request succeeds. The browser test discards each document before testing restoration.
+
+The browser shell reads the unzoomed visual viewport in viewport.js. Mobile navigation
+moves the existing dock actions into the sidebar. Quick Controls uses a modal dialog.
+settings-find.js indexes named controls and settings-nav.js opens the matching visible
+editor. app.js scopes shared saves to changed pages. lean.js serializes field patches and
+reads normalized results. The owner browser check in scripts/check-settings-phone.mjs
+uses isolated data. Its local inventory contains no field values and is structural evidence.
+
 ## Companion conversation
 
 In 6.3, expression.ts validates twelve optional intensity settings, locks and character

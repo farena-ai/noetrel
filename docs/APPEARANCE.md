@@ -40,6 +40,17 @@ page* above each page; usage and a run's model calls are tables. Noetrel Classic
 When you first open 2.77.0 after using an earlier version, a one-time notice offers
 **Switch back to Noetrel Classic**. You can change palettes any time.
 
+## Finding and changing settings
+
+Search by the dial name, such as **Sass** or **Warmth**, or search **Lock adaptations**.
+Choose the setting to open its tab and folded group. On a phone, use **All settings** to
+return to search. The Overview shortcuts for calls, wake words and chat cleanup open their
+full pages. This lets you check setup, permissions and related choices before changing them.
+
+The chat text size applies to the message field too. Touch screens keep a minimum of 16 px
+to prevent automatic zoom. Chat width in Quick Controls and Appearance uses the same device
+preference. Reset restores Wide and background motion. Reduce motion still takes precedence.
+
 ## Her picture
 
 *Her picture* chooses how she appears in the new look (Noetrel Classic keeps its own portrait). A

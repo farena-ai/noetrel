@@ -1,6 +1,13 @@
 # Roadmap
 
-## 6.3 — Living Companion (release candidate)
+## 6.4.0 — Settings and phone usability (2026-12-12)
+
+- [x] Walk the personal web owner's searchable settings pages, record controls without values and distinguish direct listeners from delegated and page saves.
+- [x] Repair shared writes, duplicate loading, lazy shortcuts, search targets and appearance conflicts. Verify the tool list and chat cleanup round trips.
+- [x] Consolidate phone navigation and size the composer and Settings to the visible viewport.
+- [ ] Continue behavior checks for each conditional feature, role, provider, native shell and real phone. A successful menu walk alone is insufficient.
+
+## 6.3.0 — Living Companion (released 2026-12-12)
 
 - [x] Measure greeting, banter, recall, work and safety turns against a fixed set of synthetic exchanges. Track prompt size, first token and model variability.
 - [x] Replace the recurring permission banner with a quiet status and immediate off action. Add twelve expressive controls and per-dial adaptation locks.
@@ -11,7 +18,7 @@
 - [x] Improve Discord and Telegram pacing, replies, reactions and silence while retaining channel rules and delivery controls.
 - [x] Route low-risk chatter separately, keep actionable turns fully equipped, and reuse bounded work with invalidation.
 - [x] Bring controls, memory, relationships, mood and custom model comparisons into Companion Studio.
-- [ ] Run regression, browser, translation, privacy and subscription checks. Report measured results separately from goals. Release when authorized.
+- [x] Run regression, browser, translation, privacy and subscription checks. Publish 6.3.0 and verify downloads.
 
 ## 6.2.0 — Companion conversations (released 2026-12-12)
 

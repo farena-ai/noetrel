@@ -2,6 +2,7 @@
 // only, docs/design/POLISH2.md C1): the old tab names, the 8 groups (+ Household) and their order,
 // the accordion, and the ranked search with Elsewhere (web/settings-search.js holds the index).
 import { t } from './naming.js';
+import { showHcTab } from './her-tabs.js';
 import { foldText, rankElsewhere, rankPages, SETTINGS_KEYWORDS } from './settings-search.js';
 import { howtoFor, showMe } from './howto.js';
 import { controlRecords, rankControls, rowOf } from './settings-find.js';
@@ -458,7 +459,16 @@ export function jumpToSetting(page, id) {
   $('#settings-results-back').hidden = false;
   requestAnimationFrame(() => {
     const c = document.getElementById(id);
-    if (!c || !showMe(`#${CSS.escape(id)}`)) return;
+    if (!c) return;
+    const tab = c.closest('[data-hc]');
+    if (tab) showHcTab(c.closest('.settings-page'), tab.dataset.hc, { remember: false });
+    const segment = id === 'ap-accent' ? document.querySelector('#ap-swatches [data-accent="' + CSS.escape(c.value) + '"]')
+      : id === 'ap-palette' ? document.querySelector('#ap-pals [aria-checked=true]')
+      : c.closest('.ap-has-seg')?.querySelector('.ap-seg [aria-checked=true]');
+    if (segment && getComputedStyle(c).display === 'none') {
+      segment.id ||= id + '-choice-' + (segment.dataset.value ?? segment.dataset.accent ?? segment.dataset.pal);
+      if (!showMe('#' + CSS.escape(segment.id))) return;
+    } else if (!showMe(`#${CSS.escape(id)}`)) return;
     const row = rowOf(c);
     row.classList.remove('s3-hit');
     void row.offsetWidth;

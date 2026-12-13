@@ -5,6 +5,11 @@ time, answers out loud sentence by sentence, and shows a live transcript. Talk o
 Say "goodbye" or press **End** to finish. The button works in the browser, the Windows and Mac apps and
 the phone web app: it is the same page everywhere.
 
+## Voice settings
+
+In Voice, the OpenAI live calls key button opens the shared speech API key field.
+Local voice shows when a voice pack is missing. Changing another option preserves the saved voice.
+
 ## What you see and hear
 
 - **One button** (speech-bubble icon, "Talk with Sara") opens a calm panel. On a phone the panel fills

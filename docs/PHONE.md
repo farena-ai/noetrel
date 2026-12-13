@@ -1,5 +1,10 @@
 # Noetrel on your phone
 
+Type across the full row. The plus menu, voice and send controls sit underneath. Tap **More**
+to open the drawer. Its top row opens workspaces, the memory graph, mission control, companions
+and Quick Controls. Open all settings from Quick Controls. In Settings, tap **All settings**
+to search again. The keyboard and panels use the visible height of the screen.
+
 You can talk to Sara from your phone anywhere: same companion, same conversations. This page goes
 from nothing to a working phone, step by step.
 

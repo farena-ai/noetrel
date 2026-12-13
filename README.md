@@ -45,7 +45,7 @@
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 6.3.0 — **Companion Studio** · Search shared history and open the original message. [See what changed](#whats-new)
+> **Status:** 6.4.0 — **Settings and phone chat** · Type across the full row and find the other tools in More. [See what changed](#whats-new)
 >
 > See the [latest release](https://github.com/farena-ai/noetrel/releases/latest) for available installers and signing details. [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -266,9 +266,9 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ## What's New
 
+- **6.4.0** · Type across the full row and find the other tools in More.
 - **6.3.0** · Open Companion Studio to compare replies and lock personality dials.
 - **6.2.0** · Connect recent experiences across personal chats and keep group banter in its own room.
-- **6.1.0** · Review the diff, recorded checks and previews in one task.
 
 <!-- sara:recent-releases:start -->
 
@@ -276,6 +276,7 @@ Recent releases · 12 December 2026. [Full changelog](CHANGELOG.md) · [All down
 
 | Release | What changed for you |
 |---|---|
+| **[6.4.0](https://github.com/farena-ai/noetrel/releases/tag/v6.4.0)** | Type across the full row and find the other tools in More. Search for a dial or setting and jump to its control. |
 | **[6.3.0](https://github.com/farena-ai/noetrel/releases/tag/v6.3.0)** | Open Companion Studio to compare replies and lock personality dials. Search shared history and open the original message. |
 | **[6.2.0](https://github.com/farena-ai/noetrel/releases/tag/v6.2.0)** | Choose a companion, move a personality dial and wait for the save confirmation. Reopen the same companion in Settings. The number and range match your last change. |
 | **[6.1.0](https://github.com/farena-ai/noetrel/releases/tag/v6.1.0)** | Open **Coding workspace** in the sidebar or bookmark `/coding.html`. Inspect a failing line, prepare a rerun in the composer and preview a rollback in **History and recovery**. If the file changed again, recovery reports a conflict. |

@@ -32,23 +32,15 @@ function svgIcon(pathD) {
 
 const SPACE_THEMES = {
   'deep-code': {
-    accent: '#6366f1',
-    soft: 'rgba(99, 102, 241, 0.18)',
     aura: 'radial-gradient(circle at 80% 10%, rgba(99, 102, 241, 0.24), transparent 52%), radial-gradient(circle at 15% 88%, rgba(56, 189, 248, 0.13), transparent 48%)',
   },
   personal: {
-    accent: '#ec4899',
-    soft: 'rgba(236, 72, 153, 0.18)',
     aura: 'radial-gradient(circle at 22% 14%, rgba(236, 72, 153, 0.23), transparent 52%), radial-gradient(circle at 85% 85%, rgba(244, 114, 182, 0.13), transparent 48%)',
   },
   homelab: {
-    accent: '#10b981',
-    soft: 'rgba(16, 185, 129, 0.18)',
     aura: 'radial-gradient(circle at 82% 84%, rgba(16, 185, 129, 0.24), transparent 52%), radial-gradient(circle at 18% 14%, rgba(6, 182, 212, 0.14), transparent 48%)',
   },
   studio: {
-    accent: '#f59e0b',
-    soft: 'rgba(245, 158, 11, 0.18)',
     aura: 'radial-gradient(circle at 52% 8%, rgba(245, 158, 11, 0.23), transparent 52%), radial-gradient(circle at 15% 85%, rgba(168, 85, 247, 0.14), transparent 48%)',
   },
 };
@@ -74,10 +66,6 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
     activeSpace = SPACE_THEMES[id] ? id : 'deep-code';
     const theme = SPACE_THEMES[activeSpace];
     aura.style.background = theme.aura;
-    const root = document.documentElement.style;
-    root.setProperty('--accent', theme.accent);
-    root.setProperty('--accent-solid', theme.accent);
-    root.setProperty('--accent-soft', theme.soft);
     document.querySelectorAll('.n50-sdot').forEach((b) => {
       b.dataset.active = String(b.dataset.space === activeSpace);
     });
@@ -93,7 +81,7 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
   brand.type = 'button';
   brand.title = t('Today');
   brand.addEventListener('click', () => {
-    document.getElementById('open-today')?.click() || document.getElementById('brand-today')?.click();
+    (document.getElementById('open-today') ?? document.getElementById('brand-today'))?.click();
   });
 
   const div = el('div', 'n50-rail-div');
@@ -115,7 +103,7 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
   };
 
   const bToday = makeNav('today', t('Today'), ['M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6.5h-5V21H4a1 1 0 01-1-1v-9.5z'], () => {
-    document.getElementById('open-today')?.click() || document.getElementById('brand-today')?.click();
+    (document.getElementById('open-today') ?? document.getElementById('brand-today'))?.click();
   });
   const bChats = makeNav('chats', t('Chats & Groups'), ['M8 10h8', 'M8 14h5', 'M4 20l2.5-3H19a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v9a2 2 0 002 2h1v3z'], () => {
     const chatEl = document.getElementById('chat');
@@ -237,6 +225,28 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
   botGroup.append(spaceDots, bComp, bQuick);
   rail.append(topGroup, botGroup);
   document.body.appendChild(rail);
+  // Move the same controls, including their handlers, into More on small phones.
+  const phone = matchMedia('(max-width: 720px)');
+  const tools = el('nav', 'phone-tools');
+  tools.setAttribute('aria-label', t('Quick Controls'));
+  const arrangeDock = () => {
+    const sidebar = document.getElementById('sidebar');
+    if (phone.matches && sidebar) {
+      document.body.classList.remove('n50-side-collapsed');
+      sidebar.prepend(tools);
+      tools.append(bWorkspaces, bMemory, bMission, bComp, bQuick);
+    } else {
+      topGroup.append(bWorkspaces, bMemory, bMission);
+      botGroup.append(bComp, bQuick);
+      tools.remove();
+    }
+    compPop.hidden = true;
+  };
+  tools.addEventListener('click', e => {
+    if (e.target.closest('button')) document.getElementById('close-sidebar')?.click();
+  }, true);
+  phone.addEventListener('change', arrangeDock);
+  arrangeDock();
 
   // 3. Calm Top Strip Controls (Live Run Pill + Workbench Toggle + Co-Pilot Orb)
   const strip = document.getElementById('v4-strip');
@@ -309,10 +319,12 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
 
   const wbContainer = el('div', 'n50-wb-body');
   wb.append(wbHead, wbContainer);
+  wb.inert = true;
   document.body.appendChild(wb);
 
   function setWorkbench(open) {
     wbOpen = Boolean(open);
+    wb.inert = !wbOpen;
     wb.classList.toggle('open', wbOpen);
     document.body.classList.toggle('n50-wb-open', wbOpen);
     wbBtn.dataset.active = String(wbOpen);
@@ -1092,15 +1104,16 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
   }
 
   // 5. Quick Controls & Natural-Language Settings Slide-Over
-  const overlay = el('div', '');
+  const overlay = el('dialog', '');
   overlay.id = 'n50-quick-overlay';
-  overlay.hidden = true;
+  overlay.setAttribute('aria-label', t('Quick Controls'));
   const sheet = el('div', 'n50-quick-sheet');
   const qHead = el('div', 'n50-quick-head');
   qHead.append(el('strong', '', t('Quick Controls')));
   const qClose = el('button', 'ghost small', '✕');
   qClose.type = 'button';
-  qClose.addEventListener('click', () => { overlay.hidden = true; });
+  qClose.setAttribute('aria-label', t('Close'));
+  qClose.addEventListener('click', () => { overlay.close(); });
   qHead.append(qClose);
 
   const qBody = el('div', 'n50-quick-body');
@@ -1164,17 +1177,9 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
   const widthRow = el('div', 'n50-toggle-row');
   widthRow.append(el('strong', 'small', t('Chat width')));
   const qWidthSel = document.createElement('select');
-  for (const [val, lbl] of [
-    ['cozy', t('Cozy (820px)')],
-    ['wide', t('Wide (1120px, default)')],
-    ['xwide', t('Extra wide (1440px)')],
-    ['full', t('Full width')],
-  ]) {
-    const opt = document.createElement('option');
-    opt.value = val;
-    opt.textContent = lbl;
-    qWidthSel.appendChild(opt);
-  }
+  qWidthSel.setAttribute('aria-label', t('Chat width'));
+  const widthOptions = document.getElementById('ap-chat-width')?.options ?? [];
+  for (const option of widthOptions) qWidthSel.appendChild(option.cloneNode(true));
   qWidthSel.addEventListener('change', () => applyChatWidth(qWidthSel.value));
   widthRow.append(qWidthSel);
   widthCard.append(widthRow);
@@ -1187,19 +1192,19 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
   const allSettingsBtn = el('button', 'ghost small', t('Open all settings'));
   allSettingsBtn.type = 'button';
   allSettingsBtn.addEventListener('click', () => {
-    overlay.hidden = true;
-    document.getElementById('open-settings')?.click() || document.getElementById('v4-settings')?.click();
+    overlay.close();
+    (document.getElementById('open-settings') ?? document.getElementById('v4-settings'))?.click();
   });
 
   qBody.append(nlCard, widthCard, allSettingsBtn);
   sheet.append(qHead, qBody);
   overlay.appendChild(sheet);
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.hidden = true; });
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.close(); });
   document.body.appendChild(overlay);
 
   function openQuickDrawer() {
-    overlay.hidden = false;
-    nlInput.focus();
+    if (!overlay.open) overlay.showModal();
+    if (!phone.matches) nlInput.focus();
   }
 
   // Prototype-faithful Filter Pills + Workspace Footer inside #sidebar

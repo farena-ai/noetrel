@@ -36,7 +36,7 @@ function labelText(c) {
   return c.getAttribute('aria-label') ?? '';
 }
 function tipOf(c) {
-  const lab = c.closest('label, .add-row, p') ?? c.parentElement;
+  const lab = c.closest('.dial, .lc-control, label, .add-row, p') ?? c.parentElement;
   return lab?.querySelector('button.tip')?.dataset.tip ?? '';
 }
 /** What the control is set to now, in words (never a secret's value). */
@@ -53,8 +53,14 @@ export function controlRecords(pages, pathOf, t = (s) => s) {
   const out = [];
   for (const p of pages) {
     for (const c of p.querySelectorAll('input[id]:not([type=hidden]):not([type=file]), select[id], textarea[id]')) {
-      if (c.closest('[data-raw], .card-preview, [hidden]:not(.settings-page, details)')) continue;
-      const label = labelText(c);
+      if (c.closest('[data-raw], .card-preview, [hidden]:not(.settings-page, details, [data-hc])')) continue;
+      // Project work dials mirror the same personality draft. Show the canonical row once.
+      if (c.closest('#pj-work-dials') && document.getElementById('st-work-dials-' + c.dataset.dial)) continue;
+      if (c.closest('.ap-classic-only') && document.documentElement.dataset.palette !== 'classic') continue;
+      const name = labelText(c);
+      if (!name || (c.closest('[data-owner-only]') && document.body?.classList.contains('member'))) continue;
+      if (c.closest('[data-hide-demo]') && document.body?.classList.contains('demo')) continue;
+      const label = c.closest('#lc-locks') ? t('Lock adaptations') + ' · ' + name : name;
       if (!label || label.length > 90) continue;
       out.push(controlRecord({ id: c.id, page: p.dataset.page, label, tip: tipOf(c), path: pathOf(p), value: valueOf(c, t) }));
     }
@@ -63,4 +69,4 @@ export function controlRecords(pages, pathOf, t = (s) => s) {
 }
 
 /** The row of a control (what gets highlighted). */
-export const rowOf = (c) => c.closest('label, .add-row, .s3-card > *') ?? c;
+export const rowOf = (c) => c.closest('.dial, .lc-control, label, .add-row, .s3-card > *') ?? c;

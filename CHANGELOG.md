@@ -3,6 +3,21 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 6.4.0 (2026-12-12)
+
+- New: Type across the full row and find the other tools in More.
+- New: Search for a dial or setting and jump to its control.
+- Fixed: Your selected accent color stays applied after you reload the app.
+
+
+- Morning briefing controls wait for saved settings. Reopen Settings after a connection error to try again.
+
+- Changing clip length preserves your checkpoint and workflow while ComfyUI is offline.
+- Live calls and speech use a single key editor. A missing voice pack now has a visible status.
+- Phone chat uses one bottom bar and a full-width message field. More holds the workspace, memory, mission, companion and Quick Controls shortcuts.
+- Settings search finds personality dials and locks and focuses the visible choice. Chat text size and accent survive reloads. Appearance reset also restores width and background motion.
+- Keep account, briefing, model, tool list and long chat edits separate. Open setup-dependent shortcuts on their own pages.
+
 ## 6.3.0 (2026-12-12)
 
 - New: Open Companion Studio to compare replies and lock personality dials.

@@ -155,6 +155,9 @@ export function dialRows(box, defs, ids, target, onChange, { grouped = false, va
         }),
       );
     }
+    if (box.id) {
+      for (const input of wrap.querySelectorAll('input[data-dial]')) input.id = box.id + '-' + input.dataset.dial;
+    }
     box.append(wrap);
   }
 }

@@ -233,7 +233,7 @@ test('Q1 unrelated core autosave does not select the inferred model after cancel
   dom.get('#history-budget').value = '120000';
   const src = readFileSync(join(ROOT, 'web/app.js'), 'utf8');
   const declarations = src.match(/let defaultModelRevision = 0;\s*let savedDefaultModelRevision = 0;/)?.[0] ?? '';
-  const save = src.slice(src.indexOf('async function saveCoreSettings()'), src.indexOf('// Each Settings page saves only its own part'));
+  const save = src.slice(src.indexOf('async function saveCoreSettings('), src.indexOf('// Each Settings page saves only its own part'));
   const listeners = src.slice(src.indexOf("$('#load-models').addEventListener"), src.indexOf('// PL2d: the Settings list'));
   const env: any = { $: dom.document.querySelector, state: { providers: { providers: [{ id: 'fixture' }] } },
     currentLang: () => 'en', applyLanguage: async () => {}, rerenderAfterLanguage: async () => {},
@@ -244,12 +244,17 @@ test('Q1 unrelated core autosave does not select the inferred model after cancel
   assert.equal(Object.hasOwn(writes[0], 'defaultProviderId'), false);
   assert.equal(Object.hasOwn(writes[0], 'defaultModel'), false);
   assert.equal(writes[0].historyBudgetChars, 120000);
+  assert.ok(!('ownerName' in writes[0]) && !('storyYearly' in writes[0]) && !('companion' in writes[0]));
   await dom.get('#default-model').emit('change');
   await env.save();
   assert.equal(writes[1].defaultProviderId, 'fixture', 'explicit model edits still save');
   assert.equal(writes[1].defaultModel, 'failed-model');
   await env.save();
   assert.equal(Object.hasOwn(writes[2], 'defaultModel'), false, 'successful model edits are marked saved');
+  await env.save(['you-briefing']);
+  assert.deepEqual(Object.keys(writes[3]), ['storyYearly']);
+  await env.save(['you-about']);
+  assert.deepEqual(Object.keys(writes[4]).sort(), ['language', 'ownerName', 'talkLanguage', 'timeZone']);
 });
 
 test('Q1 backdrop recovery dismissal refreshes saved connections exactly once and reports refresh errors', async () => {
