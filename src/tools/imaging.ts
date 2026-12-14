@@ -133,6 +133,7 @@ export function createImagingTools(getApp: () => AppContext): Tool[] {
             },
             style: { type: 'string', description: 'A style preset name or id (image_studio lists them).' },
             character: { type: 'string', description: 'A character name or id.' },
+            referenceVersions: {type:'array',items:{type:'integer'},maxItems:2,description:'When asked to use prior pictures as references, select up to two local image results in this conversation, numbered from 1 in creation order.'},
             project: { type: 'string', description: 'A project name or id: its brand kit colours go in.' },
             workflow: { type: 'string', description: 'A library workflow name or id to draw with.' },
             size: { type: 'string', enum: SIZE_NAMES },
@@ -149,6 +150,7 @@ export function createImagingTools(getApp: () => AppContext): Tool[] {
       async run(args, ctx) {
         const s = need();
         const app = getApp();
+        if (s.preferred() && !ctx.conversationId) throw new ToolError('Use a personal chat to request a local image.');
         const savedStyles = s.store.styles();
         const style = byName(savedStyles, args.style);
         let styleAdjective = '';
@@ -166,7 +168,17 @@ export function createImagingTools(getApp: () => AppContext): Tool[] {
         const project = args.project ? await guard(() => findProject(app, args.project, ctx.conversationId)) : undefined;
         const rawPrompt = String(args.prompt ?? '').trim();
         const promptText = styleAdjective && !rawPrompt.toLowerCase().includes(styleAdjective.toLowerCase()) ? `${styleAdjective} style, ${rawPrompt}` : rawPrompt;
+        let references: number[] | undefined;
+        if (args.referenceVersions !== undefined) {
+          if (!s.preferred() || !ctx.conversationId || !Array.isArray(args.referenceVersions) || args.referenceVersions.length<1 || args.referenceVersions.length>2) throw new ToolError('Choose one or two images from this chat with a local reference engine.');
+          const images = app.store.messages(ctx.conversationId).flatMap(m=>m.role==='assistant' && Array.isArray(m.meta?.nativePictures)?m.meta.nativePictures:[]);
+          references=args.referenceVersions.map(n=>{
+            if (!Number.isSafeInteger(n) || !Number.isSafeInteger(images[n-1])) throw new ToolError('Which earlier image should I use?');
+            return Number(images[n-1]);
+          });
+        }
         const makeOpts = {
+          ...(references?{native:{referenceIds:references}}:{}),
           prompt: promptText,
           ...(style ? { styleId: style.id } : {}),
           ...(character ? { characterId: character.id } : {}),
@@ -179,29 +191,29 @@ export function createImagingTools(getApp: () => AppContext): Tool[] {
         const wordsOnly = !workflow && !style?.lora && (!character || character.method === 'words');
         const resolved = await s.resolveEngine({
           prompt: promptText,
-          engine: typeof args.engine === 'string' ? args.engine : 'auto',
+          engine: !s.preferred() && typeof args.engine === 'string' ? args.engine : 'auto',
           providerId: typeof args.providerId === 'string' ? args.providerId : undefined,
           wordsOnly,
         });
         let r: Awaited<ReturnType<typeof s.make>>;
         try {
-          r = await s.make({ ...makeOpts, engine: resolved.engine, ...(resolved.providerId ? { providerId: resolved.providerId } : {}) });
+          r = await s.make({ ...makeOpts, automatic:true, engine: resolved.engine, ...(resolved.providerId ? { providerId: resolved.providerId } : {}) });
         } catch (err) {
           // Last-chance fallback if requested cloud engine fails with missing key: try ComfyUI before failing.
-          if (resolved.engine !== 'comfyui' && err instanceof ToolError && /No (?:OpenAI|Grok|image-capable)/i.test(err.message)) {
+          if (resolved.engine !== 'provider' && resolved.engine !== 'comfyui' && err instanceof ToolError && /No (?:OpenAI|Grok|image-capable)/i.test(err.message)) {
             r = await s.make({ ...makeOpts, engine: 'comfyui' });
           } else {
             throw err;
           }
         }
         if ('gpu' in r) return `${r.gpu.message} Connect it in Settings → Models & usage → GPU (remote ComfyUI), or configure Cloud ComfyUI, OpenAI, Grok, or an image-capable provider there. If no image generator is connected right now, you can still deliver a rich, self-contained HTML+SVG visual via make_document (format "html") instead of stalling.`;
-        const first = await finish(r, ctx, 4 * 60_000, false);
+        const first = await finish(r, ctx, (r.providerId ? 4 * (Number(args.count)||1) : 4) * 60_000, false);
         let finalJob = first.job;
         let finalText = first.text;
         let verifyNote = '';
 
         // 5.1.0: Automatic Vision Self-Critique & 1x Auto-Refine Loop (when enabled & single-image make succeeded).
-        if (finalJob.status === 'done' && finalJob.libraryIds.length === 1 && s.prefs().visionVerify !== false && !ctx.signal.aborted) {
+        if (!finalJob.providerId && finalJob.status === 'done' && finalJob.libraryIds.length === 1 && s.prefs().visionVerify !== false && !ctx.signal.aborted) {
           const doc = app.library?.get(finalJob.libraryIds[0]);
           const bytes = doc ? app.library!.file(doc) : undefined;
           if (bytes) {

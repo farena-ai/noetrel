@@ -14,6 +14,7 @@ import { HttpError, readJson, send } from '../http.ts';
 import { en, trOwner } from '../i18n.ts';
 import { listComfyWorkflows } from '../image-engines.ts';
 import { measure } from '../documents/images.ts';
+import { nativeInput } from '../imaging/basalt-access.ts';
 import { mediaFor } from '../media-studio.ts';
 import { SECURITY_HEADERS } from '../http.ts';
 import { ToolError } from '../tools/types.ts';
@@ -65,7 +66,7 @@ export function createMediaRoutes(ctx: RouteCtx): RouteHandler {
       const m = typeof body.mask === 'string' ? /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(body.mask) : null;
       const mask = m ? Buffer.from(m[1], 'base64') : undefined;
       if (mask && (mask.length > MAX_MASK || measure(mask)?.mime !== 'image/png')) throw new HttpError(400, T(en('The mask must be a PNG.')));
-      const job = await wrap(() => s.startEdit({ libraryId: num(body.libraryId) ?? 0, op: String(body.op) as never, prompt: typeof body.prompt === 'string' ? body.prompt.slice(0, 1000) : undefined, strength: body.strength === undefined ? undefined : Number(body.strength), mask, pad: body.pad && typeof body.pad === 'object' ? (body.pad as never) : undefined, scale: ['2x', '4x', '4k'].includes(String(body.scale)) ? (String(body.scale) as never) : undefined }));
+      const job = await wrap(() => s.startEdit({ ...(body.engine==='comfyui'?{engine:'comfyui' as const}:{}), ...(body.providerId?{providerId:String(body.providerId)}:{}), ...(body.native?{native:nativeInput(body.native)}:{}), libraryId: num(body.libraryId) ?? 0, op: String(body.op) as never, prompt: typeof body.prompt === 'string' ? body.prompt.slice(0, 1000) : undefined, strength: body.strength === undefined ? undefined : Number(body.strength), mask, pad: body.pad && typeof body.pad === 'object' ? (body.pad as never) : undefined, scale: ['2x', '4x', '4k'].includes(String(body.scale)) ? (String(body.scale) as never) : undefined }));
       return send(res, 200, { job });
     }
     if (b === 'video' && !c && method === 'POST') {

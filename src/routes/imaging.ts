@@ -29,6 +29,9 @@ import { listComfyWorkflows, loadComfyWorkflow } from '../image-engines.ts';
 import { assetRuns, ICON_SETS, makeIcons, makeScreenshots, makeSplash, makeSpriteSheet, SPLASH_SIZES, type IconSet, type SplashSize } from '../imaging/assets.ts';
 import { getBrand, saveBrand, writeBrandFiles } from '../imaging/brand.ts';
 import { companionCharacter, saveCharacter } from '../imaging/characters.ts';
+import { grantFor, inspectBasalt, nativeInput, authorizedBasalt } from '../imaging/basalt-access.ts';
+import { validateBasaltImage } from '../imaging/basalt.ts';
+import { basaltChat } from '../imaging/basalt-chat.ts';
 import { SIZE_NAMES } from '../imaging/recipes.ts';
 import { CLOUD_COMFY_VAULT, studioFor } from '../imaging/studio.ts';
 import { CONSENT_TEXT, CONSENT_VERSION, ownPictures, prepareTraining, TRAIN_LIMITS } from '../imaging/train.ts';
@@ -71,6 +74,47 @@ export function createImagingRoutes(ctx: RouteCtx): RouteHandler {
     const projects = () => (app.planner?.projects() ?? []).filter((p) => !p.builtin).map((p) => ({ id: p.id, name: p.name, workspace: Boolean(p.workspace) }));
     const lightWorkflow = (w: NonNullable<ReturnType<typeof s.store.workflow>>) => ({ id: w.id, name: w.name, kind: w.kind, notes: w.notes, source: w.source, prompt: w.promptNode ? `${w.promptNode}.${w.promptInput}` : '', nodes: Object.keys(w.workflow).length, lastCheck: w.lastCheck, updatedAt: w.updatedAt });
 
+    if (b === 'basalt') {
+      if (!c && method==='GET') {
+        const connections = app.settings.get().providers.filter(p=>p.kind==='openai-compatible' && p.local).map(p=>{
+          const grant=grantFor(app,p.id);
+          const {binding: _hash,...options}=grant ?? {binding:''};
+          return {id:p.id,label:p.label, ...options};
+        });
+        return send(res,200,{connections,preferred:s.preferred()});
+      }
+      if (c==='test' || c==='grant') {
+        if (method!=='POST') throw new HttpError(405,'Use POST.');
+        const x=await body();
+        const pid=String(x.providerId??'');
+        if (c==='grant') s.revoke(pid);
+        const info=await wrap(()=>inspectBasalt(app,pid,c==='grant'?x:undefined));
+        return send(res,200,info);
+      }
+      if (c==='chat' && method==='POST') return send(res,200,await wrap(async()=>basaltChat(app,s,await body(24800000))));
+      if (c==='again' && method==='POST') {
+        const x=await body();
+        const job=await wrap(()=>s.replay(id(x.libraryId),x.vary===true));
+        return send(res,200,{job});
+      }
+      if (c==='upload' && method==='POST') {
+        const x=await body(8100000);
+        const library=app.library;
+        await wrap(()=>authorizedBasalt(app,String(x.providerId??''),true));
+        if (!library || typeof x.data!=='string') throw new HttpError(400,'Select a photo.');
+        const match=/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]{1,8000000}={0,2})$/.exec(x.data);
+        if (!match) throw new HttpError(400,'Choose a still PNG, JPEG or WebP up to 6 MB.');
+        const bytes=Buffer.from(match[2],'base64');
+        const pic=await wrap(()=>validateBasaltImage(bytes));
+        if (pic.mime!=='image/'+match[1] || bytes.toString('base64')!==match[2]) throw new HttpError(400,'Invalid image.');
+        const name=(x.mask===true?'Selection':'Reference')+'.'+match[1];
+        const doc=library.add({name,bytes,keep:true,origin:'library',learn:false,conversationId:null});
+        library.setRead(doc.id,{kind:'image',title:name,parts:[],warnings:[]});
+        return send(res,200,{libraryId:doc.id,width:pic.width,height:pic.height});
+      }
+      throw new HttpError(404,'Not found');
+    }
+
     // ---------------- the place
     if (!b && method === 'GET') return send(res, 200, { status: await s.status(q.get('fresh') === '1'), jobs: s.jobs(), prefs: s.prefs(), sizes: SIZE_NAMES, styles: s.store.styles(), characters: s.store.characters(), workflows: s.store.workflows().map(lightWorkflow), projects: projects() });
     if (b === 'status' && method === 'GET') return send(res, 200, { status: await s.status(q.get('fresh') === '1') });
@@ -84,7 +128,8 @@ export function createImagingRoutes(ctx: RouteCtx): RouteHandler {
             id: p.id,
             label: p.label,
             baseUrl: p.baseUrl,
-            imageCapable: Boolean(p.imageCapable),
+            imageCapable: Boolean(p.imageCapable || grantFor(app,p.id)?.enabled),
+            basalt:!!grantFor(app,p.id),
             imageModel: p.imageModel ?? '',
           }));
         return send(res, 200, {
@@ -122,7 +167,7 @@ export function createImagingRoutes(ctx: RouteCtx): RouteHandler {
           const cur = app.settings.get().providers ?? [];
           const next = cur.map((p) => {
             const upd = byId.get(p.id);
-            if (!upd) return p;
+            if (!upd || grantFor(app,p.id)) return p;
             const copy = { ...p, imageCapable: upd.imageCapable };
             if (upd.imageModel) copy.imageModel = upd.imageModel;
             else delete copy.imageModel;
@@ -137,9 +182,10 @@ export function createImagingRoutes(ctx: RouteCtx): RouteHandler {
       const x = await body();
       const rawEng = String(x.engine ?? 'auto');
       const allowedEng = ['auto', 'comfyui', 'comfyui-cloud', 'openai', 'grok', 'provider'] as const;
-      const eng = (allowedEng as readonly string[]).includes(rawEng) ? (rawEng as (typeof allowedEng)[number]) : 'comfyui';
-      const resolved = eng === 'auto' ? await s.resolveEngine({ prompt: String(x.prompt ?? ''), wordsOnly: !id(x.workflowId) && !id(x.characterId) }) : { engine: eng, providerId: typeof x.providerId === 'string' ? x.providerId : undefined };
-      const r = await wrap(() => s.make({ prompt: String(x.prompt ?? ''), engine: resolved.engine, ...(resolved.providerId ? { providerId: resolved.providerId } : {}), ...(id(x.styleId) ? { styleId: id(x.styleId) } : {}), ...(id(x.characterId) ? { characterId: id(x.characterId) } : {}), ...(id(x.projectId) ? { projectId: id(x.projectId) } : {}), ...(id(x.workflowId) ? { workflowId: id(x.workflowId) } : {}), ...(typeof x.size === 'string' ? { size: x.size as never } : {}), ...(x.count ? { count: Number(x.count) } : {}), ...(id(x.parent) ? { parent: id(x.parent) } : {}), ...(x.seed !== undefined && x.seed !== '' ? { seed: Number(x.seed) } : {}) }));
+      const eng = (allowedEng as readonly string[]).includes(rawEng) ? (rawEng as (typeof allowedEng)[number]) : undefined;
+      if (!eng) throw new HttpError(400,'Choose an available image engine.');
+      const resolved = eng === 'auto' ? await wrap(() => s.resolveEngine({ prompt: String(x.prompt ?? ''), wordsOnly: !id(x.workflowId) && !id(x.characterId) })) : { engine: eng, providerId: typeof x.providerId === 'string' ? x.providerId : undefined };
+      const r = await wrap(() => s.make({ ...(typeof x.conversationId==='string' && x.conversationId?{conversationId:x.conversationId}:{}), ...(x.native !== undefined ? {native:nativeInput(x.native)}:{}), automatic:eng==='auto', prompt: String(x.prompt ?? ''), engine: resolved.engine, ...(resolved.providerId ? { providerId: resolved.providerId } : {}), ...(id(x.styleId) ? { styleId: id(x.styleId) } : {}), ...(id(x.characterId) ? { characterId: id(x.characterId) } : {}), ...(id(x.projectId) ? { projectId: id(x.projectId) } : {}), ...(id(x.workflowId) ? { workflowId: id(x.workflowId) } : {}), ...(typeof x.size === 'string' ? { size: x.size as never } : {}), ...(x.count ? { count: Number(x.count) } : {}), ...(id(x.parent) ? { parent: id(x.parent) } : {}), ...(x.seed !== undefined && x.seed !== '' ? { seed: Number(x.seed) } : {}) }));
       return send(res, 200, 'gpu' in r ? { gpu: r.gpu } : { job: r });
     }
     if (b === 'jobs' && c) {

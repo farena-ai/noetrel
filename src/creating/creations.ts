@@ -105,7 +105,7 @@ export class CreationStore {
     if (!ref) throw new Error('A creation needs the file it points at.');
     this.db
       .prepare('INSERT OR IGNORE INTO creations (kind, source, engine, model, prompt, seed, params, ref, title, conversation_id, batch_id, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(c.kind, c.source, line(c.engine, 40), line(c.model, 120), String(c.prompt ?? '').trim().slice(0, CREATIONS.maxPrompt), c.seed ?? null, JSON.stringify(c.params ?? {}).slice(0, 2000), ref, line(c.title, 200), c.conversationId ?? null, c.batchId ?? null, c.state ?? 'kept', c.createdAt ?? this.#now().toISOString());
+      .run(c.kind, c.source, line(c.engine, 40), line(c.model, 120), String(c.prompt ?? '').trim().slice(0, c.params?.native ? 4000 : CREATIONS.maxPrompt), c.seed ?? null, JSON.stringify(c.params ?? {}).slice(0, c.params?.native ? 32000 : 2000), ref, line(c.title, 200), c.conversationId ?? null, c.batchId ?? null, c.state ?? 'kept', c.createdAt ?? this.#now().toISOString());
     return toCreation(this.db.prepare('SELECT * FROM creations WHERE source = ? AND ref = ?').get(c.source, ref) as Row);
   }
 
@@ -198,6 +198,7 @@ export class CreationStore {
     if (tableExists(db, 'media_versions') && tableExists(db, 'library_docs')) {
       for (const r of db.prepare('SELECT v.library_id, v.parent_id, v.op, v.note, v.created_at, d.name FROM media_versions v JOIN library_docs d ON d.id = v.library_id ORDER BY v.id DESC LIMIT ?').all(CREATIONS.syncRows) as Row[]) {
         const op = String(r.op);
+        if (this.byRef('other','library:'+Number(r.library_id))?.params.native) continue;
         add({ kind: op === 't2v' || op === 'i2v' ? 'video' : 'picture', source: 'media', engine: 'comfyui', model: op, prompt: String(r.note ?? ''), title: String(r.name ?? ''), params: r.parent_id === null ? {} : { sourceId: Number(r.parent_id), op }, ref: `library:${Number(r.library_id)}`, createdAt: String(r.created_at) });
       }
     }

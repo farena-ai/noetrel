@@ -127,6 +127,7 @@ import { initAuthedTabLinks } from './open-tab.js';
 import { initCoderTools } from './coder-tools.js';
 import { initNoetrel48 } from './noetrel-48.js';
 import { initNoetrel49 } from './noetrel-49.js';
+import { basaltSettings, localImageTurn, imageControls, restoreLocal, resumeImage } from './basalt.js';
 import { paintChat } from './chat-art.js';
 import { initNoetrel50 } from './noetrel-50.js';
 import { initDrop } from './drop.js';
@@ -1603,6 +1604,7 @@ async function openConversation(id) {
   renderConvSummary();
   renderConversations();
   renderMessages(conv.messages, { busy: Boolean(conv.activity) });
+  void resumeImage(api,state,conv,openConversation);
   renderPins();
   // Phase 116: what waits for her here (chips above the composer).
   renderPending(conv.pending ?? []);
@@ -2866,6 +2868,11 @@ function renderMessages(messages, opts = {}) {
     } else {
       // Phase 61: app notices with a template (a backup model took over) in the app language.
       const b = bubble(m.role, m.role === 'notice' && m.meta?.key ? serverText(m.meta, m.content) : m.role === 'assistant' && m.meta?.choice?.question ? m.meta.choice.question : m.content, m.kind, m.id, Array.isArray(m.meta?.images) ? m.meta.images.map((i) => `/api/uploads/${i}`) : [], Array.isArray(m.meta?.docs) ? m.meta.docs : []);
+      if (m.meta?.nativePictures) imageControls(b,m,state.currentId,async (libraryId,cid)=>{
+        const studio=await loadImgStudio();
+        await studio.openStudio('make');
+        await studio.openBasaltEditor(libraryId,undefined,cid);
+      });
       // Phase 51: a reply from another assistant in imported history is labelled as theirs.
       if (m.role === 'assistant' && typeof m.meta?.importedFrom === 'string') {
         b.classList.add('imported');
@@ -3207,6 +3214,9 @@ async function ensureConversation() {
 
 async function send(text, extra = {}) {
   // Phase 116: /btw is a side question (never a message); /steer and /queue with nothing running are a plain message.
+  if (/^\/image(?:\s|$)/i.test(text) && (isMember() || document.body.classList.contains('demo') || state.editing || talkOn() || voice.call?.active)) {
+    return append(bubble('notice', t('Choose an image provider in Settings.'), 'command-reply'));
+  }
   const typed = state.editing ? undefined : typedBusy(text);
   if (typed?.kind === 'btw') return askAside(typed.text);
   if (typed) {
@@ -3263,6 +3273,10 @@ async function send(text, extra = {}) {
     append(userBubble);
     return runStream(`/conversations/${state.currentId}/retry`, { content: text }, userBubble);
   }
+  if (!isMember() && !document.body.classList.contains('demo') && !talkOn() && !voice.call?.active &&
+      await localImageTurn({api,state,text,refresh:openConversation,
+        notice:msg=>append(bubble('notice',msg,'command-reply')),
+        clear:()=>{ state.photos=[];renderAttachments();autosize(); }})) return;
   const photos = state.photos.splice(0);
   const pending = state.docs.splice(0);
   const recipient = state.currentId;
@@ -5036,6 +5050,7 @@ function syncCallButton() {
 }
 function renderConvSummary() {
   paintChat($('#messages'), state.currentId);
+  restoreLocal(state.currentId);
   $('#coding-link').href = state.conv?.mode === 'coding' && !state.conv.offRecord ? '/coding.html#c=' + encodeURIComponent(state.conv.id) : '/coding.html';
   window.dispatchEvent(new Event('noetrel:conversation'));
   const c = state.conv;
@@ -10610,6 +10625,7 @@ function showSettingsTab(page, opts = {}) {
     clearSettingsSearch();
   }
   page = OLD_TABS[page] ?? page;
+  if (page==='models-gpu' && !isMember() && !document.body.classList.contains('demo')) void basaltSettings(api,()=>showSettingsTab('models-providers'));
   if (page === 'home' || page?.startsWith('home:')) return void showSettingsHome(page.slice(5), opts);
   // SETTINGS3 S5: Apps and services, the hub of the tile pages (web/settings-services.js).
   if (page === 'co-services') return void showServices(opts);

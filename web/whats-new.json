@@ -2,6 +2,30 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "6.7.0",
+   "date": "2026-12-14",
+   "title": "",
+   "items": [
+    {
+     "id": "6-7-0-create-and-edit-images-with",
+     "kind": "new",
+     "text": "Create and edit images with an optional Basalt connection in personal chat or Image studio.",
+     "link": "#view=images",
+     "owner": true
+    },
+    {
+     "id": "6-7-0-use-reference-photos-brush-over",
+     "kind": "new",
+     "text": "Use reference photos, brush over an area to edit or expand the canvas."
+    },
+    {
+     "id": "6-7-0-send-a-message-on-mobile",
+     "kind": "fixed",
+     "text": "Send a message on mobile with one tap while the keyboard is open."
+    }
+   ]
+  },
+  {
    "version": "6.6.0",
    "date": "2026-12-14",
    "title": "",
@@ -156,26 +180,6 @@
      "id": "6-2-0-connect-recent-experiences-across-person",
      "kind": "new",
      "text": "Connect recent experiences across personal chats and keep group banter in its own room."
-    }
-   ]
-  },
-  {
-   "version": "6.1.0",
-   "date": "2026-12-12",
-   "title": "",
-   "items": [
-    {
-     "id": "6-1-0-open-the-coding-workspace-to",
-     "kind": "new",
-     "text": "Open the coding workspace to review changes and checks together.",
-     "try": [
-      "coding-checks"
-     ]
-    },
-    {
-     "id": "6-1-0-preview-an-eligible-file-restore",
-     "kind": "new",
-     "text": "Preview an eligible file restore before undoing an edit."
     }
    ]
   }

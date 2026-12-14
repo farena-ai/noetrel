@@ -5,6 +5,14 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 6.7.0 (2026-12-14)
+
+- New: Create and edit images with an optional Basalt connection in personal chat or Image studio.
+- New: Use reference photos, brush over an area to edit or expand the canvas.
+- Fixed: Send a message on mobile with one tap while the keyboard is open.
+
+The owner must enable a compatible Basalt server. You can return to an earlier image in a personal chat and try another variation. Reference photos guide the result. Expanding an image can leave seams.
+
 ## 6.6.0 (2026-12-14)
 
 - New: Agents are prompted to check claims and explain corrections even under pressure to agree.

@@ -1,0 +1,82 @@
+#basalt-settings {
+  padding: 18px;
+  margin-block: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+#basalt-settings h3 {
+  margin: 0;
+}
+#basalt-settings .bas-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 42%);
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+}
+#basalt-settings .bas-field small {
+  display: block;
+  font-size: 0.83em;
+  line-height: 1.45;
+  margin-top: 4px;
+}
+#basalt-settings .bas-field :is(input, select) {
+  max-width: 100%;
+  min-width: 0;
+}
+#basalt-settings .bas-field input[type='checkbox'] {
+  justify-self: end;
+}
+.bas-picture {
+  margin: 12px 0 4px;
+  max-width: min(100%, 620px);
+}
+.bas-picture img {
+  display: block;
+  max-height: 60dvh;
+  width: auto;
+  max-width: 100%;
+  border-radius: 14px;
+  object-fit: contain;
+}
+.bas-actions,
+.bas-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding-block: 8px;
+}
+.bas-actions a {
+  padding: 6px;
+}
+.bas-progress {
+  padding: 8px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.bas-progress span {
+  margin-inline-end: auto;
+}
+.bas-progress[hidden] {
+  display: none;
+}
+@media (max-width: 540px) {
+  #basalt-settings .bas-field:not(:has(input[type='checkbox'])) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .bas-actions button,
+  .bas-actions a {
+    min-height: 42px;
+  }
+}
+
+@media (max-width: 640px) {
+  #messages:has(.bas-picture) {
+    padding-block-end: calc(6rem + env(safe-area-inset-bottom));
+  }
+  #messages .bas-actions {
+    scroll-margin-block-end: 8rem;
+  }
+}

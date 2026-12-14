@@ -12,6 +12,7 @@
 import { t } from './naming.js';
 import { renderGpuConnect } from './gpu-connect.js';
 import { uploadDoc } from './library.js';
+import { createBasaltEditor } from './basalt-editor.js';
 
 const $ = (s) => document.querySelector(s);
 // T212 H (docs/VISUAL.md): Charts, Print and 3D are drawn by web/visual-studio.js.
@@ -26,6 +27,7 @@ let workspaceEpoch = 0;
 let recent = [];
 let selected = null;
 let comparing = false;
+let basalt;
 const hist = { items: [], total: 0, offset: 0, picked: [] };
 const polls = new Map();
 /** "More like this": the picture the next one starts from. */
@@ -111,6 +113,8 @@ export async function libraryPictures(api = call) {
 
 export function initStudio(c) {
   ctx = c;
+  basalt = createBasaltEditor({ t, el, btn, call, say, picUrl, libraryPictures, refresh: engineChanged,
+    characters: () => data?.characters ?? [] });
   for (const b of document.querySelectorAll('[data-is-tab]')) b.addEventListener('click', () => void showTab(b.dataset.isTab));
   const narrow = matchMedia('(max-width: 760px)');
   narrow.addEventListener('change', syncTabs);
@@ -138,9 +142,14 @@ export function initStudio(c) {
     if ($('#is-gpu').hidden) void guard(openGpu);
     else closeGpu();
   });
-  $('#is-engine')?.addEventListener('change', engineChanged);
+  $('#is-engine')?.addEventListener('change', () => {
+    basalt.switchEngine();
+    engineChanged();
+  });
   $('#is-checkpoint')?.addEventListener('change', () => void call('/studio/prefs', { method: 'PUT', body: { checkpoint: $('#is-checkpoint').value } }).catch(() => {}));
-  $('#is-size')?.addEventListener('change', () => void call('/studio/prefs', { method: 'PUT', body: { size: $('#is-size').value } }).catch(() => {}));
+  $('#is-size')?.addEventListener('change', () => {
+    if (!basalt.active()) void call('/studio/prefs', { method: 'PUT', body: { size: $('#is-size').value } }).catch(() => {});
+  });
   let timer = 0;
   $('#is-h-q')?.addEventListener('input', () => {
     clearTimeout(timer);
@@ -157,6 +166,7 @@ export function initStudio(c) {
   $('#is-t-go')?.addEventListener('click', () => void guard(prepareTraining));
   $('#images')?.addEventListener('workspaceclose', () => {
     workspaceEpoch++;
+    basalt.close();
     for (const x of polls.values()) clearTimeout(x);
     polls.clear();
     recentLoad++;
@@ -187,9 +197,13 @@ async function load(fresh = false) {
   const epoch = workspaceEpoch;
   say(t('Loading…'));
   try {
-    const result = await call(`/studio${fresh ? '?fresh=1' : ''}`);
+    const [result, native] = await Promise.all([
+      call(`/studio${fresh ? '?fresh=1' : ''}`), call('/studio/basalt').catch(() => null),
+    ]);
     if (epoch !== workspaceEpoch) return;
     data = result;
+    fillChoices();
+    basalt.configure(native);
   } catch (err) {
     if (epoch !== workspaceEpoch) return;
     data = null;
@@ -198,7 +212,7 @@ async function load(fresh = false) {
     return;
   }
   say('');
-  fillChoices();
+  engineChanged();
   if (!data.status.gpu) closeGpu();
   drawJobs();
   for (const j of data.jobs) if (j.status === 'running') follow(j.id);
@@ -255,14 +269,17 @@ function fillChoices() {
 /** OpenAI takes the words only: the ComfyUI choices go grey. */
 function engineChanged() {
   const words = $('#is-engine').value === 'openai';
+  const native = basalt?.active();
   for (const id of ['#is-style', '#is-character', '#is-workflow', '#is-checkpoint', '#is-seed']) $(id).disabled = words;
   const unavailable = Boolean(data?.status.gpu);
   $('#is-cloud-note').hidden = !words;
-  $('#is-gpu-toggle').hidden = !data;
+  $('#is-gpu-toggle').hidden = !data || native;
+  if (native) closeGpu();
   $('#is-gpu-toggle').textContent = unavailable ? t('GPU offline') : t('GPU host');
   $('#is-gpu-toggle').classList.toggle('is-offline', unavailable);
-  $('#is-go').textContent = unavailable && !words ? t('Connect GPU host') : t('Generate image');
-  $('#is-go').disabled = !data || submitting;
+  $('#is-go').textContent = native && basalt.editing() ? t('Apply changes') :
+    unavailable && !words && !native ? t('Connect GPU host') : t('Generate image');
+  $('#is-go').disabled = !data || submitting || (native && !basalt.ready());
 }
 
 function syncTabs() {
@@ -300,6 +317,10 @@ async function make() {
   const prompt = $('#is-prompt').value.trim();
   if (!prompt) return say(t('Write what the picture shows first.'), true);
   const body = { prompt, engine, size: $('#is-size').value, count: Number($('#is-count').value) || 1 };
+  if (basalt.active()) {
+    Object.assign(body, basalt.request());
+    if (body.size === 'custom') delete body.size;
+  }
   if (engine === 'comfyui') {
     for (const [k, id] of [['styleId', '#is-style'], ['characterId', '#is-character'], ['workflowId', '#is-workflow']]) if ($(id).value) body[k] = Number($(id).value);
     if ($('#is-seed').value !== '') body.seed = Number($('#is-seed').value);
@@ -338,13 +359,28 @@ async function started(r) {
 function follow(id) {
   if (polls.has(id)) return;
   const epoch = workspaceEpoch;
+  let misses = 0;
   const tick = async () => {
     polls.delete(id);
     if ($('#images').hidden) return;
     const r = await call(`/studio/jobs/${id}`).catch(() => null);
-    if (epoch !== workspaceEpoch || !r?.job || !data) return;
+    if (epoch !== workspaceEpoch || !data || $('#images').hidden) return;
+    if (!r?.job) {
+      if (++misses <= 3) polls.set(id, setTimeout(tick, 5000));
+      else {
+        data.jobs = data.jobs.filter(j=>j.id!==id);
+        drawJobs();
+        say(t('Picture unavailable.'), true);
+        void loadRecent();
+      }
+      return;
+    }
+    misses = 0;
     data.jobs = data.jobs.map((x) => (x.id === id ? r.job : x));
     drawJobs();
+    if (r.job.status !== 'running' && data.jobs[0]?.id === id && $('#is-status')?.textContent === t('Started. It shows below when it is ready.')) {
+      say(r.job.status === 'done' ? t('Done.') : r.job.error || '', r.job.status === 'failed');
+    }
     if (r.job.status === 'running') polls.set(id, setTimeout(tick, 1500));
     else if (r.job.kind === 'sheet') void reloadLists();
     else if (r.job.kind === 'train') void loadTraining();
@@ -369,7 +405,10 @@ function drawJobs() {
   for (const j of data.jobs.slice(0, 12)) {
     const li = el('li', `is-job is-${j.status}`);
     const state = j.status === 'running' ? PHASE()[j.phase] : STATUS()[j.status];
-    li.append(el('p', 'small', `${KIND()[j.kind]} · ${j.engine === 'openai' ? 'OpenAI' : 'ComfyUI'} · ${state}`));
+    const label = j.engine === 'openai' ? 'OpenAI' : j.engine === 'provider' ? j.providerId : 'ComfyUI';
+    li.append(el('p', 'small', `${KIND()[j.kind]} · ${label || t('Image model')} · ${state}`));
+    if (j.status === 'cancelled' && j.engine === 'provider')
+      li.append(el('p', 'muted small', t('The image engine may still finish the current render.')));
     if (j.prompt) li.append(el('p', 'muted small is-words', j.prompt.slice(0, 200)));
     if (j.error) li.append(el('p', 'small error', j.error));
     const pics = el('div', 'is-row-pics');
@@ -398,13 +437,21 @@ async function loadRecent(prefer) {
 function drawPreview() {
   const result = $('#is-result');
   const picture = $('#is-preview-picture');
-  const alternate = recent.find((item) => item.libraryId === selected?.parent)
+  const alternate = selected?.native?.sourceId ? { libraryId: selected.native.sourceId, prompt: t('Original image') } :
+    recent.find((item) => item.libraryId === selected?.parent)
     ?? recent.find((item) => item.libraryId !== selected?.libraryId);
   const compare = $('#is-preview-compare');
   compare.hidden = !alternate;
   compare.setAttribute('aria-pressed', String(Boolean(alternate && comparing)));
   result.hidden = !selected;
   $('#is-example-label').hidden = Boolean(selected);
+  $('#is-native-actions')?.remove();
+  if (selected && (basalt.enabled() || selected.native)) {
+    const actions = el('div', 'be-tools');
+    actions.id = 'is-native-actions';
+    addPictureActions(actions, selected);
+    result.after(actions);
+  }
   if (selected) {
     picture.src = picUrl(selected.libraryId);
     picture.alt = selected.prompt.slice(0, 200);
@@ -464,8 +511,66 @@ async function moreLike(id, prompt) {
   $('#is-prompt').focus();
 }
 async function editPicture(id) {
+  if (basalt.active()) return openBasaltEditor(id);
   const m = await import('./media-studio.js');
   await m.openPictureEditor(id);
+}
+
+/** Chat calls this after opening Studio. Keep the same provider and chat scope. */
+export async function openBasaltEditor(libraryId, providerId, conversationId) {
+  if (!data) throw Error(t('Open Image studio first.'));
+  if (tab !== 'make') await showTab('make');
+  await basalt.open(libraryId, providerId, conversationId);
+}
+
+async function replay(item, vary) {
+  if (submitting) return;
+  const epoch = workspaceEpoch;
+  submitting = true;
+  engineChanged();
+  try {
+    const response = await call('/studio/basalt/again', { method: 'POST', body: { libraryId: item.libraryId, vary } });
+    if (epoch !== workspaceEpoch) return;
+    if (tab !== 'make') await showTab('make');
+    await started(response);
+  } finally {
+    submitting = false;
+    engineChanged();
+  }
+}
+
+function addPictureActions(container, item, history = false) {
+  const { libraryId, providerId, conversationId } = item;
+  const link = el('a', 'small', t('Download'));
+  link.href = picUrl(libraryId);
+  link.download = '';
+  container.append(link);
+  if (item.native && navigator.clipboard?.write && window.ClipboardItem) {
+    container.append(btn(t('Copy image'), 'ghost small', async () => {
+      const image = fetch(link.href).then(r => {
+        if (!r.ok) throw Error(t('Picture unavailable.'));
+        return r.blob();
+      });
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': image })]);
+      say(t('Copied.'));
+    }));
+  }
+  if (basalt.enabled()) {
+    if (!history || !basalt.active()) container.append(btn(t('Edit with Basalt'), 'ghost small',
+      () => openBasaltEditor(libraryId, providerId, conversationId)));
+    container.append(btn(t('Use as reference'), 'ghost small', async () => {
+      if (tab !== 'make') await showTab('make');
+      await basalt.open(libraryId, providerId, conversationId, true);
+    }));
+  }
+  if (item.native) {
+    container.append(btn(t('Run again'), 'ghost small', () => replay(item, false)),
+      btn(t('Variation'), 'ghost small', () => replay(item, true)),
+      btn(t('Reuse settings'), 'ghost small', async () => {
+        if (tab !== 'make') await showTab('make');
+        await basalt.open(null, providerId, conversationId, false, item);
+      }));
+  }
 }
 
 // ------------------------------------------------------------------ History
@@ -489,10 +594,12 @@ async function loadHistory(more = false) {
 function historyCard(it) {
   const c = card(it.libraryId, it.prompt);
   c.classList.add('is-hist');
-  const facts = [it.engine, it.model, it.seed ? t('seed {seed}', { seed: it.seed }) : '', day(it.createdAt)].filter(Boolean).join(' · ');
+  const facts = [it.native ? 'Basalt' : it.engine, it.model, it.width && it.height ? `${it.width} × ${it.height}` : '',
+    it.seed ? t('seed {seed}', { seed: it.seed }) : '', day(it.createdAt)].filter(Boolean).join(' · ');
   c.insertBefore(el('p', 'small is-words', it.prompt.slice(0, 200)), c.lastChild);
   c.insertBefore(el('p', 'muted small', facts), c.lastChild);
   const acts = c.lastChild;
+  if (basalt.enabled() || it.native) addPictureActions(acts, it, true);
   const pick = el('label', 'small is-tick');
   const box = el('input');
   box.type = 'checkbox';

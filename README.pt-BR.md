@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 6.6.0 — **Respostas independentes** · Os agentes recebem instruções para verificar afirmações e explicar correções mesmo sob pressão para concordar. [Veja o que mudou](#novidades)
+> **Status:** 6.7.0 — **Imagens com Basalt** · Crie e edite imagens com uma conexão opcional ao Basalt no chat pessoal ou no estúdio de imagens. [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
+- **6.7.0** · Use fotos de referência, marque uma área com o pincel ou amplie a tela.
 - **6.6.0** · Redimensione o espaço de programação, abra as mensagens da comunidade na barra lateral e oculte o progresso sem perder o ponto onde parou.
 - **6.5.1** · Deixe os outros encerrarem a conversa ou conduzirem um quiz.
-- **6.5.0** · Pergunte sobre capturas de tela anteriores e examine cenas selecionadas de vídeos e páginas digitalizadas.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versões recentes · 14 de dezembro de 2026. [Histórico completo](CHANGELOG.md)
 
 | Versão | O que muda para você |
 |---|---|
+| **[6.7.0](https://github.com/farena-ai/noetrel/releases/tag/v6.7.0)** | Crie e edite imagens com uma conexão opcional ao Basalt no chat pessoal ou no estúdio de imagens. Envie uma mensagem no celular com um toque enquanto o teclado estiver aberto. |
 | **[6.6.0](https://github.com/farena-ai/noetrel/releases/tag/v6.6.0)** | Os agentes recebem instruções para verificar afirmações e explicar correções mesmo sob pressão para concordar. Pergunte a um modelo de vídeo local compatível sobre um clipe MP4 ou WebM no chat do proprietário. |
 | **[6.5.1](https://github.com/farena-ai/noetrel/releases/tag/v6.5.1)** | Acompanhe o que o agente viu quando outro modelo responde. Deixe os outros encerrarem a conversa ou conduzirem um quiz. |
 | **[6.5.0](https://github.com/farena-ai/noetrel/releases/tag/v6.5.0)** | Confira quem disse o quê no Discord e exclua fontes incorretas das lembranças pessoais. Escolha como um agente acompanha um canal e quando entra na conversa. |
@@ -197,7 +198,6 @@ Versões recentes · 14 de dezembro de 2026. [Histórico completo](CHANGELOG.md)
 | **[3.79.0](https://github.com/farena-ai/noetrel/releases/tag/v3.79.0)** | **Um app mais arrumado e ferramentas para construir** — Barra lateral em seções, Todos os lugares, um só + Novo, Simples ou Especialista para todo o app, página de projeto em abas, Configurações → Projetos e build, ferramentas de desenvolvimento em servidores Linux (opcionais), feedback por e-mail, idioma dos relatórios, exportar para Google Docs/Slides/Sheets, uma revisão de cada lugar. |
 | **[3.78.0](https://github.com/farena-ai/noetrel/releases/tag/v3.78.0)** | **Projetos, da ideia ao fim** — Os 53 itens de projetos: resumo com histórico, Começar um projeto, plano e progresso, opções primeiro, conselheiro de stack, modelos iniciais, doutor de ferramentas, builds e instaladores, Construa com revisão, prévia ao vivo, Aponte e diga, testes a partir de critérios, da falha à correção, projetos de documentos, segredos, orçamentos, saúde, compartilhar, aprovação, relatórios de status. |
 | **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[A Sara sabe com quem você está vinculado, e os nomes acompanham as mudanças](docs/MESSAGES.md)** — Saber dos amigos vinculados (nomes, não lidas, horários, tipos de pedido; nunca o texto; botão nas Configurações de mensagens); uma busca de amigo por nome para todas as ferramentas; mudanças de nome assinadas com "antes" por 30 dias; Renomear nas Opções da conversa. |
-| **[3.22.1](https://github.com/farena-ai/sara/releases/tag/v3.22.1)** | **[Configurações e as novas janelas voltam a abrir](docs/MONEY.md)** — Configurações, Saúde, Família e todas as janelas depois de Dinheiro voltam a abrir; um teste agora verifica se cada janela da página está fechada. |
 
 <!-- sara:recent-releases:end -->
 

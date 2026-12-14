@@ -1663,6 +1663,7 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
         provList.append(el('p', 'muted small', t('Add an OpenAI-compatible provider in Models first to enable it for image generation.')));
       } else {
         for (const p of d.providers) {
+          if (p.basalt) continue;
           const row = el('div', 'n50-ie-prov-row');
           const lbl = el('label', 'n50-ie-prov-chk');
           const cb = document.createElement('input');
@@ -1702,6 +1703,7 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
       if (r?.ok) void loadEngines();
     });
 
+    window.addEventListener('basalt-change',()=>void loadEngines());
     // Load whenever GPU settings page opens
     const obs = new MutationObserver(() => {
       if (!gpuPage.hidden) void loadEngines();

@@ -15,9 +15,28 @@ export function keepFocusOnTap(buttons, input, doc = globalThis.document) {
   const offs = [];
   for (const b of buttons) {
     if (!b) continue;
+    let touch;
     const on = (e) => {
-      if (shouldKeepFocus(e, input, doc?.activeElement)) e.preventDefault();
+      touch = undefined;
+      if (!shouldKeepFocus(e, input, doc?.activeElement)) return;
+      e.preventDefault();
+      if (e.pointerType === 'touch' && e.isPrimary) touch = [e.clientX, e.clientY];
     };
+    // WebKit can suppress the compatibility click along with pointerdown.
+    // Consume a stationary touch once, leaving drags and multi-touch alone.
+    const cancel = () => { touch = undefined; };
+    const end = e => {
+      const start = touch;
+      cancel();
+      if (!start || !e.cancelable || e.touches.length || e.changedTouches.length !== 1) return;
+      const { clientX: x, clientY: y } = e.changedTouches[0];
+      if (Math.hypot(x - start[0], y - start[1]) > 10 || !b.contains(doc.elementFromPoint(x, y))) return;
+      e.preventDefault();
+      b.click();
+    };
+    b.addEventListener('pointercancel', cancel);
+    b.addEventListener('touchend', end, { passive: false });
+    offs.push(() => { b.removeEventListener('touchend', end); b.removeEventListener('pointercancel', cancel); });
     b.addEventListener('pointerdown', on);
     offs.push(() => b.removeEventListener('pointerdown', on));
   }

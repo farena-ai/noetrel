@@ -1,0 +1,202 @@
+/* Basalt shares the Studio layout, color tokens and control styles. */
+#images .is-compose [hidden],
+.be-dialog [hidden] {
+  display: none !important;
+}
+.be-photos,
+.be-fields {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.be-pair,
+.be-roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+.be-roles:has(> :nth-child(3)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.be-slot {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-width: 0;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-control, 8px);
+  overflow-wrap: anywhere;
+  padding: var(--s-1);
+  text-align: center;
+  gap: var(--s-1);
+}
+.be-slot button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  padding-inline: var(--s-1);
+}
+.be-slot:has(img) {
+  border-style: solid;
+}
+.be-slot img {
+  width: 100%;
+  height: 76px;
+  object-fit: contain;
+}
+.be-slot span {
+  max-width: 100%;
+}
+.be-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  flex-wrap: wrap;
+}
+.be-tools:empty,
+.be-roles:empty {
+  display: none;
+}
+.be-tools img {
+  width: 56px;
+  height: 42px;
+  object-fit: contain;
+}
+.be-tools a {
+  padding: var(--s-2);
+}
+.be-tools button {
+  min-height: 36px;
+}
+.be-note {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.be-fields details label {
+  margin-block: var(--s-2);
+  overflow-wrap: anywhere;
+}
+#is-native-actions {
+  margin-top: var(--s-2);
+}
+#images .is-compose-pair:has([hidden]):not(:has(.is-row:not([hidden]) ~ .is-row:not([hidden]))) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.be-dialog {
+  box-sizing: border-box;
+  width: min(900px, 96vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card, 12px);
+  background: var(--surface-1);
+  color: var(--text-1);
+  padding: var(--s-3);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.be-dialog::backdrop {
+  background: var(--scrim);
+}
+.be-dialog h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.be-dialog :is(input, select) {
+  max-width: 100%;
+  min-width: 0;
+}
+.be-dialog .be-tools {
+  margin-block: var(--s-2);
+}
+.be-dialog .be-tools label {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+.be-dialog button[aria-pressed='true'] {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
+  color: var(--accent-text);
+}
+.be-library {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: var(--s-2);
+}
+.be-library button {
+  padding: 0;
+  aspect-ratio: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.be-library img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.be-scroll {
+  height: clamp(200px, 49dvh, 660px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--surface-2);
+}
+.be-layer {
+  position: relative;
+  width: var(--be-zoom, 100%);
+  margin-inline: auto;
+  background: black;
+}
+.be-layer img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+}
+.be-layer canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+  opacity: 0.65;
+  filter: brightness(0.5) sepia(1) saturate(15) hue-rotate(130deg);
+}
+.be-layer .be-pan {
+  cursor: grab;
+}
+.be-layer[data-view='area'] img {
+  visibility: hidden;
+}
+.be-layer[data-view='area'] canvas {
+  opacity: 1;
+  filter: none;
+}
+.be-layer[data-view='original'] canvas {
+  opacity: 0;
+}
+@media (max-width: 760px) {
+  .be-tools button {
+    min-height: 44px;
+  }
+  .be-dialog :is(input, select) {
+    font-size: 16px;
+  }
+  .be-dialog {
+    padding: var(--s-2);
+  }
+  .be-scroll {
+    height: 40dvh;
+  }
+}
+
+body:has(#images.workspace-page:not([hidden])) #n50-rail {
+  display: none;
+}
+
+@media (max-width: 540px) {
+  #images .is-header { flex-wrap: wrap; gap: var(--s-2); }
+  #images .is-header .ws-switcher { flex-wrap: wrap; max-width: 100%; }
+  #images .is-brand { display: none; }
+}

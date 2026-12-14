@@ -1,5 +1,19 @@
 # Architecture
 
+## Native image providers
+
+The owner-only Studio routes resolve the existing provider ID and encrypted vault entry. An installation-local
+grant binds permissions to provider identity, kind, locality and address. The Basalt client validates the private
+destination, pins resolution, refuses redirects, intersects discovery with status and validates image bytes and
+model capabilities. Secrets, remote job details and raw provider errors stay out of browser responses.
+
+ImageStudio holds cancellable jobs and issues a single render per variation. Media editing delegates native
+requests before the ComfyUI gate. Personal web chat stores Library IDs and version links, with explicit image turns
+separate from ordinary vision messages. Creation records contain replay settings and IDs. Replay rechecks consent
+and photo availability. The server owns persistence, and browser refresh never resubmits a job. Interrupted server
+processes lose in-memory jobs. There is no remote cancellation guarantee or background retry service.
+
+
 ## Independent answers and chat controls
 
 The persona prompt includes the shared independent-answer rule for normal conversations and live calls. The provider registry adds missing guidance at stream dispatch so a shortened prompt or a different adapter retains it. It checks the latest user turn for English agreement pressure and simple integer equalities. The request is copied only when necessary. No second inference, telemetry, transcript edits or new permissions are involved.

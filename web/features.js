@@ -240,6 +240,10 @@ export const FEATURE_PAGES = [
     "id": "models-gpu",
     "keywords": [
       "gpu",
+      "basalt",
+      "image engines",
+      "reference photo",
+      "image editing",
       "graphics card",
       "comfyui",
       "remote comfyui",

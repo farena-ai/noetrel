@@ -17,5 +17,5 @@ export const gpu: Feature = {
   routes: lazyRoutes(['gpu'], () => import('../routes/gpu.ts'), (m) => m.createGpuRoutes),
   ownerSettings: ['gpu'],
   tools: ['gpu_status', 'gpu_queue'],
-  pages: [{ id: 'models-gpu', keywords: ['gpu', 'graphics card', 'comfyui', 'remote comfyui', 'connect a gpu', 'gpu host', 'video card', 'vram', 'gpu queue', 'gpu minutes', 'stable diffusion', 'image generation'] }],
+  pages: [{ id: 'models-gpu', keywords: ['gpu', 'basalt', 'image engines', 'reference photo', 'image editing', 'graphics card', 'comfyui', 'remote comfyui', 'connect a gpu', 'gpu host', 'video card', 'vram', 'gpu queue', 'gpu minutes', 'stable diffusion', 'image generation'] }],
 };

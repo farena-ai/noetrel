@@ -18,6 +18,9 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
+import { studioFor } from './imaging/studio.ts';
+import { authorizedBasalt, type NativeInput } from './imaging/basalt-access.ts';
+import { validateBasaltImage } from './imaging/basalt.ts';
 import type { AppContext } from './chat.ts';
 import { measure } from './documents/images.ts';
 import { comfyReason, readComfyHistory, runTool, type ComfyWorkflow, type EngineDeps, loadComfyWorkflow, promptNodes } from './image-engines.ts';
@@ -394,6 +397,10 @@ export interface MediaDeps {
 }
 
 export interface EditAsk {
+  providerId?: string;
+  native?: NativeInput;
+  automatic?: boolean;
+  engine?: 'comfyui'|'provider';
   libraryId: number;
   op: EditOp;
   prompt?: string;
@@ -567,6 +574,52 @@ export class MediaStudio {
     const why = mediaAskProblem(this.#app, a.prompt ?? '', { fromPicture: true });
     if (why) throw new ToolError(why);
     const src = this.#source(a.libraryId);
+    const studio = a.engine==='comfyui' ? undefined : studioFor(this.#app);
+    const providerId = a.providerId ?? studio?.preferred();
+    if (a.engine==='provider' && !providerId || a.native && !providerId) throw new ToolError('Choose a configured image provider.');
+    if (providerId && studio) {
+      const automatic = a.automatic ?? !a.providerId;
+      authorizedBasalt(this.#app,providerId,true,automatic);
+      if (op==='inpaint' && !a.mask && !a.native?.maskId) throw new ToolError('Paint the area to edit.');
+      if (op==='upscale' && a.scale && a.scale!=='2x') throw new ToolError('Basalt offers 2× Lanczos resizing only.');
+      const native: NativeInput={...a.native,sourceId:a.libraryId};
+      if (op==='outpaint') {
+        native.expand=true;
+        native.dimensions ??= a.pad?.top || a.pad?.bottom ? '1024x1536' : '1536x1024';
+      }
+      if (op==='upscale') native.upscale=2;
+      if (a.strength!==undefined) native.strength=a.strength;
+      if (a.mask) {
+        const info=validateBasaltImage(a.mask);
+        const source=validateBasaltImage(src.bytes);
+        if (info.mime!=='image/png' || info.width!==source.width || info.height!==source.height) throw new ToolError('Align the mask with the source picture.');
+        const lib=this.#app.library!;
+        const doc=lib.add({name:'Selection.png',bytes:a.mask,keep:true,origin:'library',learn:false,conversationId:null});
+        lib.setRead(doc.id,{kind:'image',title:'Selection',parts:[],warnings:[]});
+        native.maskId=doc.id;
+      }
+      const prompt=a.prompt || (op==='background'?'Remove the background.':op==='outpaint'?'Extend this photograph naturally.':'Preserve this image and its details.');
+      const start=await studio.make({prompt,engine:'provider',providerId,native,automatic,conversationId:a.conversationId});
+      if ('gpu' in start) throw new ToolError('Image engine unavailable.');
+      const j:MediaJob & {ctl:AbortController}={id:start.id,kind:'edit',op,prompt,sourceId:a.libraryId,status:'running',phase:'working',startedAt:start.startedAt,ctl:new AbortController()};
+      this.#jobs.set(j.id,j);
+      if(this.#jobs.size>40) {
+        const old=[...this.#jobs.values()].find(x=>x.status!=='running');
+        if(old) this.#jobs.delete(old.id);
+      }
+      j.ctl.signal.addEventListener('abort',()=>studio.cancel(start.id),{once:true});
+      void studio.wait(start.id,260000,j.ctl.signal).then(end=>{
+        j.libraryId=end.libraryIds[0];j.seed=end.seed;j.endedAt=end.endedAt;
+        j.status=end.status==='running'?'failed':end.status;
+        j.error=end.status==='running'?'Check Image Studio for the final result.':end.error;
+        if(j.libraryId) {
+          const row=this.#db.prepare('SELECT family FROM media_versions WHERE library_id=? ORDER BY id DESC LIMIT 1').get(a.libraryId) as {family:number}|undefined;
+          this.#db.prepare('INSERT INTO media_versions (family,library_id,parent_id,op,note,created_at) VALUES (?,?,?,?,?,?)').run(row?.family??a.libraryId,j.libraryId,a.libraryId,op,prompt.slice(0,300),this.#app.now().toISOString());
+        }
+      }).catch(()=>{if(!j.libraryId){j.status='failed';j.error='Check Image Studio for the final result.';}});
+      return this.job(j.id)!;
+    }
+    if (a.providerId || a.native) throw new ToolError('Cannot use this provider here.');
     const caps = await this.caps();
     if (!caps.connected) throw new ToolError(caps.why ?? NOT_CONNECTED);
     if (!caps.edits[op].ok) throw new ToolError(caps.edits[op].note ?? NOT_CONNECTED);

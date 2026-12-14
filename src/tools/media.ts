@@ -4,6 +4,7 @@
 // clip and waits a few minutes (it keeps going in the Library's Pictures and video view after that).
 // Never for kids (not in KID_TOOLS) or household members (the studio is the owner's).
 import type { AppContext } from '../chat.ts';
+import { studioFor } from '../imaging/studio.ts';
 import { mediaFor, REGIONS, regionMask, type EditOp, type MediaJob, type Region } from '../media-studio.ts';
 import { measure } from '../documents/images.ts';
 import type { Tool } from './types.ts';
@@ -36,7 +37,7 @@ export function createMediaTools(getApp: () => AppContext): Tool[] {
       spec: {
         name: 'picture_edit',
         description:
-          'Edit a picture from the Library with ComfyUI on this computer; the result is a new Library item (the original is kept). what: remove (erase something: give the region it is in), replace (paint something else into a region; say what in instruction), extend (outpaint: give side), upscale (size 2x, 4x or 4k), remove_background, restyle (img2img: instruction = the new style, strength 0.1 slight to 0.9 nearly new). For a precise area, tell them to open the picture in the Library and paint over it with Edit picture. Never sexual or nude edits of a photo; never anything involving minors.',
+          'Edit a picture with the authorized local image engine; the result is a new Library item (the original is kept). what: remove (erase something: give the region it is in), replace (paint something else into a region; say what in instruction), extend (outpaint: give side), upscale (size 2x, 4x or 4k), remove_background, restyle (img2img: instruction = the new style, strength 0.1 slight to 0.9 nearly new). For a precise area, tell them to open the picture in the Library and paint over it with Edit picture. Never sexual or nude edits of a photo; never anything involving minors.',
         parameters: {
           type: 'object',
           properties: {
@@ -60,7 +61,10 @@ export function createMediaTools(getApp: () => AppContext): Tool[] {
         if (!s) throw new ToolError('Picture editing is the owner’s.');
         const op = WHAT[String(args.what)];
         if (!op) throw new ToolError(`what must be one of: ${Object.keys(WHAT).join(', ')}.`);
-        const id = Number(args.picture) || newestPicture(app);
+        const local = studioFor(app)?.preferred();
+        const images = local && ctx.conversationId ? app.store.messages(ctx.conversationId).flatMap(m=>Array.isArray(m.meta?.nativePictures)?m.meta.nativePictures:[]) : [];
+        const id = Number(args.picture) || (local ? images.at(-1) : newestPicture(app));
+        if (local && !images.includes(id)) throw new ToolError('Select a photo in this chat before editing it.');
         if (!id) throw new ToolError('There is no picture in the Library yet: ask them to add one (Library → Add) first.');
         const doc = app.library?.get(id);
         const bytes = doc ? app.library!.file(doc) : undefined;
@@ -72,7 +76,7 @@ export function createMediaTools(getApp: () => AppContext): Tool[] {
         const side = String(args.side ?? 'right');
         const px = 256;
         const pad = op === 'outpaint' ? { left: side === 'left' || side === 'all' ? px : 0, right: side === 'right' || side === 'all' ? px : 0, top: side === 'top' || side === 'all' ? px : 0, bottom: side === 'bottom' || side === 'all' ? px : 0 } : undefined;
-        const job = await s.startEdit({ libraryId: id, op, prompt, strength: args.strength === undefined ? undefined : Number(args.strength), mask: op === 'inpaint' ? regionMask(pic.width, pic.height, region) : undefined, pad, scale: (['2x', '4x', '4k'] as const).find((x) => x === args.size), conversationId: ctx.conversationId });
+        const job = await s.startEdit({ automatic:true, libraryId: id, op, prompt, strength: args.strength === undefined ? undefined : Number(args.strength), mask: op === 'inpaint' ? regionMask(pic.width, pic.height, region) : undefined, pad, scale: (['2x', '4x', '4k'] as const).find((x) => x === args.size), conversationId: ctx.conversationId });
         const j = await s.wait(job.id, 5 * 60_000, ctx.signal);
         const text = ended(j, 'The edited picture');
         if (j.status === 'done' && ctx.saveImage && ctx.attachImage) {

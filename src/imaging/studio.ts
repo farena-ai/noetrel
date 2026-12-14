@@ -9,6 +9,8 @@
 // nothing is sent anywhere: the page shows the shared "Connect a GPU (remote ComfyUI)" card. OpenAI images
 // (a cloud engine he already uses) stays an option for words-only pictures when he has an OpenAI key.
 // Owner only: members, kids and the demo get nothing (403 on /api/studio, no tools).
+import { authorizedBasalt, grantFor, preferredBasalt, nativeInput, type NativeInput } from './basalt-access.ts';
+import { discoverBasalt, renderBasalt } from './basalt.ts';
 import { randomBytes } from 'node:crypto';
 import type { AppContext } from '../chat.ts';
 import { vaultKeyFor } from '../chat.ts';
@@ -48,6 +50,10 @@ export const CLOUD_COMFY_VAULT = 'studio:cloud-comfy-key';
 
 export type StudioEngine = 'comfyui' | 'comfyui-cloud' | 'openai' | 'grok' | 'provider';
 export interface MakeAsk {
+  /** Internal replay receives the already composed prompt, including any project branding. */
+  composed?: boolean;
+  native?: NativeInput;
+  automatic?: boolean;
   prompt: string;
   engine?: StudioEngine | 'auto';
   /** 5.1.0: Specific provider id when engine === 'provider'. */
@@ -71,6 +77,7 @@ export type StudioJobKind = 'make' | 'sheet' | 'train';
 export type StudioJobStatus = 'running' | 'done' | 'failed' | 'cancelled';
 export type StudioPhase = 'queued' | 'sending' | 'working' | 'saving';
 export interface StudioJob {
+  providerId?: string;
   id: string;
   kind: StudioJobKind;
   engine: StudioEngine;
@@ -206,7 +213,7 @@ export class ImageStudio {
 
   imageProviders(): { id: string; label: string; baseUrl: string; imageModel?: string; hasKey: boolean }[] {
     return (this.#app.settings.get().providers ?? [])
-      .filter((p) => p.kind === 'openai-compatible' && p.imageCapable === true && Boolean(p.baseUrl))
+      .filter((p) => p.kind === 'openai-compatible' && p.imageCapable === true && Boolean(p.baseUrl) && !grantFor(this.#app,p.id))
       .map((p) => ({
         id: p.id,
         label: p.label,
@@ -221,9 +228,19 @@ export class ImageStudio {
   }
 
   /** 5.1.0: Smart engine resolver honoring explicit requests, user's defaultEngine setting, and text-accuracy auto-routing. */
+  preferred() { return preferredBasalt(this.#app,this.prefs().defaultEngine); }
+
   async resolveEngine(ask: { prompt?: string; engine?: string; providerId?: string; wordsOnly?: boolean }): Promise<{ engine: StudioEngine; providerId?: string; reason: string }> {
-    const st = await this.status();
     const prefs = this.prefs();
+    const requested = ask.engine === 'provider' ? ask.providerId : ask.engine?.startsWith('provider:') ? ask.engine.slice(9) : undefined;
+    const id = !ask.engine || ask.engine==='auto' ? this.preferred() : requested;
+    if (id && !this.#app.settings.get().providers.some(p=>p.id===id)) throw new ToolError('The selected image provider was removed. Choose another in Settings.');
+    if (id && grantFor(this.#app,id)) {
+      authorizedBasalt(this.#app,id,false,!requested);
+      return {engine:'provider',providerId:id,reason:'Basalt'};
+    }
+    if (requested && !this.imageProviders().some(p=>p.id===requested && p.hasKey)) throw new ToolError('That image provider is unavailable.');
+    const st = await this.status();
     const wordsOnly = ask.wordsOnly !== false;
     const localReady = !st.gpu && !st.why;
     const cloudReady = Boolean(st.cloudComfy?.configured);
@@ -332,9 +349,16 @@ export class ImageStudio {
     return [...this.#jobs.keys()].reverse().map((id) => this.job(id)!).slice(0, 20);
   }
 
+  revoke(id:string) {
+    for (const j of this.#jobs.values()) if (j.providerId===id) this.cancel(j.id);
+  }
+
   cancel(id: string): StudioJob | undefined {
     const j = this.#jobs.get(id);
-    if (j?.status === 'running') j.ctl.abort();
+    if (j?.status === 'running') {
+      j.ctl.abort();
+      if (j.providerId) { j.status='cancelled'; j.error='Stopped waiting. The image engine may still finish the render.'; }
+    }
     return this.job(id);
   }
 
@@ -352,7 +376,10 @@ export class ImageStudio {
     if ([...this.#jobs.values()].filter((x) => x.status === 'running').length >= LIVE_LIMIT) throw new ToolError('Three studio jobs are already running; wait for one to finish or cancel one.');
     const j = { id: randomBytes(6).toString('hex'), kind, engine, status: 'running' as StudioJobStatus, phase: (engine === 'comfyui' ? 'queued' : 'sending') as StudioPhase, prompt, libraryIds: [] as number[], startedAt: this.#app.now().toISOString(), ctl: new AbortController(), ...extra };
     this.#jobs.set(j.id, j);
-    while (this.#jobs.size > 40) this.#jobs.delete(this.#jobs.keys().next().value!);
+    if (this.#jobs.size>40) {
+      const old=[...this.#jobs.values()].find(job=>job.status!=='running');
+      if (old) this.#jobs.delete(old.id);
+    }
     return j;
   }
 
@@ -429,11 +456,87 @@ export class ImageStudio {
     return bytes;
   }
 
+  async #native(a: MakeAsk, prompt: string, ref: number | undefined, count: number, size: SizeName): Promise<StudioJob> {
+    const providerId = a.providerId!;
+    const opts = nativeInput(a.native ?? {});
+    const ids = [...(opts.referenceIds ?? [])];
+    if (ref && !ids.includes(ref)) ids.push(ref);
+    if (ids.length > 2) throw new ToolError('Choose up to two reference pictures, including the character.');
+    const photos = Boolean(ids.length || opts.sourceId);
+    const problem = mediaAskProblem(this.#app, [prompt,opts.negativePrompt].join(' '), {fromPicture:photos});
+    if (problem) throw new ToolError(problem);
+    const access = () => {
+      const auth = authorizedBasalt(this.#app,providerId,photos,a.automatic);
+      if (a.conversationId) {
+        const conv = this.#app.store.getConversation(a.conversationId);
+        if (!conv || conv.channel !== 'web' || conv.mode !== 'chat' || conv.partner || conv.archivedAt ||
+            (a.projectId && conv.projectId !== a.projectId)) throw new ToolError('Use your own active chat for these pictures.');
+        if (conv.private && !isLoopbackHost(new URL(auth.config.baseUrl).hostname)) throw new ToolError('Private chat requires an image engine on this server.');
+      }
+      return auth;
+    };
+    const {config,key,grant} = access();
+    const picture = (id:number) => {
+      const doc = this.#app.library?.get(id);
+      if (!doc || doc.status==='failed' || (doc.conversationId ? doc.conversationId !== a.conversationId : !doc.keep))
+        throw new ToolError('That picture is missing or unavailable in this chat. Select it again.');
+      return this.#libBytes(id);
+    };
+    if (a.seed !== undefined && (!Number.isSafeInteger(a.seed) || a.seed < 0 || a.seed + count - 1 > 2147483647))
+      throw new ToolError('Choose a seed from 0 to 2147483647 with room for each variation.');
+    const j = this.#newJob('make','provider',prompt,{providerId});
+    void (async () => {
+      try {
+        const signal = j.ctl.signal;
+        const models = await discoverBasalt(config,key,signal);
+        const suitable = models.filter(m => (!ids.length || m.references) && (!opts.sourceId || m.edit) &&
+          (!opts.loras || Object.keys(opts.loras).every(k => m.loras.includes(k))) &&
+          (opts.strength === undefined || !m.references));
+        const pref = ids.length ? grant.reference : opts.sourceId ? grant.edit : grant.generation;
+        const model = opts.model ? suitable.find(m=>m.id===opts.model) :
+          suitable.find(m=>m.id===pref) ?? (pref && !opts.loras ? undefined : suitable.find(m=>m.default) ?? suitable[0]);
+        if (!model) throw new ToolError('No compatible model for those references or settings. Refresh the models or choose another.');
+        const dimensions = opts.dimensions || SIZES[size].join('x');
+        const {sourceId,maskId,referenceIds: _ids,dimensions: _size,...tuning} = opts;
+        for (let i=0;i<count;i++) {
+          signal.throwIfAborted();
+          const auth = access();
+          if (auth.key!==key || JSON.stringify(auth.grant)!==JSON.stringify(grant)) throw new ToolError('Connection changed. Start a new request.');
+          const image = sourceId ? picture(sourceId) : undefined;
+          const mask = maskId ? picture(maskId) : undefined;
+          const references = ids.map(picture);
+          j.phase='working';
+          const result = await renderBasalt(config,key,{...tuning,model:model.id,prompt,size:dimensions,
+            ...(image?{image}:{}), ...(mask?{mask}:{}), ...(ids.length?{references}:{}),
+            ...(a.seed !== undefined ? {seed:a.seed+i}:{})},signal,models);
+          signal.throwIfAborted();
+          access();
+          for (const id of [sourceId,maskId,...ids]) if (id) picture(id);
+          j.phase='saving';
+          const output = measure(result.bytes)!;
+          const native = {...opts,model:model.id,referenceIds:ids,dimensions};
+          const params = {kind:'make',providerId,native,operation:opts.expand?'expand':maskId?'inpaint':sourceId?'edit':ids.length?'reference':'generate',
+            parent:sourceId ?? a.parent, projectId:a.projectId, nativeSize:result.nativeSize, width:output.width,height:output.height,status:'done'};
+          j.seed=result.seed;
+          j.libraryIds.push(this.#keep(result.bytes,{name:prompt.slice(0,60),prompt,engine:'provider',model:model.id,seed:result.seed,params,
+            ...(a.conversationId?{conversationId:a.conversationId}:{})}));
+        }
+        this.#end(j);
+      } catch (err) { this.#end(j,err instanceof ToolError ? err : new ToolError('The local image could not be completed. Check the provider and Library.')); }
+    })();
+    return this.job(j.id)!;
+  }
+
   // ------------------------------------------------------------------ I1 make
 
   /** Starts a picture (or up to four). The GPU host when ComfyUI; OpenAI for words-only when asked. */
   async make(a: MakeAsk): Promise<StudioJob | { gpu: GpuConnectState }> {
-    const raw = String(a.prompt ?? '').trim().slice(0, 1500);
+    if ((!a.engine || a.engine==='auto') && this.preferred()) a = {...a,engine:'provider',providerId:this.preferred()!,automatic:true};
+    const native = a.engine==='provider' && a.providerId ? grantFor(this.#app,a.providerId) : undefined;
+    if (a.automatic && a.providerId && !native && this.preferred()===a.providerId) throw new ToolError('The selected provider is unavailable. Choose another in Settings.');
+    if (a.native && !native) throw new ToolError('Enable Basalt for these image options.');
+    const raw = String(a.prompt ?? '').trim().slice(0, native ? 4001 : 1500);
+    if (native && raw.length>4000) throw new ToolError('Keep the image prompt under 4,001 characters.');
     const style = a.styleId ? this.store.style(Number(a.styleId)) : undefined;
     if (a.styleId && !style) throw new ToolError('That style is gone.');
     const character = a.characterId ? this.store.character(Number(a.characterId)) : undefined;
@@ -444,7 +547,7 @@ export class ImageStudio {
     const project = a.projectId ? this.#app.planner?.projects().find((p) => p.id === Number(a.projectId) && !p.builtin) : undefined;
     if (a.projectId && !project) throw new ToolError('That project is not here.');
     const brand = project ? getBrand(this.#app, project) : undefined;
-    const words = [character ? characterWords(character) : '', raw, brand?.use.images ? brandPromptWords(brand) : ''].filter(Boolean).join(', ');
+    const words = native && a.composed ? raw : [character ? characterWords(character) : '', raw, brand?.use.images ? brandPromptWords(brand) : ''].filter(Boolean).join(', ');
     const styled = styledPrompt(words, style);
     const ref = character?.method === 'reference' ? mainReference(character) : undefined;
     const why = mediaAskProblem(this.#app, `${raw} ${styled.prompt}`, { fromPicture: Boolean(ref) });
@@ -493,7 +596,13 @@ export class ImageStudio {
       })();
       return this.job(j.id)!;
     }
+    if (native) {
+      if (workflow || style?.lora || character?.method==='lora') throw new ToolError('Use a configured image model adapter instead of a workflow or ComfyUI LoRA.');
+      if (character?.method==='reference' && !ref) throw new ToolError('Select a reference portrait for this character.');
+      return this.#native(a,styled.prompt,ref,count,a.size ? size : native.size as SizeName);
+    }
     if (engine === 'provider') {
+      if (character && character.method!=='words' || workflow || style?.lora) throw new ToolError('This provider only supports words. Choose an authorized image reference model.');
       const prov = (a.providerId ? this.imageProviders().find((p) => p.id === a.providerId) : this.imageProviders().find((p) => p.hasKey));
       if (!prov) throw new ToolError('No image-capable provider is configured. Mark a provider as image-capable in Settings → Models & usage → GPU & Image Engines.');
       const key = this.#app.vault.get(vaultKeyFor(prov.id));
@@ -720,6 +829,15 @@ export class ImageStudio {
 
   // ------------------------------------------------------------------ I1 history
 
+  async replay(id:number, vary=false) {
+    const row = creationsFor(this.#app).byRef('other','library:'+id);
+    if (!row?.params.native || !this.#app.library?.get(id)) throw new ToolError('The original image or its settings are unavailable.');
+    return this.make({composed:true,prompt:row.prompt,engine:'provider',providerId:String(row.params.providerId),
+      native:nativeInput(row.params.native), parent:id,...(!vary && row.seed!==null?{seed:Number(row.seed)}:{}),
+      ...(row.params.projectId?{projectId:Number(row.params.projectId)}:{}),
+      ...(row.conversationId?{conversationId:row.conversationId}:{})});
+  }
+
   /** Every Library picture she made (studio, edits, her photos kept there), newest first. */
   history(o: { q?: string; limit?: number; offset?: number } = {}): { items: HistoryItem[]; total: number } {
     const { items, total } = creationsFor(this.#app).list({ kind: 'picture', ...(o.q ? { q: o.q } : {}), limit: Math.min(120, o.limit ?? 60), offset: o.offset ?? 0 });
@@ -729,7 +847,7 @@ export class ImageStudio {
       if (!c.ref.startsWith('library:')) continue;
       const id = Number(c.ref.slice(8));
       if (!lib?.get(id)) continue;
-      out.push({ libraryId: id, title: c.title, prompt: c.prompt, engine: c.engine, model: c.model, seed: c.seed, createdAt: c.createdAt, parent: Number((c.params as { parent?: unknown; sourceId?: unknown }).parent ?? (c.params as { sourceId?: unknown }).sourceId) || undefined });
+      out.push({ ...(c.params.native?{native:c.params.native as NativeInput,providerId:String(c.params.providerId),operation:String(c.params.operation),width:Number(c.params.width),height:Number(c.params.height),...(c.conversationId?{conversationId:c.conversationId}:{})}:{}), libraryId: id, title: c.title, prompt: c.prompt, engine: c.engine, model: c.model, seed: c.seed, createdAt: c.createdAt, parent: Number((c.params as { parent?: unknown; sourceId?: unknown }).parent ?? (c.params as { sourceId?: unknown }).sourceId) || undefined });
     }
     return { items: out, total };
   }
@@ -749,13 +867,19 @@ export class ImageStudio {
   /** The words she says about one ended job (her tools). */
   jobText(j: StudioJob): string {
     if (j.status === 'done') return j.kind === 'train' ? 'The style is trained.' : `${j.libraryIds.length > 1 ? `${j.libraryIds.length} pictures are` : 'The picture is'} ready in the Library (${j.libraryIds.map((x) => `#${x}`).join(', ')}) and in Image studio → History.`;
-    if (j.status === 'cancelled') return 'Stopped; nothing was saved.';
+    if (j.status === 'cancelled') return j.error ?? 'Stopped; nothing was saved.';
     if (j.status === 'failed') throw new ToolError(j.error ?? 'It failed.');
     return 'It is still being made on the GPU host; it will be in Image studio → History and the Library when it is done (the jobs strip shows its progress).';
   }
 }
 
 export interface HistoryItem {
+  native?: NativeInput;
+  providerId?: string;
+  operation?: string;
+  width?: number;
+  height?: number;
+  conversationId?: string;
   libraryId: number;
   title: string;
   prompt: string;

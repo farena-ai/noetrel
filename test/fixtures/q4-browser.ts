@@ -136,6 +136,10 @@ export async function startBrowserFixture() {
         discord: new DiscordBridge(app, { api: origin, gateway: origin.replace('http:', 'ws:') }),
       };
     },
+    imageFixture() {
+      const chat=app.store.createConversation({mode:'chat',title:'Image lab'});
+      return {app,chat};
+    },
     enableLibrary() {
       app.library = new LibraryStore(app.store.db, temp.dir, () => clock.now);
     },

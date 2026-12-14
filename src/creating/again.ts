@@ -7,6 +7,8 @@
 //   document she writes another one like it in the chat (an ordinary chat request)
 // Pictures and clips spend money or GPU time, so the routes and her tools put them behind the
 // owner's OK (the approval card); this module only plans and runs.
+import { studioFor } from '../imaging/studio.ts';
+import { authorizedBasalt } from '../imaging/basalt-access.ts';
 import type { AppContext } from '../chat.ts';
 import { en } from '../i18n.ts';
 import { type Creation, type CreationState, creationsFor } from './creations.ts';
@@ -66,6 +68,11 @@ const MEDIA_REDO = new Set(['outpaint', 'upscale', 'background', 'restyle', 't2v
 /** How "Make another like this" would make it again (throws AgainError when it can't). */
 export function againPlan(app: AppContext, c: Creation): AgainPlan {
   const short = c.prompt.replace(/\s+/g, ' ').trim().slice(0, 120) || c.title.slice(0, 120);
+  if (c.params?.native && c.source==='other' && c.engine==='provider') {
+    const input = c.params.native as {sourceId?:number;referenceIds?:number[]};
+    authorizedBasalt(app,String(c.params.providerId),!!(input.sourceId || input.referenceIds?.length));
+    return {way:'picture',summary:'Run again with Basalt: '+short,engine:'basalt',usd:0,gpu:false};
+  }
   if (c.kind === 'document') return { way: 'document', summary: `Write another document like “${c.title || short}”`, engine: 'documents', usd: 0, gpu: false };
   if (c.source === 'media') {
     const op = String(c.params.op ?? c.model);
@@ -93,6 +100,16 @@ export async function runAgain(app: AppContext, c: Creation, o: { batchId?: numb
   const plan = againPlan(app, c);
   const store = creationsFor(app);
   const t0 = Date.now();
+  if (plan.engine==='basalt' && c.params?.native) {
+    const studio=studioFor(app);
+    if (!studio) throw new AgainError(403,'This image is unavailable.');
+    const job=await studio.replay(Number(c.ref.slice(8)));
+    if ('gpu' in job) throw new AgainError(409,'Image engine unavailable.');
+    const done=await studio.wait(job.id,o.waitMs ?? 240000,o.signal);
+    const row=store.byRef('other','library:'+done.libraryIds[0]);
+    if (done.status!=='done'||!row) throw new AgainError(409,done.error ?? studio.jobText(done));
+    return {made:store.tag(row.id,{batchId:o.batchId ?? null,state:o.state ?? 'kept'}) ?? row,ms:Date.now()-t0};
+  }
   if (plan.way === 'picture') {
     const maker = makersOf(app).picture!;
     const info = maker.info();

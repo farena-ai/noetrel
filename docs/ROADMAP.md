@@ -1,5 +1,16 @@
 # Roadmap
 
+## 6.7.0 — Optional Basalt images (2026-12-14)
+
+- [x] Integrate authenticated discovery and per-installation owner consent for a private provider.
+- [x] Add native generation, editing, saved settings, version history and replay.
+- [x] Separate the original, named references and mask. Support saved characters and canvas expansion.
+- [x] Continue a personal web chat from an earlier image, keeping photo IDs scoped to the conversation.
+- [x] Route compatible operations to an explicitly enabled engine and expose optional controls in Studio.
+- [x] Exercise fresh GPU renders, compare protected pixels and review the results.
+
+
+
 ## 6.6.0 — Independent answers and chat layout (2026-12-14)
 
 - [x] Attach MP4 or WebM clips in owner chats with supported local video models.

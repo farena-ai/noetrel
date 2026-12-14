@@ -6,6 +6,8 @@ import { mergeModelNote, noteView } from '../persona-addendum.ts';
 import { forgetModelTestResults } from '../model-tests.ts';
 import { policy } from '../policy-profile.ts';
 import { APNS_VAULT } from '../apns.ts';
+import { studioFor } from '../imaging/studio.ts';
+import { grantFor, revokeBasalt } from '../imaging/basalt-access.ts';
 import { resolveChain, vaultKeyFor, type AppContext } from '../chat.ts';
 import { type CompanionSettings, ownKeysOf } from '../companions.ts';
 import { modelSees } from '../picture-reader.ts';
@@ -612,6 +614,15 @@ export function createModelsRoutes(ctx: RouteCtx): RouteHandler {
         }
         const s = app.settings.get();
         const was = s.providers.find((p) => p.id === b);
+        if (was && (was.baseUrl!==config.baseUrl || was.kind!==config.kind || was.local!==config.local) && grantFor(app,b)) {
+          if (typeof body.apiKey !== 'string' || !body.apiKey.trim()) throw new HttpError(400,'Enter a key for the new Basalt address before saving.');
+          studioFor(app)?.revoke(b);
+          revokeBasalt(app,b);
+        }
+        if (was && was.kind===config.kind && was.baseUrl===config.baseUrl && was.local===config.local) {
+          if (was.imageCapable !== undefined) config.imageCapable=was.imageCapable;
+          if (was.imageModel) config.imageModel=was.imageModel;
+        }
         const providers = s.providers.filter((p) => p.id !== b).concat(config);
         app.settings.update({ providers, defaultProviderId: body.preserveDefault === true ? s.defaultProviderId : s.defaultProviderId ?? config.id, ...(was ? {} : newInstallAuto(s)) });
         if (typeof body.apiKey === 'string') {
@@ -649,6 +660,10 @@ export function createModelsRoutes(ctx: RouteCtx): RouteHandler {
           else st.update({ defaultProviderId: undefined, defaultModel: undefined });
         }
         app.vault.delete(vaultKeyFor(b));
+        if (!app.demo && !app.offRecord && grantFor(app,b)) {
+          studioFor(app)?.revoke(b);
+          revokeBasalt(app,b);
+        }
         app.modelCatalog?.forget(b);
         // Model tests: its results go with it.
         if (app.modelTests) app.modelTests.forgetProvider(b);

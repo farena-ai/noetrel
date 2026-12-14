@@ -1,5 +1,54 @@
 # Image studio
 
+## Optional Basalt images
+
+Only the installation owner can enable this connection. Each installation starts without a Basalt grant.
+Noetrel works without Basalt. Each owner supplies their own compatible server, GPU resources and models. No GPU access, model weights or Basalt binaries are bundled. The applicable third-party software and model licenses still apply.
+The native client uses an existing compatible image server. It never installs models, looks for devices or needs a ComfyUI workflow.
+
+1. In **Settings → Models & usage → Providers and plans**, add or reuse an OpenAI-compatible provider.
+   Mark it local, enter your own private API base ending in `/v1` and save its API key. Use a chat model for conversation.
+   Loopback means the computer running Noetrel. A hosted installation needs a private route from that server.
+   Use an encrypted private network or HTTPS for another machine. Never expose an inference port publicly.
+2. Search settings for **Basalt** under **GPU (remote ComfyUI)**. Select your provider in **Basalt images** and test it.
+   Both image model discovery and image status must work. Choose automatic models or pin compatible defaults.
+   **This server only** restricts processing to loopback. Private Local also enforces this restriction.
+3. Choose **Allow photo processing** for authorized images and **Use for image requests in chat** for automatic requests.
+   Select **Enable and save**. This uses the existing encrypted key. When a selected connection is down, fix it or
+   explicitly select another engine. Disable the connection to withdraw consent. Removing the provider removes its grant.
+4. In a personal web chat try “Draw a lighthouse at sunset.” Then “Change the background to snowy mountains.”
+   For an explicit image turn use `/image` followed by the request. For ordinary questions use the regular chat and
+   check the vision provider first. That provider can be different from the image engine.
+5. To replace a person, attach the original first and an authorized portrait second. Ask to replace the person using
+   the reference and describe what should stay unchanged. Select **Edit** on a specific picture to disambiguate.
+   For a new scene, attach one or two portraits and ask to create a picture using them as references.
+6. In **Image studio** choose Basalt, add an original, and optionally add references or a saved reference character.
+   Use **Paint selection** to mark what can change, then **Use selection** and **Apply changes**. Use Expand canvas
+   with a wider or taller aspect ratio for outpainting. Advanced settings depend on the selected model.
+   Two-times resizing uses Lanczos interpolation. A reference guides appearance without guaranteeing identity.
+7. Compare the result, download it or select an earlier version. Run again reuses the saved seed and settings.
+   A variation requests another seed. Each result is a new Library item. Studio uploads and masks are saved too.
+   Chat uploads are conversation-scoped. Deleting an input prevents exact replay. Treat Library exports and backups as private.
+   Stopping a request ends the wait. Computation already accepted by a remote engine may continue.
+
+If a model or adapter disappears, test again and select an available one. For a busy worker wait before trying again.
+Check History before resubmitting after a disconnect. The client never retries an uncertain render on another provider.
+
+
+### Isolated verification
+
+Run `node --test "test/basalt*.test.ts"` with the normal development dependencies. With Playwright and its browsers
+installed, run `node scripts/check-basalt.mjs` for Chromium and `node scripts/check-basalt.mjs mobile` for mobile WebKit.
+These checks generate their own images, intercept the test provider and use temporary profiles.
+
+For optional hardware qualification set `SARA_BASALT_URL` to your private API base and `SARA_BASALT_KEY_FILE` to a
+private file containing the provider key. Run `node scripts/check-basalt-live.mjs` for discovery only. For an idle GPU,
+set `SARA_BASALT_FIXTURES` to a directory of authorized synthetic 1024 × 1024 PNGs named `subject.png`, `face.png`
+and `mask-test.png` (binary grayscale mask). Run `node scripts/check-basalt-live.mjs --render` to submit real jobs,
+including concurrent requests. The script compares preserved pixels and checks reopening. Review the images saved
+in a new ignored outputs folder. Check chat and vision restoration separately with your configured chat model.
+Never store private files under the public source tree.
+
 **Image studio** (in the sidebar under All places, right after Create; `#view=images`) is a workspace for
 pictures: making them, editing them, keeping characters the same, running your own ComfyUI workflows and
 training a style of your own. The **brand kit** and the **app and game assets** of a project are on that

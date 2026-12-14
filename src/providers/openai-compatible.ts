@@ -249,8 +249,8 @@ export class OpenAICompatibleProvider implements Provider {
   async listModels(signal?: AbortSignal): Promise<string[]> {
     const res = await reach(this.config, this.#url('/models'), { headers: this.#headers(), signal });
     if (!res.ok) await failFromResponse(res, this.config.label);
-    const body = (await res.json()) as { data?: { id: string }[] };
-    return (body.data ?? []).map((m) => m.id).sort();
+    const body = (await res.json()) as { data?: { id: string; capabilities?: {image_generation?:boolean;chat?:boolean} }[] };
+    return (body.data ?? []).filter(m=>!m.capabilities?.image_generation || m.capabilities.chat===true).map((m) => m.id).sort();
   }
 
   /**
