@@ -127,6 +127,7 @@ import { initAuthedTabLinks } from './open-tab.js';
 import { initCoderTools } from './coder-tools.js';
 import { initNoetrel48 } from './noetrel-48.js';
 import { initNoetrel49 } from './noetrel-49.js';
+import { paintChat } from './chat-art.js';
 import { initNoetrel50 } from './noetrel-50.js';
 import { initDrop } from './drop.js';
 import { addSaveButtons, autoSaveMade, fillSaveSettings } from './save-to-pc.js';
@@ -343,8 +344,8 @@ const state = {
 async function api(path, opts = {}) {
   const res = await fetch(`/api${path}`, {
     method: opts.method ?? 'GET',
-    headers: opts.body !== undefined ? { 'content-type': 'application/json' } : {},
-    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    headers: opts.upload ? { 'content-type': 'application/octet-stream' } : opts.body !== undefined ? { 'content-type': 'application/json' } : {},
+    body: opts.upload ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
     signal: opts.signal,
   }).catch((err) => {
     // Feature 4: no server answered: the offline check runs now (web/offline-hook.js).
@@ -1777,8 +1778,28 @@ function fmtSecs(ms) {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+$('#jobs-show').addEventListener('click', () => {
+  $('#jobs-strip').classList.remove('jobs-muted');
+  $('#jobs-show').hidden = true;
+  $('#jobs-strip button')?.focus();
+});
+$('#activity-hide').addEventListener('click', () => {
+  $('#activity').classList.add('activity-muted');
+  $('#activity-show').hidden = false;
+  $('#activity-show').focus();
+});
+$('#activity-show').addEventListener('click', () => {
+  $('#activity').classList.remove('activity-muted');
+  $('#activity-show').hidden = true;
+  $('#activity-hide').focus();
+});
+
 function setActivity(status, detail = '', startedAt) {
   const bar = $('#activity');
+  if (!status || (status === 'waiting' && activity.status !== 'waiting')) {
+    bar.classList.remove('activity-muted');
+    $('#activity-show').hidden = true;
+  }
   orbSignal({ type: 'activity', status: status || '' });
   if (!status) {
     bar.hidden = true;
@@ -3244,6 +3265,8 @@ async function send(text, extra = {}) {
   }
   const photos = state.photos.splice(0);
   const pending = state.docs.splice(0);
+  const recipient = state.currentId;
+  let videoId;
   renderAttachments();
   const refRow = $('#ref-chips');
   if (refRow) {
@@ -3259,14 +3282,23 @@ async function send(text, extra = {}) {
       for (const p of pending) {
         setActivity('thinking', `${t('Sending')} ${p.file.name}…`);
         try {
+          if (p.video) {
+            const { item } = await api(`/av/upload?kind=chat&name=${encodeURIComponent(p.file.name)}`, { method: 'POST', upload: p.file });
+            videoId = item.id;
+            docs.push({ id: item.id, name: p.file.name, keep: true });
+            continue;
+          }
           // N5b: a shared file is already in her library (Share to Sara).
           const d = p.uploaded ?? (await uploadDoc(p.file, { keep: p.keep, conversationId: state.currentId }));
           docs.push({ id: d.id, name: d.name, keep: d.keep });
         } catch (err) {
           append(bubble('error', `${p.file.name}: ${err.message}`));
+          if (p.video) return;
         }
       }
-      if (docs.length) await waitRead(docs.map((d) => d.id), (s) => setActivity('thinking', s));
+      const reading = docs.filter((d) => d.id !== videoId);
+      if (reading.length) await waitRead(reading.map((d) => d.id), (s) => setActivity('thinking', s));
+      if (state.currentId !== recipient) return;
     } finally {
       setActivity(null);
       setComposerBusy(false);
@@ -3281,7 +3313,7 @@ async function send(text, extra = {}) {
   videoView.lookAsk = false;
   // N5b: in car mode she answers short and spoken, without computer use or long tasks.
   const car = carOn() ? (touchCar(), { car: true }) : {};
-  const body = { content: text, ...(photos.length ? { images: photos } : {}), ...(docs.length ? { docs: docs.map((d) => d.id) } : {}), ...frame, ...car, ...(extra.plan === 'first' || extra.plan === 'go' ? { plan: extra.plan } : {}) };
+  const body = { content: text, ...(videoId ? { videoId } : {}), ...(photos.length ? { images: photos } : {}), ...(docs.length ? { docs: docs.map((d) => d.id) } : {}), ...frame, ...car, ...(extra.plan === 'first' || extra.plan === 'go' ? { plan: extra.plan } : {}) };
   if (talkOn()) body.talk = true;
   // C19 (T186): a call in a group chat: the companions answer one at a time, each spoken before the next.
   if (voice.room?.active && voice.room.convId === state.currentId && isGroup(state.conv)) body.voice = true;
@@ -3323,6 +3355,8 @@ async function addPhotos(files) {
 }
 // Phase 44: documents waiting to go with the next message.
 state.docs = [];
+const isVideoClip = (f) => /\.(mp4|webm)$/i.test(f.name);
+const isChatFile = (f) => isVideoClip(f) || isDocFile(f);
 function addDocs(files) {
   for (const f of files) {
     if (state.docs.length >= 5) {
@@ -3333,7 +3367,12 @@ function addDocs(files) {
       append(bubble('error', t("Off-the-record chats don't save files, so documents can't be shared here.")));
       break;
     }
-    state.docs.push({ file: f, keep: true });
+    const video = isVideoClip(f);
+    if (video && (isMember() || isGroup(state.conv) || state.conv?.partner || state.editing || !f.size || f.size > 20 * 1024 * 1024 || state.docs.some((d) => d.video))) {
+      append(bubble('error', t('Attach one MP4 or WebM up to 20 MB in your own chat.')));
+      continue;
+    }
+    state.docs.push({ file: f, keep: true, video });
   }
   renderAttachments();
 }
@@ -3341,7 +3380,7 @@ function addDocs(files) {
 function addFiles(files) {
   const list = [...files];
   const photos = list.filter((f) => f.type.startsWith('image/'));
-  const docs = list.filter((f) => !f.type.startsWith('image/') && isDocFile(f));
+  const docs = list.filter((f) => !f.type.startsWith('image/') && isChatFile(f));
   const other = list.filter((f) => !photos.includes(f) && !docs.includes(f));
   if (other.length) append(bubble('error', `${t("She can't read")} ${other.map((f) => f.name).join(', ')}. ${t('She reads PDF, Word, Excel, PowerPoint, e-books, web pages, text, Markdown and CSV files.')}`));
   if (photos.length) void addPhotos(photos);
@@ -3359,7 +3398,8 @@ function renderAttachments() {
     keep.title = t('Keep in her library: she remembers the key points and can look it up any time. Just read this once: only for this chat.');
     for (const [v, label] of [['1', t('Keep in her library')], ['0', t('Just read this once')]]) keep.append(new Option(label, v, false, (v === '1') === d.keep));
     keep.addEventListener('change', () => (d.keep = keep.value === '1'));
-    keep.hidden = Boolean(d.uploaded);
+    keep.hidden = Boolean(d.uploaded || d.video);
+    if (d.video) w.append(el('span', 'doc-name', t('Saved in Library · Select a local video model')));
     const x = el('button', 'ghost small', '×');
     x.type = 'button';
     x.title = t('Remove');
@@ -3450,7 +3490,7 @@ window.saraDesktopAttach = (files) => {
   return true;
 };
 // Drop anywhere on the window (web/drop.js): files, folders, pictures, text and links.
-initDrop({ take: (files) => window.saraDesktopAttach(files), insertText: (s) => insertComposer(s), say: (msg) => append(bubble('error', msg)), isDoc: isDocFile, ready: () => !document.body.classList.contains('demo') });
+initDrop({ take: (files) => window.saraDesktopAttach(files), insertText: (s) => insertComposer(s), say: (msg) => append(bubble('error', msg)), isDoc: isChatFile, ready: () => !document.body.classList.contains('demo') });
 function insertComposer(s) {
   const input = $('#input');
   const at = input.selectionStart ?? input.value.length;
@@ -4995,6 +5035,7 @@ function syncCallButton() {
   $('#video-call-btn').hidden = $('#call').hidden || voice.webMic === false;
 }
 function renderConvSummary() {
+  paintChat($('#messages'), state.currentId);
   $('#coding-link').href = state.conv?.mode === 'coding' && !state.conv.offRecord ? '/coding.html#c=' + encodeURIComponent(state.conv.id) : '/coding.html';
   window.dispatchEvent(new Event('noetrel:conversation'));
   const c = state.conv;
@@ -8170,6 +8211,19 @@ function renderJobs() {
     }),
     ...gpuRows,
   );
+  if (strip.hidden) {
+    strip.classList.remove('jobs-muted');
+    $('#jobs-show').hidden = true;
+  } else {
+    const hide = el('button', 'ghost small', t('Dismiss'));
+    hide.type = 'button';
+    hide.addEventListener('click', () => {
+      strip.classList.add('jobs-muted');
+      $('#jobs-show').hidden = false;
+      $('#jobs-show').focus();
+    });
+    strip.append(hide);
+  }
   panelJobs([...(state.jobs?.values() ?? [])]);
   clearInterval(state.jobTimer);
   if (mine.length) state.jobTimer = setInterval(() => document.querySelectorAll('#jobs-strip .job-time').forEach((t, i) => (t.textContent = jobElapsed(mine[i]))), 1000);

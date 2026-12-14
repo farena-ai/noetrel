@@ -139,6 +139,9 @@ export async function startBrowserFixture() {
     enableLibrary() {
       app.library = new LibraryStore(app.store.db, temp.dir, () => clock.now);
     },
+    completeSetup() {
+      app.settings.update({ setupDone: true, usePath: 'both' });
+    },
     enableStudio() {
       app.settings.update({
         persona: { innerLife: true, typing: 'instant' },

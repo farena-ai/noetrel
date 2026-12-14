@@ -449,7 +449,17 @@
         <!-- Phase 75 (stage 2): the command bar (Ctrl+K / ⌘K) and her panel (web/command-bar.js, web/her-panel.js) -->
         <button id="cmd-open" class="ghost icon head-icon" type="button" aria-label="Search and go (Ctrl+K)" title="Search and go (Ctrl+K)" aria-haspopup="dialog"><i class="ic" data-icon="search"></i></button>
         <button id="panel-toggle" class="ghost icon head-icon" type="button" aria-label="Her panel (Ctrl+\)" title="Her panel (Ctrl+\)" aria-controls="her-panel" aria-expanded="false"><i class="ic" data-icon="panel"></i></button>
+        <button id="jobs-show" class="ghost small" type="button" aria-controls="jobs-strip" hidden>Jobs</button>
+        <button id="activity-show" class="ghost small" type="button" aria-controls="activity" hidden><i class="ic" data-icon="activity"></i>Activity</button>
       </header>
+      <div id="activity" hidden aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="activity-text"></span>
+        <span id="activity-time" aria-hidden="true"></span>
+        <span id="activity-act" hidden></span>
+        <button id="activity-hide" class="ghost small" type="button" aria-label="Dismiss" title="Dismiss">×</button>
+      </div>
+      <div id="jobs-strip" class="jobs-strip" hidden></div>
       <!-- C24: who is in this group chat and who is writing now (web/group.js). -->
       <div id="group-strip" class="group-strip" hidden>
         <ul id="group-strip-list" class="group-strip-list" aria-label="Who is here"></ul>
@@ -555,18 +565,11 @@
         </div>
       </section>
       <div id="messages" aria-live="polite"></div>
-      <div id="activity" hidden aria-live="polite">
-        <span class="spinner" aria-hidden="true"></span>
-        <span id="activity-text"></span>
-        <span id="activity-time" aria-hidden="true"></span>
-        <span id="activity-act" hidden></span>
-      </div>
       <div id="editing" class="editing-bar" hidden>Editing your last message <button id="edit-cancel" type="button" class="ghost small">Cancel</button></div>
       <div id="demo-bar" class="offrecord-bar" hidden>👋 <strong>Demo.</strong> Conversations here aren't saved and disappear after a few hours; please don't share personal information. On your own server Sara also remembers, plans, codes and connects to your mail, calendar and phone.</div>
       <div id="offrecord-bar" class="offrecord-bar" hidden>🕶 <strong>Off the record.</strong> Nothing here is saved: she won't remember it, it isn't in backups, and it's gone when you close it or the server restarts. No tools or photos here. <button id="offrecord-end" type="button" class="ghost small">Close it now</button></div>
       <!-- T101 (C5): the stricter kind: nothing of it is written anywhere (src/never-stored.ts). -->
       <div id="never-bar" class="offrecord-bar never-bar" hidden>🕶 <strong>Never stored.</strong> Nothing of this chat is written anywhere: no memory, no title, no log line. It lives only while it's open. No tools or photos here. <button id="never-end" type="button" class="ghost small">Close it now</button></div>
-      <div id="jobs-strip" class="jobs-strip" hidden></div>
       <div id="hf-banner" class="hf-banner" role="status" hidden><span class="cu-badge-dot" aria-hidden="true"></span><span id="hf-text" class="hf-text"></span> <button id="hf-log" type="button" class="ghost small">Steps</button> <button id="hf-stop" type="button" class="danger small">Stop</button><ol id="hf-steps" class="hf-steps" hidden></ol></div>
       <!-- W0.7: Always allow everything is on (web/always-allow.js). -->
       <details id="alw-status-chip" class="alw-chip" hidden><summary id="alw-chip-label"></summary><div><span id="alw-banner-text"></span> <button id="alw-banner-off" type="button" class="ghost small">Turn off</button></div></details>

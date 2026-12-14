@@ -311,13 +311,20 @@ export function initCoderTools({ getWorkspace, getConvId, getInput, sendText, re
   const cpBanner = el('div', 'coder-cp-banner');
   cpBanner.id = 'coder-cp-banner';
   cpBanner.hidden = true;
-  form?.prepend(cpBanner);
+  document.getElementById('chat-head')?.after(cpBanner);
+  const folded = new Map();
+  const reopen = el('button', 'ghost small', t('Resume') + '…');
+  reopen.type = 'button';
+  reopen.id = 'checkpoint-show';
+  reopen.hidden = true;
+  reopen.setAttribute('aria-controls', cpBanner.id);
+  document.getElementById('chat-head')?.append(reopen);
   const activity = document.getElementById('activity');
   const busy = () => activity && !activity.hidden;
   let checkpointRequest = 0;
   const refreshCheckpoint = async () => {
     const request = ++checkpointRequest;
-    cpBanner.hidden = true;
+    cpBanner.hidden = reopen.hidden = true;
     const cid = getConvId?.();
     if (!cid || busy()) return;
     try {
@@ -327,7 +334,8 @@ export function initCoderTools({ getWorkspace, getConvId, getInput, sendText, re
       const hit = Array.isArray(d?.checkpoints) ? d.checkpoints.find((c) => c.conversationId === cid) : null;
       if (!Number.isInteger(hit?.step) || hit.step < 1) return;
       cpBanner.replaceChildren();
-      cpBanner.append(el('span', 'small', t('Interrupted at step {step} — resume where you left off?', { step: hit.step })));
+      const hint = el('span', 'small', t('Interrupted at step {step} — resume where you left off?', { step: hit.step }));
+      cpBanner.append(hint);
       const resumeBtn = el('button', 'button small', t('Resume'));
       resumeBtn.type = 'button';
       resumeBtn.addEventListener('click', () => {
@@ -335,7 +343,7 @@ export function initCoderTools({ getWorkspace, getConvId, getInput, sendText, re
         cpBanner.hidden = true;
         void resumeTurn(cid, hit.updatedAt);
       });
-      const dismissBtn = el('button', 'ghost small', t('Dismiss'));
+      const dismissBtn = el('button', 'ghost small', t('Discard'));
       dismissBtn.type = 'button';
       dismissBtn.addEventListener('click', async () => {
         if (cpBanner.hidden || cid !== getConvId() || busy()) return;
@@ -347,8 +355,26 @@ export function initCoderTools({ getWorkspace, getConvId, getInput, sendText, re
         } catch { /* Reload the durable checkpoint if the dismissal did not reach the server. */ }
         if (cid === getConvId()) await refreshCheckpoint();
       });
-      cpBanner.append(resumeBtn, dismissBtn);
-      cpBanner.hidden = false;
+      const hide = el('button', 'ghost small', t('Dismiss'));
+      hide.type = 'button';
+      const fold = compact => {
+        cpBanner.hidden = compact;
+        reopen.hidden = !compact;
+      };
+      reopen.onclick = () => {
+        if (request !== checkpointRequest || cid !== getConvId() || busy()) return;
+        folded.delete(cid);
+        fold(false);
+        resumeBtn.focus();
+      };
+      hide.addEventListener('click', () => {
+        folded.set(cid, hit.updatedAt);
+        if (folded.size > 100) folded.delete(folded.keys().next().value);
+        fold(true);
+        reopen.focus();
+      });
+      cpBanner.append(resumeBtn, dismissBtn, hide);
+      fold(folded.has(cid) && folded.get(cid) === hit.updatedAt);
     } catch {
       if (request === checkpointRequest) cpBanner.hidden = true;
     }

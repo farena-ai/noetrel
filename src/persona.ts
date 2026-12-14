@@ -1,3 +1,4 @@
+import { INDEPENDENT } from './independent-answers.ts';
 // Builds Sara's system prompt from the character sheet plus live context (time, owner).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -624,5 +625,5 @@ ${ctx.platform.trim()}`);
   if (ctx.safetyNotes?.length) live.push(`## Important for this reply\n${list(ctx.safetyNotes)}`);
   // T153 (C10): the lines for the model she runs on, last of the parts that stay the same.
   if (ctx.modelLines?.length) parts.push(addendumSection(ctx.modelLines));
-  return [...parts, ...live].join('\n\n');
+  return [...parts, INDEPENDENT, ...live].join('\n\n');
 }

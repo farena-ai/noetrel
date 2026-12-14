@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 6.5.1 — **Conversazioni su Discord** · Tieni traccia di ciò che ha visto l’agente quando risponde un altro modello. [Vedi cosa è cambiato](#novità)
+> **Stato:** 6.6.0 — **Risposte indipendenti** · Gli agenti ricevono istruzioni per verificare le affermazioni e spiegare le correzioni anche quando si insiste perché diano ragione a qualcuno. [Vedi cosa è cambiato](#novità)
 >
 > Consulta i programmi di installazione disponibili e le firme nella [versione più recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,16 +161,17 @@ Guide di un minuto, registrate su un server di prova con un modello locale (in i
 
 ## Novità
 
+- **6.6.0** · Ridimensiona lo spazio di programmazione, apri i messaggi della comunità dalla barra laterale e nascondi i progressi senza perdere il segno.
 - **6.5.1** · Lascia che gli altri concludano una conversazione o conducano un quiz.
 - **6.5.0** · Chiedi informazioni sulle schermate precedenti ed esamina scene selezionate dai video e pagine scansionate.
-- **6.4.1** · Rispondi sempre ignora i messaggi chiaramente rivolti ad altre persone.
 
 <!-- sara:recent-releases:start -->
 
-Versioni recenti · 13 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutti i download](https://github.com/farena-ai/noetrel/releases).
+Versioni recenti · 14 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutti i download](https://github.com/farena-ai/noetrel/releases).
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[6.6.0](https://github.com/farena-ai/noetrel/releases/tag/v6.6.0)** | Gli agenti ricevono istruzioni per verificare le affermazioni e spiegare le correzioni anche quando si insiste perché diano ragione a qualcuno. Chiedi a un modello video locale compatibile di analizzare una clip MP4 o WebM nella chat del proprietario. |
 | **[6.5.1](https://github.com/farena-ai/noetrel/releases/tag/v6.5.1)** | Tieni traccia di ciò che ha visto l’agente quando risponde un altro modello. Lascia che gli altri concludano una conversazione o conducano un quiz. |
 | **[6.5.0](https://github.com/farena-ai/noetrel/releases/tag/v6.5.0)** | Controlla chi ha detto cosa su Discord ed escludi le fonti errate dai ricordi personali. Scegli come un agente segue un canale e quando interviene nella conversazione. |
 | **[6.4.1](https://github.com/farena-ai/noetrel/releases/tag/v6.4.1)** | Rispondi sempre ignora i messaggi chiaramente rivolti ad altre persone. Su Discord, i ricordi personali vengono cercati in base all’account di chi scrive, anche se due persone hanno lo stesso nome visualizzato. |

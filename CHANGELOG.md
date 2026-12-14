@@ -5,6 +5,14 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 6.6.0 (2026-12-14)
+
+- New: Agents are prompted to check claims and explain corrections even under pressure to agree.
+- New: Resize Coding workspace, open community messages from the sidebar and dismiss progress without losing your place.
+- New: Ask a compatible local video model about an MP4 or WebM clip in an owner chat.
+
+Chat backgrounds include 56 subtle local designs. Settings labels and fields line up on wide screens. Video support includes Basalt with video enabled.
+
 ## 6.5.1 (2026-12-13)
 
 - Fixed: Keep track of what an agent saw earlier when a different model replies.

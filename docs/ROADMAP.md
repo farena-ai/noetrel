@@ -1,5 +1,13 @@
 # Roadmap
 
+## 6.6.0 — Independent answers and chat layout (2026-12-14)
+
+- [x] Attach MP4 or WebM clips in owner chats with supported local video models.
+
+- [x] Share an accuracy rule across chat models and supply evidence checks for simple arithmetic.
+- [x] Move progress and recovery above the chat, add the Messages shortcut and make Coding workspace resizable.
+- [x] Add subtle local drawings and align settings fields on desktop and compact layouts.
+
 ## 6.5.1 — Discord conversations (2026-12-13)
 
 - [x] 1–2. Retain evidence of media access alongside public answers across model switches.

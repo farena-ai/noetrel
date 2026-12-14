@@ -1,5 +1,15 @@
 # Architecture
 
+## Independent answers and chat controls
+
+The persona prompt includes the shared independent-answer rule for normal conversations and live calls. The provider registry adds missing guidance at stream dispatch so a shortened prompt or a different adapter retains it. It checks the latest user turn for English agreement pressure and simple integer equalities. The request is copied only when necessary. No second inference, telemetry, transcript edits or new permissions are involved.
+
+The chat header hosts progress and checkpoint controls. Hiding activity leaves the busy signal and approval state intact. The conversation sidebar stores a bounded height per browser. Chat artwork is generated locally from fixed geometry, with no user data in the SVG. The existing Messages dialog remains responsible for linking and communities.
+
+## Native chat clips
+
+The owner composer uploads one bounded video via the existing Audio and video route. The message includes a Library ID in both docs and videoId. Only a matching saved video may be selected. The current turn rechecks the record, size and file signature. The chat route pins the selected local provider and model, without a fallback. Raw video stays out of stored messages and is supplied separately on the model request. The OpenAI-compatible adapter checks the sibling /props endpoint for the exact model_alias and modalities.video before sending an inline video_url. Neither request follows redirects.
+
 ## Discord conversation continuity (6.5.1)
 
 The Discord bridge passes trusted turn flags into chat and turn-context. After a successful model turn the user message can carry a discordReceipt indicating visual input, a description or file content. A work-room mirror copies the receipt category alongside the existing public exchange. The receipt contains no file reference or provider name. History processing adds the receipt only to a message that survives history selection. A bot flag excludes bot testimony independently of its displayed name.

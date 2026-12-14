@@ -7,6 +7,7 @@ const { chromium, webkit } = await import(process.env.SARA_PLAYWRIGHT_MODULE ? p
 const engine = process.argv.includes('--webkit') ? webkit : chromium;
 const fixture = await startBrowserFixture();
 fixture.enableStudio();
+fixture.completeSetup();
 fixture.enableLibrary();
 fixture.attachOfflineBridges();
 fixture.enableProjectSettings();
@@ -21,11 +22,6 @@ try {
   assert.ok((await api.post(origin + '/api/disclosure/accept', { data: {} })).ok());
   const page = await context.newPage();
   page.setDefaultTimeout(18000);
-  // Skip the synthetic account's welcome wizard. Persona reads and writes use the actual server.
-  await page.route('**/api/setup', async route => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...await response.json(), done: true, usePath: 'companion' } });
-  });
   await page.addInitScript(() => {
     const add = EventTarget.prototype.addEventListener;
     const seen = window.observedEvents = new WeakMap();
@@ -60,6 +56,55 @@ try {
   };
   const box = id => page.locator('#' + id).boundingBox();
   await boot();
+  await page.setViewportSize({width: 1440, height: 920});
+  const workspace = page.locator('#coding-link');
+  const grip = page.locator('#workspace-size');
+  const initialWorkspace = await workspace.boundingBox();
+  assert.ok(initialWorkspace.height <= 88 && initialWorkspace.height >= 40);
+  await grip.press('ArrowDown');
+  assert.ok((await workspace.boundingBox()).height > initialWorkspace.height);
+  const handle = await grip.boundingBox();
+  await page.mouse.move(handle.x + 50, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + 50, handle.y - 36, {steps: 8});
+  await page.mouse.up();
+  const resized = (await workspace.boundingBox()).height;
+  assert.ok(resized < initialWorkspace.height);
+  await boot();
+  assert.equal((await workspace.boundingBox()).height, resized);
+  await grip.press('Home');
+  await page.locator('[data-nav="messages"]').click();
+  await page.locator('#msgs[open]').waitFor();
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#messages').evaluate(e => getComputedStyle(e).backgroundImage.includes('svg')));
+  fixture.interruptCodingReply(3);
+  await page.evaluate(() => { document.querySelector('#activity').hidden = false; });
+  assert.ok((await box('activity')).y < (await box('messages')).y);
+  await page.locator('#activity-hide').click();
+  assert.equal(await page.locator('#activity').isVisible(), false);
+  await page.locator('#activity-show').click();
+  assert.equal(await page.locator('#activity').isVisible(), true);
+  await page.evaluate(() => { document.querySelector('#activity').hidden = true; });
+  const interrupted = page.locator('#coder-cp-banner');
+  await interrupted.waitFor();
+  assert.ok((await box('coder-cp-banner')).y < (await box('messages')).y);
+  await interrupted.getByRole('button', {name:'Dismiss', exact:true}).click();
+  assert.ok(await interrupted.isHidden());
+  await page.locator('#checkpoint-show').click();
+  assert.ok(await interrupted.isVisible());
+  await interrupted.getByRole('button', {name:'Discard', exact:true}).click();
+  await interrupted.waitFor({state:'hidden'});
+  await open('models-providers');
+  await page.locator('#add-provider summary').first().click();
+  for (const key of ['p-label', 'p-kind', 'p-key', 'p-url']) {
+    const offset = await page.locator('#' + key).evaluate(e => {
+      const a = e.getBoundingClientRect(), b = e.parentElement.querySelector('.label-words').getBoundingClientRect();
+      return Math.abs(a.top + a.height/2 - b.top - b.height/2);
+    });
+    assert.ok(offset <= 2, key + ' alignment: ' + offset);
+  }
+  await boot();
+  console.log('Desktop conversation controls and provider alignment passed');
   for (const [width, height] of [[320, 568], [390, 844], [430, 932], [440, 956]]) {
     await page.setViewportSize({ width, height });
     await until(() => Math.abs(parseFloat(document.documentElement.style.getPropertyValue('--visible-h')) - innerHeight) < 2);
@@ -424,7 +469,7 @@ try {
   // Walk the owner menu through search, including pages outside the Simple subset.
   // Collect structural evidence only. Never submit account actions or record field values.
   await page.setViewportSize({ width: 390, height: 844 });
-  const inventory = await page.evaluate(async () => {
+  const inventoryAtSize = async () => page.evaluate(async () => {
     const { controlRecords } = await import('/settings-find.js');
     const sections = [...document.querySelectorAll('#settings .settings-page:not([data-member-only])')]
       .filter(p => !['desktop-app', 'ab-recipes'].includes(p.dataset.page));
@@ -460,11 +505,29 @@ try {
         invalidChoice: c.type === 'select-one' && c.options.length > 0 && c.selectedIndex === -1, searchable: hits.has(c.id),
         disabled: c.disabled, ownEvents: ['input', 'change', 'click', 'keydown'].filter(k => c['on' + k] || window.observedEvents.get(c)?.has(k)),
       }));
-      pages.push({ key, open: !p.hidden, overflow: area.scrollWidth - area.clientWidth, controls });
+      const misaligned = [];
+      let rows = 0;
+      if (innerWidth >= 1100) for (const label of p.querySelectorAll('label:has(> .label-words)')) {
+        const inputs = label.querySelectorAll(':scope > :is(select,input,textarea)');
+        if (inputs.length !== 1 || !inputs[0].matches('select, input:not([type=radio],[type=range],[type=checkbox],[type=file],[type=color],[type=hidden])')) continue;
+        const a = label.querySelector('.label-words').getBoundingClientRect();
+        const b = inputs[0].getBoundingClientRect();
+        if (!a.width || !b.width || label.clientWidth < 420) continue;
+        rows++;
+        if (Math.abs(a.top + a.height/2 - b.top - b.height/2) > 3) misaligned.push(key + '/' + inputs[0].id);
+      }
+      pages.push({ key, open: !p.hidden, overflow: area.scrollWidth - area.clientWidth, controls, rows, misaligned });
     }
     const ids = [...document.querySelectorAll('#settings [id]')].map(c => c.id);
     return { pages, duplicates: ids.filter((id, i) => ids.indexOf(id) !== i) };
   });
+  const inventory = await inventoryAtSize();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const desktop = await inventoryAtSize();
+  console.log('Desktop settings', desktop.pages.length, 'pages,', desktop.pages.reduce((n,p) => n + p.rows,0), 'aligned rows inspected');
+  assert.deepEqual(desktop.pages.flatMap(p => p.misaligned), []);
+  assert.deepEqual(desktop.pages.filter(p => !p.open || p.overflow > 2).map(p => p.key), []);
+  await page.setViewportSize({ width: 390, height: 844 });
   const fs = await import('node:fs');
   fs.mkdirSync('outputs', { recursive: true });
   const roundTrips = new Set([

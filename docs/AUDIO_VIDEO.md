@@ -1,5 +1,11 @@
 # Audio and video
 
+## Send a clip in chat
+
+In your own regular chat, select a local OpenAI-compatible provider and its video model, such as Basalt with Qwen4 and FFmpeg. Use **Attach** or drop one MP4 or WebM (up to 20 MiB) into the composer, ask a question and send. You can include still photos. Sending saves the clip in the Library, even if the model later refuses it.
+
+The clip is sent only to the selected model for that turn. Attach it again for a fresh viewing. Basalt samples frames and ignores audio. Use transcription separately for spoken content. If the model does not advertise video, check that it is loaded, has vision enabled and can find its shared FFmpeg libraries.
+
 Audio and video opens as a workspace. On wide screens the tools are on the left and jobs and the
 latest finished preview sit beside your settings. On a phone, tap **Preview** in the header to
 jump to the latest finished media. The address bar links to the current tab. **Back** returns to

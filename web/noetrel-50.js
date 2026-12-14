@@ -132,7 +132,20 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
   missionDot.hidden = true;
   bMission.appendChild(missionDot);
 
-  topGroup.append(brand, div, bToday, bChats, bWorkspaces, bMemory, bMission);
+  const messages = makeNav('messages', t('Messages and communities'), [
+    'M3 5h18v14H3z', 'M3 6l9 7 9-7',
+  ], () => document.getElementById('open-msgs')?.click());
+  messages.setAttribute('data-owner-only', '');
+  const unread = document.getElementById('msgs-dot');
+  if (unread) {
+    const badge = el('span', 'n50-nav-dot');
+    const sync = () => { badge.hidden = unread.hidden; };
+    new MutationObserver(sync).observe(unread, { attributeFilter: ['hidden'] });
+    sync();
+    messages.append(badge);
+  }
+  topGroup.append(brand, div, bToday, bChats, messages, bWorkspaces, bMemory, bMission);
+  initWorkspaceSize();
 
   // Bottom group: 4 Space dots + Companion + Quick Controls Gear
   const botGroup = el('div', 'n50-rail-group');
@@ -1743,4 +1756,56 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
   void refreshLive();
   document.addEventListener('visibilitychange', refreshLive);
   setInterval(refreshLive, 60_000);
+}
+
+function initWorkspaceSize() {
+  const link = document.getElementById('coding-link');
+  if (!link) return;
+  const grip = el('div', 'workspace-size');
+  grip.id = 'workspace-size';
+  grip.tabIndex = 0;
+  grip.setAttribute('role', 'separator');
+  grip.setAttribute('aria-orientation', 'horizontal');
+  grip.setAttribute('aria-controls', 'coding-link');
+  grip.setAttribute('aria-label', t('Resize coding workspace'));
+  grip.title = t('Drag to resize. Double-click to reset.');
+  link.after(grip);
+  const key = 'noetrel.workspace.height';
+  const low = 40, normal = 64;
+  let wanted = normal;
+  try { wanted = Number(localStorage.getItem(key)) || normal; } catch {}
+  const max = () => Math.max(low, Math.min(360, Math.floor(link.parentElement.clientHeight * .4)));
+  function apply(height, save = false) {
+    const px = Math.round(Math.max(low, Math.min(max(), height)));
+    link.style.setProperty('--workspace-size', px + 'px');
+    grip.setAttribute('aria-valuemin', String(low));
+    grip.setAttribute('aria-valuemax', String(max()));
+    grip.setAttribute('aria-valuenow', String(px));
+    if (save) {
+      wanted = px;
+      try { localStorage.setItem(key, String(px)); } catch {}
+    }
+  }
+  new ResizeObserver(() => apply(wanted)).observe(link.parentElement);
+  apply(wanted);
+  let start;
+  grip.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    start = { y: e.clientY, height: link.offsetHeight };
+    grip.setPointerCapture(e.pointerId);
+  });
+  grip.addEventListener('pointermove', e => {
+    if (start && grip.hasPointerCapture(e.pointerId)) apply(start.height + e.clientY - start.y);
+  });
+  grip.addEventListener('pointerup', e => {
+    if (start && grip.hasPointerCapture(e.pointerId)) apply(start.height + e.clientY - start.y, true);
+  });
+  grip.addEventListener('lostpointercapture', () => { start = null; apply(wanted); });
+  grip.addEventListener('dblclick', () => apply(normal, true));
+  grip.addEventListener('keydown', e => {
+    const sizes = { ArrowUp: link.offsetHeight - 12, ArrowDown: link.offsetHeight + 12, Home: low, End: max(), Enter: normal };
+    if (!Object.hasOwn(sizes, e.key)) return;
+    e.preventDefault();
+    apply(sizes[e.key], true);
+  });
 }

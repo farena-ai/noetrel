@@ -1,5 +1,15 @@
 # Appearance
 
+## Conversation layout
+
+Drag the short line under **Coding workspace** to change its height. Arrow keys adjust it, Home and End reach its limits, and Enter or a double-click restores the default. The browser remembers the height and limits it on short screens.
+
+The envelope on the left opens **Messages and communities** for owners. The original Messages destination is still available from All places. Progress appears just below the chat header. Dismiss hides a progress bar without stopping the task. Use the header control to bring it back. Dismissing an interrupted step keeps the checkpoint available under Resume. Discard removes the checkpoint.
+
+In the modern theme each chat visit picks one of 56 faint technical drawings. The picture stays still until you switch chats. Choose **Settings → You → Appearance → Decoration → Reduced** for a plain background. Classic backgrounds are unchanged.
+
+Settings pair a label and help button with the matching field. Compact layouts stack the label above its field to leave room for typing.
+
 *Settings → You → Appearance* sets how the app looks on each device. Since 2.77.0 the default is a
 calm, dense, precise look made for long work sessions; the earlier rose and violet look is kept
 as *Noetrel Classic*. The defaults below are the owner's choice (unreleased, branch `hermes/v3`).

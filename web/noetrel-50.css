@@ -843,6 +843,47 @@ body.demo #settings [data-hide-demo] { display: none; }
   html.app-doc[data-large="on"] body #settings .settings-page :is(button:not(.tip), select, input:not([type="checkbox"], [type="radio"])) { min-height: 48px; }
   html.app-doc[data-large="on"] body #chat #composer #input,
   html.app-doc[data-large="on"] body #messages .msg { font-size: max(18px, var(--chat-size, 15px)); }
+}
+@media (max-width: 760px) {
   html.app-doc[data-large="on"] body #settings .settings-page .add-row:has(> label) > label { flex-wrap: wrap; min-width: 0; }
   html.app-doc[data-large="on"] body #settings .settings-page .add-row > label > :is(input:not([type=checkbox], [type=radio]), select) { flex: 1 0 100%; width: 100%; min-width: 0; }
 }
+
+/* Keep controls in the sidebar independent of the scrollable conversation list. */
+body.n50-ready #sidebar #coding-link {
+  flex: 0 0 var(--workspace-size, 64px);
+  min-height: 40px;
+  max-height: 40%;
+}
+body.n50-ready #workspace-size {
+  flex: 0 0 14px;
+  display: grid;
+  place-items: center;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+#workspace-size::after {
+  content: '';
+  width: 38px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--hairline-strong);
+}
+#workspace-size:is(:hover, :focus-visible)::after { background: var(--accent-solid); }
+body.n50-ready #coding-link[hidden] + #workspace-size,
+body.member #workspace-size, body.demo #workspace-size,
+body.demo #n50-rail [data-nav="messages"] { display: none; }
+#n50-rail { overflow-y: auto; scrollbar-width: none; }
+#n50-rail .n50-rail-group { flex-shrink: 0; }
+@media (pointer: coarse) { body.n50-ready #workspace-size { flex-basis: 26px; } }
+
+#chat #activity.activity-muted, #chat #coder-cp-banner[hidden] { display: none; }
+#chat #activity { margin-block: 6px; min-width: 0; flex-shrink: 0; }
+#activity-hide { flex: none; min-width: 32px; min-height: 32px; padding: 0; font-size: 20px; }
+#chat #coder-cp-banner { margin: 6px 10px; flex-wrap: wrap; }
+#coder-cp-banner > span { flex: 1 1 180px; overflow-wrap: anywhere; }
+
+#chat #jobs-strip.jobs-muted { display: none; }
+#chat #jobs-strip { max-height: 22vh; overflow-y: auto; }
+#jobs-strip > button { position: sticky; bottom: 0; background: var(--surface-1); }

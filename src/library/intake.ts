@@ -8,6 +8,7 @@ import type { LibraryDoc } from './store.ts';
 
 /** What a chat message says about the documents that came with it (stored in its meta). */
 export interface SharedDoc {
+  nativeVideo?: boolean;
   id: number;
   name: string;
   keep: boolean;
@@ -21,7 +22,7 @@ export const readOnceAsked = (caption: string) => READ_ONCE.test(caption);
 /** The line the model sees with the message (also for older messages in the history). */
 export function docsNote(docs: SharedDoc[]): string {
   if (!docs.length) return '';
-  const names = docs.map((d) => `"${d.name}"`).join(', ');
+  const names = docs.map((d) => `"${d.name}"${d.nativeVideo ? ' (video)' : ''}`).join(', ');
   const kept = docs.every((d) => d.keep) ? 'kept in your library' : docs.some((d) => d.keep) ? 'some kept in your library, some to read only here' : 'to read here, not kept';
   return ` [Note from the app: the owner shared ${docs.length === 1 ? 'a document' : 'documents'} with this message: ${names} (${kept}).]`;
 }

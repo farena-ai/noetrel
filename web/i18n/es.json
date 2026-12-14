@@ -1,4 +1,10 @@
 {
+"Choose a saved video in your own chat.": "Elige un vídeo guardado en tu propio chat.",
+"Select a local OpenAI-compatible video model in this chat first.": "Primero elige un modelo de vídeo local compatible con OpenAI en este chat.",
+"Select a local video model with video enabled, then send the clip again.": "Elige un modelo local con vídeo activado y vuelve a enviar el clip.",
+"Select a local OpenAI-compatible video model and attach one MP4 or WebM up to 20 MB. Sending saves it in the Library. Only the selected model receives the clip for this turn. Basalt reads frames without sound.": "Elige un modelo de vídeo local compatible con OpenAI y adjunta un MP4 o WebM de hasta 20 MB. Al enviarlo se guarda en la biblioteca. Solo el modelo elegido recibe el vídeo en este turno. Basalt lee fotogramas sin sonido.",
+"Attach one MP4 or WebM up to 20 MB in your own chat.": "Adjunta un MP4 o WebM de hasta 20 MB en tu propio chat.",
+"Saved in Library · Select a local video model": "Se guarda en la biblioteca · Elige un modelo de vídeo local",
 "She can join open conversation without a tag. She stays quiet on replies and messages clearly addressed to someone else. Tag her directly to bring her in.": "Noetrel puede participar sin mención. No responde a mensajes dirigidos a otra persona. Para incluir a Noetrel, usa una mención directa.",
 "In Discord, Always Respond lets her join open conversation. She skips replies and clear requests to someone else. Mention her directly to include her. She uses the sender’s account to tell people apart, even if they share a display name.": "En Discord, Respuesta Automática permite a Noetrel participar en conversaciones abiertas. Omite las respuestas y peticiones dirigidas a otra persona. Para incluir a Noetrel, usa una mención directa. Noetrel distingue a las personas por su cuenta aunque tengan el mismo nombre visible.",
 "Your selected accent color stays applied after you reload the app.": "El color de acento elegido se mantiene al recargar la aplicación.",
@@ -59,7 +65,6 @@
 "The changes and test output belong to the selected task.": "Los cambios y los resultados de las pruebas corresponden a la tarea seleccionada.",
 "Open the coding workspace to review changes and checks together.": "Abre el espacio de programación para revisar los cambios y las pruebas juntos.",
 "Preview an eligible file restore before undoing an edit.": "Revisa la vista previa de la restauración antes de deshacer un cambio.",
-"Inspect the steps of a task in the workbench.": "Revisa los pasos de una tarea en el área de trabajo.",
 "The interrupted task changed. Refresh before continuing.": "La tarea interrumpida cambió. Actualiza la página antes de continuar.",
 "Cached input": "Entrada en caché",
 "Preview unavailable. Download this file to play it.": "Vista previa no disponible. Descarga el archivo para reproducirlo.",
@@ -29906,5 +29911,13 @@
 "Ask about earlier screenshots and inspect sampled video scenes and scanned pages.": "Pregunta por capturas de pantalla anteriores y examina escenas seleccionadas de vídeos y páginas escaneadas.",
 "Choose how an agent follows a channel and when it joins the conversation.": "Elige cómo sigue un agente la actividad de un canal y cuándo interviene en la conversación.",
 "Keep track of what an agent saw earlier when a different model replies.": "Conserva lo que vio el agente cuando responde otro modelo.",
-"Give other speakers room to finish a conversation or lead a quiz.": "Deja que los demás terminen una conversación o dirijan un cuestionario."
+"Give other speakers room to finish a conversation or lead a quiz.": "Deja que los demás terminen una conversación o dirijan un cuestionario.",
+"Messages and communities": "Mensajes y comunidades",
+"Resize coding workspace": "Ajustar el tamaño del espacio de programación",
+"Drag to resize. Double-click to reset.": "Arrastra para cambiar el tamaño. Haz doble clic para restablecerlo.",
+"Use the envelope in the left rail to open Messages and communities. Drag the line below Coding workspace to resize it.": "Usa el sobre de la barra izquierda para abrir Mensajes y comunidades. Arrastra la línea bajo el espacio de programación para cambiar su tamaño.",
+"Dismiss hides progress. Use Resume to return to an interrupted step. Discard removes the saved step.": "Descartar el aviso oculta el progreso. Usa Reanudar para volver al paso interrumpido. Descartar el paso lo elimina.",
+"Agents are prompted to check claims and explain corrections even under pressure to agree.": "Se pide a los agentes que comprueben las afirmaciones y expliquen las correcciones incluso si se les presiona para que estén de acuerdo.",
+"Resize Coding workspace, open community messages from the sidebar and dismiss progress without losing your place.": "Ajusta el espacio de programación, abre los mensajes de la comunidad en la barra lateral y oculta el progreso sin perder el punto en que estabas.",
+"Ask a compatible local video model about an MP4 or WebM clip in an owner chat.": "Pregunta a un modelo de vídeo local compatible sobre un clip MP4 o WebM en el chat del propietario."
 }

@@ -2,6 +2,30 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "6.6.0",
+   "date": "2026-12-14",
+   "title": "",
+   "items": [
+    {
+     "id": "6-6-0-agents-are-prompted-to-check",
+     "kind": "new",
+     "text": "Agents are prompted to check claims and explain corrections even under pressure to agree."
+    },
+    {
+     "id": "6-6-0-resize-coding-workspace-open-community",
+     "kind": "new",
+     "text": "Resize Coding workspace, open community messages from the sidebar and dismiss progress without losing your place.",
+     "link": "#view=msgs",
+     "owner": true
+    },
+    {
+     "id": "6-6-0-ask-a-compatible-local-video",
+     "kind": "new",
+     "text": "Ask a compatible local video model about an MP4 or WebM clip in an owner chat."
+    }
+   ]
+  },
+  {
    "version": "6.5.1",
    "date": "2026-12-13",
    "title": "",
@@ -152,18 +176,6 @@
      "id": "6-1-0-preview-an-eligible-file-restore",
      "kind": "new",
      "text": "Preview an eligible file restore before undoing an edit."
-    }
-   ]
-  },
-  {
-   "version": "6.0.0",
-   "date": "2026-12-11",
-   "title": "",
-   "items": [
-    {
-     "id": "6-0-0-inspect-the-steps-of-a",
-     "kind": "new",
-     "text": "Inspect the steps of a task in the workbench."
     }
    ]
   }

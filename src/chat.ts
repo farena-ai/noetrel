@@ -112,6 +112,7 @@ import { checksAllowed, TurnChecks, type ChecksCard, type ChecksChip } from './d
 import { projectHooksFor } from './project-hooks.ts';
 import { expandRefs, refsBlock, refsPlace, refStore, type RefChip } from './refs.ts';
 import { ToolStreamTracker, type ToolBuilding } from './tool-stream.ts';
+import { currentVideo } from './library/chat-video.ts';
 import { docsNote, type SharedDoc } from './library/intake.ts';
 import { importedName, importedOther, movedFrom, type Conversation, type StoredMessage, type Store } from './store.ts';
 import { PluginTurn, pluginTurnAllowed, type PluginEvent } from './hooks.ts';
@@ -2882,6 +2883,19 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     return;
   }
   let { provider, model, chain } = route;
+  let video: ChatRequest['video'];
+  if (opts.docs?.some((d) => d.nativeVideo)) {
+    try {
+      if (opts.group || opts.outside || opts.externalApp || opts.replay || opts.resume || app.member || conv.partner || app.offRecord || app.demo) {
+        throw new Error(en('Choose a saved video in your own chat.'));
+      }
+      video = currentVideo(app.library, opts.docs, routeConv, provider.config, model);
+      chain = chain.slice(0, 1);
+    } catch (err) {
+      yield { type: 'error', message: trOwner((err as Error).message, app.settings.get()) };
+      return;
+    }
+  }
   let ci = 0;
   const { explicitTurn, researchAsked, privateVisionOff, photosNow, saver, saverQuick, visionSet, sees, seesShots, describeImage, screenModel } = route;
   /** 3.4.3: this turn's photos, read into text for a talking model that can't see them (once a turn). */
@@ -3458,7 +3472,10 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       if (steerable) app.pending?.setPhase(conv.id, { kind: 'model' });
       const stepOut: ModelStepOut = { reply, reasoningChars, calls, thinking: stepThinking, stopReason, slowSaid };
       try {
-        yield* streamModelStep({ app, p, m, messages, keptThinking, offered, outMax, selfSearch, webTurn, conversationId: conv.id, callThink: callThink ?? homeChatThink(p.config, m, store.getConversation(conv.id) ?? conv), callCtx, lastInChain: ci >= chain.length - 1, auto: chain[ci]?.from === 'auto', signal: AbortSignal.any([signal, cut.signal]), building, fresh: refreshAttempt }, stepOut);
+        if (video && (p.config.id !== route.provider.config.id || m !== route.model || p.config.baseUrl !== route.provider.config.baseUrl)) {
+          throw new Error(en('Select a local OpenAI-compatible video model in this chat first.'));
+        }
+        yield* streamModelStep({ app, p, m, messages, video, keptThinking, offered, outMax, selfSearch, webTurn, conversationId: conv.id, callThink: callThink ?? homeChatThink(p.config, m, store.getConversation(conv.id) ?? conv), callCtx, lastInChain: ci >= chain.length - 1, auto: chain[ci]?.from === 'auto', signal: AbortSignal.any([signal, cut.signal]), building, fresh: refreshAttempt }, stepOut);
       } finally {
         // Also when the call failed part way: what she had written is kept by the catch below.
         ({ reply, reasoningChars, stopReason, slowSaid } = stepOut);
@@ -3829,6 +3846,7 @@ export function carUnread(app: AppContext, max = 3): string[] {
  * runTurnInner, and what it used passed as one typed object).
  */
 interface ModelStepEnv {
+  video?: ChatRequest['video'];
   app: AppContext;
   p: Provider;
   m: string;
@@ -3876,7 +3894,7 @@ async function* streamModelStep(env: ModelStepEnv, step: ModelStepOut): AsyncGen
   // X1: a busy server gets two more tries only when no other model is waiting to take over (Phase 38
   // hands over at once when one is).
   // C7: a busy server's retry comes after a wait, so `fresh` runs before each try.
-  const stream = streamWithin((sig) => retryingStream(() => (fresh?.(), p.stream({ model: m, messages: withKeptThinking(messages, keptThinking), tools: offered, signal: sig, ...(outMax ? { maxTokens: outMax } : {}), ...(callThink ? { reasoning: callThink } : {}), ...(callCtx ? { numCtx: callCtx } : {}), ...(selfSearch ? { selfSearch } : {}) })), sig, { ...(lastInChain ? {} : { tries: 0 }), onRetry: (err, n, ms) => console.warn(`retry ${n} for ${p.config.label} (${m}) in ${ms} ms: ${String((err as Error)?.message ?? err).slice(0, 160)}`) }), signal, auto && !lastInChain ? Math.min(autoTiming.firstMs, fallbackAfterMs(app, { provider: p, promptChars: promptChars(messages) })) : fallbackAfterMs(app, { provider: p, promptChars: promptChars(messages) }), onCpu ? streamIdleTiming.cpuMs : streamIdleTiming.anyMs);
+  const stream = streamWithin((sig) => retryingStream(() => (fresh?.(), p.stream({ model: m, ...(env.video ? { video: env.video } : {}), messages: withKeptThinking(messages, keptThinking), tools: offered, signal: sig, ...(outMax ? { maxTokens: outMax } : {}), ...(callThink ? { reasoning: callThink } : {}), ...(callCtx ? { numCtx: callCtx } : {}), ...(selfSearch ? { selfSearch } : {}) })), sig, { ...(lastInChain ? {} : { tries: 0 }), onRetry: (err, n, ms) => console.warn(`retry ${n} for ${p.config.label} (${m}) in ${ms} ms: ${String((err as Error)?.message ?? err).slice(0, 160)}`) }), signal, auto && !lastInChain ? Math.min(autoTiming.firstMs, fallbackAfterMs(app, { provider: p, promptChars: promptChars(messages) })) : fallbackAfterMs(app, { provider: p, promptChars: promptChars(messages) }), onCpu ? streamIdleTiming.cpuMs : streamIdleTiming.anyMs);
   for await (const ev of slowMs ? markSlow(stream, slowMs) : stream) {
     if (ev.type === 'slow_mark') {
       step.slowSaid = true;

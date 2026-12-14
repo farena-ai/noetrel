@@ -158,12 +158,18 @@ try {
   await banner.filter({hasText:'Interrupted at step 1'}).waitFor();
   if (await taskPage.locator('#su-skip').isVisible()) await taskPage.locator('#su-skip').click();
   await taskPage.locator('#input').fill('Keep this draft.');
+  await banner.getByRole('button', {name:'Dismiss'}).click();
+  assert.ok(await banner.isHidden());
+  assert.deepEqual(await checkpoints(), [old]);
+  assert.deepEqual(writes, []);
+  await taskPage.locator('#checkpoint-show').click();
+  await banner.waitFor();
   // Another tab replaced the checkpoint. Neither stale action may consume its replacement.
   fixture.interruptCodingReply(2);
   const [checkpoint] = await checkpoints();
   assert.equal((await api.post(origin + '/api/conversations/' + conversationId + '/continue', {data:{checkpointAt:old.updatedAt}})).status(), 409);
   const dismissal = taskPage.waitForResponse(r => r.request().method() === 'DELETE' && r.url().includes('/api/checkpoints/'));
-  await banner.getByRole('button', {name:'Dismiss'}).click();
+  await banner.getByRole('button', {name:'Discard'}).click();
   const stale = await dismissal;
   assert.equal(new URL(stale.url()).searchParams.get('checkpointAt'), old.updatedAt);
   assert.equal(stale.status(), 409);

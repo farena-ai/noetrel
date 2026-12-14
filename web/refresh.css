@@ -86,3 +86,14 @@
 }
 @keyframes p4-pop { from { opacity: 0; transform: translateY(6px) scale(.985); } }
 @keyframes p4-shimmer { to { background-position: -200% 0; } }
+
+/* One local drawing per visit. The page colour and existing theme remain underneath. */
+:where(:root:not([data-palette="classic"]):not([data-decor="off"])) #chat #messages {
+  background-image: var(--chat-drawing, none);
+  background-position: center 46%;
+  background-size: min(78%, 580px) auto;
+  background-repeat: no-repeat;
+}
+@media (forced-colors: active), (prefers-reduced-transparency: reduce), print {
+  :where(:root:not([data-palette="classic"])) #chat #messages { --chat-drawing: none !important; }
+}

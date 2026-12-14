@@ -1,4 +1,10 @@
 {
+"Choose a saved video in your own chat.": "Choose a saved video in your own chat.",
+"Select a local OpenAI-compatible video model in this chat first.": "Select a local OpenAI-compatible video model in this chat first.",
+"Select a local video model with video enabled, then send the clip again.": "Select a local video model with video enabled, then send the clip again.",
+"Select a local OpenAI-compatible video model and attach one MP4 or WebM up to 20 MB. Sending saves it in the Library. Only the selected model receives the clip for this turn. Basalt reads frames without sound.": "Select a local OpenAI-compatible video model and attach one MP4 or WebM up to 20 MB. Sending saves it in the Library. Only the selected model receives the clip for this turn. Basalt reads frames without sound.",
+"Attach one MP4 or WebM up to 20 MB in your own chat.": "Attach one MP4 or WebM up to 20 MB in your own chat.",
+"Saved in Library · Select a local video model": "Saved in Library · Select a local video model",
 "Invalid workspace file path.": "Invalid workspace file path.",
 "Review coding changes and checks": "Review coding changes and checks",
 "Choose a task with an edit and a test run.": "Choose a task with an edit and a test run.",

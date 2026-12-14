@@ -1,3 +1,4 @@
+import { independentRequest } from '../independent-answers.ts';
 import { AnthropicProvider } from './anthropic.ts';
 import { OpenAICompatibleProvider } from './openai-compatible.ts';
 import { ChatGptProvider } from './chatgpt.ts';
@@ -27,6 +28,13 @@ export const PROVIDER_PRESETS: readonly ProviderConfig[] = [
 ];
 
 export function createProvider(config: ProviderConfig, apiKey?: string, subs?: Subscriptions): Provider {
+  const provider = adapter(config, apiKey, subs);
+  const dispatch = provider.stream.bind(provider);
+  provider.stream = req => dispatch(independentRequest(req));
+  return provider;
+}
+
+function adapter(config: ProviderConfig, apiKey?: string, subs?: Subscriptions): Provider {
   if (SUBSCRIPTION_KINDS.includes(config.kind) && !subs) throw new Error(`${config.label} needs the subscription service.`);
   switch (config.kind) {
     case 'chatgpt':

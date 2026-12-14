@@ -3778,12 +3778,20 @@ export function createSaraServer(opts: ServerOptions): Server {
           if (offRecord && Array.isArray(body.images) && body.images.length) throw new HttpError(400, "Photos can't be sent off the record (they would be saved).");
           const images = savePhotos(body.images);
           // Phase 44: documents uploaded to her library (or for this chat) just before sending.
-          const docs = Array.isArray(body.docs)
+          const docs: import('./library/intake.ts').SharedDoc[] = Array.isArray(body.docs)
             ? body.docs.slice(0, 10).flatMap((v) => {
                 const d = app.library?.get(Number(v));
                 return d && (d.keep || d.conversationId === b) ? [{ id: d.id, name: d.name, keep: d.keep }] : [];
               })
             : [];
+          if (body.videoId !== undefined) {
+            const video = docs.find((d) => d.id === body.videoId);
+            if (!video || offRecord || opts.demo || app.member || conv.partner || cx !== app ||
+                !video.keep || app.library?.get(video.id)?.kind !== 'video') {
+              throw new HttpError(400, 'Choose a saved video in your own chat.');
+            }
+            video.nativeVideo = true;
+          }
           const content = String(body.content ?? '').trim() || (images.length ? '(photo)' : docs.length ? '(document)' : '');
           if (!content) throw new HttpError(400, 'Message is empty');
           if (content.length > 100_000) throw new HttpError(413, 'Message too long');

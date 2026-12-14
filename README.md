@@ -45,7 +45,7 @@
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 6.5.1 — **Discord conversations** · Keep track of what an agent saw earlier when a different model replies. [See what changed](#whats-new)
+> **Status:** 6.6.0 — **Independent answers** · Agents are prompted to check claims and explain corrections even under pressure to agree. [See what changed](#whats-new)
 >
 > See the [latest release](https://github.com/farena-ai/noetrel/releases/latest) for available installers and signing details. [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -266,16 +266,17 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ## What's New
 
+- **6.6.0** · Resize Coding workspace, open community messages from the sidebar and dismiss progress without losing your place.
 - **6.5.1** · Give other speakers room to finish a conversation or lead a quiz.
 - **6.5.0** · Ask about earlier screenshots and inspect sampled video scenes and scanned pages.
-- **6.4.1** · Always Respond skips messages clearly addressed to someone else.
 
 <!-- sara:recent-releases:start -->
 
-Recent releases · 13 December 2026. [Full changelog](CHANGELOG.md) · [All downloads](https://github.com/farena-ai/noetrel/releases).
+Recent releases · 14 December 2026. [Full changelog](CHANGELOG.md) · [All downloads](https://github.com/farena-ai/noetrel/releases).
 
 | Release | What changed for you |
 |---|---|
+| **[6.6.0](https://github.com/farena-ai/noetrel/releases/tag/v6.6.0)** | Agents are prompted to check claims and explain corrections even under pressure to agree. Ask a compatible local video model about an MP4 or WebM clip in an owner chat. |
 | **[6.5.1](https://github.com/farena-ai/noetrel/releases/tag/v6.5.1)** | Keep track of what an agent saw earlier when a different model replies. Give other speakers room to finish a conversation or lead a quiz. |
 | **[6.5.0](https://github.com/farena-ai/noetrel/releases/tag/v6.5.0)** | Review who said what in Discord and exclude mistaken sources from personal recall. Choose how an agent follows a channel and when it joins the conversation. |
 | **[6.4.1](https://github.com/farena-ai/noetrel/releases/tag/v6.4.1)** | Always Respond skips messages clearly addressed to someone else. Personal recall in Discord uses the sender’s account, even when two people share a display name. |

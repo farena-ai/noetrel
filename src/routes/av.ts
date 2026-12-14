@@ -144,9 +144,10 @@ export function createAvRoutes(ctx: RouteCtx): RouteHandler {
       return send(res, 200, { items });
     }
     if (b === 'upload' && !c && method === 'POST') {
-      const bytes = await readRaw(req, MAX_UPLOAD);
+      const chat = q.get('kind') === 'chat';
+      const bytes = await readRaw(req, chat ? 20 * 1024 * 1024 : MAX_UPLOAD);
       const type = mediaType(bytes);
-      if (!bytes.length || !type || type.startsWith('image/')) throw new HttpError(400, T(en('That is not a video or sound file this app knows (MP4, WebM, WAV, MP3, OGG or FLAC).')));
+      if (!bytes.length || !type || type.startsWith('image/') || (chat && !type.startsWith('video/'))) throw new HttpError(400, T(en('That is not a video or sound file this app knows (MP4, WebM, WAV, MP3, OGG or FLAC).')));
       const ext = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'audio/wav': 'wav', 'audio/flac': 'flac', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a' }[type]!;
       const name = String(q.get('name') ?? '').replace(/\.\w{2,5}$/, '').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || (q.get('kind') === 'recording' ? 'Screen recording' : 'Upload');
       const libId = await wrap(() => keepResult(app, { name: `${name}.${ext}`, bytes, kind: type.startsWith('audio/') ? 'audio' : 'video', text: q.get('kind') === 'recording' ? `Screen recording: ${name}` : name }));
