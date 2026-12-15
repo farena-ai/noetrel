@@ -5,6 +5,14 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 6.9.0 (2026-12-15)
+
+- New: Copy a chat ID and preview an earlier conversation before referring to it.
+- New: Keep companion voices and personal memories separate across linked chats.
+- New: Check failed tests again and retrieve recent chats faster.
+- Corrected and withdrawn notes lose stale matches. Linked Signal direct chats use the selected companion’s style and eligible history.
+- Coding checks distinguish real test runs from echoed commands. Remote GPU errors no longer shrink local context. Managed temporary shell logs rotate.
+
 ## 6.8.0 (2026-12-15)
 
 - New: Keep working through long coding tasks with shorter tool output and automatic retries when context runs out.

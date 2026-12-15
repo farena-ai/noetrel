@@ -1,5 +1,21 @@
 # Architecture
 
+## 6.9.0 — Memory and verification
+
+The embedding signature includes provider ID, kind, endpoint, model and a content digest. Previous vectors reindex on demand through ordinary indexing. Superseded, edited or missing rows cannot establish the similarity floor. Pending turns recheck selected notes, shared facts and history before delivery. The memory editor shows the last save on owner or edited notes, which is not an independent confirmation.
+
+Coding completion uses matching post-edit test commands and exit evidence. The reproduction check still owns pre-edit failures. Remote OOM errors do not request a smaller local context. Managed temporary shell output rotates after twenty results and is discarded on clean exit. Abrupt exits may leave restricted files.
+
+Run `node scripts/bench-continuity.ts` for first-call and warm p50/p95 measurements with temporary synthetic stores. No model is invoked.
+
+## Chat references, direct recall and coding evidence
+
+`web/app.js` copies the existing conversation UUID. `src/chat-reference.ts` recognizes a labeled or standalone ID in direct input. `src/chat.ts` refreshes a bounded, escaped quote through the current store’s session reader at provider attempts. It shares 3,800 characters with Project now and replaces routine recent-session suggestions. The authenticated owner-only POST /api/conversations/:id/reference-preview uses the same service, returns only title and time, and disables caching. The recent page ranks latest eligible message timestamps before checking conversation access in order. `assertCurrent` validates the bound session without constructing the recent list.
+
+Direct conversation style and history use the active companion and owner evidence. `Store.directBridgeSql` filters bridge rooms before search limits. `sharedOwnerFacts` checks the source companion and live owner evidence. `StepContext.fresh` intersects originally selected shared lines with currently eligible lines even if the destination store did not change.
+
+Tool history carries optional receipt status internally. The overflow ledger pairs tool name and call ID and uses affirmative legacy receipts when metadata is missing. Live and compacted coding summaries use the same batch path resolver.
+
 ## Native image providers
 
 The owner-only Studio routes resolve the existing provider ID and encrypted vault entry. An installation-local

@@ -200,3 +200,20 @@ test('clear cannot cross a replaced store while reading its request body even wh
     assert.deepEqual(replacement.db.prepare('SELECT * FROM session_handoffs').all(), before);
   } finally { f.app.store = original; replacement.close(); await f.close(); }
 });
+
+test('chat preview exposes only the eligible title and time and responds uniformly after revocation', async () => {
+  const f = await fixture();
+  try {
+    const path = '/conversations/' + f.target.id + '/reference-preview';
+    const request = () => f.call(path, 'POST', { id: f.source.id });
+    const r = await request();
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await r.json(), { title: f.source.title, at: f.app.now().toISOString() });
+    f.app.store.updateConversation(f.source.id, { private: true });
+    const closed = await request();
+    assert.equal(closed.status, 403);
+    assert.equal(await closed.text(), await (await f.call(path, 'POST', { id: f.other.id + 'x' })).text());
+    assert.equal(f.app.providerCalls, 0);
+  } finally { await f.close(); }
+});

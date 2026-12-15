@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 6.8.0 — **Längere Programmiersitzungen** · Arbeite mit kürzeren Werkzeugausgaben und automatischen Wiederholungen bei vollem Kontext an langen Programmieraufgaben weiter. [Was sich geändert hat](#was-ist-neu)
+> **Status:** 6.9.0 — **Chatverweise und eigenständige Begleiter** · Kopiere die Chat-ID und sieh dir eine Vorschau an, bevor du auf den Chat verweist. [Was sich geändert hat](#was-ist-neu)
 >
 > Verfügbare Installationsprogramme und Angaben zur Signatur findest du in der [aktuellen Version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,7 +161,7 @@ Einminütige Anleitungen, aufgenommen auf einem Testserver mit einem lokalen Mod
 
 ## Was ist neu
 
-- **6.8.0** · Blende Statusleisten oben im Chat aus und behalte beim Tippen deine Position.
+- **6.9.0** · Stimmen und persönliche Erinnerungen der Begleiter bleiben in verknüpften Chats getrennt.
 - **6.7.0** · Verwende Referenzfotos, markiere einen Bereich mit dem Pinsel oder erweitere die Leinwand.
 - **6.6.0** · Passe die Größe des Programmierbereichs an, öffne Community-Nachrichten in der Seitenleiste und blende den Fortschritt aus, ohne deinen Stand zu verlieren.
 
@@ -171,7 +171,7 @@ Aktuelle Releases · 15. Dezember 2026. [Vollständiges Änderungsprotokoll](CHA
 
 | Version | Was sich für dich ändert |
 |---|---|
-| **[6.8.0](https://github.com/farena-ai/noetrel/releases/tag/v6.8.0)** | Arbeite mit kürzeren Werkzeugausgaben und automatischen Wiederholungen bei vollem Kontext an langen Programmieraufgaben weiter. Speichere wichtige Projektentscheidungen mit weniger Rückfragen. |
+| **[6.9.0](https://github.com/farena-ai/noetrel/releases/tag/v6.9.0)** | Kopiere die Chat-ID und sieh dir eine Vorschau an, bevor du auf den Chat verweist. Prüfe fehlgeschlagene Tests erneut und rufe die letzten Chats schneller ab. |
 | **[6.7.0](https://github.com/farena-ai/noetrel/releases/tag/v6.7.0)** | Erstelle und bearbeite Bilder über eine optionale Basalt-Verbindung im persönlichen Chat oder im Bildstudio. Sende auf dem Smartphone bei geöffneter Tastatur Nachrichten mit nur einem Tippen. |
 | **[6.6.0](https://github.com/farena-ai/noetrel/releases/tag/v6.6.0)** | Agenten sollen Aussagen prüfen und Korrekturen erklären, auch wenn sie zur Zustimmung gedrängt werden. Befrage im Inhaberchat ein kompatibles lokales Videomodell zu einem MP4- oder WebM-Clip. |
 | **[6.5.1](https://github.com/farena-ai/noetrel/releases/tag/v6.5.1)** | Auch bei einem Modellwechsel bleibt erkennbar, was der Agent zuvor gesehen hat. Lass andere ein Gespräch beenden oder ein Quiz leiten. |

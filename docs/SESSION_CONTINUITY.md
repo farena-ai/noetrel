@@ -1,11 +1,15 @@
 # Session continuity
 
-Development candidate, not yet in the current public or installed private release.
+Available in 6.9.0.
 
 Session continuity gives your eligible sessions fresh, ordered context with this companion in
 this personal space. A later model step can see a previous session's committed reply and short
 context notes. It does not merge full transcripts, start another model, send a human a message,
 or give a tool permission to do anything.
+
+## Reference one chat
+
+Choose **Copy chat ID** in its sidebar menu. Paste the ID alone, or type `Reference chat: <ID>` and your question in a different eligible chat. The preview shows an eligible title and date only. Dismiss it without changing your draft or remove the ID to cancel. Exact lookup can reach beyond the recent list. Only the most recent messages that fit the context budget are shown at first. Older pages require the session read tool. Archived, forgotten, work-profile and inaccessible histories cannot be opened this way. The ID is a locator, never a permission or a memory entry.
 
 ## Turn it on or off
 

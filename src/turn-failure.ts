@@ -9,6 +9,7 @@ import { forgetStats } from './auto-route.ts';
 import { errorClassOf, rescueChoice, resolveProvider, SlowModelError, EMPTY_REPLY_NOTE, type AppContext, type ChatEvent, type ModelChoice } from './chat.ts';
 import { DROPPED_STREAM_TEXT, isDroppedStream } from './plain-failures.ts';
 import { en, enf, fill, trOwner } from './i18n.ts';
+import { isCloudModelName } from './model-names.ts';
 import { isContextOverflowError, isLocalOomError } from './context-guard.ts';
 import { debugLine } from './log.ts';
 import { isToolsUnsupported, type ChatMessage, type Provider, type ToolCall } from './providers/types.ts';
@@ -85,8 +86,8 @@ export async function* afterFailedCall(env: FailureEnv, err: unknown): AsyncGene
   }
   // 6.8.0: reactive context-overflow / local-OOM recovery — compress earlier steps (and shrink local
   // num_ctx on OOM) and retry the same step before failing or switching models.
-  if (!reply && !calls.length && !signal.aborted && (env.overflowRetries ?? 0) < 2 && (isContextOverflowError(err) || isLocalOomError(err))) {
-    const oom = isLocalOomError(err);
+  const oom = provider.config.local === true && !isCloudModelName(model) && isLocalOomError(err);
+  if (!reply && !calls.length && !signal.aborted && (env.overflowRetries ?? 0) < 2 && (isContextOverflowError(err) || oom)) {
     env.releaseSessionStep();
     const key = oom
       ? en('Local model ran short of memory; compressing context and retrying with a smaller window.')

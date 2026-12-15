@@ -175,3 +175,95 @@ for (const action of ['send', 'answered', 'revoked', 'disabled', 'quiet', 'durin
     }
   });
 }
+
+test('Signal direct continuity stays inside each companion in both directions', async t => {
+  for (const [from, to] of [['plugin-signal', 'web'], ['telegram', 'plugin-signal']]) {
+    const a = setup(t), b = setup(t);
+    for (const [agent, detail] of [[a, 'blue'], [b, 'green']] as const) {
+      agent.app.persona.name = agent === a ? 'Aster' : 'Juniper';
+      const room = agent.app.store.createConversation({ channel: 'plugin-signal', channelKey: 'bridge:room:test' });
+      agent.say('I painted the Sunbird purple.', room.id);
+      const source = agent.app.store.createConversation({ channel: from, channelKey: 'same-owner' });
+      agent.say('I painted the Sunbird ' + detail + '.', source.id);
+    }
+    for (const agent of [a, b]) {
+      const c = agent.app.store.createConversation({ channel: to, channelKey: 'same-destination' });
+      agent.app.script.push(text('Ok.'));
+      for await (const e of runTurn(agent.app, c.id, 'Remember the Sunbird?', undefined, {})) if (e.type === 'error') throw Error(e.message);
+      const sent = agent.app.requests.at(-1)!.messages;
+      const rhythm = sent.find(m => m.content.includes('## Conversation rhythm'))?.content ?? '';
+      assert.match(rhythm, agent === a ? /Aster/ : /Juniper/);
+      assert.doesNotMatch(rhythm, agent === a ? /Juniper/ : /Aster/);
+      assert.doesNotMatch(JSON.stringify(sent), /Sunbird purple/);
+      const trail = sent.find(m => m.content.includes('[Shared history'))?.content ?? '';
+      assert.match(trail, agent === a ? /Sunbird blue/ : /Sunbird green/);
+      assert.doesNotMatch(trail, agent === a ? /Sunbird green/ : /Sunbird blue/);
+    }
+  }
+});
+
+test('a shared fact withdrawn in the other store while waiting never reaches the model', async t => {
+  for (const remove of [false, true]) {
+    const { app, chat } = setup(t);
+    const other = setup(t);
+    app.settings.update({ memorySharing: 'shared' });
+    app.companions = { all: () => [{ app: other.app }], view: () => [] } as unknown as typeof app.companions;
+    const fact = other.app.memory!.addOwner({ kind: 'fact', content: 'Alex restores the Bluebird.', happenedOn: '2026-12-11' });
+    app.script.push(text('Ok.'));
+    for await (const e of runTurn(app, chat.id, 'Tell me about the Bluebird.', undefined, { hooks: { beforeModelCall() {
+      if (remove) other.app.memory!.delete(fact.id);
+    } } })) if (e.type === 'error') throw Error(e.message);
+    assert.equal(JSON.stringify(app.requests.at(-1)!.messages).includes(fact.content), !remove);
+  }
+});
+
+test('withdrawn and corrected notes and old transcript excerpts are removed during a model wait', async t => {
+  for (const change of ['edit', 'supersede', 'forget', 'source']) {
+    const { app, chat, say } = setup(t);
+    const prior = say('I painted the Sunbird ultraviolet.', app.store.createConversation().id);
+    const note = app.memory!.addOwner({ kind: 'fact', content: 'My Sunbird is vermilion.', happenedOn: '2026-12-11' });
+    app.script.push(text('Ok.'));
+    for await (const e of runTurn(app, chat.id, 'Remember the Sunbird?', undefined, { hooks: { beforeModelCall() {
+      if (change === 'edit') app.memory!.update(note.id, 'My Sunbird is blue.');
+      if (change === 'supersede') app.memory!.supersede(note.id, app.memory!.addOwner({ kind: 'fact', content: 'My Sunbird is green.', happenedOn: '2026-12-11' }).id);
+      if (change === 'forget') app.memory!.delete(note.id);
+      if (change === 'source') app.store.updateMessageContent(prior.id, 'I painted the Sunbird silver.');
+    } } })) if (e.type === 'error') throw Error(e.message);
+    const sent = JSON.stringify(app.requests.at(-1)!.messages);
+    assert.doesNotMatch(sent, change === 'source' ? /ultraviolet/ : /vermilion/, change);
+    assert.match(sent, change === 'source' ? /vermilion/ : /ultraviolet/);
+  }
+});
+
+test('same-model companion voices and personal reports stay independent across a multilingual channel round trip', async t => {
+  const prompts = ['Remember the Sunbird?', '¿Recuerdas el Sunbird?', 'Tu te souviens de la Sunbird ?', 'Erinnerst du dich an den Sunbird?', 'Ricordi la Sunbird?', 'Lembra do Sunbird?'];
+  for (const brief of [true, false]) {
+    const { app, say } = setup(t);
+    const name = brief ? 'Aster' : 'Juniper';
+    app.persona.name = name;
+    app.persona.traits = { ...app.persona.traits, blunt: brief ? 10 : 0, talkative: brief ? 0 : 10, curiosity: brief ? 0 : 10 };
+    say('I painted the Sunbird ' + (brief ? 'blue' : 'green') + '.', app.store.createConversation().id);
+    for (const [i, channel] of ['web', 'discord', 'telegram', 'plugin-signal', 'web', 'plugin-signal'].entries()) {
+      const c = app.store.createConversation({ channel, channelKey: 'verified-user' });
+      app.script.push(text('Ok.'));
+      for await (const e of runTurn(app, c.id, prompts[i], undefined, {})) if (e.type === 'error') throw Error(e.message);
+      const messages = app.requests.at(-1)!.messages;
+      const rhythm = messages.find(m => m.content.includes('## Conversation rhythm'))!.content;
+      assert.ok(rhythm.includes(name));
+      assert.match(rhythm, brief ? /candid assessment/ : /tactfully/);
+      assert.match(rhythm, brief ? /one short line/ : /Show curiosity/);
+      assert.doesNotMatch(JSON.stringify(messages), brief ? /Sunbird green|Juniper/ : /Sunbird blue|Aster/);
+      assert.match(JSON.stringify(messages), brief ? /Sunbird blue/ : /Sunbird green/);
+    }
+  }
+});
+
+test('a shorter direct correction survives a stronger lexical match and stays attributed', t => {
+  const { app, chat, say } = setup(t);
+  say('My Sunbird restoration project has a red roof.');
+  say('Correction: my Sunbird is blue.');
+  const current = say('Remember my Sunbird restoration project?');
+  const result = continuity(app, chat.id, current.id, {});
+  assert.match(result?.trail ?? '', /Sunbird is blue/);
+  assert.match(result?.guide ?? '', /explicit correction/);
+});

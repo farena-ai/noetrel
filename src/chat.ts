@@ -93,6 +93,7 @@ import {
 } from './safety.ts';
 import { elsewhereNote } from './elsewhere.ts';
 import { beforeClock, checkTimeClaims, spanShort, stampLabel, type TimeEvent } from './time-sense.ts';
+import { chatReference, referenceNote } from './chat-reference.ts';
 import { continuityAllowed, continuityForTurn, continuityParallel, SESSION_CONTINUITY_MARK, SessionContinuityError, type SessionContinuity } from './session-continuity.ts';
 import { atWork, memoryGate, nameAt, spaceOf, stampWork, workPinned, workProfile, workProfileNote, workTools } from './work-profile.ts';
 import { acquireSessionStep } from './session-step-gate.ts';
@@ -1329,7 +1330,8 @@ export function buildHistory(messages: StoredMessage[], budgetChars =Number.POSI
       const shots = loadImage && withShots.includes(m.id) ? shotIds.map(loadImage).filter((x): x is ImageData => Boolean(x)) : [];
       const note = shotIds.length && !shots.length ? ' [screenshot taken earlier; not shown again]' : '';
       if (typeof m.meta?.skill === 'string' && skillInUse.has(m.meta.skill)) skillBody.set(out.length, m.content);
-      out.push({ role: 'tool', toolCallId: String(m.meta?.toolCallId ?? ''), name: String(m.meta?.name ?? ''), content: m.content + note, ...(shots.length ? { images: shots } : {}) });
+      const receiptStatus = m.meta?.status;
+      out.push({ role: 'tool', ...(receiptStatus === 'ok' || receiptStatus === 'error' || receiptStatus === 'denied' ? { receiptStatus } : {}), toolCallId: String(m.meta?.toolCallId ?? ''), name: String(m.meta?.name ?? ''), content: m.content + note, ...(shots.length ? { images: shots } : {}) });
     } else if (m.role === 'notice' && m.content.startsWith('restore:')) {
       out.push({ role: 'user', content: `[Note from the app: ${m.content.slice(8)}]` });
     } else if (m.role === 'notice' && m.content.startsWith('job:')) {
@@ -2922,14 +2924,15 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   const budget = saver.on ? Math.round(budget0 * SAVER.historyShare) : budget0;
   debugLine(app.log, () => `turn ${conv.id.slice(0, 8)}: history budget ${budget} characters (mode ${turnHistory.mode}, window ${turnHistory.windowTokens || 'unknown'} tokens, limits from ${turnHistory.source}${turnHistory.capped ? `, capped: ${turnHistory.capped}` : ''}${turnHistory.numCtx ? `, num_ctx ${turnHistory.numCtx}` : ''}${saver.on ? ', saver on' : ''})`);
   // C1: her memory for this turn and what the turn may draw on (src/turn-memory.ts).
-  const memory = await turnMemory(app, conv, opts, { text, now, s, budget, userMsg, external, workNow, memCfg });
+  const crisisNow = detectCrisis(text) || label === 'CRISIS';
+  const reference = directOwnerInput && sessionContinuity && !crisisNow ? chatReference(userText) : undefined;
+  const memory = await turnMemory(app, conv, opts, { reference, text, now, s, budget, userMsg, external, workNow, memCfg });
   const { injection, peopleText, peopleFound, relatedNotes, appSafe, peopleGate } = memory;
   let { usedMarked, lastTime, recalled } = memory;
 
-  const crisisNow = detectCrisis(text) || label === 'CRISIS';
   // Phase 119 (src/turn-memory.ts): "when it comes up", and a chat he picked up here from another of his own.
-  const { mentionHits, mentionText, pickupNote, pickupSource } = turnReminders(app, conv, opts, { text, now, s, userMsg, crisisNow, adultOn, peopleFound });
-  if (pickupNote) lastTime = undefined;
+  const { mentionHits, mentionText, pickupNote, pickupSource } = turnReminders(app, conv, opts, { reference, text, now, s, userMsg, crisisNow, adultOn, peopleFound });
+  if (reference || pickupNote) lastTime = undefined;
 
   let lastAssistantId = 0;
   /** S10: the pick-an-answer card that ends this turn. */
@@ -3132,8 +3135,8 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   const narrowSessionTools = () => {
     const revoked = new Set([...SESSION_TOOLS].filter(name => app.tools.permission(name, app.settings.get().toolPermissions) === 'never'));
     if (sessionCurrent && sessionContinuity && continuityAllowed(app, conv, opts) && revoked.size !== SESSION_TOOLS.size) {
-      // The original bound current() check precedes all source access. list() reads metadata only.
-      try { sessionContinuity.list(); }
+      // Recheck the bound store and audience without enumerating every chat on each step.
+      try { sessionContinuity.assertCurrent(); }
       catch (err) { if (!(err instanceof SessionContinuityError) || err.status !== 403) throw err; sessionCurrent = false; }
     }
     if (!sessionCurrent || !sessionContinuity || !continuityAllowed(app, conv, opts)) {
@@ -3334,10 +3337,11 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
         sceneTag = { id: bound.scene.id, revision: bound.scene.revision };
       }
     }
-    if (sessionCurrent && sessionContinuity && continuityAllowed(app, conv, opts)) {
+    if (!reference && sessionCurrent && sessionContinuity && continuityAllowed(app, conv, opts)) {
       try {
         // R1C: the R1A note and Project now share the existing 3,800-character budget.
-        const note = freshSessionNote(app, conv, sessionContinuity, pickupSource, 3800 - (ctx.projectNow?.length ?? 0));
+        const budget = 3800 - (ctx.projectNow?.length ?? 0);
+        const note = freshSessionNote(app, conv, sessionContinuity, pickupSource, budget);
         if (note) messages.push({ role: 'system', content: note });
       } catch (err) {
         if (!(err instanceof SessionContinuityError) || err.status !== 403) throw err;
@@ -3367,9 +3371,18 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       // StepContext tracks the original history range. Restore it before applying edits or deletions.
       if (beforeCompression) messages.splice(0, messages.length, ...beforeCompression);
       ctx.fresh();
+      for (const stale of memory.revokedHistory?.() ?? []) {
+        if (stale) messages[0] = { ...messages[0], content: messages[0].content.replaceAll(stale, '') };
+      }
       beforeCompression = messages.slice();
       compactCurrent();
-      if (chatVoice && !crisisSteer && directOwnerInput && step === 0) {
+      if (reference && sessionCurrent && sessionContinuity && continuityAllowed(app, conv, opts)) {
+        const content = referenceNote(sessionContinuity, reference, 3800 - (ctx.projectNow?.length ?? 0));
+        const note: ChatMessage = { role: 'system', content };
+        messages.push(note);
+        contextNotes.push(note);
+      }
+      if (!reference && chatVoice && !crisisSteer && directOwnerInput && step === 0) {
         const view = continuity(app, conv.id, userMsg.id, opts);
         const at = messages.findLastIndex(m => m.role === 'user');
         if (view && at >= 0 && ctx.hist.messages.reduce((n, m) => n + m.content.length + 20, view.guide.length + (view.trail?.length ?? 0) + 40) <= stepBudget) {

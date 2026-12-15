@@ -3438,3 +3438,7 @@ dialog#mx-editor:not(#_) { width: min(1180px, 96vw); max-height: 94vh; overflow:
 .pl-pick p { margin: var(--s-05) 0; }
 .pl-dm-met .chip { border-color: var(--accent); }
 .pl-dm-failed .chip { color: var(--danger); }
+
+#chat-reference-preview:not([hidden]) { display: flex; align-items: center; gap: var(--s-2); padding-inline: var(--s-3); color: var(--muted); font-size: .875rem; }
+#chat-reference-preview span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chat-reference-preview button { min-width: 40px; min-height: 40px; }

@@ -1,5 +1,19 @@
 # Chats in Telegram and Discord: commands
 
+## Refer to an earlier chat by ID (6.9.0)
+
+Right-click a conversation in the sidebar or open its **⋯** menu, then choose **Copy chat ID**. If the browser blocks clipboard access, copy the selected ID from the dialog. The ID stays the same when you rename the chat.
+
+In another eligible chat with the same companion, type **Reference chat:** followed by the ID and your question. You can also paste just the ID. Use one chat per request. You can also choose **Reference in current chat** on a different sidebar chat. Check the title and date above the composer. Dismissing the preview leaves your draft intact. Delete the reference from your draft to cancel it. The assistant receives a short recent excerpt and can look further back when session tools are available. Quote specific lines yourself when exact wording matters.
+
+This uses [Session continuity](SESSION_CONTINUITY.md), even without a saved memory. It does not grant access to a different companion, private chats, shared rooms or work-profile conversations. Treat an ID as a private reference. Anyone who sees it still needs access.
+
+## Across companions and apps (6.9.0)
+
+Linked owner direct messages, including Signal through its bridge, use the selected companion's voice and eligible personal history. Personal recall depends on memory settings, topic, project and workspace. A public room is a separate audience. You can use the same model for two companions and give them different character settings.
+
+Keep memory sharing off for independent histories. If you enable sharing, eligible owner facts are labeled as shared. A directly entered owner fact or a fact backed by a current eligible owner statement can travel. Private, deleted, unverified and document sources no longer qualify. A fact already repeated in a reply can remain in that reply.
+
 ## Independent answers
 
 The same accuracy instruction applies across provider choices and personality settings. Agents should distinguish feelings and preferences from facts, challenge a mistaken premise, explain uncertainty and revise a conclusion when evidence changes. The harness supplies extra guidance when it recognizes pressure to agree. A model can still make mistakes. Check the underlying evidence before relying on a consequential answer.
@@ -118,7 +132,7 @@ In a Discord Always Respond channel with memory enabled, an explicit callback su
 It does not give the room access to your personal notes, DMs or other channels. Normal recent
 chat history still works with memory off. Telegram groups do not acquire that Discord option.
 
-## Owner-session continuity (in development, unreleased)
+## Owner-session continuity
 
 The development branch is adding ordered context between your own linked app and chat sessions.
 A later eligible reply can use a previous committed reply and bounded historical context. The

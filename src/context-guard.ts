@@ -2,12 +2,13 @@
 // coding ledger, and reactive context-overflow / local-OOM recovery so long autonomous runs never
 // crash with "prompt too long" or KV-cache OOM errors. Pure helpers (no DB writes; stored history
 // stays intact).
+import { editPaths } from './tools/multi-edit.ts';
 import { compactToolHistory } from './long-run-guard.ts';
 import type { ChatMessage } from './providers/types.ts';
 
 const OVERFLOW_RE = /\b(?:context_length_exceeded|context_window_exceeded|maximum context length|prompt is too long|input is too long|too many tokens|exceeds? (?:the )?(?:max(?:imum)? )?context(?: window| length)?|token limit exceeded|request too large|reduce the length of the messages|max(?:imum)? prompt tokens|input tokens? .* exceeds?)\b/i;
 
-const LOCAL_OOM_RE = /\b(?:out of memory|cuda out of memory|hip out of memory|metal out of memory|ggml_assert|kv cache|unable to allocate|insufficient memory|not enough memory|vram|failed to allocate|alloc_tensor_range|oom)\b/i;
+const LOCAL_OOM_RE = /\b(?:out of memory|cuda out of memory|hip out of memory|metal out of memory|unable to allocate|insufficient (?:memory|vram)|not enough (?:memory|vram)|failed to allocate|alloc_tensor_range|oom)\b/i;
 
 const ERROR_LINE_RE = /(?:^|\n)[^\n]{0,80}?\b(?:FAIL(?:ED)?|AssertionError|TypeError|SyntaxError|ReferenceError|error TS\d+|ENOENT|EPERM|panic:|Traceback|exit code [1-9]\d*)\b[^\n]{0,160}/i;
 
@@ -56,25 +57,31 @@ export function buildCodingLedger(folded: readonly ChatMessage[], maxChars = 1_6
   const editedFiles = new Set<string>();
   const commands: string[] = [];
   const errors: string[] = [];
-  const callNames = new Map<string, { name: string; command?: string }>();
+  const callNames = new Map<string, { name: string; command?: string; paths?: string[] }>();
 
   for (const m of folded) {
     if (m.role === 'assistant' && m.toolCalls?.length) {
       for (const c of m.toolCalls) {
         const a = (c.arguments ?? {}) as Record<string, unknown>;
         const path = typeof a.path === 'string' ? a.path : undefined;
-        if (c.name === 'read_file' && path) readFiles.add(path);
-        if ((c.name === 'edit_file' || c.name === 'write_file' || c.name === 'multi_edit') && path) editedFiles.add(path);
-        if (c.name === 'shell' && typeof a.command === 'string') {
-          callNames.set(c.id, { name: c.name, command: a.command.replace(/\s+/g, ' ').trim().slice(0, 90) });
-        } else {
-          callNames.set(c.id, { name: c.name });
-        }
+        const paths = ['edit_file', 'multi_edit', 'write_file'].includes(c.name) ? editPaths(a) : path ? [path] : [];
+        callNames.set(c.id, { name: c.name, paths, command: typeof a.command === 'string' ? a.command.replace(/\s+/g, ' ').trim().slice(0, 90) : undefined });
       }
     } else if (m.role === 'tool') {
       const info = callNames.get(m.toolCallId);
-      if (info?.name === 'shell' && info.command) {
-        const exit = /^\[exit code (\d+)|^\[timed out/i.exec(m.content)?.[0] ?? '';
+      callNames.delete(m.toolCallId);
+      if (!info || info.name !== m.name) continue;
+      // Older transcripts may lack receipt metadata. Only recognize affirmative file receipts.
+      const result = m.content.replace(/^\[Compacted \w+ output \(\d+ chars\): /, '');
+      const ok = m.receiptStatus === 'ok';
+      const legacy = m.receiptStatus === undefined;
+      if (info.name === 'read_file' && ok) for (const path of info.paths ?? []) readFiles.add(path);
+      if (['edit_file', 'write_file', 'multi_edit'].includes(info.name) &&
+          (ok || (legacy && /^(?:Edited |Wrote \d+ bytes to )/.test(result)))) {
+        for (const path of info.paths ?? []) editedFiles.add(path);
+      }
+      if (info.name === 'shell' && info.command && m.receiptStatus !== 'denied' && (ok || /^\[(?:exit code |timed out)/i.test(result))) {
+        const exit = /^\[exit code (\d+)|^\[timed out/i.exec(result)?.[0] ?? '';
         commands.push(exit ? `${info.command} ${exit}]`.replace(/\]\]$/, ']') : info.command);
       }
       const errMatch = ERROR_LINE_RE.exec(m.content);

@@ -2,6 +2,28 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "6.9.0",
+   "date": "2026-12-15",
+   "title": "",
+   "items": [
+    {
+     "id": "6-9-0-copy-a-chat-id-and",
+     "kind": "new",
+     "text": "Copy a chat ID and preview an earlier conversation before referring to it."
+    },
+    {
+     "id": "6-9-0-keep-companion-voices-and-personal",
+     "kind": "new",
+     "text": "Keep companion voices and personal memories separate across linked chats."
+    },
+    {
+     "id": "6-9-0-check-failed-tests-again-and",
+     "kind": "new",
+     "text": "Check failed tests again and retrieve recent chats faster."
+    }
+   ]
+  },
+  {
    "version": "6.8.0",
    "date": "2026-12-15",
    "title": "",
@@ -158,28 +180,6 @@
      "try": [
       "settings-accent"
      ]
-    }
-   ]
-  },
-  {
-   "version": "6.3.0",
-   "date": "2026-12-12",
-   "title": "",
-   "items": [
-    {
-     "id": "6-3-0-open-companion-studio-to-compare",
-     "kind": "new",
-     "text": "Open Companion Studio to compare replies and lock personality dials.",
-     "link": "#view=settings:her-character",
-     "owner": true,
-     "try": [
-      "companion-studio"
-     ]
-    },
-    {
-     "id": "6-3-0-search-shared-history-and-open",
-     "kind": "new",
-     "text": "Search shared history and open the original message."
     }
    ]
   }

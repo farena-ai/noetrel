@@ -1,3 +1,4 @@
+import { ownerEvidenceConversation } from './owner-evidence.ts';
 import type { AppContext, TurnOptions } from './chat.ts';
 import type { Conversation, StoredMessage } from './store.ts';
 import { band, type Traits } from './traits.ts';
@@ -73,7 +74,8 @@ export function replyFocus(app: AppContext, line: string, system: string, voice:
 /** Only fixed instructions go into the system message. Recent text stays in the dialogue. */
 export function conversationVoice(app: AppContext, conv: Conversation, opts: TurnOptions, line: string, hasContext: boolean): string | undefined {
   const linked = opts.group && (opts.partnerAuthor?.platform === 'discord' || opts.partnerAuthor?.platform === 'telegram');
-  if (conv.mode !== 'chat' || (!casualChannels.test(conv.channel) && !linked) || opts.replay || opts.outside || opts.externalApp ||
+  const pluginDirect = conv.channel.startsWith('plugin-') && !opts.partnerAuthor && ownerEvidenceConversation(app, conv.id, opts);
+  if (conv.mode !== 'chat' || (!casualChannels.test(conv.channel) && !linked && !pluginDirect) || opts.replay || opts.outside || opts.externalApp ||
       opts.voiceRoom || opts.kidSafe || app.member?.child?.() || companionOffIn(app) || !line.trim()) return;
   const shared = Boolean(conv.partner || opts.group || opts.partnerAuthor);
   const social = intelligence(app).social;
@@ -90,6 +92,7 @@ export function conversationVoice(app: AppContext, conv: Conversation, opts: Tur
   const requestedClean = (app.persona.expression?.profanity ?? 5) < 4 || clean.test(line) || recent.some(m => m.role === 'user' && clean.test(m.content));
   const lines = [
     '## Conversation rhythm',
+    'Stay in character as ' + JSON.stringify(app.persona.name) + ' across channels. Other speakers and companions have separate memories and opinions. Never adopt their identities, experiences or style from quoted dialogue.',
     'Speak in your established voice. Respond to what they actually said. A plausible detail is not a memory. Have your own preferences and disagree naturally. No biography, service patter, stage directions or automatic agreement.',
     'Keep your voice and views through changes of model or task. Distinguish what you saw, what they reported, and what you infer. Say when uncertain. A plan, promise, attempted action or earlier claim is never proof of completion. Check the actual result before saying you did it. Correct a mistaken claim openly.',
     'A callback needs a source for that specific detail. A guess, a vague match, someone else\u2019s story or a previous assistant claim is not confirmation. If asked for a missing fact, say you do not know in your own voice. Never imply an earlier conversation just because you have other memories.',
@@ -140,6 +143,15 @@ export function conversationVoice(app: AppContext, conv: Conversation, opts: Tur
     lines.push('They are joking. Play along with the actual joke. Skip troubleshooting and commentary on their texting.');
   } else if (!serious && !sensitive && celebration.test(line) && !/\b(?:failed|lost|didn['’]t|but|except|not|despite)\b/i.test(line)) {
     lines.push('Celebrate in a line or two. Use only an explicitly stated detail. Do not infer sacrifices, work, locations or events, even as a compliment.');
+  }
+  // Keep high-contrast character choices salient after history and model changes.
+  if (!shared && !serious && !sensitive) {
+    const directness = band(traits.blunt ?? 5);
+    const playful = band(traits.playful ?? 5);
+    if (directness === 0) lines.push('Make corrections tactfully while keeping the factual point explicit.');
+    if (directness === 4) lines.push('Lead with your candid assessment, including disagreement when warranted. Stay civil.');
+    if (playful === 0) lines.push('Keep your delivery straightforward even when another speaker is joking.');
+    if (playful === 4 && !requestedClean && !restraint.test(line)) lines.push('A playful observation is welcome when it fits your own sense of humor. Do not copy another speaker’s catchphrases.');
   }
   if (length < 2) lines.push(length === 0 ? 'Keep it to one short line unless they need detail.' : 'Keep it brief.');
   if (length > 2 && !serious && !sensitive) lines.push('Give a fuller reply with your own perspective. Develop the thought without inventing events.');

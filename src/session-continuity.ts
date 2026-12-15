@@ -1,4 +1,5 @@
 // Same-personal-store context only. Nothing here starts a turn or grants tool authority.
+import { atWork } from './work-profile.ts';
 import type { AppContext, TurnOptions } from './chat.ts';
 import type { Conversation } from './store.ts';
 import { adultModeOn } from './settings.ts';
@@ -15,7 +16,7 @@ export class SessionContinuityError extends Error {
 const unavailable = (): never => { throw new SessionContinuityError(403, en('Session continuity is unavailable in this context.')); };
 const invalid = (message: string): never => { throw new SessionContinuityError(400, message); };
 const conflict = (): never => { throw new SessionContinuityError(409, en('Saved session context changed. Read it again before replacing or clearing it.')); };
-const DENIED = ['externalApp', 'outside', 'clientHistory', 'clientNote', 'group', 'untrusted', 'roomNote', 'roomNow', 'roomId', 'roomCrisis', 'replay', 'recorder', 'resume', 'voiceRoom', 'persist'] as const;
+const DENIED = ['partnerAuthor', 'externalApp', 'outside', 'clientHistory', 'clientNote', 'group', 'untrusted', 'roomNote', 'roomNow', 'roomId', 'roomCrisis', 'replay', 'recorder', 'resume', 'voiceRoom', 'persist'] as const;
 function owner(app: AppContext): boolean { return !app.member && !app.demo && !app.offRecord; }
 function ordinary(app: AppContext, turn?: TurnOptions): boolean {
   return owner(app) && (!turn || !DENIED.some(key => Object.hasOwn(turn, key)));
@@ -38,7 +39,11 @@ export function continuityParallel(app: AppContext): number {
   return pin ? Math.min(own, pin) : own;
 }
 function channelAllowed(app: AppContext, c: Conversation, history: boolean): boolean {
-  if (c.private || c.partner || c.archivedAt || (!history && c.endedAt) || !['chat', 'coding'].includes(c.mode)) return false;
+  if (c.private || c.partner || c.archivedAt || atWork(app, c) || (!history && c.endedAt) || !['chat', 'coding'].includes(c.mode)) return false;
+  // Reading eligibility must not create work-profile tables in a legacy database.
+  // Tool-size previews use a hypothetical conversation without an id.
+  if (c.id && app.store.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='work_spaces'").get() &&
+      app.store.db.prepare('SELECT 1 FROM work_spaces WHERE conversation_id=?').get(c.id)) return false;
   if (!/^(web|telegram(?:-nsfw)?|discord(?:-nsfw)?|plugin-[a-z0-9-]+)$/.test(c.channel)) return false;
   if (c.channelKey && (/(?:^|:)room:/.test(c.channelKey) || (c.channel.startsWith('telegram') && c.channelKey.startsWith('-')))) return false;
   if (c.channel.endsWith('-nsfw') && !adultModeOn(app.settings.get())) return false;
@@ -58,7 +63,7 @@ function validTime(value: string, now: number): boolean {
   const time = Date.parse(value);
   return Number.isFinite(time) && new Date(time).toISOString() === value && time <= now;
 }
-const META_DENIED = [...DENIED, 'groupFrom', 'hookFrom', 'importedFrom', 'forgotten', 'skipped', 'external', 'fromRoom', 'toolCalls'];
+const META_DENIED = [...DENIED, 'guest', 'groupFrom', 'hookFrom', 'importedFrom', 'forgotten', 'skipped', 'external', 'fromRoom', 'toolCalls'];
 const DIALOGUE_SQL = `role IN ('user','assistant') AND trim(content)<>''
   AND julianday(created_at) IS NOT NULL AND julianday(created_at)<=julianday(?)
   AND strftime('%Y-%m-%dT%H:%M:%fZ',created_at)=created_at
@@ -108,13 +113,14 @@ export interface SessionHandoffRequest { targetId: string; text: string; expecte
 export interface SessionHandoffReceipt { stored: true; record: SessionHandoff; meaning: string }
 export interface SessionHandoffInspection { currentId: number; handoffs: SessionHandoff[] }
 export interface SessionContinuity {
+  assertCurrent(): void;
   list(): { sessions: SessionSummary[] };
   read(targetId: string, before?: number): SessionContextPage;
   handoff(input: SessionHandoffRequest): SessionHandoffReceipt;
   note(skipSourceId?: string): string | undefined;
 }
-function summary(app: AppContext, records: SessionHandoffStore, c: Conversation, sourceId: string): SessionSummary {
-  return { id: c.id, title: c.title.slice(0, 160), channel: c.channel.slice(0, 100), workspace: c.workspace.slice(0, 100), lastDialogueAt: lastDialogue(app, c.id)?.at ?? c.createdAt, busy: Boolean(app.pending?.busy(c.id) || sessionStepBusy(app.store.db, c.id)), handoffId: liveHeaders(app, records, c.id).find(h => h.sourceConversationId === sourceId)?.id ?? 0 };
+function summary(app: AppContext, records: SessionHandoffStore, c: Conversation, sourceId: string, lastDialogueAt = lastDialogue(app, c.id)?.at ?? c.createdAt): SessionSummary {
+  return { id: c.id, title: c.title.slice(0, 160), channel: c.channel.slice(0, 100), workspace: c.workspace.slice(0, 100), lastDialogueAt, busy: Boolean(app.pending?.busy(c.id) || sessionStepBusy(app.store.db, c.id)), handoffId: liveHeaders(app, records, c.id).find(h => h.sourceConversationId === sourceId)?.id ?? 0 };
 }
 function ownerTarget(app: AppContext, targetId: string): Conversation {
   if (!owner(app)) unavailable();
@@ -154,22 +160,35 @@ export function continuityForTurn(app: AppContext, currentId: string, turn?: Tur
   };
   const list = (): { sessions: SessionSummary[] } => {
     current();
-    const sessions = app.store.listConversations().filter(c => c.id !== currentId)
-      .filter(c => Boolean(persisted(app, c.id, true) && lastDialogue(app, c.id)))
-      .map(c => summary(app, records, c, currentId))
-      .sort((a, b) => b.lastDialogueAt.localeCompare(a.lastDialogueAt) || a.id.localeCompare(b.id)).slice(0, 20);
+    // Retrieve only candidate ids and timestamps. Recheck live authorization in rank
+    // order until the page is full. No cached decisions and no premature SQL limit.
+    const ranked = app.store.db.prepare(`SELECT c.id, (
+      SELECT created_at FROM messages WHERE conversation_id=c.id AND ${DIALOGUE_SQL}
+      ORDER BY id DESC LIMIT 1
+    ) AS at FROM conversations c WHERE c.id<>? AND c.private=0 AND c.partner IS NULL
+      AND c.archived_at IS NULL AND c.mode IN ('chat','coding')
+      ORDER BY at DESC, c.id`).all(app.now().toISOString(), currentId) as { id: string; at: string | null }[];
+    const sessions: SessionSummary[] = [];
+    for (const row of ranked) {
+      if (!row.at) continue;
+      const c = persisted(app, row.id, true);
+      if (!c) continue;
+      sessions.push(summary(app, records, c, currentId, row.at));
+      if (sessions.length === 20) break;
+    }
     return { sessions };
   };
   return {
+    assertCurrent() { current(); },
     list,
     read(id, before) {
       const c = target(id, true);
-      if (!lastDialogue(app, c.id)) unavailable();
+      const last = lastDialogue(app, c.id) ?? unavailable();
       if (before !== undefined) {
         if (!Number.isSafeInteger(before) || before <= 0 || !app.store.db.prepare(`SELECT id FROM messages WHERE conversation_id=? AND id=? AND ${DIALOGUE_SQL}`).get(id, before, app.now().toISOString())) invalid(en('Use a current eligible dialogue cursor from this session.'));
       }
       const rows = app.store.db.prepare(`SELECT id,role,content,created_at,owner_origin FROM messages WHERE conversation_id=? AND ${DIALOGUE_SQL} ${before === undefined ? '' : 'AND id<?'} ORDER BY id DESC LIMIT 21`).all(id, app.now().toISOString(), ...(before === undefined ? [] : [before])) as DialogueRow[];
-      const page: SessionContextPage = { source: summary(app, records, c, currentId), messages: [], nextCursor: null, truncated: false };
+      const page: SessionContextPage = { source: summary(app, records, c, currentId, last.at), messages: [], nextCursor: null, truncated: false };
       for (const row of rows.slice(0, 20)) {
         const message: SessionContextMessage = { id: Number(row.id), role: row.role, content: row.content.slice(0, 1000), createdAt: row.created_at, ownerOrigin: row.owner_origin === 'direct-v1' ? 'direct-v1' : null, truncated: row.content.length > 1000 };
         const candidate = { ...page, messages: [...page.messages, message], nextCursor: message.id, truncated: true };

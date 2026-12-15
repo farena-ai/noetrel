@@ -36,7 +36,7 @@ export type ChatMessage =
   /** Z5: `thinking` = what the model thought before these tool calls, to hand back as it came (this turn only; never stored). */
   | { role: 'assistant'; content: string; toolCalls?: ToolCall[]; thinking?: KeptThinking }
   /** Phase 49: `images` are screenshots a tool took for the model to look at. */
-  | { role: 'tool'; toolCallId: string; name: string; content: string; images?: ImageData[] };
+  | { role: 'tool'; receiptStatus?: 'ok' | 'error' | 'denied'; toolCallId: string; name: string; content: string; images?: ImageData[] };
 
 /**
  * Phase 116 (BR2 risk 1): for APIs that refuse a user line straight after tool results (strict

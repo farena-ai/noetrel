@@ -153,11 +153,22 @@ test('companions: add, switch, their own characters and conversations, shared se
   assert.ok(!paths.some((p) => /sara\.db-(wal|shm)$/.test(p)));
 
   // Sharing what they know about the owner (off by default; facts only, never her conversations).
-  mainApp.memory!.add({ kind: 'fact', content: 'Alex has a sister named Ana.', conversationId: null, sourceMessageId: null, happenedOn: '2026-10-20' });
+  mainApp.memory!.add({ kind: 'fact', content: 'Unattributed sister story.', conversationId: null, sourceMessageId: null, happenedOn: '2026-10-20' });
+  mainApp.memory!.addOwner({ kind: 'fact', content: 'Alex has a sister named Ana.', happenedOn: '2026-10-20' });
   mainApp.memory!.add({ kind: 'summary', content: 'Alex and Sara talked privately about work.', conversationId: 'c1', sourceMessageId: null, happenedOn: '2026-10-20' });
+  const hidden = mainApp.store.createConversation({ private: true });
+  mainApp.memory!.add({ kind: 'fact', content: 'Private sister conversation.', conversationId: hidden.id, sourceMessageId: null, happenedOn: '2026-10-20' });
+  mainApp.memory!.add({ kind: 'fact', content: 'Deleted sister conversation.', conversationId: 'missing-chat', sourceMessageId: null, happenedOn: '2026-10-20' });
   assert.deepEqual(sharedOwnerFacts(miaApp, 'my sister'), [], 'own by default');
   await call('/api/memory/settings', { method: 'PUT', body: { sharing: 'shared' } });
-  assert.deepEqual(sharedOwnerFacts(miaApp, 'my sister'), ['- (2026-10-20) Alex has a sister named Ana.']);
+  assert.deepEqual(sharedOwnerFacts(miaApp, 'my sister'), ['- (shared owner fact from another companion, 2026-10-20) Alex has a sister named Ana.']);
+  const dm = mainApp.store.createConversation({ channel: 'plugin-signal', channelKey: 'owner-dm' });
+  const direct = mainApp.store.addMessage(dm.id, 'user', 'I have a sister named Zoe.');
+  mainApp.store.markDirectOwnerMessage(direct.id);
+  mainApp.memory!.add({ kind: 'fact', content: 'Alex has a sister named Zoe.', evidence: direct.content, conversationId: dm.id, sourceMessageId: direct.id, happenedOn: '2026-10-20' });
+  assert.match(sharedOwnerFacts(miaApp, 'my sister').join(), /Zoe/);
+  mainApp.store.updateMessageContent(direct.id, 'I have a brother.');
+  assert.doesNotMatch(sharedOwnerFacts(miaApp, 'my sister').join(), /Zoe/);
   mainApp.settings.update({ memorySharing: 'own' });
 
   // Planner choice.

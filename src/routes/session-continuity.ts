@@ -1,7 +1,7 @@
 import { HttpError, readJson, send } from '../http.ts';
 import { en } from '../i18n.ts';
 import { adultModeOn } from '../settings.ts';
-import { clearSessionHandoffs, continuityEnabled, continuityParallel, inspectSessionHandoffs, SessionContinuityError } from '../session-continuity.ts';
+import { continuityForTurn, clearSessionHandoffs, continuityEnabled, continuityParallel, inspectSessionHandoffs, SessionContinuityError } from '../session-continuity.ts';
 import { PARALLEL_MAX } from '../session-step-gate.ts';
 import { policy } from '../policy-profile.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
@@ -13,7 +13,8 @@ export function createSessionContinuityRoutes(ctx: RouteCtx): RouteHandler {
   return async (req, res, method, parts) => {
     const settings = parts.length === 2 && parts[0] === 'chats' && parts[1] === 'continuity';
     const targetId = parts.length === 3 && parts[0] === 'conversations' && parts[2] === 'continuity' ? parts[1] : undefined;
-    if (!settings && targetId === undefined) return NEXT;
+    const preview = parts.length === 3 && parts[0] === 'conversations' && parts[2] === 'reference-preview';
+    if (!settings && !preview && targetId === undefined) return NEXT;
     if (!ctx.isAuthed(req)) throw new HttpError(401, 'Sign in first.');
     const app = ctx.app;
     const requireOwner = () => {
@@ -22,6 +23,20 @@ export function createSessionContinuityRoutes(ctx: RouteCtx): RouteHandler {
     };
     requireOwner();
     res.setHeader('cache-control', 'no-store');
+    if (preview) {
+      if (method !== 'POST') throw new HttpError(405, 'Method not allowed');
+      const body = await readJson(req);
+      requireOwner();
+      if (typeof body?.id !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(body.id)) throw unavailable();
+      try {
+        const source = continuityForTurn(app, parts[1])?.read(body.id.toLowerCase()).source;
+        if (!source) throw unavailable();
+        return send(res, 200, { title: source.title, at: source.lastDialogueAt });
+      } catch (error) {
+        if (error instanceof SessionContinuityError) throw unavailable();
+        throw error;
+      }
+    }
     if (settings) {
       if (method === 'PUT') {
         const body = await readJson(req);

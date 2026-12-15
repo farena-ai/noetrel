@@ -872,22 +872,28 @@ export class Store {
     this.db.prepare("UPDATE messages SET owner_origin = 'direct-v1' WHERE id = ? AND role = 'user'").run(id);
   }
 
+  /** SQL for a conversation aliased c. Audience is checked before ranking or limiting rows. */
+  directBridgeSql(): string {
+    const rooms = this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='rooms'").get();
+    return `(c.channel_key IS NULL OR (c.channel_key NOT LIKE 'room:%' AND c.channel_key NOT LIKE '%:room:%'
+      AND NOT (c.channel LIKE 'telegram%' AND c.channel_key LIKE '-%')))` +
+      (rooms ? " AND NOT EXISTS (SELECT 1 FROM rooms r WHERE r.key = c.channel_key AND r.bridge = CASE WHEN c.channel LIKE 'telegram%' THEN 'telegram' WHEN c.channel LIKE 'discord%' THEN 'discord' ELSE c.channel END AND r.kind <> 'dm')" : '');
+  }
+
   /** Persistent source predicates; filtering precedes the bounded newest-row selection. */
   followUpEvidenceSince(iso: string, opts: { workspace: string; until: string; conversationId?: string; messageId?: number; topics?: string[] }): StoredMessage[] {
     const terms = opts.topics?.filter(x => /^[\p{L}\p{N}]{2,64}$/u.test(x)).slice(0, 8);
     const query = terms?.map(x => '"' + x + '"').join(' OR ');
-    const rooms = this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='rooms'").get();
-    const roomFilter = rooms ? "AND NOT EXISTS (SELECT 1 FROM rooms r WHERE r.key = c.channel_key AND r.bridge = CASE WHEN c.channel LIKE 'telegram%' THEN 'telegram' WHEN c.channel LIKE 'discord%' THEN 'discord' ELSE c.channel END AND r.kind <> 'dm')" : '';
     return (this.db.prepare(`SELECT m.* FROM messages m JOIN conversations c ON c.id=m.conversation_id
 WHERE m.role='user' AND m.owner_origin='direct-v1'
 AND julianday(m.created_at) >= julianday(?) AND julianday(m.created_at) <= julianday(?)
 AND c.workspace=? AND c.mode IN ('chat','coding') AND c.private=0 AND c.partner IS NULL AND c.archived_at IS NULL
 AND (c.channel IN ('web','telegram','telegram-nsfw','discord','discord-nsfw') OR (c.channel GLOB 'plugin-?*' AND c.channel NOT GLOB '*[^a-z0-9-]*'))
-AND (c.channel_key IS NULL OR (c.channel_key NOT LIKE 'room:%' AND NOT (c.channel LIKE 'telegram%' AND c.channel_key LIKE '-%')))
+AND ${this.directBridgeSql()}
 AND (m.meta IS NULL OR (json_valid(m.meta) AND json_type(m.meta)='object'))
 AND NOT EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(m.meta) THEN m.meta ELSE '{}' END) j
-  WHERE j.key IN ('group','groupFrom','untrusted','hookFrom','importedFrom','forgotten','skipped','external','externalApp','replay','resume','outside','clientHistory','clientNote','roomId','roomNote','roomNow','roomCrisis','voiceRoom','persist','recorder'))
-${roomFilter} ${opts.conversationId ? 'AND c.id=?' : ''} ${opts.messageId !== undefined ? 'AND m.id=?' : ''}
+  WHERE j.key IN ('guest','partnerAuthor','fromRoom','group','groupFrom','untrusted','hookFrom','importedFrom','forgotten','skipped','external','externalApp','replay','resume','outside','clientHistory','clientNote','roomId','roomNote','roomNow','roomCrisis','voiceRoom','persist','recorder'))
+${opts.conversationId ? 'AND c.id=?' : ''} ${opts.messageId !== undefined ? 'AND m.id=?' : ''}
 ${query ? 'AND m.id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)' : ''}
 ORDER BY m.id DESC LIMIT 200`).all(iso, opts.until, opts.workspace, ...(opts.conversationId ? [opts.conversationId] : []), ...(opts.messageId !== undefined ? [opts.messageId] : []), ...(query ? [query] : [])) as Row[]).reverse().map(toMessage);
   }

@@ -19,6 +19,7 @@ import { historyFloor, ownerMemoryInput, type AppContext, type TurnOptions } fro
 
 /** C1: what her memory gives one turn, and the rules for what the turn may draw on. */
 export interface TurnMemoryInput {
+  reference?: string;
   text: string;
   now: Date;
   s: Settings;
@@ -40,6 +41,7 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
   const { text, now, s, budget, userMsg, external, workNow, memCfg } = x;
   let injection: Injection | undefined;
   let usedMarked = false;
+  let revokedHistory: (() => string[]) | undefined;
   let lastTime: string | undefined;
   let recalled: string | undefined;
   /** Phase 101 (ST6): the People section (who the message names, with dated facts). */
@@ -145,24 +147,38 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
     // Phase 32: pick up from last time at the start of a conversation, and look up what the
     // owner refers to ("remember when…") in the real past messages.
     const ownerName = s.ownerName?.trim() || 'the owner';
-    if (visible.filter((m) => m.role === 'user' || m.role === 'assistant').length <= 6) {
+    if (!x.reference && visible.filter((m) => m.role === 'user' || m.role === 'assistant').length <= 6) {
       lastTime = lastTimeNote(app, conv.id, ownerName, undefined, opts.externalApp);
       // The conversation before this one gets its summary now, not after the usual quiet time.
       app.memoryNudge?.();
     }
-    recalled = autoRecall(app, text, { conversationId: conv.id, fromId: oldestHistoryId }, ownerName, opts.externalApp);
+    if (!x.reference) recalled = autoRecall(app, text, { conversationId: conv.id, fromId: oldestHistoryId }, ownerName, opts.externalApp);
     // Phase 101: anything naming a person stays out of turns that may leave her space.
     if (peopleGate && !peopleGate.text(lastTime)) lastTime = undefined;
     if (peopleGate && !peopleGate.text(recalled)) recalled = undefined;
+    if (lastTime || recalled) {
+      let stamp = store.changeStamp();
+      const withdrawn = new Set<string>();
+      revokedHistory = () => {
+        const now = store.changeStamp();
+        const off = !memorySettings(app).enabled;
+        if (now !== stamp || off) {
+          stamp = now;
+          if (lastTime && (off || lastTimeNote(app, conv.id, ownerName, undefined, opts.externalApp) !== lastTime)) withdrawn.add(lastTime.trim());
+          if (recalled && (off || autoRecall(app, text, { conversationId: conv.id, fromId: oldestHistoryId }, ownerName, opts.externalApp) !== recalled)) withdrawn.add(recalled.trim());
+        }
+        return [...withdrawn];
+      };
+    }
   }
-  return { injection, usedMarked, lastTime, recalled, peopleText, peopleFound, relatedNotes, appSafe, peopleGate };
+  return { injection, usedMarked, lastTime, recalled, revokedHistory, peopleText, peopleFound, relatedNotes, appSafe, peopleGate };
 }
 
 /**
  * C1 (Phase 119): "when it comes up" (reminders his message raises) and a chat he picked up here from
  * another of his own chats. Moved unchanged out of runTurnInner; a pickup note leaves "last time" out.
  */
-export function turnReminders(app: AppContext, conv: Conversation, opts: TurnOptions, x: { text: string; now: Date; s: Settings; userMsg: StoredMessage; crisisNow: boolean; adultOn: boolean; peopleFound: import('./people.ts').Person[] | undefined }) {
+export function turnReminders(app: AppContext, conv: Conversation, opts: TurnOptions, x: { reference?: string; text: string; now: Date; s: Settings; userMsg: StoredMessage; crisisNow: boolean; adultOn: boolean; peopleFound: import('./people.ts').Person[] | undefined }) {
   const { text, now, s, userMsg, crisisNow, adultOn, peopleFound } = x;
   // Phase 119 part A (docs/design/RECALL.md §4.5): "when it comes up". Only his own message of an
   // ordinary turn (never a resume, replay, eval, goal round, loop tick, group round, another app's or
@@ -194,7 +210,7 @@ export function turnReminders(app: AppContext, conv: Conversation, opts: TurnOpt
   // elsewhere" and "last time" while it carries.
   let pickupNote: string | undefined;
   let pickupSource: string | undefined;
-  if (!opts.replay && !opts.recorder && !opts.group && !opts.externalApp && !opts.outside && !opts.persist && !conv.partner) {
+  if (!x.reference && !opts.replay && !opts.recorder && !opts.group && !opts.externalApp && !opts.outside && !opts.persist && !conv.partner) {
     try {
       const pk = pickupForTurn(app, conv, s.ownerName?.trim() || 'the owner');
       pickupNote = pk.note;

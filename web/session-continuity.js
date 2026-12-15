@@ -120,3 +120,40 @@ export function renderSessionContinuity({ api, id }) {
   actions.append(show, refresh, clear); box.append(heading, lead, content, actions, confirmation, status);
   return box;
 }
+
+let previewKey = '';
+let previewGeneration = 0;
+let previewTimer;
+export function previewChat(current, draft) {
+  const box = $('#chat-reference-preview');
+  if (!box || !ctx) return;
+  const match = /(?:\b(?:chat|conversation)(?:\s+id)?[\s:#]+|^\s*)([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})(?![\w-])/i.exec(draft);
+  const id = match?.[1];
+  const key = current && id && (match[0].trim() !== id || draft.trim() === id) ? current + '/' + id : '';
+  if (key === previewKey) return;
+  previewKey = key;
+  const generation = ++previewGeneration;
+  clearTimeout(previewTimer);
+  box.hidden = true;
+  box.replaceChildren();
+  if (!key) return;
+  previewTimer = setTimeout(async () => {
+    let label = t('Chat unavailable for reference');
+    try {
+      const data = await ctx.api('/conversations/' + encodeURIComponent(current) + '/reference-preview', { method: 'POST', body: { id } });
+      label = data.title + ' · ' + new Date(data.at).toLocaleDateString();
+    } catch { /* Use the same message for missing and inaccessible sources. */ }
+    if (generation !== previewGeneration) return;
+    const caption = document.createElement('span');
+    caption.textContent = label;
+    caption.title = label;
+    const dismiss = document.createElement('button');
+    dismiss.type = 'button';
+    dismiss.className = 'ghost';
+    dismiss.textContent = '×';
+    dismiss.setAttribute('aria-label', t('Dismiss'));
+    dismiss.onclick = () => { box.hidden = true; box.replaceChildren(); $('#input').focus(); };
+    box.append(caption, dismiss);
+    box.hidden = false;
+  }, 180);
+}

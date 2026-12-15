@@ -232,7 +232,7 @@ import { openRunView } from './run-view.js';
 import { recallChip, recallKindWords } from './recall-view.js';
 import { initAsk, openAsk } from './ask-everything.js';
 import { initWhen, loadWhenList, loadWhenSettings, saveWhenSettings, whenChip, whenFor } from './recall-when.js';
-import { initSessionContinuity, loadSessionContinuitySettings, saveSessionContinuitySettings, loadConversationContinuity } from './session-continuity.js';
+import { previewChat, initSessionContinuity, loadSessionContinuitySettings, saveSessionContinuitySettings, loadConversationContinuity } from './session-continuity.js';
 import { addToSceneAction, canonChip, initScenes, lineCanonChip, loadSceneSettings, renderSceneChip, saveSceneSettings } from './scenes.js';
 import { initPickup, loadPickupSettings, pickupAfterReply, pickupNotice, pickupOpen, savePickupSettings } from './pickup.js';
 import { continueOpen, initContinueHere, loadContinueSettings } from './continue-here.js';
@@ -910,7 +910,13 @@ function convRow(c, o = {}) {
   a.rowOpts = o;
   const more = el('button', 'conv-more ghost', '⋯');
   more.type = 'button';
-  more.title = t('Move, archive or delete');
+  more.title = t('Chat options');
+  a.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    convMenu(c, more);
+    document.querySelector('.pop-menu .pop-item')?.focus();
+  });
   more.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -1383,6 +1389,16 @@ function convMenu(c, anchor) {
     });
     menu.append(b);
   };
+  item(t('Copy chat ID'), async () => {
+    if (!await copyText(c.id, anchor)) prompt(t('Copy chat ID'), c.id);
+  });
+  if (state.currentId && state.currentId !== c.id && !c.private && !c.partner && !c.archivedAt) {
+    item(t('Reference in current chat'), () => {
+      if (document.body.classList.contains('sidebar-open')) $('#close-sidebar').click();
+      insertComposer(' Chat: ' + c.id + ' ');
+    });
+  }
+  menu.append(el('hr'));
   menu.append(el('div', 'pop-label', t('Move to')));
   for (const p of (state.projects ?? []).filter((x) => x.status === 'active')) if (p.id !== c.projectId) item(`📁 ${p.name}`, () => moveConversation(c.id, { projectId: p.id }));
   if (c.projectId !== null) item(t('No project'), () => moveConversation(c.id, { projectId: null }));
@@ -1755,6 +1771,7 @@ function watchConversation(conv) {
 }
 
 function stopWatching() {
+  previewChat(null, '');
   if (state.watch) clearInterval(state.watch);
   state.watch = null;
   if (!state.streaming) {
@@ -2341,8 +2358,9 @@ async function copyText(text, btn) {
       btn.textContent = t('Copied');
       setTimeout(() => btn.replaceChildren(...was), 1200);
     }
+    return true;
   } catch {
-    /* clipboard blocked */
+    return false;
   }
 }
 
@@ -3942,6 +3960,7 @@ function moveDraft(fromId, fromPrivate) {
 }
 let draftTimer = 0;
 $('#input').addEventListener('input', () => {
+  previewChat(state.currentId, $('#input').value);
   clearTimeout(draftTimer);
   draftTimer = setTimeout(keepDraft, 400);
 });
@@ -4010,6 +4029,7 @@ function syncMessagesBottom() {
   });
 }
 function autosize() {
+  previewChat(state.currentId, $('#input').value);
   if (fitHeight($('#input'))) syncMessagesBottom();
 }
 keepFitted($('#input'), { onHeightChange: syncMessagesBottom });
@@ -9774,6 +9794,9 @@ function memoryCard(m) {
   body.className = 'mem-text';
   body.textContent = m.content;
   card.append(head, body);
+  if (m.updatedAt && (m.edited || m.origin === 'owner')) {
+    card.append(el('div', 'small muted', t('Last saved') + ' · ' + new Date(m.updatedAt).toLocaleString()));
+  }
   if (m.evidence) {
     const ev = document.createElement('div');
     ev.className = 'mem-evidence';

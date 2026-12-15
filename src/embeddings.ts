@@ -186,11 +186,21 @@ export const MEMORY_VECTORS_SCHEMA = defineSchema('embeddings', 1, (db) => {
   db.exec(SCHEMA);
 });
 
+// Scope vectors to the embedding endpoint as well as the model name. Legacy signatures
+// miss once and are replaced by ordinary background indexing.
+function vectorScope(t: EmbedTarget): string {
+  return createHash('sha256').update(JSON.stringify([t.config.id, t.config.kind, t.config.baseUrl, t.model])).digest('hex').slice(0, 24);
+}
+
+function signature(scope: string, m: Memory): string {
+  return scope + ':' + createHash('sha256').update(m.content).digest('hex').slice(0, 24);
+}
+
 export class MemoryVectors {
   readonly #db: DatabaseSync;
   readonly #mem: MemoryStore;
   readonly #target: () => EmbedTarget | undefined;
-  #cache: { model: string; rows: { id: number; vec: Float32Array }[] } | undefined;
+  #cache: { model: string; rows: { id: number; sig: string; vec: Float32Array }[] } | undefined;
   /** The last problem reaching the model (shown on the Models page), cleared on success. */
   lastError: string | undefined;
 
@@ -207,9 +217,12 @@ export class MemoryVectors {
 
   status(): { model: string | null; indexed: number; total: number; error?: string } {
     const t = this.#target();
-    const total = this.#candidates().length;
+    const candidates = this.#candidates();
+    const total = candidates.length;
     if (!t) return { model: null, indexed: 0, total };
-    const indexed = (this.#db.prepare('SELECT COUNT(*) AS n FROM memory_vectors WHERE model = ?').get(t.model) as { n: number }).n;
+    const scope = vectorScope(t);
+    const current = new Map((this.#db.prepare('SELECT memory_id, sig FROM memory_vectors WHERE model = ?').all(t.model) as { memory_id: number; sig: string }[]).map(r => [r.memory_id, r.sig]));
+    const indexed = candidates.filter(m => current.get(m.id) === signature(scope, m)).length;
     return { model: t.model, indexed: Math.min(indexed, total), total, ...(this.lastError ? { error: this.lastError } : {}) };
   }
 
@@ -218,12 +231,15 @@ export class MemoryVectors {
     const t = this.#target();
     if (!t) return 0;
     // A note's vector is redone when the model changes or the note was edited.
-    const sig = (m: Memory) => `${t.model}:${createHash('sha1').update(m.content).digest('hex').slice(0, 12)}`;
+    const scope = vectorScope(t);
+    const sig = (m: Memory) => signature(scope, m);
     const have = new Map((this.#db.prepare('SELECT memory_id, sig FROM memory_vectors').all() as { memory_id: number; sig: string }[]).map((r) => [r.memory_id, r.sig]));
     const todo = this.#candidates().filter((m) => have.get(m.id) !== sig(m)).slice(0, limit);
     if (!todo.length) return 0;
     try {
       const vecs = await embedPaced(t, todo.map((m) => prefixed(t.model, 'doc', m.content)));
+      const live = this.#target();
+      if (!live || vectorScope(live) !== scope) return 0;
       todo.length = vecs.length;
       const put = this.#db.prepare('INSERT INTO memory_vectors (memory_id, model, sig, vec) VALUES (?, ?, ?, ?) ON CONFLICT(memory_id) DO UPDATE SET model = excluded.model, sig = excluded.sig, vec = excluded.vec');
       todo.forEach((m, i) => put.run(m.id, t.model, sig(m), new Uint8Array(vecs[i].buffer)));
@@ -242,10 +258,10 @@ export class MemoryVectors {
     this.#cache = undefined;
   }
 
-  #rows(model: string): { id: number; vec: Float32Array }[] {
+  #rows(model: string): { id: number; sig: string; vec: Float32Array }[] {
     if (this.#cache?.model === model) return this.#cache.rows;
-    const rows = (this.#db.prepare('SELECT memory_id, vec FROM memory_vectors WHERE model = ?').all(model) as { memory_id: number; vec: Uint8Array }[]).map((r) => ({
-      id: r.memory_id,
+    const rows = (this.#db.prepare('SELECT memory_id, sig, vec FROM memory_vectors WHERE model = ?').all(model) as { memory_id: number; sig: string; vec: Uint8Array }[]).map((r) => ({
+      id: r.memory_id, sig: r.sig,
       vec: new Float32Array(r.vec.buffer.slice(r.vec.byteOffset, r.vec.byteOffset + r.vec.byteLength)),
     }));
     this.#cache = { model, rows };
@@ -259,7 +275,8 @@ export class MemoryVectors {
   async related(text: string, k = 4, minScore = MIN_SCORE, timeoutMs = QUERY_TIMEOUT_MS): Promise<{ memory: Memory; score: number }[]> {
     const t = this.#target();
     if (!t || !text.trim()) return [];
-    const rows = this.#rows(t.model);
+    const scope = vectorScope(t);
+    const rows = this.#rows(t.model).filter(r => r.sig.startsWith(scope + ':'));
     if (!rows.length) return [];
     let q: Float32Array;
     try {
@@ -269,15 +286,16 @@ export class MemoryVectors {
       this.lastError = (err as Error).message;
       return [];
     }
-    const all = rows.map((r) => ({ id: r.id, score: cosine(q, r.vec) })).sort((a, b) => b.score - a.score);
-    // Above the floor and close to the best match (the rest is usually noise).
-    const best = all[0]?.score ?? 0;
-    const scored = all.filter((r) => r.score >= minScore && (minScore <= 0 || r.score >= best - MARGIN));
+    const live = this.#target();
+    if (!live || vectorScope(live) !== scope) return [];
+    const all = rows.map(r => ({ row: r, score: cosine(q, r.vec) })).sort((a, b) => b.score - a.score);
     const out: { memory: Memory; score: number }[] = [];
-    for (const s of scored) {
-      const m = this.#mem.get(s.id);
-      if (m && m.supersededBy === null) out.push({ memory: m, score: s.score });
-      if (out.length >= k) break;
+    // Check live provenance before choosing the best score. Stale hits must not crowd
+    // out eligible lower-scoring memories or resurrect an edited note.
+    for (const { row, score } of all) {
+      if (out.length >= k || score < minScore || (minScore > 0 && out.length && score < out[0].score - MARGIN)) break;
+      const m = this.#mem.get(row.id);
+      if (m && m.supersededBy === null && KINDS.has(m.kind) && signature(scope, m) === row.sig) out.push({ memory: m, score });
     }
     return out;
   }

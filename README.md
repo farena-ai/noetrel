@@ -45,7 +45,7 @@
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 6.8.0 — **Longer coding sessions** · Keep working through long coding tasks with shorter tool output and automatic retries when context runs out. [See what changed](#whats-new)
+> **Status:** 6.9.0 — **Chat references and independent companions** · Copy a chat ID and preview an earlier conversation before referring to it. [See what changed](#whats-new)
 >
 > See the [latest release](https://github.com/farena-ai/noetrel/releases/latest) for available installers and signing details. [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -266,7 +266,7 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ## What's New
 
-- **6.8.0** · Dismiss status bars at the top of chat and keep your place while typing.
+- **6.9.0** · Keep companion voices and personal memories separate across linked chats.
 - **6.7.0** · Use reference photos, brush over an area to edit or expand the canvas.
 - **6.6.0** · Resize Coding workspace, open community messages from the sidebar and dismiss progress without losing your place.
 
@@ -276,7 +276,7 @@ Recent releases · 15 December 2026. [Full changelog](CHANGELOG.md) · [All down
 
 | Release | What changed for you |
 |---|---|
-| **[6.8.0](https://github.com/farena-ai/noetrel/releases/tag/v6.8.0)** | Keep working through long coding tasks with shorter tool output and automatic retries when context runs out. Save important project decisions with fewer prompts. |
+| **[6.9.0](https://github.com/farena-ai/noetrel/releases/tag/v6.9.0)** | Copy a chat ID and preview an earlier conversation before referring to it. Check failed tests again and retrieve recent chats faster. |
 | **[6.7.0](https://github.com/farena-ai/noetrel/releases/tag/v6.7.0)** | Create and edit images with an optional Basalt connection in personal chat or Image studio. Send a message on mobile with one tap while the keyboard is open. |
 | **[6.6.0](https://github.com/farena-ai/noetrel/releases/tag/v6.6.0)** | Agents are prompted to check claims and explain corrections even under pressure to agree. Ask a compatible local video model about an MP4 or WebM clip in an owner chat. |
 | **[6.5.1](https://github.com/farena-ai/noetrel/releases/tag/v6.5.1)** | Keep track of what an agent saw earlier when a different model replies. Give other speakers room to finish a conversation or lead a quiz. |

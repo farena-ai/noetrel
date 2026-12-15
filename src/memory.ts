@@ -482,6 +482,8 @@ export interface Injection {
   policyId: string;
   /** C7: the lines of `text`, the first `ids.length` of them one per note in `ids` (others' lines after). */
   lines?: string[];
+  /** Turn-local source snapshots for detecting edits between selection and delivery. */
+  selectedContent?: Map<number, string>;
 }
 
 /**
@@ -540,6 +542,7 @@ export function selectMemories(
   let chars = 0;
   // Lines from elsewhere (owner facts shared by the other companions) come after her own.
   const extra = opts.extra ?? [];
+  const selectedContent = new Map<number, string>();
   for (const p of ranked) {
     const m = p.memory;
     const tag =
@@ -568,6 +571,7 @@ export function selectMemories(
     if (chars + line.length + 1 > opts.budgetChars) continue;
     lines.push(line);
     ids.push(m.id);
+    selectedContent.set(m.id, m.content);
     picks.push(pickNote(p));
     chars += line.length + 1;
   }
@@ -576,7 +580,7 @@ export function selectMemories(
     lines.push(line);
     chars += line.length + 1;
   }
-  return { text: lines.join('\n'), ids, chars, picks, policyId: 'id' in policy ? (policy as PolicyWithId).id : policyId(policy), lines };
+  return { text: lines.join('\n'), ids, chars, picks, selectedContent, policyId: 'id' in policy ? (policy as PolicyWithId).id : policyId(policy), lines };
 }
 
 /**

@@ -74,6 +74,32 @@ try {
   await page.keyboard.press('Escape');
   await page.goto(`${fixture.origin}/#c=${encodeURIComponent(fixture.conversationId)}`);
   await page.locator('#bb-chat').click();
+  // Intercept clipboard writes in the fixture instead of touching the operator's clipboard.
+  const row = page.locator(`#conversations a.conv[data-id="${fixture.conversationId}"]`);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    configurable: true, value: { writeText: async value => { window.fixtureCopy = value; } },
+  }));
+  const copy = page.getByRole('button', { name: 'Copy chat ID', exact: true });
+  await row.click({ button: 'right' });
+  await copy.click();
+  assert.equal(await page.evaluate(() => window.fixtureCopy), fixture.conversationId);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#bb-more').click();
+  await row.locator('.conv-more').click();
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }));
+  let manualId;
+  page.once('dialog', async d => { manualId = d.defaultValue(); await d.dismiss(); });
+  await copy.click();
+  assert.equal(manualId, fixture.conversationId);
+  await page.evaluate(() => { delete navigator.clipboard; delete window.fixtureCopy; });
+  await page.locator('#close-sidebar').click();
+  await page.locator('#input').fill('Chat: ' + fixture.conversationId);
+  await page.locator('#chat-reference-preview').getByText('Chat unavailable for reference').waitFor();
+  await page.locator('#chat-reference-preview button').click();
+  assert.equal(await page.locator('#input').inputValue(), 'Chat: ' + fixture.conversationId);
+  await page.locator('#input').fill('');
+  report.journeys.push('Copy chat ID, mobile clipboard fallback and dismissible reference preview');
   // Set a draft through the real editor; review must keep it verbatim.
   await page.locator('#input').fill('Synthetic unsent draft');
   await openSettings('recovery', 'dh-recovery');

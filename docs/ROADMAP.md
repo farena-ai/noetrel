@@ -1,5 +1,19 @@
 # Roadmap
 
+## 6.9.0 — Chat references and independent companions (2026-12-15)
+
+- [x] Copy and reference an eligible chat by ID with bounded, permission-checked history.
+- [x] Extend direct conversation continuity to verified bridge DMs. Restrict optional shared facts and distinguish their origin.
+- [x] Check edit receipts and batch paths in long coding sessions. Remove redundant archive enumeration during tool checks.
+- [x] 5. Exercise channel and speaker isolation with simulated owner and guest identities.
+- [x] 6. Prioritize explicit corrections, recheck pending recall and show saved timestamps.
+- [x] 7. Exercise distinct voice settings across a six-language direct-channel matrix.
+- [x] 8. Keep failed commands visible when another command succeeds.
+- [x] 9. Bind embeddings to the configured endpoint and live content. Benchmark recent chats through 3,000 sessions.
+- [x] 10. Separate remote errors from local recovery. Limit retained diagnostic files.
+- [x] 11. Add dismissible title/date previews and insertion from the sidebar.
+- 12. Qualify updates, packages and rollback using isolated data. Real account and physical device acceptance are separate from the automated checks.
+
 ## 6.8.0 — Longer coding sessions and chat controls (2026-12-15)
 
 - [x] Quieter project briefs, top-of-chat dismissible status bars, and smoother typing and composer scrolling.

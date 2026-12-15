@@ -4,7 +4,7 @@
 // compiler/assertion diagnostics and compact surrounding context, while optionally saving the
 // full raw output to a file so the agent can inspect any line on demand.
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -35,7 +35,8 @@ export interface CondenseResult {
 /** True when `command` looks like a test, build, typecheck, or lint run. */
 export function isCondensableCommand(command: string): boolean {
   const c = command.trim();
-  return Boolean(c) && CONDENSABLE_CMD_RE.test(c);
+  const executable = c.replace(/^(?:\w+=\S+\s+)*(?:cd\s+[^&;]+&&\s*)?(?:(?:npx|pnpm exec)\s+)?(?:\.\/(?:node_modules\/\.bin\/)?)?/i, '');
+  return CONDENSABLE_CMD_RE.exec(executable)?.index === 0;
 }
 
 /**
@@ -101,6 +102,10 @@ export function condenseShellOutput(command: string, rawOutput: string, opts: Co
       mkdirSync(dir, { recursive: true, mode: 0o700 });
       logPath = join(dir, `shell-${randomUUID()}.log`);
       writeFileSync(logPath, rawOutput, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+      if (dir === shellLogDir) {
+        temporaryLogs.push(logPath);
+        if (temporaryLogs.length > 20) discardLog(temporaryLogs.shift()!);
+      }
     } catch {
       logPath = undefined;
     }
@@ -123,7 +128,12 @@ export function condenseShellOutput(command: string, rawOutput: string, opts: Co
 }
 
 /** Allocate only on first use, in a process-private temporary directory. */
+const temporaryLogs: string[] = [];
+function discardLog(path: string): void {
+  try { unlinkSync(path); } catch { /* Already gone or held open by a reader. */ }
+}
 let shellLogDir: string | undefined;
 export function defaultShellLogDir(): string {
+  if (!shellLogDir) process.once('exit', () => temporaryLogs.forEach(discardLog));
   return shellLogDir ??= mkdtempSync(join(tmpdir(), 'noetrel-shell-logs-'));
 }

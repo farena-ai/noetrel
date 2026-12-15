@@ -1,6 +1,7 @@
 // Phase 32: she can look through her own past conversations (the real messages, not only her
 // notes): by words, and by time ("yesterday", "last Tuesday", "in March"). Used by the `recall`
 // tool and, automatically, when the owner refers to the past ("remember when…").
+import { attributedQuoteMatches, ownerEvidenceConversation, ownerEvidenceMessage } from './owner-evidence.ts';
 import { ageShort } from './time-sense.ts';
 import type { AppContext } from './chat.ts';
 import { ftsQuery, type MemoryStore } from './memory.ts';
@@ -199,7 +200,7 @@ export function recallMessages(
 ): RecallHit[] {
   const limit = opts.limit ?? 5;
   const q = opts.query ? ftsQuery(opts.query) : null;
-  const where: string[] = ["m.role IN ('user','assistant')", 'c.partner IS NULL', `(m.meta IS NULL OR m.meta NOT LIKE '%"forgotten":true%')`];
+  const where: string[] = ["m.role IN ('user','assistant')", 'c.partner IS NULL', store.directBridgeSql(), `(m.meta IS NULL OR m.meta NOT LIKE '%"forgotten":true%')`];
   // Hardening M3: another app's turn: nothing from private, imported or adult-channel conversations.
   if (opts.appSafe) where.push(APP_SAFE_SQL);
   const args: (string | number)[] = [];
@@ -307,7 +308,7 @@ export function lastTimeNote(app: AppContext, currentId: string, owner: string, 
   const row = store.db
     .prepare(
       `SELECT c.id, c.title, MAX(m.created_at) AS last FROM conversations c JOIN messages m ON m.conversation_id = c.id
-       WHERE c.id != ? AND c.partner IS NULL AND m.role = 'user' AND ${NOT_IMPORTED}${appSafe ? ` AND ${APP_SAFE_SQL}` : ''}${sp ? ` AND ${sp.where}` : ''} GROUP BY c.id ORDER BY last DESC LIMIT 1`,
+       WHERE c.id != ? AND c.partner IS NULL AND ${store.directBridgeSql()} AND m.role = 'user' AND ${NOT_IMPORTED}${appSafe ? ` AND ${APP_SAFE_SQL}` : ''}${sp ? ` AND ${sp.where}` : ''} GROUP BY c.id ORDER BY last DESC LIMIT 1`,
     )
     .get(currentId, ...(sp?.args ?? [])) as { id: string; title: string; last: string } | undefined;
   if (!row || app.now().getTime() - Date.parse(row.last) > maxDays * DAY) return undefined;
@@ -416,16 +417,24 @@ export function sharedOwnerFacts(app: AppContext, text: string, appSafe = false,
   const out: string[] = [];
   const seen = new Set<string>();
   for (const c of app.companions.all()) {
-    if (c.app === app || !c.app.memory) continue;
+    if (c.app === app || !c.app.memory || c.app.settings.get().memory?.enabled === false) continue;
     const theirs = spaceView(c.app);
     const mine = [...c.app.memory.list({ kind: 'fact', q: text, limit: 4 }), ...c.app.memory.list({ kind: 'fact', limit: 3 })];
     for (const m of mine) {
       const key = m.content.toLowerCase();
       if (m.supersededBy !== null || seen.has(key) || out.length >= 6) continue;
       if (theirs.active && theirs.ofMemory(m) === 'work') continue;
-      if (appSafe && m.conversationId && !sharedWithApps(c.app.store.getConversation(m.conversationId))) continue;
+      // Sharing facts does not authorize reading another companion's private sources.
+      if (m.sourceDocId !== null) continue;
+      if (m.conversationId) {
+        const conversation = ownerEvidenceConversation(c.app, m.conversationId);
+        if (!conversation || !sharedWithApps(conversation) || !m.sourceMessageId || !m.evidence) continue;
+        const source = ownerEvidenceMessage(c.app, m.conversationId, m.sourceMessageId);
+        if (!source || source.conversationId !== m.conversationId || !attributedQuoteMatches(source.content, m.evidence)) continue;
+      } else if (m.sourceMessageId !== null || m.sourceFromId !== null || m.origin !== 'owner') continue;
+      if (appSafe && m.origin !== 'owner') continue;
       seen.add(key);
-      out.push(`- (${m.happenedOn}) ${m.content.replace(/\s+/g, ' ').trim()}`);
+      out.push(`- (shared owner fact from another companion, ${m.happenedOn}) ${m.content.replace(/\s+/g, ' ').trim()}`);
     }
   }
   return out;

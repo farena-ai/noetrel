@@ -38,7 +38,7 @@ export class WorkingSetTracker {
       if (r.name === 'read_file' && typeof r.args.path === 'string' && r.args.path) {
         this.#push(this.#read, r.args.path);
       } else if (r.name === 'write_file' || r.name === 'edit_file' || r.name === 'multi_edit') {
-        const paths = typeof r.args.path === 'string' && r.args.path ? [r.args.path] : editPaths(r.args);
+        const paths = editPaths(r.args);
         for (const p of paths) this.#push(this.#edited, p);
       }
     }

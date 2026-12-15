@@ -166,3 +166,13 @@ test('T55: in a coding turn, "done" after an edit with no test run gets one more
   assert.ok(evs.some((e) => e.type === 'tool_call' && e.name === 'shell'), 'she ran the tests');
   assert.equal(n, 4, 'and then the turn ended');
 });
+
+test('verification requires real commands and a successful rerun of each failing check', () => {
+  const check = (...receipts: typeof edit[]) => doneGateWhy({ receipts: [edit, ...receipts], testCommand: 'npm test', reply: 'Done.', ownerText: 'fix it' });
+  const other = R('shell', { command: 'npm run check' }, '[exit code 0]');
+  assert.equal(check(R('shell', { command: 'echo npm test' }, '[exit code 0]'))?.why, 'not-run');
+  assert.equal(check(testBad, other)?.why, 'failed');
+  assert.equal(check(testBad, other, testOk), undefined);
+  assert.equal(check({ ...testOk, status: 'error' })?.why, 'failed');
+  assert.equal(check(R('shell', { command: 'npm test || true' }, '[exit code 0]'))?.why, 'not-run');
+});

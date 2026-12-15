@@ -258,7 +258,10 @@ test('meaning search: finds a note said in other words; falls back to words when
     assert.match(sys, /Alex booked the Pine cabin for fishing/);
     // An edit redoes the note's vector.
     mem.update(cabin.id, 'Alex booked the Pine cabin for fishing with Lena on the 14th');
+    assert.deepEqual(await vectors.related('how was the lake trip?'), [], 'a changed note cannot use a cached vector');
     assert.equal(await vectors.index(), 1);
+    const alternate = new MemoryVectors(app.store.db, mem, () => ({ config: { ...app.settings.get().providers.find(p => p.id === 'emb')!, id: 'other' }, model: 'toy-embed' }));
+    assert.deepEqual(await alternate.related('how was the lake trip?'), [], 'identically named models on different providers are isolated');
     // Unreachable: nothing found by meaning, the turn still works on words.
     emb.close();
     emb.closeAllConnections();

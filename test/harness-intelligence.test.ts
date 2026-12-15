@@ -31,7 +31,7 @@ import { buildSystemPrompt, splitStaticSystemPrompt } from '../src/persona.ts';
 import { retryable } from '../src/providers/retry.ts';
 import { ProviderError, type ChatMessage, type ChatRequest, type Provider, type ProviderConfig, type StreamEvent } from '../src/providers/types.ts';
 import type { Receipt } from '../src/receipts.ts';
-import { condenseShellOutput, isCondensableCommand } from '../src/shell-condense.ts';
+import { defaultShellLogDir, condenseShellOutput, isCondensableCommand } from '../src/shell-condense.ts';
 import { workspaceDir } from '../src/tools/workspace.ts';
 import { call, makeApp, tempDir, text, type TestApp } from './helpers.ts';
 
@@ -198,6 +198,7 @@ test('shell-condense: preserves small/non-test outputs and condenses large test/
   assert.equal(isCondensableCommand('cargo test'), true);
   assert.equal(isCondensableCommand('ls -la'), false);
   assert.equal(isCondensableCommand('git diff'), false);
+  for (const command of ['echo npm test', 'cat ./jest/results.log', 'printf "pytest"', 'git show make']) assert.equal(isCondensableCommand(command), false);
 
   const small = '[exit code 0, 0.2s]\nok 1 - passes\n# pass 1\n# fail 0';
   assert.equal(condenseShellOutput('npm test', small, { logDir: dir }).condensed, false);
@@ -483,4 +484,54 @@ test('overflow preserves later corrections, active boundaries and the complete n
   assert.deepEqual(out.filter(m => m.role === 'user').map(m => m.content), ['Review changes', 'Do not push']);
   assert.ok(out.some(m => m.role === 'system' && m.content === 'Read only'));
   assert.deepEqual(out.slice(-6), messages.slice(-6));
+});
+
+test('compaction requires matching results before claiming file changes', () => {
+  const ledger = buildCodingLedger([
+    { role: 'assistant', content: '', toolCalls: ['missing', 'denied', 'failed', 'good'].map(id => ({ id, name: 'edit_file', arguments: { path: id + '.ts' } })) },
+    { role: 'tool', toolCallId: 'denied', name: 'edit_file', content: 'Denied by owner.' },
+    { role: 'tool', toolCallId: 'failed', name: 'edit_file', content: 'Error: stale' },
+    { role: 'tool', toolCallId: 'good', name: 'edit_file', content: 'Edited good.ts.' },
+  ]);
+  assert.match(ledger, /Files modified: good.ts/);
+  assert.doesNotMatch(ledger, /Files modified:.*(?:missing|failed|denied)\.ts/);
+});
+
+test('live and compacted working sets use the same batch paths, including overrides', () => {
+  const args = { path: 'base.ts', edits: [{ old_string: 'a', new_string: 'b' }, { path: 'second.ts', old_string: 'a', new_string: 'c' }] };
+  const tracker = new WorkingSetTracker();
+  tracker.observe([R('edit_file', args), R('write_file', { path: 'denied.ts' }, '', 'denied')]);
+  assert.deepEqual(tracker.snapshot().edited, ['base.ts', 'second.ts']);
+  const ledger = buildCodingLedger([
+    { role: 'assistant', content: '', toolCalls: [{ name: 'edit_file', arguments: args, id: 'a' }, { name: 'write_file', arguments: { path: 'denied.ts' }, id: 'b' }] },
+    { role: 'tool', toolCallId: 'a', name: 'edit_file', receiptStatus: 'ok', content: 'Done' },
+    { role: 'tool', toolCallId: 'b', name: 'write_file', receiptStatus: 'denied', content: 'Wrote 10 bytes to denied.ts.' },
+  ]);
+  assert.match(ledger, /Files modified: base.ts, second.ts/);
+  assert.doesNotMatch(ledger, /denied.ts/);
+});
+
+test('remote GPU terminology never triggers local context shrink or a second tool execution', async t => {
+  const { dir, cleanup } = tempDir();
+  const app = makeApp(dir, { now: new Date('2026-12-15T12:00:00Z') });
+  t.after(() => { app.store.close(); cleanup(); });
+  app.settings.update({ providers: [{ id: 'remote', label: 'Remote', kind: 'openai-compatible', local: false, baseUrl: 'https://synthetic.invalid' }], defaultProviderId: 'remote', defaultModel: 'fixture', disclosureAcceptedAt: app.now().toISOString() });
+  let attempts = 0;
+  app.providerFactory = config => ({ config, listModels: async () => [], async *stream(): AsyncGenerator<StreamEvent> {
+    attempts++;
+    throw new ProviderError('CUDA out of memory on remote worker', 400);
+  } });
+  const events: ChatEvent[] = [];
+  for await (const e of runTurn(app, app.store.createConversation().id, 'Check the build.')) events.push(e);
+  assert.equal(attempts, 1);
+  assert.ok(events.some(e => e.type === 'error'));
+  assert.ok(!events.some(e => e.type === 'notice' && e.kind === 'compact'));
+  assert.equal(isLocalOomError('KV cache set to 1024, VRAM enabled'), false);
+});
+
+test('the managed shell log directory retains at most twenty detailed results', () => {
+  const logs = Array.from({ length: 21 }, () => condenseShellOutput('npm test', 'ok 1 - fixture\n'.repeat(1000), { logDir: defaultShellLogDir }).logPath!);
+  assert.ok(logs.every(Boolean));
+  assert.ok(!existsSync(logs[0]));
+  assert.ok(logs.slice(1).every(path => existsSync(path)));
 });

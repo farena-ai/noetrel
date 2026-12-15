@@ -20,6 +20,8 @@ import { currentFold, foldFor } from './compact.ts';
 import { ambiguousQuestion, discordSpeakerRule, personalRecall, speakerCallback, speakerHistory } from './discord-speaker.ts';
 import { evidenceFor } from './speaker-evidence.ts';
 import { intelligence } from './intelligence.ts';
+import { sharedOwnerFacts } from './recall.ts';
+import { spaceOf } from './work-profile.ts';
 import { roomCallback } from './room-recall.ts';
 import { RECALL_MARK } from './triggers.ts';
 import { type Conversation, type StoredMessage, type Store } from './store.ts';
@@ -229,10 +231,27 @@ export class StepContext {
     const { cx, messages } = this;
     const { app, store, conv, opts, userMsg, stepBudget, s, refsText, clock } = this.e;
     if (cx.injection?.lines && app.memory) {
+      // Other companions have independent databases. A change there does not advance this
+      // store's stamp. Keep only originally selected shared lines that are still eligible.
+      const selected = cx.injection;
+      const lines = selected.lines!;
+      if (lines.length > selected.ids.length) {
+        const live = new Set(sharedOwnerFacts(app, userMsg.content, opts.externalApp, spaceOf(app, conv)));
+        const keep = lines.filter((line, i) => i < selected.ids.length || live.has(line));
+        if (keep.length !== lines.length) {
+          const text = keep.join('\n');
+          cx.injection = { ...selected, lines: keep, text, chars: text.length + (text ? 1 : 0) };
+          messages[0] = { ...messages[0], content: messages[0].content.replace(selected.text, () => text) } as ChatMessage;
+        }
+      }
       const stamp = store.changeStamp();
       if (stamp !== cx.notesStamp) {
         cx.notesStamp = stamp;
-        const gone = new Set(cx.injection.ids.filter((id) => !app.memory!.get(id)));
+        const snapshots = cx.injection.selectedContent;
+        const gone = new Set(cx.injection.ids.filter((id) => {
+          const live = app.memory!.get(id);
+          return !live || live.supersededBy !== null || (snapshots?.has(id) && snapshots.get(id) !== live.content);
+        }));
         if (gone.size) {
           const old = cx.injection.text;
           cx.injection = withoutNotes(cx.injection, gone);

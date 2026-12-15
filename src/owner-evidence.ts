@@ -5,10 +5,10 @@ import { attributableClauses, eventAnchorsIn, outcomesIn } from './attunement.ts
 import { dayStartUtc } from './planner.ts';
 
 export type OwnerEvidenceTurn = Pick<TurnOptions,
-  'externalApp' | 'outside' | 'clientHistory' | 'clientNote' | 'group' | 'untrusted' |
+  'partnerAuthor' | 'externalApp' | 'outside' | 'clientHistory' | 'clientNote' | 'group' | 'untrusted' |
   'roomNote' | 'roomNow' | 'roomId' | 'roomCrisis' | 'replay' | 'recorder' | 'resume' |
   'voiceRoom' | 'persist'>;
-const DENIED = ['externalApp', 'outside', 'clientHistory', 'clientNote', 'group', 'untrusted',
+const DENIED = ['partnerAuthor', 'externalApp', 'outside', 'clientHistory', 'clientNote', 'group', 'untrusted',
   'roomNote', 'roomNow', 'roomId', 'roomCrisis', 'replay', 'recorder', 'voiceRoom', 'persist'] as const;
 
 function trustedConversation(app: AppContext, id: string, turn: OwnerEvidenceTurn | undefined, legacy: boolean): Conversation | undefined {
@@ -16,7 +16,7 @@ function trustedConversation(app: AppContext, id: string, turn: OwnerEvidenceTur
   const c = app.store.getConversation(id);
   if (!c || (!legacy && c.private) || c.partner || c.archivedAt || !['chat', 'coding'].includes(c.mode)) return undefined;
   if (!/^(?:web|telegram(?:-nsfw)?|discord(?:-nsfw)?|plugin-[a-z0-9-]+)$/.test(c.channel)) return undefined;
-  if (c.channelKey?.startsWith('room:') || (c.channel.startsWith('telegram') && c.channelKey?.startsWith('-'))) return undefined;
+  if (/(?:^|:)room:/.test(c.channelKey ?? '') || (c.channel.startsWith('telegram') && c.channelKey?.startsWith('-'))) return undefined;
   if (app.store.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='rooms'").get()) {
     const bridge = c.channel.startsWith('telegram') ? 'telegram' : c.channel.startsWith('discord') ? 'discord' : c.channel;
     if (app.store.db.prepare("SELECT 1 FROM rooms WHERE bridge=? AND key=? AND kind<>'dm'").get(bridge, c.channelKey)) return undefined;
