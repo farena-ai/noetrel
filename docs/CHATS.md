@@ -1,5 +1,13 @@
 # Chats in Telegram and Discord: commands
 
+## Coding with 6.10.0
+
+In a coding chat, allow file reading and code mapping for automatic suggestions about dependencies and nearby tests. Matching decisions and past mistakes can return across chats even after newer notes arrive. Pinned lessons keep priority. Literal API paths and SQL table names can connect files even without imports. When memory and recording are enabled, recent check summaries from the same workspace, project, space and agent can inform the next task. Always recheck current files before trusting historical results.
+
+Use the task list and acceptance criteria for long jobs. Resume rechecks the request and workspace before bringing back progress. A changed file or branch can make a check stale. Check coverage is bounded to tracked edits and selected manifests, so run a full project check before release.
+
+Ask for responsive browser checks to repeat the same assertions at 390, 768 and 1280 pixels and restore the original viewport. Ask for phone and desktop screenshots to compare possible overflow and covered controls. Overlays and intentional scrolling can cause warnings. If you enable independent review, batch edits now get the same review as individual changes. Coding rankings use measured checks where available and keep manual selection intact.
+
 ## Refer to an earlier chat by ID (6.9.0)
 
 Right-click a conversation in the sidebar or open its **⋯** menu, then choose **Copy chat ID**. If the browser blocks clipboard access, copy the selected ID from the dialog. The ID stays the same when you rename the chat.

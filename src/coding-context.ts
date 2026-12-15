@@ -64,14 +64,42 @@ export function extractRepoLessons(dir: string): string | undefined {
   return `Repo rules: ${hints.join(' | ')}`.slice(0, 360);
 }
 
+// Cross-layer links have no import edge. Use literal routes and SQL identifiers
+// as search keys, then check exact boundaries before returning filenames only.
+function relatedContracts(index: CodeMapStore, paths: readonly string[]): Set<string> {
+  const result = new Set<string>();
+  try {
+    const chunks = index.db.prepare('SELECT c.text FROM chunks c JOIN files f ON c.file_id=f.id WHERE f.path=? ORDER BY c.id LIMIT 12');
+    const nearby = index.db.prepare(`SELECT f.path, c.text FROM chunks_fts t
+      JOIN chunks c ON c.id=t.rowid JOIN files f ON f.id=c.file_id
+      WHERE chunks_fts MATCH ? LIMIT 24`);
+    const keys = (s: string) => {
+      const found = new Set<string>();
+      for (const m of s.matchAll(/["'](\/api\/[a-zA-Z0-9_/-]{2,90})["'?]/g)) found.add(m[1]);
+      for (const m of s.matchAll(/\b(?:SELECT\s+[^;'"\n]{1,120}?\s+FROM|DELETE\s+FROM|INSERT\s+INTO|UPDATE|JOIN|CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?)\s+([a-z_]\w{2,60})\b/gi)) found.add(m[1].toLowerCase());
+      return found;
+    };
+    const contracts = new Set<string>();
+    for (const path of paths.slice(0, 2)) {
+      for (const c of chunks.all(path)) for (const key of keys(String(c.text))) contracts.add(key);
+    }
+    for (const key of [...contracts].slice(0, 4)) {
+      for (const row of nearby.all('text:"' + key + '"')) {
+        if (keys(String(row.text)).has(key)) result.add(String(row.path));
+      }
+    }
+  } catch { /* Partial indexes and SQLite builds without full-text search still have import edges. */ }
+  return result;
+}
+
 /** Prefer explicit paths, active working-set files, definitions and nearby tests. Never feed source snippets into instructions. */
 export function rankedContext(index: CodeMapStore, request: string, dirty: string[], workingSet?: WorkingSetInput): string {
   const ranking = new Map<string, number>();
   const add = (path: string, weight: number) => ranking.set(path, Math.max(weight, ranking.get(path) ?? 0));
   const query = request.slice(0, 4000).replaceAll('\\', '/');
-  for (const path of (workingSet?.edited ?? []).slice(-8)) {
+  for (const [position, path] of (workingSet?.edited ?? []).slice(-8).entries()) {
     const hit = index.findPath(path.replaceAll('\\', '/'));
-    if (hit.path) add(hit.path, 120);
+    if (hit.path) add(hit.path, 120 + position);
   }
   for (const path of (workingSet?.read ?? []).slice(-8)) {
     const hit = index.findPath(path.replaceAll('\\', '/'));
@@ -96,10 +124,21 @@ export function rankedContext(index: CodeMapStore, request: string, dirty: strin
   if (!ranking.size && words.length) {
     for (const hit of index.findWords(words.slice(0,3).join(' '), 6)) add(hit.path, 50);
   }
-  for (const [path] of ordered().slice(0, 4)) {
+  const seeds = ordered().slice(0, 4);
+  const traversed = new Set(seeds.map(([path]) => path));
+  if (workingSet?.edited?.length) {
+    for (const path of relatedContracts(index, seeds.map(([p]) => p))) add(path, 71);
+  }
+  for (const [path] of seeds) {
     const deps = index.deps(path);
     for (const caller of deps.importedBy.slice(0, 50)) add(caller.path, testFile.test(caller.path) ? 85 : 40);
     for (const dep of deps.imports.slice(0, 6)) if (dep.resolved) add(dep.resolved, 30);
+  }
+  // Cover tests importing a facade, not just tests importing the edited module directly.
+  for (const [path] of ordered().filter(([p,w]) => w === 40 && !traversed.has(p)).slice(0, 8)) {
+    for (const caller of index.deps(path).importedBy.slice(0, 48)) {
+      if (testFile.test(caller.path)) add(caller.path, 82);
+    }
   }
   if (!ranking.size) {
     for (const r of index.db.prepare('SELECT path FROM files ORDER BY path LIMIT 8').all()) add(String(r.path), 10);

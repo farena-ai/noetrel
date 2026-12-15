@@ -4,6 +4,7 @@
 // - LoopBreaker: detects 2 consecutive identical normalized failure signatures on checks/edits
 //   and injects a root-cause reflection nudge (complementing Escalation's 3-try model handover).
 // - codingEndChecks / takeOverChain: extracted cleanly from src/chat.ts.
+import { recovery } from './engineering.ts';
 import { readFileSync } from 'node:fs';
 import { resolveChain, type AppContext, type ChatEvent, type ModelChoice } from './chat.ts';
 import type { WorkingSetInput } from './coding-context.ts';
@@ -37,7 +38,7 @@ export class WorkingSetTracker {
       if (r.status !== 'ok') continue;
       if (r.name === 'read_file' && typeof r.args.path === 'string' && r.args.path) {
         this.#push(this.#read, r.args.path);
-      } else if (r.name === 'write_file' || r.name === 'edit_file' || r.name === 'multi_edit') {
+      } else if (r.name === 'write_file' || r.name === 'edit_file' || r.name === 'multi_edit' || r.name === 'apply_patch') {
         const paths = editPaths(r.args);
         for (const p of paths) this.#push(this.#edited, p);
       }
@@ -125,11 +126,12 @@ export class LoopBreaker {
         const path = typeof r.args.path === 'string' ? r.args.path : '';
         if (path) {
           for (const k of [...this.#counts.keys()]) if (k.startsWith(`edit:${path}|`)) this.#counts.delete(k);
+          for (const k of [...this.#nudged]) if (k.startsWith(`edit:${path}|`)) this.#nudged.delete(k);
         }
       }
     }
     if (!triggered) return undefined;
-    return `[Note from the app, not from ${ownerName}: Loop check — "${triggered.label}" failed twice in a row with the same error${triggered.quote ? ` (${triggered.quote})` : ''}. Pause before making another edit: re-read the exact failing file lines and assertion, question your current assumption, and test a genuinely different root-cause hypothesis.]`;
+    return `[Note from the app, not from ${ownerName}: Loop check — "${triggered.label}" failed twice in a row with the same error${triggered.quote ? ` (${triggered.quote})` : ''}. ${recovery(triggered.quote)} Pause before making another edit: re-read the exact failing file lines and assertion, question your current assumption, and test a genuinely different root-cause hypothesis.]`;
   }
 }
 

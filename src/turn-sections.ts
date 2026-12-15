@@ -32,7 +32,7 @@ export async function* turnSections(app: AppContext, conv: Conversation, opts: T
   let projectText: string | undefined;
   if (!app.offRecord && conv.mode === 'coding' && app.projects && !opts.replay) {
     try {
-      projectText = projectSection(app.projects.get(conv.workspace));
+      projectText = projectSection(app.projects.get(conv.workspace), text);
     } catch (err) {
       console.warn(`project knowledge: ${(err as Error).message}`);
     }

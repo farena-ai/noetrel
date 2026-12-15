@@ -35,7 +35,11 @@ export function rankModelsForRole(scorecard: ModelScoreRow[], candidates: string
     const speedWeight = 1 - relWeight;
     // Speed score: 100 at <=1s, tapering linearly to 20 at >=20s.
     const speedScore = row.avgMs > 0 ? Math.max(20, Math.min(100, Math.round(100 - ((row.avgMs - 1000) / 19_000) * 80))) : 75;
-    const score = Math.round(row.successRate * relWeight + speedScore * speedWeight);
+    // Smooth small samples with four prior observations at the ordinary turn reliability.
+    const c = role === 'coding' ? row.checks : undefined;
+    const reliability = c && c.total > 0 && c.passed >= 0 && c.passed <= c.total
+      ? (4 * row.successRate + 100 * c.passed) / (4 + c.total) : row.successRate;
+    const score = Math.round(reliability * relWeight + speedScore * speedWeight);
     out.push({ model, score, successRate: row.successRate, avgMs: row.avgMs, turns: row.turns });
   }
   return out.sort((a, b) => b.score - a.score || b.turns - a.turns);

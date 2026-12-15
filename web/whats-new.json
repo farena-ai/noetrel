@@ -2,6 +2,31 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "6.10.0",
+   "date": "2026-12-15",
+   "title": "",
+   "items": [
+    {
+     "id": "6-10-0-find-related-tests-as-you",
+     "kind": "new",
+     "text": "Find related tests as you edit and follow unfinished work after an interruption."
+    },
+    {
+     "id": "6-10-0-see-layout-warnings-with-browser",
+     "kind": "new",
+     "text": "See layout warnings with browser screenshots.",
+     "try": [
+      "responsive-layout"
+     ]
+    },
+    {
+     "id": "6-10-0-coding-model-rankings-now-consider",
+     "kind": "new",
+     "text": "Coding model rankings now consider recorded test results."
+    }
+   ]
+  },
+  {
    "version": "6.9.0",
    "date": "2026-12-15",
    "title": "",
@@ -155,31 +180,6 @@
      "kind": "fixed",
      "text": "Weekly Discord notes skip facts when the speaker is unclear.",
      "link": "#view=meetings"
-    }
-   ]
-  },
-  {
-   "version": "6.4.0",
-   "date": "2026-12-12",
-   "title": "",
-   "items": [
-    {
-     "id": "6-4-0-type-across-the-full-row",
-     "kind": "new",
-     "text": "Type across the full row and find the other tools in More."
-    },
-    {
-     "id": "6-4-0-search-for-a-dial-or",
-     "kind": "new",
-     "text": "Search for a dial or setting and jump to its control."
-    },
-    {
-     "id": "6-4-0-your-selected-accent-color-stays",
-     "kind": "fixed",
-     "text": "Your selected accent color stays applied after you reload the app.",
-     "try": [
-      "settings-accent"
-     ]
     }
    ]
   }

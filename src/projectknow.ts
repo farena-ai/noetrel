@@ -321,10 +321,27 @@ export class ProjectKnowledgeStore {
   }
 }
 
-/** "## This project" for her prompt and the helpers' (about 2500 characters at most). */
-export function projectSection(list: ProjectKnowledge[]): string | undefined {
+/** "## This project" for her prompt and the helpers' (4500 characters at most). */
+export function projectSection(list: ProjectKnowledge[], request = ''): string | undefined {
   if (!list.length) return undefined;
+  const words = (text:string) => new Set(text.toLowerCase().match(/[\p{L}\p{N}_]{4,}/gu) ?? []);
+  const query = words(request.slice(0, 4_000));
+  const score = (text:string) => {
+    let matches = 0;
+    for (const word of words(text)) if (query.has(word)) matches++;
+    return matches;
+  };
   const one = (k: ProjectKnowledge) => {
+    // Rank within the existing project scope only. Preserve pins and stable order on ties.
+    const lessons = [...(k.lessons ?? [])];
+    let notes = k.notes.slice(-10);
+    if (query.size) {
+      const weight = (l:ProjectLesson) => l.pinned ? Infinity : score(l.text + ' ' + l.fix);
+      lessons.sort((a,b) => weight(b) - weight(a));
+      const byMatch = k.notes.map((note,i) => ({note,i,matches:score(note.text)}));
+      notes = byMatch.sort((a,b) => b.matches-a.matches || b.i-a.i).slice(0,10)
+        .sort((a,b) => b.matches-a.matches || a.i-b.i).map(x=>x.note);
+    }
     const f = k.facts;
     const cmds = Object.entries(f.commands).map(([n, c]) => `${n}: \`${c}\``).join(', ');
     return [
@@ -337,8 +354,8 @@ export function projectSection(list: ProjectKnowledge[]): string | undefined {
       f.conventions.length ? `Conventions: ${f.conventions.join('; ')}` : '',
       f.rules ? `The project's own rules (follow them):\n${f.rules.slice(0, 900)}` : '',
       // T212 P5: his list of lessons and mistakes (before the notes, so it is never clipped off).
-      lessonsSection(k.lessons ?? []),
-      k.notes.length ? `Notes you kept:\n${k.notes.slice(-10).map((n) => `- (${n.kind}) ${n.text}`).join('\n')}` : '',
+      lessonsSection(lessons),
+      k.notes.length ? `Notes you kept:\n${notes.map((n) => `- (${n.kind}) ${n.text}`).join('\n')}` : '',
       f.recentCommits.length ? `Recent commits: ${f.recentCommits.slice(0, 3).join(' · ')}` : '',
     ]
       .filter(Boolean)

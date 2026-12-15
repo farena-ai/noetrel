@@ -154,7 +154,7 @@ export function createBrowserTools(app: AppContext): Tool[] {
       const shot = await wrap(() => s.screenshot(v, args.full_page === true));
       const up = app.uploads.save(`data:${shot.mime};base64,${shot.data}`);
       ctx.attachProof?.(up.id);
-      const what = `Screenshot at ${v.mobile ? 'phone' : 'desktop'} width (${shot.width}×${shot.height}).`;
+      const what = `Screenshot at ${v.mobile ? 'phone' : 'desktop'} width (${shot.width}×${shot.height}).` + (s.layoutReport ? await s.layoutReport().catch(() => '') : '');
       if (ctx.canSee !== false && ctx.showModel) {
         ctx.showModel(up.id);
         return `${what} It's attached below for you to look at, and on your reply for the owner.${errorsLine(s.errors)}`;
@@ -237,9 +237,10 @@ export function createBrowserTools(app: AppContext): Tool[] {
     changes: false,
     spec: {
       name: 'browser_check',
-      description: `Check facts about the page in the testing browser, without running any code: ${CHECK_TYPES.join(', ')}. Each check passes or fails; use them to prove your app works (e.g. after clicking "Add", text_visible "1 item"). no_horizontal_scroll at phone width catches layouts that don't fit.`,
+      description: `Check facts about the page in the testing browser, without running any code: ${CHECK_TYPES.join(', ')}. Each check passes or fails; use them to prove your app works (e.g. after clicking "Add", text_visible "1 item"). Use responsive=true for layout checks after UI edits to repeat at phone, tablet and desktop widths.`,
       parameters: obj(
         {
+          responsive: { type: 'boolean', description: 'Repeat checks at 390, 768 and 1280 pixels, then restore the current size.' },
           checks: {
             type: 'array',
             items: obj({ type: { type: 'string', enum: [...CHECK_TYPES] }, text: { type: 'string' }, selector: { type: 'string' }, count: { type: 'integer' } }, ['type']),
@@ -262,10 +263,8 @@ export function createBrowserTools(app: AppContext): Tool[] {
       });
       if (!app.browsers?.has(convOf(app, ctx).id)) throw new ToolError('Open a page first with browser_open.');
       const s = await session(ctx);
-      const results = await wrap(() => s.check(checks));
-      const lines = checks.map((c, i) => `${results[i]?.ok ? 'PASS' : 'FAIL'} ${c.type}${c.text ? ` "${c.text}"` : ''}${c.selector ? ` ${c.selector}` : ''}${c.count !== undefined ? ` ≥${c.count}` : ''}${results[i]?.detail ? ` (${results[i].detail})` : ''}`);
-      const failed = results.filter((r) => !r?.ok).length;
-      return `${failed ? `${failed} of ${checks.length} checks failed` : `All ${checks.length} checks passed`} (window ${s.viewport.width}px):\n${lines.join('\n')}`;
+      if (args.responsive === true) return wrap(() => responsiveChecks(s, checks));
+      return checkReport(s.viewport.width, checks, await wrap(() => s.check(checks)));
     },
   };
 
@@ -274,3 +273,32 @@ export function createBrowserTools(app: AppContext): Tool[] {
 
 /** Tool names whose receipts back "I tested it in the browser". */
 export const BROWSER_TOOLS = new Set(['browser_open', 'browser_screenshot', 'browser_click', 'browser_type', 'browser_read', 'browser_check']);
+
+
+function checkReport(width: number, checks: Check[], results: { ok: boolean; detail?: string }[]): string {
+  const lines = checks.map((c, i) => `${results[i]?.ok ? 'PASS' : 'FAIL'} ${c.type}${c.text ? ` "${c.text}"` : ''}${c.selector ? ` ${c.selector}` : ''}${c.count !== undefined ? ` ≥${c.count}` : ''}${results[i]?.detail ? ` (${results[i].detail})` : ''}`);
+  const failed = checks.filter((_, i) => !results[i]?.ok).length;
+  return `${failed ? `${failed} of ${checks.length} checks failed` : `All ${checks.length} checks passed`} (window ${width}px):\n${lines.join('\n')}`;
+}
+
+/** Reuse the same page and its state. Never navigate or replay form actions. */
+export async function responsiveChecks(
+  s: Pick<import('../browser.ts').BrowserSession, 'viewport' | 'setViewport' | 'check' | 'layoutReport'>,
+  checks: Check[],
+  settle: () => Promise<void> = () => new Promise(resolve => setTimeout(resolve, 500)),
+): Promise<string> {
+  const saved = { ...s.viewport };
+  const reports: string[] = [];
+  try {
+    for (const width of [390, 768, 1280]) {
+      await s.setViewport(viewportFor(width));
+      await settle();
+      const report = checkReport(width, checks, await s.check(checks));
+      const layout = await s.layoutReport().catch(() => '');
+      reports.push(layout ? report + '\n' + layout.trim() : report);
+    }
+    return reports.join('\n');
+  } finally {
+    await s.setViewport(saved);
+  }
+}

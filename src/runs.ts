@@ -777,7 +777,7 @@ export function sumCalls(calls: ModelCall[]): { in: number; out: number; usd: nu
 
 /** Files a call names (relative workspace paths), for file tools; shell and git are covered by the workspace ref. */
 export function filesNamed(name: string, args: Record<string, unknown>): string[] {
-  if (name === 'edit_file') return editPaths(args).map((p) => p.slice(0, 300));
+  if (name === 'edit_file' || name === 'multi_edit') return editPaths(args).map((p) => p.slice(0, 300));
   if (name === 'write_file' || name === 'apply_patch') {
     const p = args.path ?? args.file;
     return typeof p === 'string' && p ? [p.slice(0, 300)] : [];
@@ -1095,6 +1095,10 @@ export class RunRecorder {
   /** Kept until the run closes (one write then). */
   setUserMessage(id: number): void {
     this.#patch.userMessageId = id;
+  }
+
+  recordEngineering(item: import('./engineering.ts').EngineeringRecord): void {
+    if (this.#patch.policy) this.#patch.policy.engineering = item;
   }
 
   recordCodingCheck(model: string, outcome?: import('./coding-evidence.ts').CheckResult): void {

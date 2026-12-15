@@ -569,7 +569,25 @@
     });
   }
 
-  var API = { find: find, read: read, check: check, snapshot: snapshot, text: text, target: target, focusFor: focusFor, choose: choose, scroll: scroll, keys: keys, fileInput: fileInput, mark: mark, state: state, loginFields: loginFields, focusLogin: focusLogin, catchLogins: catchLogins, watchOwner: watchOwner, privacy: privacy, redactPicture: redactPicture };
+  // Return counts only. Page text, field values and selectors never enter layout evidence.
+  function layout() {
+    var root = document.documentElement;
+    var controls = document.querySelectorAll('button,a[href],input,select,textarea,[role="button"]');
+    var clipped = 0, covered = 0, sampled = 0;
+    for (var i = 0; i < Math.min(controls.length, 400); i++) {
+      var el = controls[i], r = el.getBoundingClientRect();
+      if (!r.width || !r.height || r.bottom <= 0 || r.top >= innerHeight || getComputedStyle(el).visibility !== 'visible') continue;
+      sampled++;
+      if (r.left < -1 || r.right > root.clientWidth + 1) clipped++;
+      else {
+        var hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (hit && !el.contains(hit) && !hit.contains(el)) covered++;
+      }
+    }
+    return [Math.max(0, root.scrollWidth - root.clientWidth), clipped, covered, sampled];
+  }
+
+  var API = { layout: layout, find: find, read: read, check: check, snapshot: snapshot, text: text, target: target, focusFor: focusFor, choose: choose, scroll: scroll, keys: keys, fileInput: fileInput, mark: mark, state: state, loginFields: loginFields, focusLogin: focusLogin, catchLogins: catchLogins, watchOwner: watchOwner, privacy: privacy, redactPicture: redactPicture };
   return {
     version: 1,
     call: function (fn, args) {

@@ -24,7 +24,7 @@ export const DONE_GATE = { nudges: 2 };
 
 /** A shell command that runs a test suite. */
 export const TEST_RUN = /^(?!.*(?:\|\||[;|]|\n))\s*(?:[\w]+=\S+\s+)*(?:cd\s+[^&;]+&&\s*)?(?:(?:npx|pnpm exec|python3? -m|py -m)\s+)?(?:\.\/(?:node_modules\/\.bin\/)?)?(jest|vitest|pytest|unittest|mocha|go test|cargo test|npm t\b|npm (run )?test|pnpm (run )?test|yarn (run )?test|bun test|node --test|make (check|test)|npm run check|phpunit|rspec|dotnet test|gradle\w* test|mvn test)\b/i;
-const FILE_CHANGE = new Set(['write_file', 'edit_file']);
+const FILE_CHANGE = new Set(['write_file', 'edit_file', 'multi_edit', 'apply_patch']);
 const NO_TESTS = /\b(?:do not|don'?t|no need to|without|skip(?:ping)?)\b[^.!?\n]{0,30}\b(?:tests?|testing|run(?:ning)? (?:it|them|anything))\b/i;
 const SAYS_FAILING = /\b(fail(?:s|ed|ing|ure)?|still (?:red|broken|failing)|not (?:yet )?(?:passing|working|fixed|done)|doesn[’']?t pass|do(?:es)? not pass|could ?n[o’']t|unable to|error(?:s)? (?:remain|left)|broken)\b/i;
 const SAYS_NOT_RUN = /\btests?\b[^.!?\n]{0,60}\b(?:declined|denied|not run|did not run|were skipped)\b|\b(?:did not|could not|couldn['’]t) run\b[^.!?\n]{0,30}\btests?\b/i;
@@ -69,10 +69,13 @@ export function doneGateWhy(o: Pick<DoneGateInput, 'receipts' | 'reply' | 'testC
   if (!SAYS_FAILING.test(o.reply)) {
     const failed = new Set<string>();
     // Pre-edit reproduction checks have their own single-nudge policy in reproOf.
+    const firstChange = o.receipts.findIndex(r => (FILE_CHANGE.has(r.name) || lspWrites(r.name, r.args)) && r.status === 'ok');
     for (const { r, i } of tests) {
-      if (i < lastChange || r.status === 'denied') continue;
+      if (i < firstChange || r.status === 'denied') continue;
       const cmd = String(r.args.command).trim();
-      if (r.status === 'ok' && exitOf(r.output) === 0) failed.delete(cmd);
+      if (r.status === 'ok' && exitOf(r.output) === 0) {
+        if (i > lastChange) failed.delete(cmd);
+      }
       else failed.add(cmd);
     }
     if (failed.size) return { why: 'failed', command: [...failed].at(-1) };

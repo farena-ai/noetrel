@@ -24,7 +24,7 @@
 
 **Actualizar:** en un servidor Linux, `sudo noetrel update` (antes hace una copia de seguridad y vuelve atrás si el servidor no responde) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows y Mac: Ajustes → Datos y salud → Actualizaciones · Android: Google Play. [Cómo actualizar](docs/INSTALL.md#upgrading).
 
-> **Estado:** 6.9.0 — **Referencias y acompañantes independientes** · Copia el ID de un chat y consulta una vista previa antes de mencionarlo. [Ver qué cambió](#novedades)
+> **Estado:** 6.10.0 — **Programación y verificación** · Encuentra pruebas relacionadas al editar y retoma las tareas pendientes tras una interrupción. [Ver qué cambió](#novedades)
 >
 > Consulta los instaladores y sus firmas en la [última versión](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guías de un minuto, grabadas en un servidor de prueba con un modelo local (en i
 
 ## Novedades
 
+- **6.10.0** · Consulta las alertas de diseño junto a las capturas del navegador.
 - **6.9.0** · Mantén separadas las voces y los recuerdos personales de los acompañantes en los chats vinculados.
 - **6.7.0** · Usa fotos de referencia, pinta sobre una zona para editarla o amplía el lienzo.
-- **6.6.0** · Ajusta el espacio de programación, abre los mensajes de la comunidad en la barra lateral y oculta el progreso sin perder el punto en que estabas.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versiones recientes · 15 de diciembre de 2026. [Historial completo](CHANGELOG.m
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[6.10.0](https://github.com/farena-ai/noetrel/releases/tag/v6.10.0)** | Encuentra pruebas relacionadas al editar y retoma las tareas pendientes tras una interrupción. La clasificación de modelos de programación ahora incluye los resultados de las pruebas registradas. |
 | **[6.9.0](https://github.com/farena-ai/noetrel/releases/tag/v6.9.0)** | Copia el ID de un chat y consulta una vista previa antes de mencionarlo. Vuelve a comprobar las pruebas fallidas y accede más rápido a los chats recientes. |
 | **[6.7.0](https://github.com/farena-ai/noetrel/releases/tag/v6.7.0)** | Crea y edita imágenes con una conexión opcional a Basalt en el chat personal o en el estudio de imágenes. Envía un mensaje en el móvil con un toque mientras el teclado está abierto. |
 | **[6.6.0](https://github.com/farena-ai/noetrel/releases/tag/v6.6.0)** | Se pide a los agentes que comprueben las afirmaciones y expliquen las correcciones incluso si se les presiona para que estén de acuerdo. Pregunta a un modelo de vídeo local compatible sobre un clip MP4 o WebM en el chat del propietario. |

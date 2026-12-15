@@ -59,6 +59,21 @@ try {
     await page.locator('#settings-search').fill(name);
     await page.locator(`#settings-results a[data-result="${id}"]`).click();
   }
+  await openSettings('personality', 'her-character');
+  await page.locator('[data-hc-tab="personality"]').click();
+  await page.locator('#st-dials-warmth').waitFor({state:'attached'});
+  const changes = await page.locator('#st-dials input[data-dial], #st-work-dials input[data-dial], #bd-dials input[data-dial]').evaluateAll(inputs =>
+    Object.fromEntries(inputs.map((input,i) => {
+      input.value = i%2 ? '2' : '9';
+      input.dispatchEvent(new Event('input', {bubbles:true}));
+      return [input.dataset.dial,Number(input.value)];
+    })));
+  assert.equal(Object.keys(changes).length,25);
+  await page.waitForFunction(async changes => {
+    const {persona} = await (await fetch('/api/persona')).json();
+    return Object.entries(changes).every(([key,value])=>persona.traits?.[key]===value);
+  },changes,{polling:300});
+  report.journeys.push('All 25 character, work and relationship dials persist through the settings API');
   await openSettings('operations', 'dh-operations');
   await page.locator('#operations-content').getByText('Measurement window', { exact: true }).waitFor();
   assert.match(await page.locator('#operations-content').innerText(), /HTTP response measurements/);
@@ -107,6 +122,26 @@ try {
   assert.equal(await dialog.getByRole('button', { name: 'Use in chat', exact: true }).isDisabled(), true);
   await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
   assert.equal(await page.locator('#input').inputValue(), 'Synthetic unsent draft');
+  const sample = await context.newPage();
+  const {pageAgentCall} = await import('../src/browser.ts');
+  await sample.setContent('<button style="width:500px">Wide</button><button style="position:absolute;left:10px;top:90px">Action</button><div style="position:absolute;left:0;top:80px;width:200px;height:80px"></div>');
+  await sample.setViewportSize({width:390,height:844});
+  const narrow = await sample.evaluate(pageAgentCall('layout',{}));
+  assert.ok(narrow[0]>0 && narrow[1]>0 && narrow[2]>0);
+  await sample.setViewportSize({width:1280,height:800});
+  assert.equal((await sample.evaluate(pageAgentCall('layout',{})))[0],0);
+  const { responsiveChecks } = await import('../src/tools/browser.ts');
+  const results = await responsiveChecks({
+    viewport: { ...sample.viewportSize(), mobile: false },
+    setViewport: ({width, height}) => sample.setViewportSize({width, height}),
+    check: checks => sample.evaluate(pageAgentCall('check', checks)),
+    layoutReport: async () => JSON.stringify(await sample.evaluate(pageAgentCall('layout', {}))),
+  }, [{type: 'no_horizontal_scroll'}]);
+  assert.match(results, /window 390px.*\nFAIL no_horizontal_scroll/);
+  for (const width of [768, 1280]) assert.ok(results.includes('window ' + width + 'px):\nPASS no_horizontal_scroll'));
+  assert.deepEqual(sample.viewportSize(), {width: 1280, height: 800});
+  await sample.close();
+  report.journeys.push('Phone overflow, covered controls and desktop layout evidence');
   assert.equal(fixture.providerRequests(), beforeRequests);
   report.journeys.push('Q3 review preserves draft and never sends');
   const recovery = page.locator('#recovery-content');

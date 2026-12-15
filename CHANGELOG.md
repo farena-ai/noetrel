@@ -5,6 +5,15 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 6.10.0 (2026-12-15)
+
+- New: Find related tests as you edit and follow unfinished work after an interruption.
+- New: See layout warnings with browser screenshots.
+- New: Coding model rankings now consider recorded test results.
+- Coding chats surface related callers, project check history and unfinished criteria. Successful checks on unrelated commands cannot clear a failed check.
+- Responsive browser checks can repeat assertions at phone, tablet and desktop widths and restore the original viewport.
+- Reviews cover batch edits and highlight relevant risks. Repeated failures receive more specific recovery advice.
+
 ## 6.9.0 (2026-12-15)
 
 - New: Copy a chat ID and preview an earlier conversation before referring to it.

@@ -1,3 +1,4 @@
+import { reviewFocus } from './engineering.ts';
 // T56 (coding correctness): a second look at her change against what was asked, before a coding turn
 // ends. Measured with the repository benchmark on the owner's models (2026-11-27): a model ran the
 // project's tests after its last edit, saw them pass and stopped, and the hidden tests still failed,
@@ -47,7 +48,7 @@ const DOC = /\.(md|markdown|txt|rst|adoc)$|(^|[\\/])(README|SPEC|CHANGELOG|NOTES
 /** The reviewer's material, from this turn's receipts only (nothing is read from disk here). */
 export function reviewMaterial(request: string, receipts: Receipt[], readNow?: (path: string) => string | undefined): { text: string; edits: number } | undefined {
   const ok = receipts.filter((r) => r.status === 'ok');
-  const edits = ok.filter((r) => r.name === 'edit_file' || r.name === 'write_file');
+  const edits = ok.filter((r) => r.name === 'edit_file' || r.name === 'multi_edit' || r.name === 'write_file');
   if (!edits.length) return undefined;
   const docs = new Map<string, string>();
   for (const r of ok) {
@@ -64,7 +65,7 @@ export function reviewMaterial(request: string, receipts: Receipt[], readNow?: (
   // The edited files as they are now: an edit alone does not show what the rest of the function does.
   let filesText = '';
   if (readNow) {
-    for (const p of [...new Set(edits.flatMap((r) => (r.name === 'edit_file' ? editPaths(r.args) : [String(r.args.path ?? '')])))]) {
+    for (const p of [...new Set(edits.flatMap((r) => (r.name !== 'write_file' ? editPaths(r.args) : [String(r.args.path ?? '')])))]) {
       const now = readNow(p);
       if (now === undefined || filesText.length > SPEC_REVIEW.filesChars) continue;
       filesText += `--- ${p}\n${cut(now, SPEC_REVIEW.fileChars)}\n\n`;
@@ -72,6 +73,7 @@ export function reviewMaterial(request: string, receipts: Receipt[], readNow?: (
   }
   const tests = lastTestRun(receipts);
   const text = [
+    reviewFocus(edits.flatMap(r => r.name === 'write_file' ? [String(r.args.path ?? '')] : editPaths(r.args))),
     `## The request\n${cut(request.trim(), SPEC_REVIEW.requestChars)}`,
     docText ? `## Documents the developer read\n${docText}` : '## Documents the developer read\n(none this turn)',
     `## The edits\n${cut(editText.trim(), SPEC_REVIEW.editChars)}`,

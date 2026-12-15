@@ -1,5 +1,44 @@
 # Roadmap
 
+## Engineering and companion roadmap through 7.0
+
+Each phase includes repeatable checks. Start evaluation fixtures now, then extend them with each release. Future tracks are proposals.
+
+### 6.10.0 — Engineering intelligence
+
+- [x] 1. Trace indexed dependencies from edited files to callers, tests, matching API paths and SQL tables. Verify changes in a multi-file fixture.
+- [x] 2. Rank relevant project lessons and recall recent checks across chats. Separate projects, agents and worktrees.
+- [x] 3. Resume interrupted plans with pending steps and verification state. Never replay prior approvals.
+- [x] 4. Refresh working context within a bounded budget. Suppress repeated paths and preserve remaining tasks.
+- [x] 5. Associate test outcomes with workspace state. Detect changed inputs and outstanding failed checks.
+- [x] 6. Report layout problems with screenshots and repeat browser checks at 390, 768 and 1280 pixels.
+- [x] 7. Select independent review checks by change type. Respect existing review permissions and budgets.
+- [x] 8. Diagnose repeated failures and recommend distinct recovery actions without retrying denied operations.
+- [x] 9. Rank coding candidates using observed checks alongside reliability and speed. Preserve explicit model selection.
+
+### 6.11.0 — Companion identity
+
+10. Separate stable identity, learned preferences and short-lived state. Test provider changes.
+11. Track speaker, subject, source, audience and corrections per relationship. Test duplicate names.
+12. Rank events, established facts and open commitments separately. Evaluate delayed recall.
+13. Carry context across verified accounts. Test private to public transitions.
+14. Improve group participation decisions. Measure correct silence and addressing.
+15. Test every personality slider against actual behavior in blinded voice comparisons.
+16. Test disagreement, uncertainty and evidence-driven corrections in both directions.
+17. Tune conversational timing, brevity and variation. Check repetition over long exchanges.
+
+### 6.12.0 — Initiative and collaboration
+
+18. Follow up on real commitments under frequency, audience and quiet-hour controls.
+19. Track attachment processing coverage and failures. Verify claims against frames, transcripts and pages.
+20. Support attributed, permission-scoped handoffs between agents. Test private memory separation.
+
+### 7.0 — Integration and evaluation
+
+21. Add memory inspection, correction, source tracing and sharing controls. Verify deletion across derived views.
+22. Measure retrieval, provider and generation latency. Bound resource use per installation.
+23. Integrate coding and companion evaluations by model and version. Separate simulated inputs from scored outputs and live acceptance.
+
 ## 6.9.0 — Chat references and independent companions (2026-12-15)
 
 - [x] Copy and reference an eligible chat by ID with bounded, permission-checked history.

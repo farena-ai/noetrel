@@ -327,7 +327,7 @@ export class BrowserSession {
     }
   }
 
-  async #eval<T>(fn: 'find' | 'read' | 'check' | 'info', arg: unknown): Promise<T> {
+  async #eval<T>(fn: 'layout' | 'find' | 'read' | 'check' | 'info', arg: unknown): Promise<T> {
     const expression = fn === 'info' ? '({ title: document.title, url: location.href })' : pageAgentCall(fn, arg);
     const r = (await this.cdp.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: false }, this.sessionId)) as { result?: { value?: T }; exceptionDetails?: { text?: string } };
     if (r.exceptionDetails) throw new Error(`The page couldn't be read: ${r.exceptionDetails.text ?? 'script error'}`);
@@ -351,6 +351,13 @@ export class BrowserSession {
     await settle(400);
     const info = await this.#eval<{ title: string; url: string }>('info', null);
     return { url: info.url, title: info.title, status: this.#status };
+  }
+
+  async layoutReport(): Promise<string> {
+    const values = await this.#eval<unknown>('layout', null);
+    if (!Array.isArray(values) || values.length !== 4 || !values.every(n => Number.isSafeInteger(n) && n >= 0 && n <= 1_000_000)) return '';
+    const [overflow, clipped, covered, sampled] = values;
+    return ` Layout sample of ${sampled} controls: ${overflow}px horizontal overflow, ${clipped} outside width, ${covered} possibly covered. Confirm visually before changing layout.`;
   }
 
   async screenshot(v: Viewport, full = false): Promise<{ data: string; mime: string; width: number; height: number }> {

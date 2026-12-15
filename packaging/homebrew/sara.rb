@@ -2,8 +2,8 @@
 # as Casks/sara.rb; scripts/update-packaging.ts fills version and sha256 from the release's SHA256SUMS.
 #   brew install --cask farena-ai/tap/sara
 cask "sara" do
-  version "6.8.0"
-  sha256 "b7e3a1bebdd34c8796ecee2bf5df2c54ac1cfb578a4a35a881b5fc337bdf81c9"
+  version "6.9.0"
+  sha256 "7f8170dd658ea4f5e1970df1936649b6508e30b0b538363eda05a5dd4555e37e"
 
   url "https://github.com/farena-ai/noetrel/releases/download/v#{version}/Sara-#{version}.dmg",
       verified: "github.com/farena-ai/noetrel/"

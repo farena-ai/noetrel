@@ -1,5 +1,11 @@
 # Architecture
 
+## 6.10.0 — Coding evidence
+
+The coding turn refreshes bounded CodeMap suggestions when its working set changes. It follows two import levels and intersects literal API paths and SQL table names across indexed chunks. These are candidate relationships, never proof of test coverage. The existing run policy stores project check summaries by hashed workspace and worktree with manifest and Git revision fingerprints. Only an eligible local owner coding context can recall a matching history hint. The stored summary contains a tool family and outcome, never the command or test output. Private runs are excluded from recall. The task checkpoint keeps numeric progress and a constrained check state.
+
+The shared page agent samples up to 400 controls on screenshot requests. Only aggregate geometry leaves the measurement function. Reviews use the existing budget and provider policy. Coding ranking smooths observed checks with four prior observations at the model’s ordinary turn success rate.
+
 ## 6.9.0 — Memory and verification
 
 The embedding signature includes provider ID, kind, endpoint, model and a content digest. Previous vectors reindex on demand through ordinary indexing. Superseded, edited or missing rows cannot establish the similarity floor. Pending turns recheck selected notes, shared facts and history before delivery. The memory editor shows the last save on owner or edited notes, which is not an independent confirmation.
