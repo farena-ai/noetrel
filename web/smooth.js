@@ -39,28 +39,64 @@ export function streamFrame(box, render, at) {
   }
 }
 
+/** Pins the scroll box to its newest line and keeps the follow tracker in sync. */
+export function pinBottom(box) {
+  if (!box) return;
+  const f = followTracker(box);
+  f.self = true;
+  f.at = true;
+  box.scrollTop = box.scrollHeight;
+}
+
 /**
  * LAGFIX (docs/design/LAGFIX.md): whether the reader is at the newest line, kept up to date by the
  * box's own scroll events instead of a layout read per streamed frame. Our own scroll to the newest
- * line (streamFrame) is not a reader leaving the bottom. One tracker per box.
+ * line (streamFrame / pinBottom) is not a reader leaving the bottom. Also keeps the newest line in
+ * view when the box shrinks (e.g. composer growing while typing or on-screen keyboard opening).
+ * One tracker per box.
  */
-export function followTracker(box) {
+export function followTracker(box, RO = globalThis.ResizeObserver) {
   if (!box) return { at: true };
   if (box._follow) return box._follow;
-  const f = { at: true, self: false };
+  const f = { at: true, self: false, height: box.clientHeight ?? 0 };
   box._follow = f;
+  const keepOnShrink = () => {
+    const h = box.clientHeight ?? 0;
+    if (f.at && h > 0 && f.height > 0 && h < f.height) {
+      f.self = true;
+      box.scrollTop = box.scrollHeight;
+    }
+    f.height = h;
+  };
   box.addEventListener?.(
     'scroll',
     () => {
       if (f.self) {
         f.self = false;
-        f.at = true;
+        // A no-op pin emits no scroll event. The next event can be the reader scrolling up.
+        f.at = nearBottom(box);
+        f.height = box.clientHeight ?? f.height;
         return;
       }
+      const h = box.clientHeight ?? 0;
+      if (f.at && h > 0 && f.height > 0 && h < f.height) {
+        f.height = h;
+        f.self = true;
+        box.scrollTop = box.scrollHeight;
+        return;
+      }
+      f.height = h;
       f.at = nearBottom(box);
     },
     { passive: true },
   );
+  if (RO) {
+    try {
+      new RO(keepOnShrink).observe(box);
+    } catch {
+      /* non-DOM test double */
+    }
+  }
   return f;
 }
 

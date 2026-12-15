@@ -1,5 +1,13 @@
 # Roadmap
 
+## 6.8.0 — Longer coding sessions and chat controls (2026-12-15)
+
+- [x] Quieter project briefs, top-of-chat dismissible status bars, and smoother typing and composer scrolling.
+- [x] Automatic mid-turn context compression, structured coding handoff summaries, and overflow / local out-of-memory recovery with graceful context window step-down.
+- [x] Condensed test and build shell outputs (with masked logs kept in a private temporary directory) and cache-stable system prompt prefixes.
+- [x] Coding working-set focus, automatic repository convention lessons, and early 2-failure root-cause loop breaking.
+- [x] Intent-aware memory routing (coding vs personal), hybrid keyword + semantic Reciprocal Rank Fusion, and near-duplicate memory cleanup.
+
 ## 6.7.0 — Optional Basalt images (2026-12-14)
 
 - [x] Integrate authenticated discovery and per-installation owner consent for a private provider.

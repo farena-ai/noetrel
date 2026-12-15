@@ -5,6 +5,14 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 6.8.0 (2026-12-15)
+
+- New: Keep working through long coding tasks with shorter tool output and automatic retries when context runs out.
+- New: Dismiss status bars at the top of chat and keep your place while typing.
+- New: Save important project decisions with fewer prompts.
+
+Coding sessions track files in use, flag repeated failures and favor relevant project memories. Long turns can summarize older tool exchanges while keeping corrections and recent results. On supported local models, a memory error can trigger a retry with a smaller context window. Settings taps and the Audio and video header now work better on narrow screens.
+
 ## 6.7.0 (2026-12-14)
 
 - New: Create and edit images with an optional Basalt connection in personal chat or Image studio.

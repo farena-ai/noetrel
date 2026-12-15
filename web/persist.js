@@ -25,6 +25,13 @@ export function initPersist(c) {
   ctx = c;
   $('#persist-goal')?.addEventListener('click', () => void openGoalCard());
   $('#persist-loop')?.addEventListener('click', () => void openLoopCard());
+  $('#persist-show')?.addEventListener('click', () => {
+    const strip = $('#persist-strip');
+    strip?.classList.remove('bar-muted');
+    const show = $('#persist-show');
+    if (show) show.hidden = true;
+    strip?.querySelector('button')?.focus();
+  });
   clearInterval(timer);
   timer = setInterval(paintStrip, 30_000);
 }
@@ -144,6 +151,22 @@ function paintStrip() {
     strip.append(chip);
   }
   strip.hidden = !strip.childElementCount;
+  const show = $('#persist-show');
+  if (strip.hidden) {
+    strip.classList.remove('bar-muted');
+    if (show) show.hidden = true;
+  } else {
+    const hide = btn('×', 'bar-hide', () => {
+      strip.classList.add('bar-muted');
+      if (show) {
+        show.hidden = false;
+        show.focus();
+      }
+    }, t('Dismiss'));
+    hide.title = t('Dismiss');
+    strip.append(hide);
+    if (show) show.hidden = !strip.classList.contains('bar-muted');
+  }
   // Announce a state change once (not every ring tick).
   const said = [g ? `${g.text}: ${stateWords(g)}` : '', ...loops.map((l) => `${l.prompt}: ${l.state}`)].join('; ');
   const live = $('#persist-live');

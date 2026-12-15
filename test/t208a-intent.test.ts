@@ -332,26 +332,26 @@ test('T208a her turn notes: shape it, restate, drift (fake model), a decision sa
   assert.match((await intentTurn(app, dconv, {}, 'Hi')!.notes()).join('\n'), /project_brief_item/);
 });
 
-test('T208a after her reply: the cards she asked for, the questions she queued, a decision she did not record, new words', async (t) => {
+test('T208a after her reply: explicit cards and queued questions post; decisions and new words do not spam "For the brief?" popups', async (t) => {
   const { app, web } = setup(t);
   updateBrief(app, web, { goal: 'A simple shop' }, 'owner');
   const conv = app.store.createConversation({ title: 'Work', projectId: web });
   const turn = intentTurn(app, conv, {}, "Let's use Stripe test mode for now.", { call: async () => '{"conflict": false}' })!;
-  await turn.notes();
+  const notes = (await turn.notes()).join('\n');
+  assert.match(notes, /decide yourself whether it belongs in the brief and record it directly with project_brief_item/);
   assert.ok(queueIntentCard(conv.id, { kind: 'restate', projectId: web, understood: 'A checkout', will: ['Cart'], wont: ['Accounts'] }));
   addBriefItem(app, web, 'questions', { text: 'Which pickup hours?', why: 'Slots' }, 'her');
   app.store.addMessage(conv.id, 'assistant', 'Earlier I said the Order Board lists them.');
   const reply = app.store.addMessage(conv.id, 'assistant', 'Done. The Order Board now shows each "pickup slot". A pickup slot is short.');
   intentAfterTurn(app, conv.id, { userText: "Let's use Stripe test mode for now.", replyId: reply.id });
   const cards = notices(app, conv.id).map((m) => m.meta!.intent as IntentCard);
-  assert.deepEqual(cards.map((c) => c.kind), ['restate', 'questions', 'offers']);
+  assert.deepEqual(cards.map((c) => c.kind), ['restate', 'questions']);
   assert.deepEqual((cards[1] as { ids: string[] }).ids, ['q1']);
   assert.ok(getBrief(app, web).questions[0]!.askedAt, 'marked as asked');
-  const offers = openOffers(app, web);
-  assert.deepEqual(offers.map((o) => [o.type, o.data.what ?? o.data.term]), [['decision', "Let's use Stripe test mode for now"], ['glossary', 'pickup slot'], ['glossary', 'Order Board']]);
+  assert.deepEqual(openOffers(app, web), [], 'no unsolicited "For the brief?" offers scraped after an ordinary turn');
   // Nothing for a turn that wasn't started, or a second time.
   intentAfterTurn(app, conv.id, { userText: 'x', replyId: reply.id });
-  assert.equal(notices(app, conv.id).length, 3);
+  assert.equal(notices(app, conv.id).length, 2);
   assert.equal(queueIntentCard('nope', { kind: 'questions', projectId: web, ids: [] }), false);
 });
 

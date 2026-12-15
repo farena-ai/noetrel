@@ -4,6 +4,10 @@
 #av .av { max-width: 1320px; padding: clamp(12px, 3vw, 36px); }
 #av .is-header { --is-gap: clamp(12px, 3vw, 36px); }
 #av-preview-jump { margin-inline-start: auto; }
+@media (max-width: 720px) {
+  #av .is-header { flex-wrap: wrap; gap: var(--s-2); }
+  #av .is-header .ws-switcher { flex-wrap: wrap; max-width: 100%; }
+}
 #av-tabs { margin-block: var(--s-3); }
 #av-tabs button { min-height: 44px; }
 .av-workbench { display: grid; grid-template-columns: minmax(0, 2.25fr) minmax(14rem, 1fr); gap: var(--s-4); }

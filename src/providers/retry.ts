@@ -2,6 +2,7 @@
 // arrived. Before, a single 429 or 503 went straight to the next model in the chain or to an error.
 // Never after the first event (nothing is said twice, no tool call runs twice), never when the turn
 // was stopped, and never for errors that will not get better (a bad key, a bad request).
+import { isContextOverflowError, isLocalOomError } from '../context-guard.ts';
 import { ProviderError } from './types.ts';
 
 export const RETRY = {
@@ -14,6 +15,9 @@ export const RETRY = {
 
 /** Busy or briefly broken (408, 409, 425, 429, 5xx), or the connection dropped. */
 export function retryable(err: unknown): boolean {
+  // Context overflow / local OOM never improves by retrying the exact same payload unchanged;
+  // let afterFailedCall compress context and step down num_ctx immediately.
+  if (isContextOverflowError(err) || isLocalOomError(err)) return false;
   if (err instanceof ProviderError) {
     const s = err.status;
     if (s === undefined) return /fetch failed|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|terminated|overloaded/i.test(err.message);

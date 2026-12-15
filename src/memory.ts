@@ -6,7 +6,7 @@ import { assertNotHeld } from './legal-hold.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { AppContext } from './chat.ts';
 import { ownerEvidenceConversation, pendingOwnerEvents, type OwnerEvidenceTurn } from './owner-evidence.ts';
-import { bracketNote, DEFAULT_DECAY, type DecayPolicy, matchedWords, type PickNote, pickNote, policyId, type PolicyWithId, PRESET_HALF_LIFE, queryWords, rankMemories } from './memory-rank.ts';
+import { bracketNote, DEFAULT_DECAY, type DecayPolicy, matchedWords, type MemoryIntent, type PickNote, pickNote, policyId, type PolicyWithId, PRESET_HALF_LIFE, queryWords, rankMemories } from './memory-rank.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 
 /**
@@ -518,6 +518,8 @@ export function selectMemories(
     notes?: boolean;
     /** Phase 76 (hook for M8 "change one input"): notes forced in or out. */
     override?: { include?: number[]; exclude?: number[] };
+    /** 6.8.0: Turn intent for intent-aware memory routing. */
+    intent?: MemoryIntent;
   },
 ): Injection {
   const policy = opts.policy ?? (opts.fadeDays ? { ...DEFAULT_DECAY, halfLifeDays: opts.fadeDays } : { ...DEFAULT_DECAY, halfLifeDays: PRESET_HALF_LIFE.never });
@@ -530,6 +532,7 @@ export function selectMemories(
     today: opts.today,
     allow: opts.allow,
     override: opts.override,
+    ...(opts.intent ? { intent: opts.intent } : {}),
   });
   const lines: string[] = [];
   const ids: number[] = [];

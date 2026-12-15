@@ -451,6 +451,9 @@
         <!-- Phase 75 (stage 2): the command bar (Ctrl+K / ⌘K) and her panel (web/command-bar.js, web/her-panel.js) -->
         <button id="cmd-open" class="ghost icon head-icon" type="button" aria-label="Search and go (Ctrl+K)" title="Search and go (Ctrl+K)" aria-haspopup="dialog"><i class="ic" data-icon="search"></i></button>
         <button id="panel-toggle" class="ghost icon head-icon" type="button" aria-label="Her panel (Ctrl+\)" title="Her panel (Ctrl+\)" aria-controls="her-panel" aria-expanded="false"><i class="ic" data-icon="panel"></i></button>
+        <button id="hf-show" class="ghost small" type="button" aria-controls="hf-banner" hidden>Hands-free</button>
+        <button id="cu-badge-show" class="ghost small" type="button" aria-controls="cu-badge" hidden>Browser</button>
+        <button id="persist-show" class="ghost small" type="button" aria-controls="persist-strip" hidden>Goals</button>
         <button id="jobs-show" class="ghost small" type="button" aria-controls="jobs-strip" hidden>Jobs</button>
         <button id="activity-show" class="ghost small" type="button" aria-controls="activity" hidden><i class="ic" data-icon="activity"></i>Activity</button>
       </header>
@@ -462,6 +465,26 @@
         <button id="activity-hide" class="ghost small" type="button" aria-label="Dismiss" title="Dismiss">×</button>
       </div>
       <div id="jobs-strip" class="jobs-strip" hidden></div>
+      <div id="demo-bar" class="offrecord-bar" hidden>👋 <strong>Demo.</strong> Conversations here aren't saved and disappear after a few hours; please don't share personal information. On your own server Sara also remembers, plans, codes and connects to your mail, calendar and phone.</div>
+      <div id="offrecord-bar" class="offrecord-bar" hidden>🕶 <strong>Off the record.</strong> Nothing here is saved: she won't remember it, it isn't in backups, and it's gone when you close it or the server restarts. No tools or photos here. <button id="offrecord-end" type="button" class="ghost small">Close it now</button></div>
+      <!-- T101 (C5): the stricter kind: nothing of it is written anywhere (src/never-stored.ts). -->
+      <div id="never-bar" class="offrecord-bar never-bar" hidden>🕶 <strong>Never stored.</strong> Nothing of this chat is written anywhere: no memory, no title, no log line. It lives only while it's open. No tools or photos here. <button id="never-end" type="button" class="ghost small">Close it now</button></div>
+      <div id="hf-banner" class="hf-banner" role="status" hidden><span class="cu-badge-dot" aria-hidden="true"></span><span id="hf-text" class="hf-text"></span> <button id="hf-log" type="button" class="ghost small">Steps</button> <button id="hf-stop" type="button" class="danger small">Stop</button> <button id="hf-hide" class="ghost small bar-hide" type="button" aria-label="Dismiss" title="Dismiss">×</button><ol id="hf-steps" class="hf-steps" hidden></ol></div>
+      <!-- W0.7: Always allow everything is on (web/always-allow.js). -->
+      <details id="alw-status-chip" class="alw-chip" hidden><summary id="alw-chip-label"></summary><div><span id="alw-banner-text"></span> <button id="alw-banner-off" type="button" class="ghost small">Turn off</button></div></details>
+      <div id="cu-badge" class="cu-badge" role="status" hidden><span class="cu-badge-dot" aria-hidden="true"></span><span id="cu-badge-text" class="cu-badge-text"></span> <button id="cu-badge-stop" type="button" class="danger small">Stop</button> <button id="cu-badge-hide" class="ghost small bar-hide" type="button" aria-label="Dismiss" title="Dismiss">×</button></div>
+      <div id="together-bar" class="offrecord-bar" hidden><span id="together-now"></span> <button id="together-end" type="button" class="ghost small">End</button></div>
+      <!-- Phase 118 (PERSIST §4.11, §5.9): this chat's goal and repeats (web/persist.js). -->
+      <div id="persist-strip" class="persist-strip" aria-label="This chat’s goal and repeats" hidden></div>
+      <p id="persist-live" class="ps-live" role="status" aria-live="polite"></p>
+      <!-- Phase 119 (RECALL §5.5): he was just talking in another of his chats (web/pickup.js). -->
+      <div id="pickup-banner" class="pickup-banner" role="region" aria-label="Pick up from your other app" hidden>
+        <span class="pickup-ic" aria-hidden="true">↪</span>
+        <span id="pk-text" class="pickup-text" data-raw></span>
+        <button id="pk-continue" type="button" class="small">Continue here</button>
+        <button id="pk-not-now" type="button" class="ghost small">Not now</button>
+        <button type="button" class="tip" data-tip="You were just talking on another app. Continue here gives her that conversation; nothing is copied or merged, and Undo takes it away.">?</button>
+      </div>
       <!-- C24: who is in this group chat and who is writing now (web/group.js). -->
       <div id="group-strip" class="group-strip" hidden>
         <ul id="group-strip-list" class="group-strip-list" aria-label="Who is here"></ul>
@@ -568,14 +591,6 @@
       </section>
       <div id="messages" aria-live="polite"></div>
       <div id="editing" class="editing-bar" hidden>Editing your last message <button id="edit-cancel" type="button" class="ghost small">Cancel</button></div>
-      <div id="demo-bar" class="offrecord-bar" hidden>👋 <strong>Demo.</strong> Conversations here aren't saved and disappear after a few hours; please don't share personal information. On your own server Sara also remembers, plans, codes and connects to your mail, calendar and phone.</div>
-      <div id="offrecord-bar" class="offrecord-bar" hidden>🕶 <strong>Off the record.</strong> Nothing here is saved: she won't remember it, it isn't in backups, and it's gone when you close it or the server restarts. No tools or photos here. <button id="offrecord-end" type="button" class="ghost small">Close it now</button></div>
-      <!-- T101 (C5): the stricter kind: nothing of it is written anywhere (src/never-stored.ts). -->
-      <div id="never-bar" class="offrecord-bar never-bar" hidden>🕶 <strong>Never stored.</strong> Nothing of this chat is written anywhere: no memory, no title, no log line. It lives only while it's open. No tools or photos here. <button id="never-end" type="button" class="ghost small">Close it now</button></div>
-      <div id="hf-banner" class="hf-banner" role="status" hidden><span class="cu-badge-dot" aria-hidden="true"></span><span id="hf-text" class="hf-text"></span> <button id="hf-log" type="button" class="ghost small">Steps</button> <button id="hf-stop" type="button" class="danger small">Stop</button><ol id="hf-steps" class="hf-steps" hidden></ol></div>
-      <!-- W0.7: Always allow everything is on (web/always-allow.js). -->
-      <details id="alw-status-chip" class="alw-chip" hidden><summary id="alw-chip-label"></summary><div><span id="alw-banner-text"></span> <button id="alw-banner-off" type="button" class="ghost small">Turn off</button></div></details>
-      <div id="cu-badge" class="cu-badge" role="status" hidden><span class="cu-badge-dot" aria-hidden="true"></span><span id="cu-badge-text" class="cu-badge-text"></span> <button id="cu-badge-stop" type="button" class="danger small">Stop</button></div>
       <div id="cu-live" class="cu-live" role="region" aria-label="Live view" hidden>
         <img id="cu-live-img" class="cu-live-img" alt="What Sara sees in the {brand} browser">
         <div class="cu-live-bar"><span id="cu-live-text" class="cu-live-text"></span> <button id="cu-live-big" type="button" class="ghost small">Bigger</button> <button id="cu-live-stop" type="button" class="danger small">Stop</button></div>
@@ -586,24 +601,12 @@
         <pre id="pc-run-out" class="pc-run-out" hidden></pre>
         <div class="cu-live-bar"><span id="pc-run-text" class="cu-live-text"></span> <button id="pc-run-stop" type="button" class="danger small">Stop</button></div>
       </div>
-      <div id="together-bar" class="offrecord-bar" hidden><span id="together-now"></span> <button id="together-end" type="button" class="ghost small">End</button></div>
       <div id="attachments" class="attachments" hidden></div>
       <!-- Phase 120 (PRECISE §5.7): @-references in the box (web/refs.js). -->
       <div id="ref-chips" class="ref-chips" role="list" aria-label="Attached with @" hidden></div>
       <!-- Phase 116 (BR2 §5.5): what waits while she works (chips) and the side question's card. -->
-      <!-- Phase 118 (PERSIST §4.11, §5.9): this chat's goal and repeats (web/persist.js). -->
-      <div id="persist-strip" class="persist-strip" aria-label="This chat’s goal and repeats" hidden></div>
-      <p id="persist-live" class="ps-live" role="status" aria-live="polite"></p>
       <div id="persist-card" class="persist-card" hidden></div>
       <div id="pending-chips" class="pending-chips" role="list" aria-label="Messages waiting for her" hidden></div>
-      <!-- Phase 119 (RECALL §5.5): he was just talking in another of his chats (web/pickup.js). -->
-      <div id="pickup-banner" class="pickup-banner" role="region" aria-label="Pick up from your other app" hidden>
-        <span class="pickup-ic" aria-hidden="true">↪</span>
-        <span id="pk-text" class="pickup-text" data-raw></span>
-        <button id="pk-continue" type="button" class="small">Continue here</button>
-        <button id="pk-not-now" type="button" class="ghost small">Not now</button>
-        <button type="button" class="tip" data-tip="You were just talking on another app. Continue here gives her that conversation; nothing is copied or merged, and Undo takes it away.">?</button>
-      </div>
       <div id="aside-card" class="aside-card" role="status" hidden>
         <div class="aside-head"><span aria-hidden="true">💬</span> <strong>Side question</strong> <span class="aside-note muted small">Not added to the chat</span> <button id="aside-close" type="button" class="ghost icon" aria-label="Close"><i class="ic" data-icon="close"></i></button></div>
         <p id="aside-q" class="aside-q muted small" data-raw></p>
@@ -5926,7 +5929,7 @@
         <label>Restate before big work <select id="intent-restate"><option value="0">Off</option><option value="25">Requests of 25 words or more</option><option value="60">Requests of 60 words or more</option><option value="120">Requests of 120 words or more</option></select> <button type="button" class="tip" data-tip="Before a big request in a project chat, she first says what she understood, what she will and won't do, and waits for your OK. Long requests, or build requests with several parts, count as big.">?</button></label>
         <label>Vision check-in <select id="intent-checkin"><option value="0">Only at milestones and releases</option><option value="7">Every week</option><option value="14">Every 2 weeks</option><option value="30">Every month</option></select> <button type="button" class="tip" data-tip="At a milestone card done, a release, or after this many days with brief changes, she shows what changed in the brief and asks if it is still what you want.">?</button></label>
         <label class="row"><input id="intent-drift" type="checkbox"> Tell me when a request goes against the brief <button type="button" class="tip" data-tip="When a request seems to go against the brief's Not doing, a constraint or the goal, she says so in one line and asks whether to change the brief. Uses one small model call only when the words match.">?</button></label>
-        <label class="row"><input id="intent-decisions" type="checkbox"> Catch decisions and new words in chat <button type="button" class="tip" data-tip="When you decide something in a project chat, or she keeps using a word the glossary doesn't have, a card offers to add it to the brief. Nothing goes in until you press Add.">?</button></label>
+        <label class="row"><input id="intent-decisions" type="checkbox"> Catch decisions and new words in chat <button type="button" class="tip" data-tip="When you make a lasting decision or define a project term in chat, she uses her own judgment to add it to the brief instead of popping up a confirmation card after every reply.">?</button></label>
         <label class="row"><input id="intent-brainstorm" type="checkbox"> Turn project calls into brief suggestions <button type="button" class="tip" data-tip="After a voice call in a project chat, she reads what you said and offers lines for the brief to Add or say No to. One small model call per call.">?</button></label>
         <p id="intent-settings-status" class="muted small" role="status"></p>
       </div>

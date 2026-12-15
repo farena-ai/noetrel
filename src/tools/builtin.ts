@@ -1,6 +1,7 @@
 // Built-in tools: workspace files, search, shell, web fetch.
 import { assertFresh, guardSnapshotWait, noteSeen, syntaxNote } from './edit-guard.ts';
 import { formatPostEditDiagnostics } from '../post-edit-diag.ts';
+import { condenseShellOutput, defaultShellLogDir } from '../shell-condense.ts';
 import { notebookEditTool, runNotebookTool } from './notebook.ts';
 import { readNonText } from './read-any.ts';
 import { maskValues } from '../platform/secrets.ts';
@@ -252,7 +253,9 @@ export const shellTool: Tool = {
     const status = r.timedOut ? `timed out after ${timeoutMs / 1000}s` : `exit code ${r.exitCode ?? 'none'}`;
     const on = hostLabel(ctx.workspaceDir);
     const note = on ? `, on ${on}` : ctx.sandbox.mode === 'none' ? ' (no sandbox)' : '';
-    return `[${status}, ${(r.ms / 1000).toFixed(1)}s${note}]\n${clip(maskValues(r.output.trimEnd(), env), 30_000) || '(no output)'}`;
+    const masked = maskValues(r.output.trimEnd(), env);
+    const condensed = condenseShellOutput(command, masked, { logDir: defaultShellLogDir });
+    return `[${status}, ${(r.ms / 1000).toFixed(1)}s${note}]\n${clip(condensed.text, 30_000) || '(no output)'}`;
   },
 };
 

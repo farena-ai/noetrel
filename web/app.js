@@ -246,7 +246,7 @@ import { initCommandBar, openCommandBar, score as cmdScore } from './command-bar
 import { initV4, v4Kick } from './v4.js';
 import { quotaKick, renderQuotaChoices } from './quota.js';
 import { initMotion } from './v4-motion.js';
-import { followTracker, glassPlan, nearBottom, paced, streamBlocks, streamFrame, watchModal } from './smooth.js';
+import { followTracker, glassPlan, nearBottom, paced, pinBottom, streamBlocks, streamFrame, watchModal } from './smooth.js';
 import { icon, paintIcons, setIcon, TOOL_ICONS } from './icons.js';
 import { byRoom, chains, cursorOf, groupKeyOf, mergePage, PAGE_KEY, PAGE_STEP, pageOf, pageSize } from './session-list.js';
 import { createRecovery } from './recovery.js';
@@ -2989,7 +2989,7 @@ function renderMessages(messages, opts = {}) {
     more.addEventListener('click', () => loadEarlier());
     box.prepend(more);
   }
-  if (!opts.keepScroll) box.scrollTop = box.scrollHeight;
+  if (!opts.keepScroll) pinBottom(box);
   updateContextRing();
   panelMessages();
 }
@@ -3079,7 +3079,7 @@ function append(el) {
   const box = $('#messages');
   box.querySelector('.empty')?.remove();
   box.append(el);
-  box.scrollTop = box.scrollHeight;
+  pinBottom(box);
 }
 
 /** Removes everything shown from the last owner message on (for regenerate / edit). */
@@ -3528,9 +3528,9 @@ async function runStream(path, body, userBubble) {
     if (!node) return;
     if (steps?.isConnected) {
       const box = $('#messages');
-      const follow = nearBottom(box);
+      const follow = followTracker(box).at || nearBottom(box);
       steps.before(node);
-      if (follow) box.scrollTop = box.scrollHeight;
+      if (follow) pinBottom(box);
     } else append(node);
   };
   const ensureSteps = () => {
@@ -3559,7 +3559,10 @@ async function runStream(path, body, userBubble) {
   let groupSpeaker = null;
   const endReply = () => {
     finishTyping(reply);
-    if (reply) setReply(reply, reply._raw ?? '');
+    if (reply) {
+      const box = $('#messages');
+      streamFrame(box, () => setReply(reply, reply._raw ?? ''), followTracker(box).at);
+    }
     reply?.classList.remove('typing');
     reply = null;
   };
@@ -3641,7 +3644,7 @@ async function runStream(path, body, userBubble) {
           if (voiceOn()) speaker.flush();
           endReply();
           const box = $('#messages');
-          const near = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+          const near = followTracker(box).at || box.scrollHeight - box.scrollTop - box.clientHeight < 120;
           let card = building.get(ev.index);
           if (!card) {
             card = buildingCard();
@@ -3649,7 +3652,7 @@ async function runStream(path, body, userBubble) {
             place(card);
           }
           fillBuildingCard(card, ev);
-          if (near) box.scrollTop = box.scrollHeight;
+          if (near) pinBottom(box);
           setActivity('writing', ev.path || ev.name);
         } else if (ev.type === 'tool_call') {
           if (voiceOn()) speaker.flush();
@@ -3997,10 +4000,24 @@ $('#input').addEventListener('keydown', (e) => {
 
 // T77 (web/composer-size.js): the box fits its text when typed in, when its width changes (Stop and
 // the split Send on a phone, turning it, the side panel) and when code sets its text.
-function autosize() {
-  fitHeight($('#input'));
+followTracker($('#messages'));
+function syncMessagesBottom() {
+  const box = $('#messages');
+  if (!box || !followTracker(box).at) return;
+  pinBottom(box);
+  requestAnimationFrame(() => {
+    if (followTracker(box).at) pinBottom(box);
+  });
 }
-keepFitted($('#input'));
+function autosize() {
+  if (fitHeight($('#input'))) syncMessagesBottom();
+}
+keepFitted($('#input'), { onHeightChange: syncMessagesBottom });
+$('#input').addEventListener('focus', syncMessagesBottom);
+window.visualViewport?.addEventListener('resize', () => {
+  window.saraViewport?.settle();
+  syncMessagesBottom();
+});
 // T77 (web/next-ask.js): Suggest my next message: greyed in the box (Tab takes it), a chip on phones.
 const nextAsk = initNextAsk({
   input: $('#input'),
@@ -17524,7 +17541,11 @@ const cuBadge = { deviceId: '', timer: 0, paused: false };
 const CU_LOOK = () => t('Looking at the page');
 const CU_DOING = { 'b.open': () => t('Opening a page'), 'b.navigate': () => t('Going to a page'), 'b.snapshot': CU_LOOK, 'b.screenshot': CU_LOOK, 'b.find': CU_LOOK, 'b.read': () => t('Reading the page'), 'b.logs': () => t('Reading the logs'), 'b.request': () => t('Reading the logs'), 'b.tabs': () => t('Looking at the tabs'), 'b.click': () => t('Clicking'), 'b.type': () => t('Typing'), 'b.select': () => t('Choosing in a list'), 'b.keys': () => t('Pressing keys'), 'b.scroll': () => t('Scrolling'), 'b.upload': () => t('Uploading a file'), 'b.downloads': () => t('Looking at the downloads'), 'b.login': () => t('Signing in with a saved login'), 'b.saveLogin': () => t('Waiting for you to save a login'), 'b.yourTurn': () => t('Your turn: waiting for you in her browser'), 'b.unlock': () => t('Your turn: unlock your password manager in its own window'), 'b.relock': () => t('Locking your password manager again'), 'b.logins': () => t('Looking at the saved logins'), 'b.forgetLogin': () => t('Removing a saved login'), 'd.click': () => t('Clicking on the desktop'), 'd.type': () => t('Typing on the desktop'), 'd.keys': () => t('Pressing desktop keys'), 'd.scroll': () => t('Scrolling the desktop'), 'd.drag': () => t('Dragging on the desktop'), 'd.launch': () => t('Opening a desktop app') };
 function hideBadge() {
-  $('#cu-badge').hidden = true;
+  const b = $('#cu-badge');
+  b.hidden = true;
+  b.classList.remove('bar-muted');
+  const show = $('#cu-badge-show');
+  if (show) show.hidden = true;
   cuBadge.deviceId = '';
   cuBadge.paused = false;
   clearTimeout(cuBadge.timer);
@@ -17536,16 +17557,35 @@ function showBadge(ev) {
   const where = cuSettings.names[ev.deviceId] || t('your computer');
   if (ev.paused !== undefined) cuBadge.paused = ev.paused === true;
   b.classList.toggle('paused', cuBadge.paused);
+  if (cuBadge.paused) b.classList.remove('bar-muted');
   const tx = $('#cu-badge-text');
   tx.dataset.raw = '';
   tx.textContent = cuBadge.paused
     ? t('Paused: you took over in her browser on {computer}. Press Resume there to let her go on.', { computer: where })
     : t('{name} is working in her browser on {computer}: {doing}', { name: who, computer: where, doing: (CU_DOING[ev.op] ?? (() => t('Working')))() });
   b.hidden = false;
+  const show = $('#cu-badge-show');
+  if (show) show.hidden = !b.classList.contains('bar-muted');
   clearTimeout(cuBadge.timer);
   // No news for 30 seconds (and not paused): she's done there for now.
   if (!cuBadge.paused) cuBadge.timer = setTimeout(hideBadge, 30_000);
 }
+$('#cu-badge-hide')?.addEventListener('click', () => {
+  const b = $('#cu-badge');
+  b.classList.add('bar-muted');
+  const show = $('#cu-badge-show');
+  if (show) {
+    show.hidden = false;
+    show.focus();
+  }
+});
+$('#cu-badge-show')?.addEventListener('click', () => {
+  const b = $('#cu-badge');
+  b.classList.remove('bar-muted');
+  const show = $('#cu-badge-show');
+  if (show) show.hidden = true;
+  $('#cu-badge-hide')?.focus();
+});
 $('#cu-badge-stop').addEventListener('click', async () => {
   const id = cuBadge.deviceId;
   hideBadge();

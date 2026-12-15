@@ -34,6 +34,10 @@ export type PolicyWithId = DecayPolicy & { id: string; preset: FadePreset };
 
 /** Standing weight of a note that didn't match the message, by kind (one table; M2 reads it too). */
 export const KIND_PRIOR: Record<MemoryKind, number> = { promise: 0.5, decision: 0.35, fact: 0.25, self: 0.2, summary: 0.2, milestone: 0.2, reflection: 0.15, date: 0.2, lesson: 0.1 };
+/** 6.8.0: Coding-turn standing weights — prioritize technical decisions, verified lessons and facts over personal banter. */
+export const CODING_KIND_PRIOR: Record<MemoryKind, number> = { decision: 0.5, lesson: 0.42, fact: 0.3, promise: 0.25, summary: 0.12, self: 0.05, milestone: 0.05, reflection: 0.05, date: 0.05 };
+export type MemoryIntent = 'coding' | 'personal' | 'general';
+const RRF_K = 60;
 /** Plain words for a standing note's kind in the "why". */
 const KIND_WORD: Record<MemoryKind, string> = { promise: 'open promise', decision: 'decision', fact: 'fact', self: 'about yourself', summary: 'other conversation', milestone: 'your story', reflection: 'reflection', date: 'date', lesson: 'lesson' };
 
@@ -192,6 +196,8 @@ export interface RankContext {
   standing?: boolean;
   /** Only these kinds (M2: decisions and facts). */
   kinds?: MemoryKind[];
+  /** 6.8.0: Turn intent for intent-aware memory routing (coding prioritizes decisions/lessons/facts; personal preserves companion standing pools). */
+  intent?: MemoryIntent;
 }
 
 /** The store calls ranking needs (MemoryStore has them all). */
@@ -220,9 +226,22 @@ export function freshness(m: Memory, policy: DecayPolicy, today: string | undefi
 export const reuse = (useCount: number) => Math.min(1, Math.log2(1 + Math.max(0, useCount)) / 4);
 
 /** Score, sureness and reasons for candidates (pure; no store). Leaves out faded standing notes. */
-export function scoreCandidates(cands: Candidate[], policyIn: PolicyWithId | DecayPolicy | undefined, today: string | undefined, queryWordCount: number): RankedPick[] {
+export function scoreCandidates(cands: Candidate[], policyIn: PolicyWithId | DecayPolicy | undefined, today: string | undefined, queryWordCount: number, intent?: MemoryIntent): RankedPick[] {
   const policy = policyIn ?? DEFAULT_DECAY;
   const pid = 'id' in policy ? (policy as PolicyWithId).id : policyId(policy);
+  const priors = intent === 'coding' ? CODING_KIND_PRIOR : KIND_PRIOR;
+  // 6.8.0: Reciprocal Rank Fusion (RRF) ranks for hybrid FTS5 + vector candidates.
+  const wordRank = new Map<number, number>();
+  const meaningRank = new Map<number, number>();
+  [...cands]
+    .filter((c) => c.words !== undefined && c.words.length > 0 && !c.words.every(isGenericWord))
+    .sort((a, b) => (b.words?.length ?? 0) - (a.words?.length ?? 0) || b.memory.id - a.memory.id)
+    .forEach((c, idx) => wordRank.set(c.memory.id, idx + 1));
+  [...cands]
+    .filter((c) => c.meaning !== undefined && c.meaning !== null)
+    .sort((a, b) => (b.meaning ?? 0) - (a.meaning ?? 0) || b.memory.id - a.memory.id)
+    .forEach((c, idx) => meaningRank.set(c.memory.id, idx + 1));
+  const maxRrf = 2 / (RRF_K + 1);
   const out: RankedPick[] = [];
   for (const c of cands) {
     const m = c.memory;
@@ -241,11 +260,15 @@ export function scoreCandidates(cands: Candidate[], policyIn: PolicyWithId | Dec
     if (!matched && !pinned && !c.included && !c.keep && policy.halfLifeDays > 0 && f + policy.reuseWeight * u < policy.minStanding) continue;
     const rWord = byWords ? MATCH_FLOOR + (1 - MATCH_FLOOR) * (queryWordCount ? Math.min(1, words.length / queryWordCount) : 0) : fuzzy || generic ? MATCH_FLOOR - 0.15 : 0;
     const rMean = byMeaning ? MATCH_FLOOR + (1 - MATCH_FLOOR) * clamp(((c.meaning as number) - MEANING_FLOOR) / (1 - MEANING_FLOOR), 0, 1) : 0;
-    const r = matched ? Math.min(1, Math.max(rWord, rMean) + (byWords && byMeaning ? AGREE_BONUS : 0)) : 0;
+    const wr = wordRank.get(m.id);
+    const mr = meaningRank.get(m.id);
+    const rrfBoost = wr && mr ? 0.08 * ((1 / (RRF_K + wr) + 1 / (RRF_K + mr)) / maxRrf) : 0;
+    const intentBoost = intent === 'coding' && matched && (m.kind === 'decision' || m.kind === 'lesson') ? 0.05 : 0;
+    const r = matched ? Math.min(1, Math.max(rWord, rMean) + (byWords && byMeaning ? AGREE_BONUS : 0) + rrfBoost + intentBoost) : 0;
     // Standing notes: prior × (0.6 + 0.4 f) as designed. Matched notes: freshness counts less
     // (0.75 + 0.25 f), or a fresher weak match beats an older exact one (--rank: "what's my dog's
     // name" picked "wants a second dog" over "dog … named Biscuit").
-    let score = matched ? r * (0.75 + 0.25 * f) + policy.reuseWeight * u : (KIND_PRIOR[m.kind] || 0.2) * (0.6 + 0.4 * f) + policy.reuseWeight * u;
+    let score = matched ? r * (0.75 + 0.25 * f) + policy.reuseWeight * u : (priors[m.kind] || 0.2) * (0.6 + 0.4 * f) + policy.reuseWeight * u;
     if (pinned) score = Math.max(score, matched ? PINNED_FLOOR : PINNED_STANDING_FLOOR);
     if (c.included) score = Math.max(score, 1);
     const why: string[] = [];
@@ -272,8 +295,8 @@ export function rankMemories(mem: RankSource, ctx: RankContext): RankedPick[] {
   const policy = ctx.policy ?? DEFAULT_DECAY;
   const exclude = new Set(ctx.override?.exclude ?? []);
   const inHistory = (m: Memory) => (m.conversationId === ctx.conversationId && (m.sourceMessageId ?? 0) >= ctx.oldestHistoryId) || m.supersededBy !== null || m.archived || m.kind === 'date' || (m.kind === 'promise' && m.resolvedAt !== null);
-  // Phase 85: lessons come back through the recall triggers (src/triggers.ts), only when asked for by kind.
-  const ok = (m: Memory) => !exclude.has(m.id) && !inHistory(m) && (!ctx.allow || ctx.allow(m)) && (ctx.kinds ? ctx.kinds.includes(m.kind) : m.kind !== 'lesson');
+  // Phase 85: lessons come back through recall triggers, and also when matched in coding intent.
+  const ok = (m: Memory) => !exclude.has(m.id) && !inHistory(m) && (!ctx.allow || ctx.allow(m)) && (ctx.kinds ? ctx.kinds.includes(m.kind) : m.kind !== 'lesson' || ctx.intent === 'coding');
   const byId = new Map<number, Candidate>();
   const add = (m: Memory, patch: Partial<Candidate>) => {
     if (!ok(m)) return;
@@ -288,27 +311,33 @@ export function rankMemories(mem: RankSource, ctx: RankContext): RankedPick[] {
   }
   if (ctx.standing !== false) {
     for (const m of mem.pinnedNotes(20)) add(m, { standing: true });
+    for (const m of mem.list({ kind: 'decision', limit: ctx.intent === 'coding' ? 8 : 4 })) add(m, { standing: true });
     for (const m of mem.list({ kind: 'fact', limit: 5 })) add(m, { standing: true });
-    for (const m of mem.list({ kind: 'self', limit: 3 })) add(m, { standing: true });
-    for (const m of mem.openPromises(4)) add(m, { standing: true });
-    for (const m of mem.list({ kind: 'decision', limit: 4 })) add(m, { standing: true });
-    for (const m of mem.list({ kind: 'reflection', limit: 1 })) add(m, { standing: true, keep: true });
+    if (ctx.intent === 'coding') {
+      for (const m of mem.list({ kind: 'lesson', limit: 4 })) add(m, { standing: true });
+    } else {
+      for (const m of mem.list({ kind: 'self', limit: 3 })) add(m, { standing: true });
+      for (const m of mem.openPromises(4)) add(m, { standing: true });
+      for (const m of mem.list({ kind: 'reflection', limit: 1 })) add(m, { standing: true, keep: true });
+    }
     // Notes used lately count as fresh again (age from last use), so they get a seat too.
     if (policy.halfLifeDays > 0) for (const m of mem.recentlyUsed(4)) add(m, { standing: true });
-    // The latest summaries of up to three other conversations.
-    const convs = new Set<string>();
-    for (const m of mem.list({ kind: 'summary', limit: 12 })) {
-      if (m.conversationId === ctx.conversationId || convs.has(m.conversationId ?? '') || convs.size >= 3 || !ok(m)) continue;
-      if (policy.halfLifeDays > 0 && freshness(m, policy, ctx.today) < policy.minStanding) continue;
-      convs.add(m.conversationId ?? '');
-      add(m, { standing: true });
+    // The latest summaries of up to three other conversations (skipped as standing clutter in coding mode).
+    if (ctx.intent !== 'coding') {
+      const convs = new Set<string>();
+      for (const m of mem.list({ kind: 'summary', limit: 12 })) {
+        if (m.conversationId === ctx.conversationId || convs.has(m.conversationId ?? '') || convs.size >= 3 || !ok(m)) continue;
+        if (policy.halfLifeDays > 0 && freshness(m, policy, ctx.today) < policy.minStanding) continue;
+        convs.add(m.conversationId ?? '');
+        add(m, { standing: true });
+      }
     }
   }
   for (const id of ctx.override?.include ?? []) {
     const m = mem.get(id);
     if (m && !exclude.has(id) && (!ctx.allow || ctx.allow(m))) byId.set(id, { ...(byId.get(id) ?? { memory: m }), included: true });
   }
-  return scoreCandidates([...byId.values()], policy, ctx.today, qWords.length);
+  return scoreCandidates([...byId.values()], policy, ctx.today, qWords.length, ctx.intent);
 }
 
 /** The bracket note after a note's text: `[why: words "dog" + meaning; sure: high]`. */

@@ -57,7 +57,7 @@ export function assertExportOutput(output: string, root = ROOT, replace = false)
 }
 
 /** Private to this owner: development notes, store paperwork, this server's operations. */
-export const PRIVATE = [/^AGENTS\.md$/, /^docs\/handoffs\//, /^docs\/SOURCE_OF_TRUTH\.md$/, /^docs\/ops\//, /^docs\/store\//, /^docs\/BACKLOG\.md$/, /^docs\/OWNER_CHECKS\.md$/, /^deploy\/soak\//, /^evals\/results\//, /^docs\/ROADMAP\.md$/, /^docs\/DECISIONS\.md$/,
+export const PRIVATE = [/^AGENTS\.md$/, /^docs\/handoffs\//, /^docs\/SOURCE_OF_TRUTH\.md$/, /^docs\/DEVELOPMENT_STATE\.md$/, /^docs\/ops\//, /^docs\/store\//, /^docs\/BACKLOG\.md$/, /^docs\/OWNER_CHECKS\.md$/, /^deploy\/soak\//, /^evals\/results\//, /^docs\/ROADMAP\.md$/, /^docs\/DECISIONS\.md$/,
   // The standalone website overlay uses private studio templates and operational evidence.
   // Native workflow sources, MCP recipes and their process/behavior tests remain public.
   /^scripts\/(?:build-addons-site\.ts|check-addons-site\.mjs|addons-output-path\.ts)$/,

@@ -52,11 +52,13 @@ a build request with several parts; Off turns it off). Default: 60 words.
 - **Open questions** (project page, the Today tile, and a card under her reply when she adds some):
   answer in place or **Drop it**. Blocking ones come first and, when she adds one, also come to your
   phone (not during quiet hours).
-- **Decisions**: when you decide something in a project chat ("let's use SQLite", "no login for
-  now"), a card offers to add it with **Add** or **No**. The project page lists recent decisions and
-  links each one caught in chat back to that chat.
-- **Glossary**: when she keeps using a word the glossary doesn't have, a card asks what it means.
-  Nothing goes in until you press Add. Turn both off in Settings → Project defaults → **Catch
+- **Decisions**: when you make a lasting decision in a project chat ("let's use SQLite", "no login
+  for now"), she decides herself whether to record it directly in the brief via `project_brief_item`
+  instead of interrupting chat with a popup card after every reply. The project page lists recent
+  decisions and links each one caught in chat back to that chat.
+- **Glossary**: when an important project-specific term comes up, she can add it directly to the
+  glossary with `project_brief_item`. Explicit brainstorm runs still offer brief suggestions to
+  **Add** or **No**. Turn chat decision hints off in Settings → Project defaults → **Catch
   decisions and new words in chat**.
 
 ## Vision check-in

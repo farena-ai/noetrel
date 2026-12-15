@@ -2,6 +2,28 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "6.8.0",
+   "date": "2026-12-15",
+   "title": "",
+   "items": [
+    {
+     "id": "6-8-0-keep-working-through-long-coding",
+     "kind": "new",
+     "text": "Keep working through long coding tasks with shorter tool output and automatic retries when context runs out."
+    },
+    {
+     "id": "6-8-0-dismiss-status-bars-at-the",
+     "kind": "new",
+     "text": "Dismiss status bars at the top of chat and keep your place while typing."
+    },
+    {
+     "id": "6-8-0-save-important-project-decisions-with",
+     "kind": "new",
+     "text": "Save important project decisions with fewer prompts."
+    }
+   ]
+  },
+  {
    "version": "6.7.0",
    "date": "2026-12-14",
    "title": "",
@@ -158,28 +180,6 @@
      "id": "6-3-0-search-shared-history-and-open",
      "kind": "new",
      "text": "Search shared history and open the original message."
-    }
-   ]
-  },
-  {
-   "version": "6.2.0",
-   "date": "2026-12-12",
-   "title": "",
-   "items": [
-    {
-     "id": "6-2-0-choose-a-companion-move-a",
-     "kind": "new",
-     "text": "Choose a companion, move a personality dial and wait for the save confirmation.",
-     "link": "#view=settings:her-character",
-     "owner": true,
-     "try": [
-      "voice-dials"
-     ]
-    },
-    {
-     "id": "6-2-0-connect-recent-experiences-across-person",
-     "kind": "new",
-     "text": "Connect recent experiences across personal chats and keep group banter in its own room."
     }
    ]
   }

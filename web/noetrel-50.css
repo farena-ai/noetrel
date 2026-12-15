@@ -829,7 +829,8 @@ body.demo #settings [data-hide-demo] { display: none; }
   html.app-doc body #settings.page-open:has(#settings-results:not([hidden])) .settings-nav { padding: 6px 56px 4px 12px; }
   #settings.page-open .settings-nav > h2 { display: none; }
   #settings .settings-main { overflow-y: auto; overscroll-behavior: contain; }
-  html.app-doc.kb-up #settings .settings-main > .settings-pages { flex: 1 0 auto; overflow: visible; }
+  /* Keep one scroll owner through focus changes so a tap finishes on the same control. */
+  html.app-doc #settings .settings-main > .settings-pages { flex: 1 0 auto; overflow: visible; }
   :root:not([data-palette="classic"]) #settings .s3-hit-item { flex-wrap: wrap; }
   :root:not([data-palette="classic"]) #settings .s3-hit-text { flex: 1 1 150px; }
 }
@@ -879,8 +880,15 @@ body.demo #n50-rail [data-nav="messages"] { display: none; }
 @media (pointer: coarse) { body.n50-ready #workspace-size { flex-basis: 26px; } }
 
 #chat #activity.activity-muted, #chat #coder-cp-banner[hidden] { display: none; }
+#chat :is(#hf-banner, #cu-badge, #persist-strip).bar-muted { display: none; }
 #chat #activity { margin-block: 6px; min-width: 0; flex-shrink: 0; }
-#activity-hide { flex: none; min-width: 32px; min-height: 32px; padding: 0; font-size: 20px; }
+#activity-hide, #chat .bar-hide { flex: none; min-width: 32px; min-height: 32px; padding: 0; font-size: 20px; }
+#chat > :is(#hf-banner, #cu-badge, #alw-status-chip, #persist-strip, #demo-bar, #offrecord-bar, #never-bar, #together-bar, #pickup-banner) {
+  margin: 6px 10px 0;
+  flex-shrink: 0;
+}
+#chat #persist-strip { position: relative; }
+#chat #persist-strip > .bar-hide { align-self: flex-end; }
 #chat #coder-cp-banner { margin: 6px 10px; flex-wrap: wrap; }
 #coder-cp-banner > span { flex: 1 1 180px; overflow-wrap: anywhere; }
 

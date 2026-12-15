@@ -27,7 +27,7 @@ import { policy } from './policy-profile.ts';
 import { onThisComputer } from './private-local.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 
-export const TIDY = { dupJaccard: 0.85, conflictOverlap: 0.5, staleDays: 90, threadMin: 3, threadMax: 12, idleMs: 30 * 60_000, maxProposals: 10, maxDigests: 5 } as const;
+export const TIDY = { dupJaccard: 0.85, dupContain: 0.9, dupMinWords: 3, conflictOverlap: 0.5, staleDays: 90, threadMin: 3, threadMax: 12, idleMs: 30 * 60_000, maxProposals: 10, maxDigests: 5 } as const;
 export type TidyModel = 'local' | 'any';
 export interface TidySettings {
   on: boolean;
@@ -252,9 +252,22 @@ export class MemoryTidy {
             const [a, b] = [list[i], list[j]];
             if (gone.has(a.id) || gone.has(b.id) || !sameRoom(a, b)) continue;
             if (NEG.test(a.content) !== NEG.test(b.content) || numbers(a.content) !== numbers(b.content)) continue;
-            if (jaccard(ws.get(a.id)!, ws.get(b.id)!) < TIDY.dupJaccard) continue;
-            // The kept note: pinned, else the more used, else the older.
-            const keep = a.pinned !== b.pinned ? (a.pinned ? a : b) : a.useCount !== b.useCount ? (a.useCount > b.useCount ? a : b) : a;
+            const wa = ws.get(a.id)!;
+            const wb = ws.get(b.id)!;
+            const exactDup = jaccard(wa, wb) >= TIDY.dupJaccard;
+            // 6.8.0: Containment near-duplicate — a short fragment whose meaningful words are >=90%
+            // contained inside a richer note of the same kind, polarity, and numbers.
+            const minSize = Math.min(wa.size, wb.size);
+            const containDup = minSize >= TIDY.dupMinWords && overlapOfShorter(wa, wb) >= TIDY.dupContain && Math.abs(wa.size - wb.size) <= 6;
+            if (!exactDup && !containDup) continue;
+            // The kept note: pinned, else the richer one on containment, else more used, else older.
+            const keep = a.pinned !== b.pinned
+              ? (a.pinned ? a : b)
+              : !exactDup && wa.size !== wb.size
+                ? (wa.size > wb.size ? a : b)
+                : a.useCount !== b.useCount
+                  ? (a.useCount > b.useCount ? a : b)
+                  : a;
             const copy = keep === a ? b : a;
             mem.supersede(copy.id, keep.id);
             log('merge', 'applied', copy.id, keep.id, { before: copy.supersededBy });

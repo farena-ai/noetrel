@@ -9,6 +9,7 @@ import { forgetStats } from './auto-route.ts';
 import { errorClassOf, rescueChoice, resolveProvider, SlowModelError, EMPTY_REPLY_NOTE, type AppContext, type ChatEvent, type ModelChoice } from './chat.ts';
 import { DROPPED_STREAM_TEXT, isDroppedStream } from './plain-failures.ts';
 import { en, enf, fill, trOwner } from './i18n.ts';
+import { isContextOverflowError, isLocalOomError } from './context-guard.ts';
 import { debugLine } from './log.ts';
 import { isToolsUnsupported, type ChatMessage, type Provider, type ToolCall } from './providers/types.ts';
 import type { RunRecorder } from './runs.ts';
@@ -27,7 +28,7 @@ import { checkInternet, hostModel, looksOffline, offlineSettings, OFFLINE_NO_HOS
  */
 export type StepFailure =
   | { kind: 'interrupted' }
-  | { kind: 'retry'; noTools?: true; ci?: number; chain?: ModelChoice[] }
+  | { kind: 'retry'; noTools?: true; compact?: true; shrinkCtx?: boolean; ci?: number; chain?: ModelChoice[] }
   | { kind: 'again'; checkNote: string | undefined; ci?: number; chain?: ModelChoice[] }
   | { kind: 'end' }
   | { kind: 'stop' };
@@ -54,6 +55,8 @@ export interface FailureEnv {
   answered: boolean;
   /** Pictures or files wait to ride on her next message. */
   pendingAttachments: boolean;
+  /** Number of overflow/OOM compression retries already attempted on this step. */
+  overflowRetries?: number;
   messages: ChatMessage[];
   addAssistantMessage: (content: string, meta: Record<string, unknown>) => StoredMessage;
   takeImages: () => Record<string, unknown>;
@@ -79,6 +82,19 @@ export async function* afterFailedCall(env: FailureEnv, err: unknown): AsyncGene
     (app.noToolModels ?? (app.noToolModels = new Set())).add(`${provider.config.id}/${model}`);
     debugLine(app.log, () => `turn ${conv.id.slice(0, 8)}: ${provider.config.label} (${model}) takes no tools; asking again without them`);
     return { kind: 'retry', noTools: true };
+  }
+  // 6.8.0: reactive context-overflow / local-OOM recovery — compress earlier steps (and shrink local
+  // num_ctx on OOM) and retry the same step before failing or switching models.
+  if (!reply && !calls.length && !signal.aborted && (env.overflowRetries ?? 0) < 2 && (isContextOverflowError(err) || isLocalOomError(err))) {
+    const oom = isLocalOomError(err);
+    env.releaseSessionStep();
+    const key = oom
+      ? en('Local model ran short of memory; compressing context and retrying with a smaller window.')
+      : en('Context exceeded the model window; compressing earlier steps and retrying.');
+    const note = trOwner(key, app.settings.get());
+    debugLine(app.log, () => `turn ${conv.id.slice(0, 8)}: ${oom ? 'local OOM' : 'context overflow'} on ${provider.config.label} (${model}); compressing and retrying (try ${(env.overflowRetries ?? 0) + 1})`);
+    yield { type: 'notice', kind: 'compact', text: note, key };
+    return { kind: 'retry', compact: true, ...(oom ? { shrinkCtx: true } : {}) };
   }
   // T212 P8 (src/offline-fallback.ts): a call that failed like a dropped connection: is the internet
   // down? Then the model on the owner's GPU host takes over (never this server's processor).

@@ -18,10 +18,9 @@ import type { AppContext } from '../chat.ts';
 import { briefHistory, briefItemLine, briefListOf, getBrief, isBriefEmpty, type BriefChange, type ProjectBrief } from '../project-brief.ts';
 import type { Project } from '../planner.ts';
 import type { Conversation } from '../store.ts';
-import { cheapModel, decisionIn, decisionNote, driftCheck, driftNote, looksBig, newTerms, sentenceWith, type ModelCall } from './checks.ts';
+import { cheapModel, decisionIn, decisionNote, driftCheck, driftNote, looksBig, type ModelCall } from './checks.ts';
 import { checkinNote, checkinState } from './checkin.ts';
 import { chatProject, clip, intentDb, intentSettings, postIntentNotice, type IntentCard } from './core.ts';
-import { addOffer, offerDecision, type Offer } from './offers.ts';
 import { markAsked, questionsAddedSince } from './questions.ts';
 import { shapeNote, shapeView } from './shape.ts';
 import { detectTurnIntents } from '../proactive-engine.ts';
@@ -134,7 +133,7 @@ function seenThen(app: AppContext, conversationId: string, projectId: number, ve
 
 /** How she works with the brief in a project chat (short; with the glossary's meanings). */
 export function habitsNote(b: ProjectBrief, owner: string): string {
-  const out = [`[Note from the app: in this project, when a genuine, material question for ${owner} doesn't block the work, don't stop to ask: add it with project_brief_item (list "questions", with why; blocking true only when you can't go on without the answer) and go on with a sensible guess. Record material project guesses as assumptions (list "assumptions"). Only log a question or assumption when it genuinely matters for ongoing project work—do NOT invent trivia questions (like asking if they also want a PDF) or log routine creative/styling choices for standalone tasks. Questions reach ${owner} together after your reply.`];
+  const out = [`[Note from the app: in this project, when a genuine, material question for ${owner} doesn't block the work, don't stop to ask: add it with project_brief_item (list "questions", with why; blocking true only when you can't go on without the answer) and go on with a sensible guess. Record material project guesses as assumptions (list "assumptions"). When ${owner} makes a genuine, lasting project decision or defines an important project-specific term, decide yourself whether it belongs in the brief and record it directly with project_brief_item (list "decisions" or "glossary") rather than prompting for confirmation. Only log items that genuinely matter for ongoing project work—do NOT invent trivia questions, log generic tech names, or log routine creative/styling choices for standalone tasks. Questions reach ${owner} together after your reply.]`];
   if (b.glossary.length) {
     let g = '';
     for (const e of b.glossary) {
@@ -217,10 +216,11 @@ export function intentTurn(app: AppContext, conv: Conversation, opts: IntentTurn
 }
 
 /**
- * After her reply (src/chat.ts runTurn, a turn that ended well): her cards, the questions she queued,
- * a decision she didn't record and new words. `call` is unused for now (no model after the reply).
+ * After her reply (src/chat.ts runTurn, a turn that ended well): her explicit cards and the
+ * questions she queued. Decisions and glossary additions are decided by the agent directly via
+ * project_brief_item rather than popping up unsolicited "For the brief?" cards after turns.
  */
-export function intentAfterTurn(app: AppContext, conversationId: string, o: { userText: string; replyId: number }): void {
+export function intentAfterTurn(app: AppContext, conversationId: string, _o: { userText: string; replyId: number }): void {
   const st = TURNS.get(conversationId);
   TURNS.delete(conversationId);
   if (!st) return;
@@ -234,25 +234,6 @@ export function intentAfterTurn(app: AppContext, conversationId: string, o: { us
       postIntentNotice(app, conversationId, `${asked.length} question${asked.length === 1 ? '' : 's'} for you`, { kind: 'questions', projectId: p.id, ids: asked });
       markAsked(app, p.id, asked);
     }
-    const offers: Offer[] = [];
-    const s = intentSettings(app);
-    const b = getBrief(app, p.id);
-    const turnIntents = detectTurnIntents(o.userText);
-    const skipOffers = isBriefEmpty(b) || (turnIntents.includes('visual_design') && !turnIntents.includes('coding'));
-    if (!skipOffers && s.decisions) {
-      const said = decisionIn(o.userText);
-      const d = said ? offerDecision(app, p.id, conversationId, said) : undefined;
-      if (d) offers.push(d);
-    }
-    const reply = o.replyId ? app.store.messageById(o.replyId) : undefined;
-    if (!skipOffers && reply?.role === 'assistant' && reply.content.trim() && !reply.meta?.blocked) {
-      const recent = app.store.messages(conversationId).filter((m) => m.role === 'assistant' && m.content.trim()).slice(-8).map((m) => m.content);
-      for (const term of newTerms(reply.content, recent, b.glossary.map((g) => g.term), p.name)) {
-        const off = addOffer(app, p.id, conversationId, 'glossary', { term, meaning: sentenceWith(reply.content, term) });
-        if (off) offers.push(off);
-      }
-    }
-    if (offers.length) postIntentNotice(app, conversationId, offers.map((x) => (x.type === 'decision' ? String(x.data.what) : String(x.data.term))).join(' · '), { kind: 'offers', projectId: p.id, ids: offers.map((x) => x.id) });
   } catch (err) {
     console.warn(`intent: ${(err as Error).message}`);
   }

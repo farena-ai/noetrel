@@ -1,11 +1,13 @@
-// HANDSFREE (docs/desktop.md → Hands-free): the banner above the composer while she finishes a task on her
-// own ("Let her finish this task"), with Stop, and the step log after. Text only (textContent), never HTML.
+// HANDSFREE (docs/desktop.md → Hands-free): the dismissible banner at the top of the chat while she
+// finishes a task on her own ("Let her finish this task"), with Stop, Dismiss, and the step log after.
+// Text only (textContent), never HTML.
 // The server is the source of truth: GET/DELETE /api/computer/handsfree/<conversation>.
 import { currentIdentity, t } from './naming.js';
 
 let ctx = null;
-const hf = { conv: '', view: null, open: false };
+const hf = { conv: '', view: null, open: false, dismissedKey: '' };
 const $ = (s) => document.querySelector(s);
+const stateKey = (conv, v) => (v ? `${conv}|${v.active ? '1' : '0'}|${v.task ?? ''}|${v.until ?? ''}|${v.ended?.at ?? ''}` : '');
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -23,12 +25,17 @@ const WHY = { you: () => t('you stopped her'), time: () => t('the time ran out')
 
 function paint() {
   const bar = $('#hf-banner');
+  const show = $('#hf-show');
   if (!bar) return;
   const v = hf.view;
   if (!v || (!v.active && !v.steps?.length)) {
     bar.hidden = true;
+    bar.classList.remove('bar-muted');
+    if (show) show.hidden = true;
     return;
   }
+  const key = stateKey(hf.conv, v);
+  const dismissed = Boolean(hf.dismissedKey && hf.dismissedKey === key);
   const name = currentIdentity().name || t('Sara');
   const text = $('#hf-text');
   text.dataset.raw = '';
@@ -36,6 +43,7 @@ function paint() {
     ? t('{name} is finishing this task on her own until {time}. She still stops for passwords, codes and payments.', { name, time: clock(v.until) })
     : v.steps.length === 1 ? t('Hands-free ended: {why}. 1 step.', { why: (WHY[v.ended?.why] ?? WHY.you)() }) : t('Hands-free ended: {why}. {n} steps.', { why: (WHY[v.ended?.why] ?? WHY.you)(), n: v.steps.length });
   bar.classList.toggle('done', !v.active);
+  bar.classList.toggle('bar-muted', dismissed);
   $('#hf-stop').hidden = !v.active;
   $('#hf-log').hidden = !v.steps?.length;
   $('#hf-log').textContent = hf.open ? t('Hide steps') : t('Steps ({n})', { n: v.steps.length });
@@ -43,6 +51,7 @@ function paint() {
   list.hidden = !hf.open;
   list.replaceChildren(...(hf.open ? v.steps.map((s) => el('li', '', `${clock(s.at)} · ${s.what}${s.where ? ` (${s.where})` : ''}`)) : []));
   bar.hidden = false;
+  if (show) show.hidden = !(dismissed && v.active);
 }
 
 /** The current conversation's stretch (on opening a chat and after each event for it). */
@@ -84,5 +93,17 @@ export function initHandsFree(c) {
   $('#hf-log')?.addEventListener('click', () => {
     hf.open = !hf.open;
     paint();
+  });
+  $('#hf-hide')?.addEventListener('click', () => {
+    if (!hf.view) return;
+    hf.dismissedKey = stateKey(hf.conv, hf.view);
+    hf.open = false;
+    paint();
+    if (hf.view.active) $('#hf-show')?.focus();
+  });
+  $('#hf-show')?.addEventListener('click', () => {
+    hf.dismissedKey = '';
+    paint();
+    $('#hf-hide')?.focus();
   });
 }

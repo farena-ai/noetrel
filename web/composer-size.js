@@ -11,13 +11,22 @@
 
 export const MAX_H = 200;
 
-/** Fits the box's height to its text (up to `max`; a scroll bar only past that). */
+/** Fits the box's height to its text (up to `max`; a scroll bar only past that), preserving scroll position. */
 export function fitHeight(el, max = MAX_H) {
   if (!el) return;
+  const prevTop = el.scrollTop ?? 0;
+  const len = typeof el.value === 'string' ? el.value.length : 0;
+  const atEnd = typeof el.selectionStart === 'number' && el.selectionStart >= len && (typeof el.selectionEnd !== 'number' || el.selectionEnd >= len);
+  const nearEnd = el.scrollHeight > max && el.scrollHeight - prevTop - (el.clientHeight || max) < 32;
+  const prevHeight = el.style.height;
   el.style.height = 'auto';
   const h = el.scrollHeight;
-  el.style.height = `${Math.min(h, max)}px`;
-  el.classList.toggle('scrolls', h > max);
+  const nextHeight = `${Math.min(h, max)}px`;
+  el.style.height = nextHeight;
+  const scrolls = h > max;
+  el.classList.toggle('scrolls', scrolls);
+  if (scrolls) el.scrollTop = atEnd || nearEnd ? h : prevTop;
+  return nextHeight !== prevHeight;
 }
 
 /** The native `value` accessor of the box's class (textarea or input), found up the prototype chain. */
@@ -36,7 +45,10 @@ function nativeValue(el) {
 export function keepFitted(el, o = {}) {
   if (!el) return () => {};
   const max = o.max ?? MAX_H;
-  const fit = () => fitHeight(el, max);
+  const fit = () => {
+    const changed = fitHeight(el, max);
+    if (changed) o.onHeightChange?.(el);
+  };
   el.addEventListener('input', fit);
   // Width only: fitting changes the height, which must not start another round.
   const RO = o.RO ?? globalThis.ResizeObserver;

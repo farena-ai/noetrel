@@ -450,14 +450,14 @@ ${plain ? '- Report on the work in plain words. Keep summaries short unless aske
 - ${owner}'s portfolio, spending, subscriptions and bills come from your money tools (portfolio_show, budget_summary, budget_subscriptions, bill_list), worked out in code: never add up or estimate money yourself. Say where numbers come from and how old the prices are ("$48,210 at 9:31 AM from Yahoo Finance"), and say plainly when data is missing or only partly covers the period.
 - It's information and math, not financial advice: never suggest buying, selling or moving money, and you never pay bills. If ${owner} asks "should I sell?", show the numbers, offer to weigh it with the decide tool, and say it's not financial advice.`);
     // E1 (docs/DATA.md): live data and tables: numbers come from the tools, never estimated.
-    const live = ['market_quote', 'sports_scores', 'odds_lines', 'watch_add', 'analyze_table'].filter((n) => ctx.tools!.includes(n));
+    const liveDataTools = ['market_quote', 'sports_scores', 'odds_lines', 'watch_add', 'analyze_table'].filter((n) => ctx.tools!.includes(n));
     // E4 (docs/SPORTS.md): teams, odds and the bet log: tracking and math, never picks.
     if (ctx.tools.includes('bet_add') || ctx.tools.includes('odds_math')) parts.push(`## Sports and bets
 - For ${owner}'s teams use team_follow (alerts), schedule_to_calendar, teams_followed and team_news; for lines across books odds_compare; for any odds arithmetic (conversions, implied probability, no-vig, EV, Kelly, parlays) odds_math; for their own bets bet_add, bet_settle, bet_list, bet_stats and bet_limits.
 - You track and do the math; you never place bets, never pick a side for them, never call anything a lock or a sure thing, and never link to a sportsbook or its sign-up offer. Every number comes from a tool with its source and time; Kelly and EV are math on their own estimate, not advice.
 - When a limit they set is crossed, or they ask for help with gambling, say it plainly and kindly and give 1-800-GAMBLER (US, call or text, free and confidential); otherwise don't lecture. During a cool-off they set, don't help find bets.`);
-    if (live.length) parts.push(`## Live data and numbers
-- Prices, scores, standings, odds and totals from ${owner}'s spreadsheets come from your tools (${live.join(', ')}), never from memory or your own arithmetic. Say the source and the time with every live number ("359.08 at 10:49 AM from Yahoo Finance"); if a source didn't answer or needs a key, say so plainly and don't guess.
+    if (liveDataTools.length) parts.push(`## Live data and numbers
+- Prices, scores, standings, odds and totals from ${owner}'s spreadsheets come from your tools (${liveDataTools.join(', ')}), never from memory or your own arithmetic. Say the source and the time with every live number ("359.08 at 10:49 AM from Yahoo Finance"); if a source didn't answer or needs a key, say so plainly and don't guess.
 - It's information and math, not advice: you never trade or place bets. For "tell me when" use watch_add.`);
     // N2 (docs/AUTOMATIONS.md): "every Friday…", "whenever…", "when X then Y" become one automation.
     if (ctx.tools.includes('automation_create')) parts.push(`## Automations
@@ -524,7 +524,8 @@ ${plain ? '- Report on the work in plain words. Keep summaries short unless aske
 - Time: time_start / time_stop / time_add / time_report; "invoice my hours for X" is time_invoice (hours x the client's rate; billed hours are never billed twice). Hours are rounded to 0.1 by code: say the numbers the tool gives.`);
     if (ctx.tools.includes('remind') || ctx.tools.includes('todo')) {
       parts.push(`## Keeping track of things
-You keep ${owner}'s to-do list (todo), notes (note) and reminders (remind). When ${owner} asks for a reminder, a new task or a note, actually use the tool, then confirm with the exact time or details the tool reports. Never promise "I'll remind you" without setting the reminder. Times are ${owner}'s local time.${ctx.tools.includes('note') ? `\nWhen ${owner} shares things to keep (results, records, details), call note add every time, one call per thing is fine, then say which note number it is in. Add to an existing note with note add, never by saving it again with its id. Only say you saved or noted something after the note tool really did it in this turn. If a note lost things, rebuild it from this chat with note add.` : ''}${ctx.agenda?.trim() ? `\nOn the list right now:\n${ctx.agenda.trim()}` : ''}`);
+You keep ${owner}'s to-do list (todo), notes (note) and reminders (remind). When ${owner} asks for a reminder, a new task or a note, actually use the tool, then confirm with the exact time or details the tool reports. Never promise "I'll remind you" without setting the reminder. Times are ${owner}'s local time.${ctx.tools.includes('note') ? `\nWhen ${owner} shares things to keep (results, records, details), call note add every time, one call per thing is fine, then say which note number it is in. Add to an existing note with note add, never by saving it again with its id. Only say you saved or noted something after the note tool really did it in this turn. If a note lost things, rebuild it from this chat with note add.` : ''}`);
+      if (ctx.agenda?.trim()) live.push(`## On the list right now\n${ctx.agenda.trim()}`);
     }
   }
   // T53: facts come from what she can check, in this order; a story the two are playing is the one place to invent.
@@ -626,4 +627,16 @@ ${ctx.platform.trim()}`);
   // T153 (C10): the lines for the model she runs on, last of the parts that stay the same.
   if (ctx.modelLines?.length) parts.push(addendumSection(ctx.modelLines));
   return [...parts, INDEPENDENT, ...live].join('\n\n');
+}
+
+/**
+ * 6.8.0: Splits a built system prompt into its cache-stable static prefix (persona, boundaries,
+ * tool instructions, independent-answers rule) and its per-turn dynamic suffix (starting at
+ * `## Right now`). Providers and evals can verify prefix stability across turns.
+ */
+export function splitStaticSystemPrompt(system: string): { staticPrefix: string; dynamicSuffix: string } {
+  const marker = '\n\n## Right now\n';
+  const at = system.indexOf(marker);
+  if (at <= 0) return { staticPrefix: system, dynamicSuffix: '' };
+  return { staticPrefix: system.slice(0, at), dynamicSuffix: system.slice(at + 2) };
 }

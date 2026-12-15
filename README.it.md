@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 6.7.0 — **Immagini con Basalt** · Crea e modifica immagini con una connessione facoltativa a Basalt nella chat personale o nello studio immagini. [Vedi cosa è cambiato](#novità)
+> **Stato:** 6.8.0 — **Sessioni di programmazione più lunghe** · Prosegui le attività di programmazione lunghe con risultati più brevi e nuovi tentativi automatici quando il contesto si esaurisce. [Vedi cosa è cambiato](#novità)
 >
 > Consulta i programmi di installazione disponibili e le firme nella [versione più recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,16 +161,17 @@ Guide di un minuto, registrate su un server di prova con un modello locale (in i
 
 ## Novità
 
+- **6.8.0** · Nascondi le barre di stato in alto nella chat e mantieni la posizione mentre scrivi.
 - **6.7.0** · Usa foto di riferimento, seleziona una zona con il pennello o amplia la tela.
 - **6.6.0** · Ridimensiona lo spazio di programmazione, apri i messaggi della comunità dalla barra laterale e nascondi i progressi senza perdere il segno.
-- **6.5.1** · Lascia che gli altri concludano una conversazione o conducano un quiz.
 
 <!-- sara:recent-releases:start -->
 
-Versioni recenti · 14 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutti i download](https://github.com/farena-ai/noetrel/releases).
+Versioni recenti · 15 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutti i download](https://github.com/farena-ai/noetrel/releases).
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[6.8.0](https://github.com/farena-ai/noetrel/releases/tag/v6.8.0)** | Prosegui le attività di programmazione lunghe con risultati più brevi e nuovi tentativi automatici quando il contesto si esaurisce. Salva le decisioni importanti del progetto con meno interruzioni. |
 | **[6.7.0](https://github.com/farena-ai/noetrel/releases/tag/v6.7.0)** | Crea e modifica immagini con una connessione facoltativa a Basalt nella chat personale o nello studio immagini. Invia un messaggio sul cellulare con un tocco quando la tastiera è aperta. |
 | **[6.6.0](https://github.com/farena-ai/noetrel/releases/tag/v6.6.0)** | Gli agenti ricevono istruzioni per verificare le affermazioni e spiegare le correzioni anche quando si insiste perché diano ragione a qualcuno. Chiedi a un modello video locale compatibile di analizzare una clip MP4 o WebM nella chat del proprietario. |
 | **[6.5.1](https://github.com/farena-ai/noetrel/releases/tag/v6.5.1)** | Tieni traccia di ciò che ha visto l’agente quando risponde un altro modello. Lascia che gli altri concludano una conversazione o conducano un quiz. |
@@ -197,7 +198,6 @@ Versioni recenti · 14 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutt
 | **[3.80.0](https://github.com/farena-ai/noetrel/releases/tag/v3.80.0)** | **Strumenti di sviluppo che si installano** — Rust si installa dove /tmp non può eseguire programmi, pacchetti Tauri su AlmaLinux/Rocky/RHEL 8 (WebKitGTK 4.0 per Tauri 1), i pacchetti mancanti vengono nominati, un’esecuzione fermata lo dice, un nuovo tentativo dopo un’installazione parziale. |
 | **[3.79.0](https://github.com/farena-ai/noetrel/releases/tag/v3.79.0)** | **Un’app più ordinata e strumenti per costruire** — Barra laterale in sezioni, Tutti i luoghi, un solo + Nuovo, Semplice o Esperto per tutta l’app, pagina di progetto in schede, Impostazioni → Progetti e build, strumenti di sviluppo sui server Linux (disattivabili), feedback via email, lingua dei rapporti, esportazione in Google Docs/Slides/Sheets, un passaggio su ogni luogo. |
 | **[3.78.0](https://github.com/farena-ai/noetrel/releases/tag/v3.78.0)** | **Progetti, dall’idea alla fine** — Tutti i 53 punti dei progetti: scheda con cronologia, Inizia un progetto, piano e avanzamento, prima le opzioni, consulente dello stack, modelli iniziali, dottore degli strumenti, build e installer, Costruiscilo con revisione, anteprima dal vivo, Indica e di’, test dai criteri, dal crash alla correzione, progetti di documenti, segreti, budget, salute, condivisione, approvazione, rapporti di stato. |
-| **[3.35.1](https://github.com/farena-ai/sara/releases/tag/v3.35.1)** | **[Sara sa con chi sei collegato, e i nomi seguono i cambi](docs/MESSAGES.md)** — Conoscenza degli amici collegati (nomi, non letti, orari, tipi di richiesta; mai il testo; interruttore nelle Impostazioni messaggi); una ricerca per nome per tutti gli strumenti degli amici; cambi di nome firmati con "prima" per 30 giorni; Rinomina nelle Opzioni della chat. |
 
 <!-- sara:recent-releases:end -->
 

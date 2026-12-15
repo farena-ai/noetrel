@@ -132,13 +132,16 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
         console.warn(`people: ${(err as Error).message}`);
       }
     }
-    injection = selectMemories(app.memory, ownerMemoryInput(app, conv, text, now, {
-      related,
-      oldestHistoryId,
-      budgetChars: Math.max(200, memCfg.injectBudgetChars - (peopleText ? peopleText.length + 1 : 0)),
-      extra: sharedOwnerFacts(app, text, opts.externalApp, turnSpace).filter((l) => !peopleGate || peopleGate.text(l)),
-      ...(appSafe ? { allow: appSafe } : {}),
-    }));
+    injection = selectMemories(app.memory, {
+      ...ownerMemoryInput(app, conv, text, now, {
+        related,
+        oldestHistoryId,
+        budgetChars: Math.max(200, memCfg.injectBudgetChars - (peopleText ? peopleText.length + 1 : 0)),
+        extra: sharedOwnerFacts(app, text, opts.externalApp, turnSpace).filter((l) => !peopleGate || peopleGate.text(l)),
+        ...(appSafe ? { allow: appSafe } : {}),
+      }),
+      intent: conv.mode === 'coding' ? 'coding' : 'personal',
+    });
     // Phase 32: pick up from last time at the start of a conversation, and look up what the
     // owner refers to ("remember when…") in the real past messages.
     const ownerName = s.ownerName?.trim() || 'the owner';

@@ -45,7 +45,7 @@
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 6.7.0 — **Basalt images** · Create and edit images with an optional Basalt connection in personal chat or Image studio. [See what changed](#whats-new)
+> **Status:** 6.8.0 — **Longer coding sessions** · Keep working through long coding tasks with shorter tool output and automatic retries when context runs out. [See what changed](#whats-new)
 >
 > See the [latest release](https://github.com/farena-ai/noetrel/releases/latest) for available installers and signing details. [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -266,16 +266,17 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ## What's New
 
+- **6.8.0** · Dismiss status bars at the top of chat and keep your place while typing.
 - **6.7.0** · Use reference photos, brush over an area to edit or expand the canvas.
 - **6.6.0** · Resize Coding workspace, open community messages from the sidebar and dismiss progress without losing your place.
-- **6.5.1** · Give other speakers room to finish a conversation or lead a quiz.
 
 <!-- sara:recent-releases:start -->
 
-Recent releases · 14 December 2026. [Full changelog](CHANGELOG.md) · [All downloads](https://github.com/farena-ai/noetrel/releases).
+Recent releases · 15 December 2026. [Full changelog](CHANGELOG.md) · [All downloads](https://github.com/farena-ai/noetrel/releases).
 
 | Release | What changed for you |
 |---|---|
+| **[6.8.0](https://github.com/farena-ai/noetrel/releases/tag/v6.8.0)** | Keep working through long coding tasks with shorter tool output and automatic retries when context runs out. Save important project decisions with fewer prompts. |
 | **[6.7.0](https://github.com/farena-ai/noetrel/releases/tag/v6.7.0)** | Create and edit images with an optional Basalt connection in personal chat or Image studio. Send a message on mobile with one tap while the keyboard is open. |
 | **[6.6.0](https://github.com/farena-ai/noetrel/releases/tag/v6.6.0)** | Agents are prompted to check claims and explain corrections even under pressure to agree. Ask a compatible local video model about an MP4 or WebM clip in an owner chat. |
 | **[6.5.1](https://github.com/farena-ai/noetrel/releases/tag/v6.5.1)** | Keep track of what an agent saw earlier when a different model replies. Give other speakers room to finish a conversation or lead a quiz. |
@@ -297,7 +298,6 @@ Recent releases · 14 December 2026. [Full changelog](CHANGELOG.md) · [All down
 | **[4.3.0](https://github.com/farena-ai/noetrel/releases/tag/v4.3.0)** | **UI polish, open budgets &amp; uninterrupted long jobs:** Fixed clipped Day tools and Activity popovers, centered What's next, cleaned up quota pills, polished sidebar/Settings/Light &amp; Dark contrast, added contextual workspace shortcuts, made turn budgets wide open by default, and enabled mid-turn auto-compression. |
 | **[4.2.1](https://github.com/farena-ai/noetrel/releases/tag/v4.2.1)** | **Faster, smaller pre-update backups:** Excludes rebuildable per-MCP caches (`.cache`, `.npm`, `node_modules`, `.venv`) from backups, runs fast `--no-workspaces` pre-update backups with gzip level 1, and prunes abandoned `.partial` files. |
 | **[4.2.0](https://github.com/farena-ai/noetrel/releases/tag/v4.2.0)** | **Calmer navigation:** Collapsible Settings in Simple view, one-click Workspace Layout profiles, compact Day tools popover, phone Jump search, Studio/Work workspace switchers, and top-bar Activity &amp; approvals tray. |
-| **[4.1.0](https://github.com/farena-ai/noetrel/releases/tag/v4.1.0)** | **Clearer workspaces:** Full workspaces for images, audio and video, projects, work, and approvals; Chat and Today surface active work directly. |
 
 <!-- sara:recent-releases:end -->
 
