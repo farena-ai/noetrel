@@ -1,6 +1,5 @@
-// E3 (docs/MONEY.md): the person's money store, in their space's first companion's store.db (like
-// E6's business store: every companion of one person shares it; a household member's space is their
-// own). Tables are additive (CREATE IF NOT EXISTS). Holdings are a snapshot per account: importing an
+// E3 (docs/MONEY.md): each companion owns its money store.
+// Tables are additive (CREATE IF NOT EXISTS). Holdings are a snapshot per account: importing an
 // account again replaces that account's holdings. Transactions are kept once: the same date, amount,
 // merchant text and account (and the n-th such row in one file, so two equal coffees on one day both
 // count) is a duplicate across imports.
@@ -290,14 +289,9 @@ export class MoneyStore {
 }
 
 const stores = new WeakMap<DatabaseSync, MoneyStore>();
-/** This person's money store: their space's first companion's database (a household member's space is their own). */
+/** Use the requesting companion's store, including within a shared household. */
 export function moneyStore(app: { store: { db: DatabaseSync }; now: () => Date; companions?: { main: { app: { store: { db: DatabaseSync } } } } }): MoneyStore {
-  let db = app.store.db;
-  try {
-    db = app.companions?.main.app.store.db ?? db;
-  } catch {
-    /* no companions here (tests, the demo) */
-  }
+  const db = app.store.db;
   let s = stores.get(db);
   if (!s) stores.set(db, (s = new MoneyStore(db, app.now)));
   return s;

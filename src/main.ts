@@ -1,3 +1,4 @@
+import { strictAgents,checkAgentRoot } from './agent-boundary.ts';
 import './env-alias.ts'; // T128: NOETREL_X also sets SARA_X, before anything reads the environment
 import { aliasHeaders } from './header-alias.ts';
 import { CalendarLinks } from './calendar-links.ts';
@@ -93,7 +94,10 @@ import { createWhatsNextTools } from './tools/whats-next.ts';
 import { createWeekPlanTools } from './tools/week-plan.ts';
 import { createMyAppsTools } from './tools/my-apps.ts';
 import { createCanvasTools } from './tools/canvas.ts';
-import { myAppSpace } from './my-apps.ts';
+import { HealthLog } from './health-log.ts';
+import { JournalBook } from './journal.ts';
+import { closeLane } from './memory-lane.ts';
+import { myAppSpace, MyApps } from './my-apps.ts';
 import { MediaStudio } from './media-studio.ts';
 import { createMediaTools } from './tools/media.ts';
 import { createGpuTools } from './tools/gpu.ts';
@@ -357,7 +361,7 @@ import { HookManager } from './webhooks.ts';
 import { createSkillTools } from './skill-tools.ts';
 import { workspaceDir, workspacesBase } from './tools/workspace.ts';
 import { accessFor, mergeAccess, sharedWithAll } from './companion-access.ts';
-import { companionAccounts, ownAccounts, secretsView, type OwnAccounts } from './companion-accounts.ts';
+import { agentSecrets, companionAccounts, ownAccounts, secretsView, type OwnAccounts } from './companion-accounts.ts';
 import { createTuneTool } from './studio.ts';
 import { DriftStore } from './drift.ts';
 import { TitleKeeper } from './titles.ts';
@@ -1133,7 +1137,7 @@ function familyAccess(space: Space): FamilyAccess | undefined {
 const deviceFlow = new DeviceFlow();
 const pairs = new PairRegistry();
 const challenges = new Map<string, { purpose: 'signin' | 'register' | 'confirm'; expires: number }>();
-// Phase 49: preview links (one list for the whole server) and the testing browsers.
+// Primary preview and browser pools. Other companions have separate session maps.
 const previews = new PreviewManager({ ownPorts: () => [port] });
 // The browser Sara gets for herself (src/browser-setup.ts): her testing browser and the Browser
 // add-on share one download in <data>/browsers. Desktops use the installed Chrome/Edge first.
@@ -1149,8 +1153,7 @@ setBrowserSetup(
   }),
 );
 const browsers = new BrowserManager({ sandbox: () => sandbox, previews, sweep: true });
-// Phase 50: the code maps of the workspaces (one per workspace, shared like the workspaces; a
-// rebuildable cache, so backups leave it out). Meaning search uses the first companion's job.
+// The first companion's code maps. Every additional companion owns a separate cache and embedding target.
 const codemaps = new CodeMaps({ cacheDir: join(dataDir, 'cache', 'codemap'), target: () => embedTarget(companions.main.app) });
 // Phase 80 (harness M5): risky commands try a throwaway copy first (src/sandbox-run.ts). Copies live
 // in <data>/cache/sandbox-runs (left-overs from a restart are swept now); the isolation available
@@ -1345,6 +1348,7 @@ const modelContext = new ModelContextStore(isDemo ? undefined : dataDir);
 if (!isDemo) void detectHardware().then((hw) => { if (hw.gpu) modelContext.vramGb = hw.gpu.vramGb; else if (hw.basis === 'unified') modelContext.vramGb = hw.budgetGb; modelContext.hardwareKnown = true; noteGraphicsCard(hw.gpu?.name ?? ''); }).catch(() => {});
 
 function buildCompanion(space: Space, id: string, dir: string): Companion {
+  checkAgentRoot(dir);
   const main = id === MAIN_ID;
   // T62: her own coding projects (and their snapshots, project-skill trust): the server's folder for
   // the first companion (unchanged), her own folder for any other (src/tools/workspace.ts workspacesBase).
@@ -1367,7 +1371,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   const appVault = own && accessOf ? secretsView(spaceVault, own.vault, (k) => k === 'home:token' && accessOf().home === true) : spaceVault;
   const settingsC = main ? space.settings : new CompanionSettings(dir, space.settings);
   if (settingsC instanceof CompanionSettings && accessOf) settingsC.sharedFrom = (k) => k === 'home' && accessOf().home === true;
-  const tools = isMember ? new ToolRegistry([]) : main ? mainTools : new LinkedToolRegistry(mainTools);
+  const tools = isMember ? new ToolRegistry([]) : main ? mainTools : strictAgents() ? new ToolRegistry() : new LinkedToolRegistry(mainTools);
   if (!isMember) tools.add(createWebSearchTool(() => searchConfig(settingsC, vault)));
   // G3: the job's task list in coding chats (src/work-plan.ts).
   tools.add(workPlanTool);
@@ -1548,7 +1552,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     log,
     uploads,
     settings: settingsC,
-    vault: appVault,
+    vault: agentSecrets(appVault,id),
     // Her edited character (Settings → Character) overrides the default sheet.
     persona: loadPersona(existsSync(join(dir, 'persona.json')) ? join(dir, 'persona.json') : defaultPersonaPath),
     defaultPersonaPath,
@@ -1561,17 +1565,17 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     tools,
     approvals: new ApprovalBroker(),
     sandbox,
-    sandboxGate: new SandboxGate(sandboxRunsDir, sandbox, () => sandboxGateSettings(settingsC.get()), sharedIsolation),
+    sandboxGate: new SandboxGate(main && !isMember ? sandboxRunsDir : join(dir, 'cache', 'sandbox-runs'), sandbox, () => sandboxGateSettings(settingsC.get()), sharedIsolation),
     ...(isMember ? {} : { mcp }),
     redactor,
     snapshots: new SnapshotStore(wsBase),
     memory,
-    ...(isMember ? {} : { codemap: codemaps }),
+    ...(isMember ? {} : { codemap: main ? codemaps : new CodeMaps({ cacheDir: join(dir, 'cache', 'codemap'), target: () => embedTarget(app) }) }),
     recipes: new RecipeStore(store.db),
     // Phase 96: skills (folders are the truth; the tables in this database are their index).
     skills: new SkillStore(store.db, {
       companionDir: join(dir, 'skills'),
-      sharedDir: join(space.dir, 'skills-shared'),
+      sharedDir: join(strictAgents() ? dir : space.dir, strictAgents() ? 'skills-private' : 'skills-shared'),
       builtinDir: join(root, 'skills'),
       ...(isMember ? {} : { workspacesRoot: join(wsBase, 'workspaces'), trustFile: join(wsBase, 'skills-trust.json') }),
       scratchDir: join(dir, 'cache', 'skill-imports'),
@@ -1716,7 +1720,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   // keys, cache and watches; a member's watches live in their own store). Never the demo.
   if (!isDemo) {
     space.dataSources ??= new DataSources({ choices: () => space.settings.get().dataSources, keys: spaceVault });
-    app.dataSources = space.dataSources;
+    app.dataSources = main ? space.dataSources : new DataSources({ choices: () => settingsC.get().dataSources, keys: app.vault });
     app.liveWatches = new LiveWatches(app, store.db);
     for (const t of createDataTools(() => app)) tools.add(t);
     for (const t of createLiveWatchTools(() => app)) tools.add(t);
@@ -1816,8 +1820,10 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   }
   if (!isMember) for (const t of createCodingTools(app)) tools.add(t);
   // Phase 49: previews of the web apps her jobs run, and her testing browser.
-  if (!isMember) app.previews = previews;
-  if (!isMember) app.browsers = browsers;
+  if (!isMember) {
+    app.previews = main ? previews : new PreviewManager({ ownPorts: () => [port] });
+    app.browsers = main ? browsers : new BrowserManager({ sandbox: () => sandbox, previews: app.previews });
+  }
   // Phase 87: her hands on this person's computers (src/hands.ts, src/tools/computer.ts).
   if (space.hands) {
     app.hands = space.hands;
@@ -1835,12 +1841,12 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   if (!isMember) app.jobs.onEnd = (job) => {
     // Phase 111: Today's Running now and Needs you follow.
     todayChanged(app, 'work');
-    previews.jobEnded(job.id, app.jobs);
+    app.previews?.jobEnded(job.id, app.jobs);
     // Phase 89: her dev tunnels to that job's port end with it.
     space.hands?.tunnels.jobEnded(job.id, app.jobs);
     // Phase 50: a finished job may have changed files: the code map looks again.
     try {
-      codemaps.touch(workspaceDir(workspacesBase(app), job.workspace));
+      app.codemap?.touch(workspaceDir(workspacesBase(app), job.workspace));
     } catch {
       /* not a workspace name */
     }
@@ -1852,7 +1858,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     // C13: task worktrees and the pull-request helper; the language-server tools (read only).
     if (!isDemo) {
       app.worktrees = new Worktrees(store.db, () => app.now(), gitRunner(gitAuthorName(app.persona.name) ? { GIT_AUTHOR_NAME: gitAuthorName(app.persona.name)!, GIT_COMMITTER_NAME: gitAuthorName(app.persona.name)! } : {}));
-      app.lsp = lspEngine;
+      app.lsp = main ? lspEngine : new LspEngine();
       for (const t of createWorktreeTools(app)) tools.add(t);
       // T176 (C34): Install it for me for a missing npm package (project or a tool server's folder; never global).
       tools.add(createNpmInstallTool(app));
@@ -2305,6 +2311,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
           console.warn(`chats: filing into channel projects failed: ${(err as Error).message}`);
         }
       }
+      if (!main) app.codemap?.start();
       memoryWorker.start();
       libraryWorker?.start();
       vectorTimer = everyJob('embeddings', 60_000, indexVectors);
@@ -2336,8 +2343,14 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     async stop() {
       // MNT2: wait (bounded) until stopped jobs have saved, so nothing writes after the store closes.
       const jobsStopped = app.jobs?.stopAll(5_000);
+      if (!main) await app.browsers?.closeAll().catch(() => {});
       // Running replies stop and save what they have (the app then offers Continue).
       await app.stopAllTurns?.().catch(() => {});
+      if (!main) { app.lsp?.stopAll(); app.codemap?.close(); }
+      HealthLog.closeFor(dir);
+      JournalBook.closeFor(dir);
+      MyApps.closeFor(dir);
+      closeLane(dir);
       memoryWorker.stop();
       libraryWorker?.stop();
       vectorTimer?.stop();

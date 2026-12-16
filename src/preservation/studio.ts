@@ -50,14 +50,18 @@ export interface Plan {
   recall?: { cue: string; expect: string[]; exclude: string[] }[];
   traits?: Persona['traits'];
   archiveReviewed: boolean;
+  unmapped?: Record<string, string>;
   quiet?: { start: number; end: number; maxPerDay: number };
 }
 const payload = ['sara.db', 'persona.json', 'settings.json', 'baseline.json'];
 const save = (p: string, obj: unknown) => writeFileSync(p, JSON.stringify(obj) + '\n', { flag: 'wx', mode: 0o600 });
 const load = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
+function timestamp(s: string) {
+  const ms = /^\d{13}$/.test(s) ? Number(s) : /^\d{10}(?:\.\d+)?$/.test(s) ? Number(s) * 1000 : Date.parse(s);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : '';
+}
 function dateOf(s: string) {
-  const ms = /^\d{10}(?:\.\d+)?$/.test(s) ? Number(s) * 1000 : Date.parse(s);
-  return Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : '';
+  return timestamp(s).slice(0, 10);
 }
 const classify = (e: Entry): MemoryKind => {
   switch (e.family) {
@@ -108,7 +112,7 @@ export function checkDials(sheet: Persona) {
           }),
         )
         .join('\n');
-    return render(0) !== render(10);
+    return new Set(Array.from({ length: 11 }, (_, v) => render(v))).size === 11;
   }).map((d) => d.id);
 }
 function routeReview(r: Report, p: Plan) {
@@ -144,6 +148,8 @@ export function rehearse(home: string, shadow: string, p: Plan) {
     else selected.push(e);
   });
   if (accepted.size || second.fingerprint !== report.fingerprint) throw Error('Unknown or changed records');
+  // Preserve dialogue order across stores even if insertion order differs from event time.
+  selected.sort((a, b) => timestamp(a.when).localeCompare(timestamp(b.when)));
   const { sheet, overflow, excluded } = personaFor(p, lines);
   if (!permitted(sheet.name) || !['she', 'he', 'they'].includes(p.pronouns)) throw Error('Invalid identity name');
   const routes = routeReview(report, p);
@@ -155,6 +161,13 @@ export function rehearse(home: string, shadow: string, p: Plan) {
   const trials = compare(p.trials);
   const dials = checkDials(sheet);
   const blockers: string[] = [];
+  if (
+    report.unmapped.some((table) => !['archive', 'exclude'].includes(p.unmapped?.[table] ?? '')) ||
+    Object.keys(p.unmapped ?? {}).some((table) => !report.unmapped.includes(table))
+  )
+    blockers.push('review each unmapped table');
+  if (report.duplicates.length) blockers.push('duplicate databases');
+  if (new Set(p.accepted).size !== p.accepted.length) blockers.push('duplicate record approvals');
   if (p.archiveReviewed !== true) blockers.push('review omissions and archived records');
   if (unresolved) blockers.push('unresolved operations');
   if (routes.some((r) => r.action === 'blocked')) blockers.push('unverified recipients');
@@ -269,7 +282,7 @@ export function rehearse(home: string, shadow: string, p: Plan) {
             speakerExcluded: true,
             source: e.ref,
           });
-          if (day) store.db.prepare('UPDATE messages SET created_at=? WHERE id=?').run(day + 'T00:00:00.000Z', msg.id);
+          if (day) store.db.prepare('UPDATE messages SET created_at=? WHERE id=?').run(timestamp(e.when), msg.id);
           bump('dialogue');
           continue;
         }
@@ -330,6 +343,13 @@ export function rehearse(home: string, shadow: string, p: Plan) {
       total: report.total,
       archived: report.total - p.accepted.length,
       selected: p.accepted.length,
+      reconciliation: {
+        selected: Array.from(new Set(p.accepted)),
+        sourceCounts: report.counts,
+        unmapped: report.unmapped,
+        dispositions: p.unmapped ?? {},
+        held: report.held,
+      },
       duplicates,
       created,
       dials,

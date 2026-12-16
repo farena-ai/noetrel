@@ -990,3 +990,9 @@ the first judge that passes one; the others move over one at a time, each with a
 - **Structured answers.** `ChatRequest.json = { schema }` becomes `output_config.format` for Claude
   models that take it and is ignored elsewhere, so a caller must still ask for JSON in the prompt and
   parse with care. No judge uses it yet (docs/BACKLOG.md).
+
+## Independent companion resources (7.2)
+
+The selected companion owns its database, health log, journal, timeline, mini apps, finance, business, booking, browser session, code index and protected recall. Existing records stay in place. No history is copied from a previously shared primary store. Account vaults bind new writes to their companion identity. Retain pre-upgrade backups for downgrade recovery.
+
+Set `NOETREL_STRICT_AGENTS=1` in the service environment before starting to suppress sharing grants, shared memory, planner and library access, and inherited tool servers for secondary companions. Previously saved grants can take effect again if the operator removes the setting. This is application isolation within a trusted host. The administrator, infrastructure providers, explicit group conversations, household workflows and resources intentionally connected to identical external accounts remain common trust boundaries. See [offline review](PRESERVATION.md).

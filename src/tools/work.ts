@@ -27,12 +27,7 @@ const tz = (app: AppContext) => app.settings.get().timeZone;
 
 /** The person's own database for clients and hours (the same one their invoices live in). */
 export function workDb(app: AppContext): DatabaseSync {
-  let db = app.store.db;
-  try {
-    db = app.companions?.main.app.store.db ?? db;
-  } catch {
-    /* no companions here (tests) */
-  }
+  const db = app.store.db;
   return db;
 }
 export const clientsOf = (app: AppContext) => clientStoreOf(workDb(app), app.now);

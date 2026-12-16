@@ -332,16 +332,10 @@ const roundRate = (n: number) => Math.round(n * 1000) / 1000;
 
 const stores = new WeakMap<DatabaseSync, BizStore>();
 /**
- * This person's business store: their space's first companion's database, so every companion of the
- * same person sees the same invoices, numbers and expenses (a household member's space is their own).
+ * Each companion owns its business records.
  */
 export function bizStore(app: { store: { db: DatabaseSync }; now: () => Date; companions?: { main: { app: { store: { db: DatabaseSync } } } } }): BizStore {
-  let db = app.store.db;
-  try {
-    db = app.companions?.main.app.store.db ?? db;
-  } catch {
-    /* no companions here (tests, the demo) */
-  }
+  const db = app.store.db;
   let s = stores.get(db);
   if (!s) stores.set(db, (s = new BizStore(db, app.now)));
   return s;

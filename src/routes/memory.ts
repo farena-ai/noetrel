@@ -1,3 +1,4 @@
+import { strictAgents } from '../agent-boundary.ts';
 // Memory: memories, scrapbook, moments, photos, uploads, find.
 // Moved from src/server.ts unchanged (wave 3); shared state comes from the RouteCtx (src/routes/context.ts).
 import { createReadStream } from 'node:fs';
@@ -36,6 +37,7 @@ export function createMemoryRoutes(ctx: RouteCtx): RouteHandler {
         if (method === 'GET') return send(res, 200, { ...withDecay(memorySettings(app)), sharing: app.settings.get().memorySharing ?? 'own' });
         if (method === 'PUT') {
           const body = await readJson(req);
+          if (strictAgents() && body.sharing === 'shared') throw new HttpError(403, 'Agent isolation forbids sharing.');
           const cur = memorySettings(app);
           if (body.episodes !== undefined && body.episodes !== 'across' && body.episodes !== 'here' && body.episodes !== 'off') throw new HttpError(400, 'Invalid history scope.');
           const next: MemorySettings = {

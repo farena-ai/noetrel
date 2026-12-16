@@ -407,7 +407,7 @@ export interface AskResult {
 const LIVE = new Set<Reception>();
 const conv = (): Conversation => ({ id: '', title: 'Website receptionist', providerId: null, model: null, workspace: '', mode: 'chat', private: false, channel: 'reception', channelKey: null, partner: 'a website visitor', projectId: null, archivedAt: null, tags: [] }) as unknown as Conversation;
 
-/** One space's receptionist (its first companion's database, like the booking page). */
+/** Reception and booking use the selected companion's database. */
 export class Reception {
   readonly store: ReceptionStore;
   readonly #app: AppContext;
@@ -681,16 +681,9 @@ export class Reception {
 const OF = new WeakMap<DatabaseSync, Reception>();
 /** This space's receptionist. */
 export function receptionFor(app: AppContext): Reception {
-  let db = app.store.db;
-  let owner = app;
-  try {
-    db = app.companions?.main?.app?.store.db ?? db;
-    owner = app.companions?.main?.app ?? app;
-  } catch {
-    /* tests, the demo */
-  }
+  const db = app.store.db;
   let r = OF.get(db);
-  if (!r) OF.set(db, (r = new Reception(owner, db)));
+  if (!r) OF.set(db, (r = new Reception(app, db)));
   return r;
 }
 /** The switched-on receptionist with this widget id (any space on this server). */

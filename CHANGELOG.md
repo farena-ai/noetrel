@@ -5,6 +5,14 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.2.0 (2026-12-16)
+
+- Fixed: Each companion now has a separate health log, journal and memory timeline.
+- Fixed: All 11 positions on each personality slider now give distinct instructions.
+- Business records, bookings and finances stay with the selected companion. Existing records remain with their original store.
+- Operators can lock down sharing, review offline imports, protect sensitive records and check portable job receipts.
+- Stop a runaway document batch from Discord or Telegram. Document creation now has a per-turn limit.
+
 ## 7.1.1 (2026-12-16)
 
 - Fixed: See Discord GIFs and images when responding to a post.

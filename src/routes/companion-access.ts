@@ -1,3 +1,4 @@
+import { strictAgents } from '../agent-boundary.ts';
 // T62: what another companion may use of the person's mailboxes, Google and Spotify (her share list,
 // src/companion-access.ts). Owner only, never the demo or a household member's guest. The request
 // goes to the companion that is open (src/server.ts pickCompanion), so `app` is hers.
@@ -81,6 +82,14 @@ export function createCompanionAccessRoutes(ctx: RouteCtx): RouteHandler {
     if (opts.demo || app.demo || opts.member || app.member) {
       if (method !== 'GET') await readJson(req).catch(() => undefined);
       throw new HttpError(403, 'Only the owner of this server can use this.', { ownerOnly: true });
+    }
+    if (strictAgents()) {
+      if (method !== 'GET') {
+        await readJson(req).catch(() => undefined);
+        throw new HttpError(403, 'Agent isolation forbids account sharing.');
+      }
+      const own = view();
+      return send(res, 200, { main, name: app.persona.name, own: own.own, access: own.access, all: own.all, mail: [], google: {connected:false}, spotify:{connected:false}, home:{connected:false}, companions:[] });
     }
     if (method === 'GET') return send(res, 200, view());
     if (method !== 'PUT') throw new HttpError(405, 'Method not allowed');

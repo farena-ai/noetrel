@@ -386,14 +386,16 @@ test('mail watch: fires once per new matching message after it was set, sender a
 
 // ---------------------------------------------------------------- spaces, privacy, persona, picker
 
-test('household isolation: each space has its own money; a companion shares its person\'s store', () => {
+test('household isolation: each space has its own money; each companion has its own store', () => {
   const main = { store: { db: new DatabaseSync(':memory:') }, now: () => NOW };
   const second = { store: { db: new DatabaseSync(':memory:') }, now: () => NOW, companions: { main: { app: main } } };
   const member = { store: { db: new DatabaseSync(':memory:') }, now: () => NOW };
   moneyStore(second).importHoldings(holdingsFromText('AAPL 1'));
   moneyStore(second).importTransactions([{ date: '2026-11-01', description: 'X', amountCents: -100, account: 'A', bankCategory: '' }]);
-  assert.equal(moneyStore(main).holdings().length, 1);
-  assert.ok(moneyStore(main).hasTransactions());
+  assert.equal(moneyStore(second).holdings().length, 1);
+  assert.ok(moneyStore(second).hasTransactions());
+  assert.equal(moneyStore(main).holdings().length, 0);
+  assert.equal(moneyStore(main).hasTransactions(), false);
   assert.equal(moneyStore(member).holdings().length, 0);
   assert.equal(moneyStore(member).hasTransactions(), false);
 });

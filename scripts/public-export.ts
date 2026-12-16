@@ -139,9 +139,10 @@ export function scan(files: { path: string; text: string }[], never: [string, Re
 
 // Test the bytes as well as the filename, including binary assets renamed as images.
 export function rejectPrivateStore(path: string, head: Buffer): void {
-  if (/(?:^|\/)(?:SOUL|CONSTITUTION|IDENTITY|USER|MEMORY)\.md$|(?:^|\/)(?:baseline\.json|preservation[-.](?:review|catalog|plan)\.[\w.]+|[^/]+\.(?:sqlite3?|db)(?:-wal|-shm)?)$/i.test(path)
-      || head.subarray(0,9).toString() === 'PRESERVE1' || head.subarray(0,16).toString() === 'SQLite format 3\0'
-      || head.subarray(0,28).toString().startsWith('{"privatePreservation":true')) {
+  if (/(?:^|\/)(?:private-records\/|(?:master|health|journal|lane|responses-compact)\.key$|secrets\.enc$)/i.test(path)
+      || /(?:^|\/)(?:SOUL|CONSTITUTION|IDENTITY|USER|MEMORY)\.md$|(?:^|\/)(?:baseline\.json|preservation[-.](?:review|catalog|plan)\.[\w.]+|[^/]+\.(?:sqlite3?|db)(?:-wal|-shm)?)$/i.test(path)
+      || ['PRESERVE1','NTRAGENT1','NTRVAULT1'].includes(head.subarray(0,9).toString()) || head.subarray(0,16).toString() === 'SQLite format 3\0'
+      || /^\s*\{\s*"privatePreservation"\s*:\s*true/.test(head.toString('utf8'))) {
     throw new Error('Private migration data cannot be published.');
   }
 }
@@ -155,7 +156,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const sources = new Map(keep.map((p) => [p, assertExportSource(p)]));
   for (const [path, src] of sources) if (src) {
     const fd = openSync(src, 'r');
-    const head = Buffer.alloc(32);
+    const head = Buffer.alloc(512);
     try { readSync(fd, head); } finally { closeSync(fd); }
     rejectPrivateStore(path, head);
   }

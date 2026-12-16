@@ -46,3 +46,7 @@ no sign-off rule.
 `test/w1-persona.test.ts`: validation, resolver, email sign-off note (S11 unchanged without one),
 receptionist greeting + tone, Speech uses the same voice/speed, preview, routes + character file, and a
 source check that every surface imports `persona-style.ts`.
+
+## Slider verification
+
+Position 5 is neutral. Values 4 and 6 express slight changes. The other levels express increasingly strong instructions. Work controls affect coding chats. Prompt checks cover every position, but actual responses depend on the model and context. See [identity baseline checks](PRESERVATION.md).

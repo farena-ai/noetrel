@@ -4,6 +4,7 @@
 // sign-in and devices, keys and subscriptions, tools, backups and notifications. T62: her models,
 // thinking and tool rules follow the main companion's until she is given her own (INHERIT_KEYS).
 // The planner is her own unless the owner chooses one shared planner. The safety layer applies to every one.
+import { checkAgentRoot } from './agent-boundary.ts';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -166,10 +167,13 @@ export interface CompanionRecord {
 export function companionDirs(dataDir: string): { id: string; dir: string; createdAt: string }[] {
   const root = join(dataDir, COMPANIONS_DIR);
   if (!existsSync(root)) return [];
+  checkAgentRoot(dataDir);
   return readdirSync(root)
     .filter((n) => /^[a-z0-9-]{4,40}$/.test(n) && existsSync(join(root, n, 'companion.json')))
     .map((n) => {
+      checkAgentRoot(join(root, n));
       const rec = JSON.parse(readFileSync(join(root, n, 'companion.json'), 'utf8')) as CompanionRecord;
+      if (n === MAIN_ID || rec.id !== n) throw Error('Invalid companion ownership');
       return { id: n, dir: join(root, n), createdAt: rec.createdAt };
     })
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));

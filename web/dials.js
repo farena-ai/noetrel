@@ -1,6 +1,6 @@
 // Phase 114 (PL1a): the personality dial rows. Each row shows the dial's name, the word for the
 // band it is in (and the number), a sample line of how she'd sound there, five soft ticks with the
-// middle band shaded ("her usual self": it adds nothing to her prompt), and the end words right
+// middle band shaded (5 preserves the individual baseline), and the end words right
 // under the track. The sample line is written copy from the server's dial definitions (traits.ts
 // `steps`), swapped as the slider moves: no model call. Try it is where the model answers.
 import { locale, t } from './naming.js';
@@ -20,11 +20,12 @@ export function stepAt(d, v, vars = {}) {
 /** A position in end words ("Openly warm", "Leaning: keeps it light", "Very shy"); '' in the middle. */
 export function endWord(d, v) {
   const b = bandOf(v);
-  if (b === 2) return '';
-  const end = b < 2 ? d.low : d.high;
+  if (v === 5) return '';
+  const end = v < 5 ? d.low : d.high;
   const oneWord = !/\s/.test(end) && !/^very /i.test(end);
   const strong = b === 0 || b === 4;
   const word = t(end).toLocaleLowerCase(locale());
+  if (b === 2) return t('Leaning: {word}', { word });
   if (oneWord) return strong ? t('Very {word}', { word }) : t('A bit {word}', { word });
   return strong ? t(end) : t('Leaning: {word}', { word });
 }
@@ -98,6 +99,7 @@ export function dialRow(d, { get, set, vars = () => ({}), onChange, onPlans } = 
   const paint = (v) => {
     const s = stepAt(d, v, vars()) ?? { word: '', meaning: '', say: '' };
     const b = bandOf(v);
+    if (b === 2 && v !== 5) s.meaning = endWord(d, v);
     word.textContent = s.word;
     num.textContent = String(v);
     span.textContent = '(' + BAND_START[b] + '\u2013' + ((BAND_START[b + 1] ?? 11) - 1) + ')';

@@ -1,3 +1,4 @@
+import { strictAgents } from './agent-boundary.ts';
 // T62 (owner decision 2026-11-28): which of the server's mailboxes, Google and Spotify another
 // companion may use. The first companion uses all of them (unchanged); any other uses none until
 // the owner allows them (Settings → Connections → Email / Google: "What {name} may use").
@@ -43,6 +44,7 @@ export class CompanionAccessFile {
     this.#file = join(dir, file);
   }
   get(): CompanionAccess {
+    if (strictAgents()) return { ...NO_ACCESS, mail: [] };
     if (this.#cur) return this.#cur;
     let j: Partial<CompanionAccess> = {};
     try {
@@ -54,6 +56,8 @@ export class CompanionAccessFile {
   }
   set(patch: Partial<CompanionAccess>): CompanionAccess {
     const next = clean({ ...this.get(), ...patch });
+    if (strictAgents() && Object.values(next).some((v) => Array.isArray(v) ? v.length : v === true))
+      throw Error('Agent isolation forbids grants');
     mkdirSync(join(this.#file, '..'), { recursive: true });
     const tmp = `${this.#file}.tmp`;
     writeFileSync(tmp, JSON.stringify(next, null, 1), { mode: 0o600 });

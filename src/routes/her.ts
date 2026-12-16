@@ -1,3 +1,4 @@
+import { strictAgents } from '../agent-boundary.ts';
 import { sharedExchange } from '../group-reference.ts';
 import { correctReport } from '../episodes.ts';
 import { measure, quality } from '../turn-quality.ts';
@@ -198,6 +199,7 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
       if (b === 'planner' && method === 'PUT') {
         const body = (await readJson(req)) as { planner?: unknown };
         if (body.planner !== 'shared' && body.planner !== 'separate') throw new HttpError(400, 'Choose shared or separate.');
+        if (strictAgents() && body.planner === 'shared') throw new HttpError(403, 'Agent isolation forbids sharing.');
         app.settings.update({ companionPlanner: body.planner });
         return send(res, 200, { ...view(), restart: cm.all().length > 1 });
       }

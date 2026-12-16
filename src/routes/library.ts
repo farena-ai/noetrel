@@ -1,3 +1,4 @@
+import { strictAgents } from '../agent-boundary.ts';
 // Document library, chat-history imports and data export/import.
 // Moved from src/server.ts unchanged (wave 3); shared state comes from the RouteCtx (src/routes/context.ts).
 import { closeSync, createReadStream, existsSync, openSync, readFileSync, readSync, rmSync, statSync } from 'node:fs';
@@ -439,6 +440,7 @@ export function createLibraryRoutes(ctx: RouteCtx): RouteHandler {
         if (method === 'GET') return send(res, 200, view());
         if (method === 'PUT') {
           const body = await readJson(req);
+          if (strictAgents() && body.shared) throw new HttpError(403, 'Agent isolation forbids sharing.');
           const limitKeys = ['maxMb', 'memberMaxMb', 'ocr', 'speed'].filter((k) => body[k] !== undefined);
           if (limitKeys.length) {
             // The size limits and background reading are the owner's (members follow them).

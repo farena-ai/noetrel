@@ -643,10 +643,9 @@ export function entryText(e: Entry): string {
 // Per space
 // ------------------------------------------------------------------------------------------------
 
-/** The person's own folder: a member's space, or the owner's data folder (shared by her companions). */
+/** The current companion owns this store, even when several companions serve one person. */
 function spaceDir(app: AppContext): string {
-  if (app.member) return app.dataDir;
-  return app.family?.spaceDirOf?.('owner') ?? app.dataDir;
+  return app.dataDir;
 }
 
 /** This person's health log, bound to their clock, time zone, language and phone notices. */
@@ -665,7 +664,7 @@ export function healthFor(app: AppContext): HealthLog {
 /** A child's log as their parent manages it (medicines and reminders only). */
 export function kidHealth(app: AppContext, kidId: string): HealthLog {
   const f = app.family;
-  if (!f || !f.store.isParent(f.person)) throw new HealthError(403, en("Only a parent can manage a child's medicines."));
+  if ((app.companionId && app.companionId !== 'main') || !f || !f.store.isParent(f.person)) throw new HealthError(403, en("Only a parent can manage a child's medicines."));
   const kid = f.people().find((p) => p.id === kidId);
   if (!kid?.child) throw new HealthError(404, en('That person is not a child in this household.'));
   const dir = f.spaceDirOf?.(kidId);

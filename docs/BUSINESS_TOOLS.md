@@ -29,8 +29,8 @@ and reads no mail by itself.
 - Money is never added up by the model. Tool results carry the worked-out totals.
 - Email is never sent by these tools; the mail tools' own approvals apply. The mail tools can't attach
   files, so a drafted invoice email asks the person to attach the file (Download on the card).
-- Invoices, numbers and expenses live in the person's first companion's `store.db` (tables `biz_*`),
-  so all their companions share them and a household member's are their own.
+- Invoices, numbers and expenses live in the selected companion's `sara.db` (tables `biz_*`),
+  separate from other companions and household members.
 - Contract reading is deterministic where it can be (dates, money, rates, the checklist) and quote-checked
   where it can't. It is a reading aid: she says it isn't legal advice.
 - Tests: `test/e6-business.test.ts` (money and rounding, numbering per space, overdue and reminders,

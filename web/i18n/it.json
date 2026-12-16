@@ -39,9 +39,6 @@
 "Last saved": "Ultimo salvataggio",
 "Chat unavailable for reference": "Chat non disponibile come riferimento",
 "Reference in current chat": "Cita nella chat corrente",
-"Check failed tests again and retrieve recent chats faster.": "Ricontrolla i test falliti e recupera più rapidamente le chat recenti.",
-"Keep companion voices and personal memories separate across linked chats.": "Mantieni separate le voci e i ricordi personali dei compagni nelle chat collegate.",
-"Copy a chat ID and preview an earlier conversation before referring to it.": "Copia l’ID di una chat e visualizza un’anteprima prima di citarla.",
 "Chat options": "Opzioni della chat",
 "Copy chat ID": "Copia ID della chat",
 "Whole image": "Immagine intera",
@@ -30060,5 +30057,10 @@
   "Rehearse a companion migration offline and review what stays archived.": "Simula la migrazione di un assistente offline e verifica cosa resta in archivio.",
   "Keep messages for missing companions from reaching another agent.": "Evita che i messaggi per assistenti assenti arrivino a un altro agente.",
   "See Discord GIFs and images when responding to a post.": "Vedere GIF e immagini di Discord quando si risponde a un messaggio.",
-  "Ask about a GIF by replying to it or referring to a recent post.": "Chiedi di una GIF rispondendo al messaggio o citando un post recente."
+  "Ask about a GIF by replying to it or referring to a recent post.": "Chiedi di una GIF rispondendo al messaggio o citando un post recente.",
+  "Each companion now has a separate health log, journal and memory timeline.": "Ogni compagno ha un registro sanitario, un diario e una cronologia dei ricordi personali.",
+  "All 11 positions on each personality slider now give distinct instructions.": "Le 11 posizioni di ciascun cursore della personalità ora danno istruzioni distinte.",
+  "Agent isolation forbids account sharing.": "L’isolamento degli agenti impedisce la condivisione degli account.",
+  "I stopped a repeated document request. Check the files already created before asking for more.": "Ho interrotto una richiesta ripetuta di documenti. Controlla i file già creati prima di chiederne altri.",
+  "Agent isolation forbids sharing.": "L’isolamento degli agenti impedisce la condivisione dei dati."
 }

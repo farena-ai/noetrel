@@ -28,13 +28,9 @@ const obj = (properties: Record<string, unknown>, required: string[] = []) => ({
 const NOT_ADVICE = 'This is a reading aid, not legal advice: for a big decision (a lease, a large contract, anything you are unsure about), have a lawyer look at it.';
 
 const tz = (app: AppContext) => app.settings.get().timeZone;
-/** The person's own database (their first companion's), where invoices, clients and hours live. */
+/** Use the requesting companion's store, including within a shared household. */
 const bizDb = (app: AppContext) => {
-  try {
-    return app.companions?.main.app.store.db ?? app.store.db;
-  } catch {
-    return app.store.db;
-  }
+  return app.store.db;
 };
 const today = (app: AppContext) => localDay(app.now(), tz(app));
 

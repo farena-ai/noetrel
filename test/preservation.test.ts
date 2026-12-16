@@ -61,6 +61,7 @@ function plan(home: string, name = 'Vega'): Plan {
     pronouns: 'they',
     accepted: refs,
     archiveReviewed: true,
+    unmapped: Object.fromEntries(r.unmapped.map((table) => [table, 'archive'])),
     fingerprint: r.fingerprint,
     trials: [{ provider: 'fixture', model: 'fixture', question: 'Collection?', response: 'sea glass', required: ['glass'], forbidden: ['iron'] }],
     operations: {},
@@ -184,7 +185,7 @@ test('public export refuses migration files even under misleading binary extensi
   assert.throws(() => rejectPrivateStore('records/SOUL.md', Buffer.alloc(0)));
 });
 
-import { relay, sign } from '../src/preservation/relay.ts';
+import { relay, sign, verifyResponse } from '../src/preservation/relay.ts';
 test('offline helper binds requests to one companion and rejects changed, expired or foreign requests', (t) => {
   const { dir } = fixture(t);
   const req = { companion: 'guest', nonce: 'c'.repeat(32), issued: 1000, capability: 'read' } as const;
@@ -192,6 +193,10 @@ test('offline helper binds requests to one companion and rejects changed, expire
   writeFileSync(join(dir, 'guest', 'handoff.txt'), 'local');
   const sig = sign(req, key);
   const result = relay(dir, 'guest', req, sig, key, 1000);
+  assert.deepEqual(verifyResponse(req, result, key, 1000), result.response);
+  assert.throws(() => verifyResponse({ ...req, nonce: 'd'.repeat(32) }, result, key, 1000));
+  assert.throws(() => verifyResponse(req, { ...result, response: { ...result.response, text: 'changed' } }, key, 1000));
+  assert.throws(() => verifyResponse(req, result, key, 99999));
   assert.equal(result.response.text, 'local');
   assert.equal(sign(result.response, key), result.signature);
   assert.throws(() => relay(dir, 'guest', { ...req, capability: 'availability' }, sig, key, 1000));
@@ -234,4 +239,11 @@ test('same-name subjects, private facts, retrospective feelings, projects and ro
   } finally {
     s.close();
   }
+});
+
+test('unmapped populated tables require individual decisions even when the general review is signed off', (t) => {
+  const { home, dir } = fixture(t);
+  const p = plan(home);
+  p.unmapped = {};
+  assert.ok(rehearse(home, join(dir, 'unmapped'), p).blockers.includes('review each unmapped table'));
 });

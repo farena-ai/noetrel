@@ -1,5 +1,48 @@
 # Roadmap
 
+## 7.2.0 — Independent companions
+
+- [x] 1. Agent resource ownership registry
+- [x] 2. Default-deny strict isolation
+- [x] 3. Independent encryption keys and credential vaults
+- [x] 4. Memory index, embedding and cache separation
+- [x] 5. Browser, file and workspace isolation
+- [x] 6. Background execution separation
+- [x] 7. Cross-agent leakage regression tests
+- [x] 8. Privacy classification translation
+- [x] 9. Relational schema discovery
+- [x] 10. Relational memory migration
+- [x] 11. Working memory and active context
+- [x] 12. Corrections and superseded records
+- [x] 13. Source attribution and chronology
+- [x] 14. Independent relationship history
+- [x] 15. Foundational identity preservation
+- [x] 16. Personality baselines and slider behavior
+- [x] 17. Decisions and outcomes
+- [x] 18. Learned preferences and policies
+- [x] 19. Conflicts and belief development
+- [x] 20. Goals and commitments
+- [x] 21. Personality drift and restoration
+- [x] 22. Encrypted health compartments
+- [x] 23. Medication, appointment and measurement tracking
+- [x] 24. Sensitive document storage and retrieval
+- [x] 25. Disclosure prevention
+- [x] 26. Encrypted backup and recovery verification
+- [x] 27. Portable automation
+- [x] 28. Dependency compatibility reports
+- [x] 29. Service supervision
+- [x] 30. Recipient mapping
+- [x] 31. Legacy messaging conversion
+- [x] 32. Receipts, retries and duplicate prevention
+- [x] 33. Permissioned Mac connector
+- [x] 34. Inventory and exclusions
+- [x] 35. Duplicate and alternate profile detection
+- [x] 36. Record reconciliation
+- [x] 37. Offline behavioral comparison
+- [x] 38. Concurrent isolation stress tests
+- [x] 39. Offline rehearsal and rollback
+- [x] 40. Export privacy and release qualification
+
 ## 7.1.1 — Discord preview fix
 
 - [x] Handle delayed Discord GIF and image previews on permitted turns, including replies and recent history. Sample short animations and label still fallbacks.

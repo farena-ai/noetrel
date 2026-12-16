@@ -222,7 +222,7 @@ const TYPED = /^[/!]([a-z_]{2,32})(?:@(\w+))?(?:\s+([\s\S]*))?$/i;
  * another bot (not a command). Unknown words stay messages (people type /shrug). The name form
  * counts only when the whole message is her name (or @bot) and one command word.
  */
-export function parseCommand(text: string, o: { herName: string; botUsername?: string; namePrefix: boolean; addressed?: boolean }): ParsedCommand | undefined {
+export function parseCommand(text: string, o: { herName: string; botUsername?: string; namePrefix: boolean; addressed?: boolean; ownerStop?: boolean; direct?: boolean }): ParsedCommand | undefined {
   let t = text.trim();
   if (!t || t.length > 4000) return undefined;
   // `addressed`: the bridge already removed a leading mention of her (Discord's <@id>).
@@ -244,15 +244,19 @@ export function parseCommand(text: string, o: { herName: string; botUsername?: s
     if (!isCommandName(name)) return undefined;
     return { name, args: (m[3] ?? '').trim(), form: 'typed' };
   }
-  if (!o.namePrefix) return undefined;
+  if (!o.namePrefix && !o.ownerStop) return undefined;
   let rest = t;
   if (!addressed) {
     const n = o.herName.trim();
     if (!n) return undefined;
     const lead = new RegExp(`^@?${esc(n)}(?![\\p{L}\\p{N}_])[\\s,:;!.\\-–—]*`, 'iu');
-    if (!lead.test(rest)) return undefined;
-    rest = rest.replace(lead, '');
+    if (!lead.test(rest)) {
+      if (!o.ownerStop || !o.direct) return undefined;
+    } else rest = rest.replace(lead, '');
   }
+  // Treat a directed stop with an explanation as control input before considering a steer.
+  if (o.ownerStop && /^(?:please\s+)?(?:stop(?:\s+(?:writing|generating|now|please|that))?|(?:do not|don['’]t)\s+write(?:\s+yourself)?|arrête|para|detente|stopp|fermati|pare)(?:[.! ]*|\s*[,.:;!–—-]\s*(?:please\s+)?(?:do not|don['’]t|stop)\b[^?]*)$/iu.test(rest)) return { name: 'stop', args: '', form: 'name' };
+  if (!o.namePrefix || (!addressed && rest === t)) return undefined;
   // "Sara, status?" is a question to her, not a command: no question mark.
   const w = /^(\p{L}+)[\s.!]*$/u.exec(rest);
   if (!w) return undefined;

@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.1.1 — **Animações do Discord** · Ver GIFs e imagens do Discord ao responder a uma publicação. [Veja o que mudou](#novidades)
+> **Status:** 7.2.0 — **Companheiros independentes** · Cada companheiro tem seu próprio registro de saúde, diário e linha do tempo de lembranças. [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,19 +161,19 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
-- **7.1.1** · Pergunte sobre um GIF respondendo a ele ou mencionando uma publicação recente.
+- **7.2.0** · As 11 posições de cada controle de personalidade agora dão instruções distintas.
 - **6.12.2** · Os companheiros descartam mensagens de acompanhamento interrompidas antes do envio.
 - **6.12.0** · Com mensagens proativas ativadas, seu companheiro pode perguntar sobre um plano para amanhã.
 
 <!-- sara:recent-releases:start -->
 
-Versões recentes · 15 de dezembro de 2026. [Histórico completo](CHANGELOG.md) · [Todos os downloads](https://github.com/farena-ai/noetrel/releases).
+Versões recentes · 16 de dezembro de 2026. [Histórico completo](CHANGELOG.md) · [Todos os downloads](https://github.com/farena-ai/noetrel/releases).
 
 | Versão | O que muda para você |
 |---|---|
+| **[7.2.0](https://github.com/farena-ai/noetrel/releases/tag/v7.2.0)** | Cada companheiro tem seu próprio registro de saúde, diário e linha do tempo de lembranças. As 11 posições de cada controle de personalidade agora dão instruções distintas. |
 | **[7.1.1](https://github.com/farena-ai/noetrel/releases/tag/v7.1.1)** | Ver GIFs e imagens do Discord ao responder a uma publicação. Pergunte sobre um GIF respondendo a ele ou mencionando uma publicação recente. |
 | **[7.1.0](https://github.com/farena-ai/noetrel/releases/tag/v7.1.0)** | Simule a migração de um companheiro offline e confira o que fica arquivado. Evite que mensagens para companheiros ausentes cheguem a outro agente. |
-| **[7.0.0](https://github.com/farena-ai/noetrel/releases/tag/v7.0.0)** | Confira quem disse o quê nas memórias compartilhadas e corrija seus relatos. Compare tempos de resposta, testes de código e avaliações por modelo. |
 | **[6.12.2](https://github.com/farena-ai/noetrel/releases/tag/v6.12.2)** | Cole o ID de um chat antes da pergunta para consultar uma conversa em grupo compartilhada. Se o cursor estiver desatualizado, a leitura recomeça na página mais recente do chat solicitado. |
 | **[6.12.0](https://github.com/farena-ai/noetrel/releases/tag/v6.12.0)** | Peça a um companheiro para criar um rascunho e a outro para revisá-lo no chat em grupo. As respostas distinguem quadros de vídeo, trechos de fala e páginas digitalizadas. |
 | **[6.11.0](https://github.com/farena-ai/noetrel/releases/tag/v6.11.0)** | Retome um plano recente em outro chat direto verificado. Os companheiros variam o início das respostas e dão espaço à conversa. |

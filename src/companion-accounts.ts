@@ -264,3 +264,26 @@ export function secretsView(server: Vault, own: Vault, shared: (name: string) =>
   });
   return markReal(v, server);
 }
+
+/** Resource keys are qualified at the bridge. Reject attempts to request a different bot directly.
+ * values() remains the complete redaction set for outbound file checks. */
+export function agentSecrets(base:Vault,id:string):Vault {
+ const allowed=(name:string)=>{
+ const owner=/^(?:plugin:[^:]+:)?companion:([^:]+):/.exec(name)?.[1];
+ if(owner)return owner===id;
+ if(/^(?:bridge:(?:telegram|discord)(?::|$)|plugin:)/.test(name))return id==='main';
+ return true;
+ };
+ const requireOwn=(name:string)=>{if(!allowed(name))throw Error('Key belongs to another companion');return name};
+ const visible=(x:{name:string})=>allowed(x.name);
+ return view(base,{
+  get:(name:string)=>allowed(name)?base.get(name):undefined,
+  has:(name:string)=>allowed(name)&&base.has(name),
+  reference:(name:string)=>allowed(name)?base.reference(name):undefined,
+  rotate:(name:string)=>base.rotate(requireOwn(name)),
+  set:(name:string,value:string)=>base.set(requireOwn(name),value),
+  delete:(name:string)=>base.delete(requireOwn(name)),
+  sources:()=>base.sources().filter(visible),
+  check:async(name?:string)=>(await base.check(name===undefined?undefined:requireOwn(name))).filter(visible),
+ });
+}

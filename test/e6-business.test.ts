@@ -202,12 +202,13 @@ test('follow_ups tool: a connected mailbox, ranked list with reply_to ids; Today
   assert.deepEqual(businessPart(ctx('2026-11-20'))?.moneyIn, { unpaidCents: 10000, unpaid: 1, overdue: 1, currency: 'USD' });
 });
 
-test('every companion of one person shares one business store; another space has its own', () => {
+test('business records stay inside each companion and household space', () => {
   const main = { store: { db: new DatabaseSync(':memory:') }, now: () => NOW };
   const second = { store: { db: new DatabaseSync(':memory:') }, now: () => NOW, companions: { main: { app: main } } };
   const member = { store: { db: new DatabaseSync(':memory:') }, now: () => NOW };
   bizStore(second).createInvoice({ kind: 'invoice', clientName: 'A', items: [{ desc: 'x', qty: 1, unitCents: 100 }], issued: '2026-11-13' });
-  assert.equal(bizStore(main).invoices().length, 1);
+  assert.equal(bizStore(second).invoices().length, 1);
+  assert.equal(bizStore(main).invoices().length, 0);
   assert.equal(bizStore(member).invoices().length, 0);
   assert.equal(bizStore(member).createInvoice({ kind: 'invoice', clientName: 'B', items: [{ desc: 'x', qty: 1, unitCents: 100 }], issued: '2026-11-13' }).number, 'INV-2026-0001');
 });

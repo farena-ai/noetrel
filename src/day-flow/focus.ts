@@ -154,13 +154,9 @@ function askWhatGotDone(app: AppContext, b: FocusBlock): void {
 
 const hm = (iso: string, tz?: string): string => new Intl.DateTimeFormat('en-GB', { timeZone: tz || undefined, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
 
-/** The person's own database for hours (the main companion's, like time tracking everywhere). */
+/** Use the requesting companion's store, including within a shared household. */
 function workDb(app: AppContext) {
-  try {
-    return app.companions?.main.app.store.db ?? app.store.db;
-  } catch {
-    return app.store.db;
-  }
+  return app.store.db;
 }
 
 /**

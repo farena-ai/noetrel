@@ -46,7 +46,7 @@ export interface TraitDef {
   was?: [string, string];
   /** The ? tip: what it does and how to tune it. */
   tip: string;
-  /** Instruction lines at 0-1, 2-3, 7-8, 9-10 ({name} = her name). 4-6 adds nothing. */
+  /** Instruction lines at 0-1, 2-3, 7-8, 9-10 ({name} = her name). Four and six use the endpoint words as subtle cues. */
   lines: [string, string, string, string];
   /** Phase 114: the moment her sample lines answer ("When you say “Big interview today.”"). */
   when: string;
@@ -710,7 +710,7 @@ export const GROUP_TITLES: Record<TraitDef['group'], string> = {
 
 /** Phase 114 (P8): shown under Jealousy and Possessiveness; the limit their prompt lines already set. */
 export const NEVER_CONTROLLING = en('Always affectionate, never controlling: she won\'t guilt you or keep you from people.');
-/** Phase 114: the middle band (4-6) adds nothing to her prompt. */
+/** Phase 114: five adds nothing to her prompt. */
 export const USUAL_SELF = en('Her usual self');
 /** Phase 114: the sample line of the Quiet when I'm focused switch, when it is on. */
 export const QUIET_FOCUS_SAY = en('(When you\'re heads-down, she keeps replies short and saves the chat for later.)');
@@ -810,7 +810,8 @@ export const band = (v: number): number => (v <= 1 ? 0 : v <= 3 ? 1 : v <= 6 ? 2
 /** A slider position in words, e.g. "Very warm", "Balanced". */
 export function traitWord(def: TraitDef, v: number): string {
   const b = band(v);
-  if (b === 2) return 'Balanced';
+  if (v === 5) return 'Balanced';
+  if (b === 2) return 'Leaning: ' + (v < 5 ? def.low : def.high).toLowerCase();
   const end = b < 2 ? def.low : def.high;
   const oneWord = !/\s/.test(end) && !/^very /i.test(end);
   const strong = b === 0 || b === 4;
@@ -818,7 +819,7 @@ export function traitWord(def: TraitDef, v: number): string {
   return strong ? end : `Leaning: ${end.toLowerCase()}`;
 }
 
-/** The instructions from the dials and humour style (nothing for middle settings). */
+/** Keep the agent's baseline at exactly five. Other positions carry their precise intensity. */
 export function traitLines(traits: Traits | undefined, humour?: string, only?: TraitId[]): string[] {
   const out: string[] = [];
   // Personality by default; the "Together" dials go in the relationship section (Phase 35), the
@@ -827,8 +828,10 @@ export function traitLines(traits: Traits | undefined, humour?: string, only?: T
     const v = traits?.[def.id];
     if (v === undefined) continue;
     const b = band(v);
-    if (b === 2) continue;
-    out.push(def.lines[b < 2 ? b : b - 1]);
+    if (v === 5) continue;
+    const direction = v < 5 ? def.low : def.high;
+    const cue = b === 2 ? 'Lean slightly toward ' + direction.toLowerCase() + '.' : def.lines[b < 2 ? b : b - 1];
+    out.push(def.label + ' ' + v + '/10 (5 is your own baseline). ' + cue);
   }
   const h = humour ? HUMOURS[humour]?.line : undefined;
   if (h) out.push(h);
@@ -848,7 +851,7 @@ export function ownerFocused(recent: string[]): boolean {
   });
 }
 
-/** Phase 51: the work-mode lines (coding conversations only; middle settings add nothing). */
+/** Phase 51: the work-mode lines (coding conversations only; five adds nothing). */
 export function workLines(traits: Traits | undefined, quietFocus?: boolean, focused?: boolean): string[] {
   const out = traitLines(traits, undefined, WORK_IDS);
   if (quietFocus && focused) out.push(QUIET_FOCUS.line);

@@ -2,6 +2,24 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.2.0",
+   "date": "2026-12-16",
+   "title": "",
+   "items": [
+    {
+     "id": "7-2-0-each-companion-now-has-a",
+     "kind": "fixed",
+     "text": "Each companion now has a separate health log, journal and memory timeline.",
+     "link": "#view=health"
+    },
+    {
+     "id": "7-2-0-all-11-positions-on-each",
+     "kind": "fixed",
+     "text": "All 11 positions on each personality slider now give distinct instructions."
+    }
+   ]
+  },
+  {
    "version": "7.1.1",
    "date": "2026-12-16",
    "title": "",
@@ -156,28 +174,6 @@
      "id": "6-10-0-coding-model-rankings-now-consider",
      "kind": "new",
      "text": "Coding model rankings now consider recorded test results."
-    }
-   ]
-  },
-  {
-   "version": "6.9.0",
-   "date": "2026-12-15",
-   "title": "",
-   "items": [
-    {
-     "id": "6-9-0-copy-a-chat-id-and",
-     "kind": "new",
-     "text": "Copy a chat ID and preview an earlier conversation before referring to it."
-    },
-    {
-     "id": "6-9-0-keep-companion-voices-and-personal",
-     "kind": "new",
-     "text": "Keep companion voices and personal memories separate across linked chats."
-    },
-    {
-     "id": "6-9-0-check-failed-tests-again-and",
-     "kind": "new",
-     "text": "Check failed tests again and retrieve recent chats faster."
     }
    ]
   }

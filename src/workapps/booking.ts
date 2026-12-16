@@ -466,16 +466,11 @@ export class Booking {
 }
 
 const OF = new WeakMap<DatabaseSync, Booking>();
-/** This space's booking page (its first companion's database, like the business store). */
+/** Use the requesting companion's store, including within a shared household. */
 export function bookingFor(app: AppContext): Booking {
-  let db = app.store.db;
-  try {
-    db = app.companions?.main?.app?.store.db ?? db;
-  } catch {
-    /* tests, the demo */
-  }
+  const db = app.store.db;
   let b = OF.get(db);
-  if (!b) OF.set(db, (b = new Booking(app.companions?.main?.app ?? app, db)));
+  if (!b) OF.set(db, (b = new Booking(app, db)));
   return b;
 }
 /** The live page with this name (any space on this server), when it is switched on. */

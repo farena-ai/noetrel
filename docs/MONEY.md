@@ -36,7 +36,7 @@ came from and when. For the owner and every household member, each in their own 
   and `portfolio_show` off (they use the network); budget and bill tools work on your saved data.
 - Categories are the household kind (groceries, dining…), not the business expense categories of
   [E6](BUSINESS_TOOLS.md): they answer different questions.
-- Holdings, transactions, rules, limits and bills live in the person's first companion's `store.db`
+- Holdings, transactions, rules, limits and bills live in the selected companion's `sara.db`
   (tables `money_*`).
 - Tests: `test/e3-money.test.ts` (four brokerage and three bank layouts plus OFX/QFX on invented
   fixtures in `test/fixtures/e3/`, dedupe, categories and corrections, subscriptions, summary math,

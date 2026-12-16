@@ -3151,6 +3151,10 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     return outcome === 'passed' && proofStale() ? 'unchecked' : outcome;
   };
   const progress = () => checkpointProgress(workPlanOf(conv.id), workCriteriaOf(conv.id), codingEvidence(receipts) ?? 'unchecked');
+  // Count calls across steps and batches, including renamed documents.
+  const requestedDocs = /\b(\d{1,2})\s+(?:separate\s+)?(?:documents?|files?|pdfs?|reports?|documentos?|dateien|dokumente|documenti)\b/i.exec(text);
+  const documentLimit = Math.min(24, Math.max(3, Number(requestedDocs?.[1] ?? 0)));
+  let documentAttempts = 0;
   const loopBreaker = conv.mode === 'coding' && !opts.replay && !opts.group && !conv.partner ? new LoopBreaker() : undefined;
   let lastPromptTokens: number | undefined;
   let overflowLevel: 0 | 1 | 2 | 3 = 0;
@@ -3581,6 +3585,11 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
         reply = '';
         shownChanged = true;
       }
+    }
+    if (!opts.replay && calls.some(c => c.name === 'make_document' && ++documentAttempts > documentLimit)) {
+      calls.length = 0;
+      reply = trOwner(en('I stopped a repeated document request. Check the files already created before asking for more.'), app.settings.get());
+      shownChanged = true;
     }
     if (!reply && !calls.length) {
       const f = yield* afterEmptyReply({ app, store, conv, signal, provider, model, chain, ci, step, releaseSessionStep, rec, empty, maxSteps, budgetFinal: Boolean(meter?.final), reasoningChars });

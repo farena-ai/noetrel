@@ -1826,7 +1826,7 @@ export class DiscordBridge {
       const me = this.#me?.id ? new RegExp(`^<@!?${this.#me.id}>[\\s,:]*`) : undefined;
       const bare = me ? text.replace(me, '') : text;
       const mentioned = bare !== text;
-      const cmd = parseCommand(bare, { herName: this.#app.persona.name, namePrefix: chatsSettings(this.#app).namePrefix, addressed: mentioned });
+      const cmd = parseCommand(bare, { herName: this.#app.persona.name, namePrefix: chatsSettings(this.#app).namePrefix, addressed: mentioned, ownerStop: fromOwner, direct: isOwnerDm });
       // Phase 119: /when and /continue don't exist for anyone else (their line stays a message).
       if (cmd && (isDm || mentioned || cmd.form === 'name') && !(OWNER_ONLY_COMMANDS.has(cmd.name) && !fromOwner)) {
         const place: Place = isOwnerDm ? 'owner-dm' : ownerWork ? 'work-room' : 'room';

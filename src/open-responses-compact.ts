@@ -13,7 +13,7 @@ const MAX_SEALED = 64 * 1024;
 const keys = new Map<string, Buffer>();
 
 function keyOf(app: AppContext): Buffer {
-  const dir = app.rootDir ?? app.dataDir;
+  const dir = app.dataDir;
   const had = keys.get(dir);
   if (had) return had;
   const file = join(dir, KEY_FILE);

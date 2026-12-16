@@ -2,15 +2,23 @@
 // master key kept in the data directory (mode 0600) or supplied via SARA_MASTER_KEY.
 // EC10: an entry may hold a reference to an external source (src/secret-sources.ts); get() returns
 // the resolved value, which stays in memory only (never written back here).
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createHmac, createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { audit } from './audit-trail.ts';
 import { writeFileAtomic } from './fs-util.ts';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { policy } from './policy-profile.ts';
 import { parseReference, secretSources, type SecretSources, type SourceKind } from './secret-sources.ts';
 
 const FILE = 'secrets.enc';
+const scopedHeader = Buffer.from('NTRVAULT1');
+function accountOwner(path: string) {
+  const dir = resolve(path);
+  const parent = dirname(dir);
+  if (basename(dir) !== 'accounts' || basename(dirname(parent)) !== 'companions') return '';
+  const space = dirname(dirname(parent));
+  return JSON.stringify([basename(dirname(space)) === 'members' ? basename(space) : 'owner', basename(parent)]);
+}
 const KEY_FILE = 'master.key';
 /** How a reference is stored (so a pasted key can never be mistaken for one). */
 export const REF_PREFIX = 'sara-ref:v1:';
@@ -115,14 +123,22 @@ export class Vault {
     return k;
   }
 
+  #accountKey(): Buffer {
+    const owner = accountOwner(this.#dir);
+    if (!owner) throw Error('Account vault outside companion directory');
+    return createHmac('sha256', this.#key).update('noetrel:accounts:v1:' + owner).digest();
+  }
+
   #read(): Record<string, string> {
     const path = join(this.#dir, FILE);
     if (!existsSync(path)) return {};
-    const raw = readFileSync(path);
+    const file = readFileSync(path);
+    const scoped = file.subarray(0, scopedHeader.length).equals(scopedHeader);
+    const raw = scoped ? file.subarray(scopedHeader.length) : file;
     const iv = raw.subarray(0, 12);
     const tag = raw.subarray(12, 28);
     const enc = raw.subarray(28);
-    const d = createDecipheriv('aes-256-gcm', this.#key, iv);
+    const d = createDecipheriv('aes-256-gcm', scoped ? this.#accountKey() : this.#key, iv);
     d.setAuthTag(tag);
     const plain = Buffer.concat([d.update(enc), d.final()]);
     return JSON.parse(plain.toString('utf8')) as Record<string, string>;
@@ -130,9 +146,10 @@ export class Vault {
 
   #write(): void {
     const iv = randomBytes(12);
-    const c = createCipheriv('aes-256-gcm', this.#key, iv);
+    const scoped = Boolean(accountOwner(this.#dir));
+    const c = createCipheriv('aes-256-gcm', scoped ? this.#accountKey() : this.#key, iv);
     const enc = Buffer.concat([c.update(JSON.stringify(this.#data), 'utf8'), c.final()]);
-    const out = Buffer.concat([iv, c.getAuthTag(), enc]);
+    const out = Buffer.concat([...(scoped ? [scopedHeader] : []), iv, c.getAuthTag(), enc]);
     const path = join(this.#dir, FILE);
     writeFileAtomic(path, out, 0o600);
     this.#stamp = this.#fileStamp();

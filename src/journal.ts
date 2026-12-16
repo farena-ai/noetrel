@@ -201,10 +201,9 @@ export class JournalBook {
   }
 }
 
-/** The person's own folder: a member's space, or the owner's data folder (shared by her companions). */
+/** The current companion owns this store, even when several companions serve one person. */
 function spaceDir(app: AppContext): string {
-  if (app.member) return app.dataDir;
-  return app.family?.spaceDirOf?.('owner') ?? app.dataDir;
+  return app.dataDir;
 }
 
 export function journalFor(app: AppContext): JournalBook {

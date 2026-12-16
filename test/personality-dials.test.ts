@@ -49,3 +49,20 @@ test('low dials suppress only conflicting shipped defaults, including after rena
   assert.match(prompt, /You write formally/);
   assert.match(buildSystemPrompt({ ...sheet, traits: {} }, clock), /Curious: asks follow-up/);
 });
+
+test('every dial has eleven distinct instructions relative to the individual persona', t=>{
+ const {dir,cleanup}=tempDir();
+ const now=new Date('2026-12-01T12:00:00Z');
+ const app=makeApp(dir,{now});
+ t.after(()=>{app.store.close();cleanup()});
+ for(const dial of TRAITS){
+ const variants=new Set<string>();
+ for(let value=0;value<=10;value++){
+ const persona=validatePersona({...app.persona,traits:{[dial.id]:value}});
+ const prompt=buildSystemPrompt(persona,{now,coding:dial.group==='Work'});
+ variants.add(prompt);
+ if(dial.group==='Together')assert.ok(!buildSystemPrompt(persona,{now,partner:true}).includes(dial.label+' '+value+'/10'));
+ }
+ assert.equal(variants.size,11,dial.id);
+ }
+});

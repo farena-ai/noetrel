@@ -305,3 +305,28 @@ test('Leftover 8: a PDF with letters the Latin fonts lack is refused by name, wi
   assert.equal(makeDocument(app, { format: 'docx', title: 'Menu', content: '寿司 and ramen' }).made.format, 'docx');
   assert.equal(makeDocument(app, { format: 'pdf', title: 'Café', content: 'Crème brûlée, 3 €' }).made.format, 'pdf');
 });
+
+import {parseCommand} from '../src/bridges/commands.ts';
+test('direct owner stops with a trailing correction preempt steering only for the named agent',()=>{
+ const ctx={herName:'Lumen',ownerStop:true,namePrefix:false};
+ for(const text of ['Lumen stop - do not write that','LUMEN, STOP WRITING!','Lumen, do not write yourself','Lumen please stop now.'])assert.equal(parseCommand(text,ctx)?.name,'stop');
+ for(const text of ['Other stop - do not write','Lumen stop sign design','Lumen stop by tomorrow','Lumen do not stop','Lumen said stop','stop writing'])assert.equal(parseCommand(text,ctx),undefined);
+ assert.equal(parseCommand('Lumen stop writing',{...ctx,ownerStop:false}),undefined);
+});
+test('an unrequested stream of different document titles stops before more artifacts are made',async t=>{
+  const { dir, cleanup } = tempDir();
+  t.after(() => { app.store.close(); cleanup(); });
+  const app = makeApp(dir, { now: new Date('2026-11-10T12:00:00Z') });
+  app.library = new LibraryStore(app.store.db, dir, () => new Date('2026-11-10T12:00:00Z'));
+  app.tools.add(createMakeDocumentTool(() => app));
+  app.settings.update({ providers: [{ id: 'p', label: 'P', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:9', local: true }], defaultProviderId: 'p', defaultModel: 'm', ownerName: 'Alex', timeZone: 'UTC', disclosureAcceptedAt: '2026-11-10T12:00:00.000Z' } as never);
+  const conv = app.store.createConversation({ title: 'docs' });
+
+
+  for(let i=0;i<8;i++)app.script.push([call('doc'+i,'make_document',{format:'html',title:'Mock '+i,content:'Sample '+i})]);
+  app.script.push(text('Done.'));
+  const events:ChatEvent[]=[];
+  for await(const e of runTurn(app,conv.id,'Can you describe this idea?'))events.push(e);
+  assert.equal(events.filter(e=>e.type==='file').length,3);
+  assert.equal(app.requests.length,4);
+});

@@ -33,7 +33,7 @@ Add at least one trial to trials with provider, model, question, response, requi
 }
 ```
 
-After inspecting every omission set archiveReviewed to true. Use a fresh shadow for each run.
+For every populated unmapped table, enter `archive` or `exclude` in the plan’s unmapped map. Both keep the table out of live recall. Exclusion records a scope decision and does not delete the original backup. After inspecting every omission set archiveReviewed to true. Use a fresh shadow for each run.
 
 ```sh
 node scripts/preserve.ts compare REVIEW/preservation-plan.json
@@ -61,3 +61,38 @@ node scripts/preserve.ts rollback ROOT INSTALLED_ID APPROVAL --offline-approved
 ```
 
 Installation checks the frozen source, report and generated payload. It renames a newly staged directory into place and leaves existing companions alone. Keep the approval and returned ID privately. Review before restarting and reconnecting integrations. With mirroring still off, use `node scripts/preserve.ts verify-pair ROOT SHADOW APPROVAL REVIEW/preservation-plan.json` after pairing. This offline comparison checks the linked owner ID of the installed companion only. It refuses ambiguous destinations and does not prove delivery. Rollback retires only the matching installed directory and preserves its data. Stop delivery before reversing the move. Reconcile new events before resuming the original. Never run two consumers of the same account.
+
+## Independent records and recovery
+
+Run these commands with Node 24 or later, outside live service hours for changes to a data directory. DIR means that companion's own data directory, AGENT means its manifest ID (`main` for the original). Supply a different random recovery secret of at least 24 characters per companion via standard input for protect, translate, lookup, recover and mount. Retain a secure copy separately. The output of lookup and recover is plaintext. Never put records in source control.
+
+```sh
+node scripts/preserve.ts protect AGENT RECORDS.json NEW.encrypted
+node scripts/preserve.ts lookup AGENT NEW.encrypted QUERY.json NEW-RESULT.json
+node scripts/preserve.ts recover AGENT NEW.encrypted NEW-RECOVERY.json
+node scripts/preserve.ts translate RESTORED REVIEW/preservation-plan.json AGENT NEW.encrypted
+node scripts/preserve.ts mount DIR AGENT NEW.encrypted SHA256 --offline-approved
+```
+
+RECORDS contains a records array. Each item has a unique id, text, when, scope and optional source. A correction can name an earlier id in supersedes within the same scope and context. Use owner, relationship, room, task, medication, appointment, measurement or document. Task and room require an exact context string. Only a document can have an attachment string. QUERY needs scope, cue and the matching context where applicable. Protect verifies a decrypt-and-compare round trip. Test recovery before discarding any originals. Private bundles are separate from the live Health log.
+
+For translate, use the plan's restricted map from individually reviewed record references to context strings (empty for owner or relationship). Unknown classifications and disputed records stay held. Mount replaces the previous protected index after checking the encrypted file's SHA-256. Back up the entire stopped directory first. Only eligible owner, relationship and task records can be mounted. Matches require a local-only private web conversation without other participants. Coding lookup uses the exact workspace. Medical, document and room records remain offline. Encryption protects storage. Anyone administering the host can read live keys.
+
+## Identity and portable work
+
+```sh
+node scripts/preserve.ts baseline DIR create
+node scripts/preserve.ts baseline DIR check
+node scripts/preserve.ts baseline DIR restore BASELINE_SHA256 --offline-approved
+node scripts/preserve.ts convert RESTORED REQUEST.json NEW-JOB.json
+node scripts/preserve.ts schedule DIR AGENT JOB.json SHA256 --offline-approved
+node scripts/preserve.ts receipts DIR AGENT
+node scripts/preserve.ts cancel DIR AGENT JOB_ID --offline-approved
+node scripts/preserve.ts verify-relay ORIGINAL_REQUEST NEW_RESPONSE PRIVATE_RECEIPT_DIRECTORY
+```
+
+Create saves the current persona once. Check reports drift and the baseline file hash. Restore replaces the persona including slider values, so keep an independent backup of any edits. Verify-relay uses the same relay key on stdin, compares the response against the retained local request within 30 seconds and writes a nonce-named receipt once. Keep that directory private and retain receipts.
+
+A job has agent, id, kind (task or telegram), source, text (up to 200 characters), due (epoch milliseconds), optional everyMinutes (15 minimum) and a positive paired owner chat ID in owner for Telegram. To convert a previously reviewed legacy operation, supply agent, fingerprint, source operation reference, route reference, origin identifier, owner, due, text and optional everyMinutes. Conversion only writes a proposed replacement. Check its contents and compute the SHA-256 over the exact bytes before scheduling. No imported program runs. Disable the previous sender first.
+
+The reminder loop runs admitted jobs after startup. A missing bridge retries up to five attempts. A changed recipient blocks delivery. An ambiguous send or stale claim becomes uncertain and requires human reconciliation before creating any replacement. Missed periods are skipped. Acknowledgement does not prove the recipient read a message. Demo and household member runtimes skip portable jobs.

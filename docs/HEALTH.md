@@ -80,10 +80,10 @@ Under **Trends from your watch or phone** on the Health page, pick a file and pr
 | Show the medicine name in reminders | off | Off: "Time for a dose" (no names on a locked screen). |
 
 Always, whatever the switches:
-- The log lives in **your own space** (`<your space>/health-log/`); each household member has their own,
+- The log lives in **the selected companion's folder** (`<agent>/health-log/`); each household member has their own,
   and nobody else can open it in Noetrel (a parent sees a child's medicines and doses only). Whoever runs
   the server has the files and the key on disk, as with everything else on it.
-- Every record is **encrypted at rest** (AES-256-GCM) with your space's own key (`health.key`, mode 0600).
+- Every record is **encrypted at rest** (AES-256-GCM) with the companion's own key (`health.key`, mode 0600).
 - Chat messages that logged or read health are marked and **never become memories** and never show in
   Ask about anything's chat results.
 - **Support reports, hub reports, remote-help reports and fix recipes** hide your medicine names, symptom
@@ -94,8 +94,8 @@ Always, whatever the switches:
 
 - **Store** `src/health-log.ts`: `HealthLog.open(spaceDir)` → `<space>/health-log/health.db` (node:sqlite,
   one `items(kind, at, data)` table; `data` is sealed JSON; only kind and date are clear). Kinds: `med`,
-  `dose`, `appt`, `entry`, `settings`. One instance per folder in the process (owner companions share it).
-  The owner's folder comes from `FamilyAccess.spaceDirOf('owner')`, a member's is their own data folder.
+  `dose`, `appt`, `entry`, `settings`. One instance per folder in the process with a separate folder for each companion.
+  Prior records remain in their original folder. A second companion starts with an empty log.
 - **Reminders**: `healthTick(app, now)` on `ReminderScheduler.tick` (no timers); each dose time in the
   last 6 hours that has no dose row gets one `due` row and one push (`notifyOwner`, tag `health-dose`).
   Nothing is created for spaces without a log.

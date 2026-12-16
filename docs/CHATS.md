@@ -726,3 +726,7 @@ opens the same chat (browser notifications on the phone, the iPhone app, or the 
 - Settings → Connections → Phone and notifications → Continue on another device: switch it off (what was
   kept is forgotten) or choose how soon after (5 minutes to 4 hours, 30 minutes by default).
 - Shared rooms, group chats and off-the-record chats never follow you.
+
+## Stopping repeated documents
+
+A directed owner stop in Discord or Telegram interrupts an active response. Document creation is limited to three attempts per turn unless a numeric batch is requested, up to 24. An oversized batch can stop before any file is created. Check the files before retrying.

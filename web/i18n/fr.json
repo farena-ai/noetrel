@@ -39,9 +39,6 @@
 "Last saved": "Dernier enregistrement",
 "Chat unavailable for reference": "Discussion indisponible comme référence",
 "Reference in current chat": "Citer dans la discussion en cours",
-"Check failed tests again and retrieve recent chats faster.": "Revérifiez les tests en échec et retrouvez plus vite les discussions récentes.",
-"Keep companion voices and personal memories separate across linked chats.": "Gardez les voix et les souvenirs personnels des compagnons distincts dans les discussions liées.",
-"Copy a chat ID and preview an earlier conversation before referring to it.": "Copiez l’identifiant d’une discussion et affichez un aperçu avant de la citer.",
 "Chat options": "Options de la discussion",
 "Copy chat ID": "Copier l’identifiant de la discussion",
 "Whole image": "Image entière",
@@ -30060,5 +30057,10 @@
   "Rehearse a companion migration offline and review what stays archived.": "Simulez la migration d’un compagnon hors ligne et vérifiez les éléments archivés.",
   "Keep messages for missing companions from reaching another agent.": "Empêchez les messages destinés à un compagnon absent de parvenir à un autre agent.",
   "See Discord GIFs and images when responding to a post.": "Voir les GIF et images Discord en répondant à un message.",
-  "Ask about a GIF by replying to it or referring to a recent post.": "Posez une question sur un GIF en y répondant ou en évoquant un message récent."
+  "Ask about a GIF by replying to it or referring to a recent post.": "Posez une question sur un GIF en y répondant ou en évoquant un message récent.",
+  "Each companion now has a separate health log, journal and memory timeline.": "Chaque compagnon dispose de son propre carnet de santé, journal et historique de souvenirs.",
+  "All 11 positions on each personality slider now give distinct instructions.": "Les 11 positions de chaque curseur de personnalité donnent désormais des instructions distinctes.",
+  "Agent isolation forbids account sharing.": "L’isolation des agents interdit le partage de comptes.",
+  "I stopped a repeated document request. Check the files already created before asking for more.": "J’ai arrêté une demande répétée de documents. Vérifiez les fichiers déjà créés avant d’en demander d’autres.",
+  "Agent isolation forbids sharing.": "L’isolation des agents interdit le partage de données."
 }

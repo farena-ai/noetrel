@@ -280,6 +280,8 @@ test('114a.6 for every dial and every value 0-10 the row shows the band\'s word,
     assert.match(init.textContent, /Shared with her plans · quiet hours apply/);
     for (const id of ['jealousy', 'possessive']) assert.match(rows.find((r) => r.dataset.dialRow === id)!.textContent, /never controlling/);
     // "Your Sara so far": the dials off the middle, in their end words.
+    assert.notEqual(m.soFarText(defs, { warmth: 4 }), m.soFarText(defs, { warmth: 6 }));
+    assert.equal(m.soFarText(defs, { warmth: 5 }), 'Her usual self on every dial');
     assert.equal(m.soFarText(defs, {}), 'Her usual self on every dial');
     assert.equal(m.soFarText(defs, { warmth: 9, teasing: 8, talkative: 1, blunt: 5 }), 'Openly warm · Leaning: teases a lot · Short replies');
   } finally {

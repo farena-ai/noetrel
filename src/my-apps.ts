@@ -386,10 +386,9 @@ export class MyApps {
   }
 }
 
-/** The person's own folder: a member's space, or the owner's data folder (shared by her companions). */
+/** The current companion owns this store, even when several companions serve one person. */
 export function mySpaceDir(app: AppContext): string {
-  if (app.member) return app.dataDir;
-  return app.family?.spaceDirOf?.('owner') ?? app.dataDir;
+  return app.dataDir;
 }
 export function myAppsFor(app: AppContext): MyApps {
   return MyApps.open(mySpaceDir(app), app.member ? app.member.id : 'owner', () => app.now());
@@ -432,9 +431,22 @@ export async function serveMyApp(app: AppContext, req: IncomingMessage, res: Ser
   };
   // D3: a live canvas in a chat rides the same door (src/canvas.ts, same CSP, token only).
   if (m && m[1] === want && isCanvasToken(m[2])) return serveCanvas(app, req, res, m[2], m[3] === undefined ? undefined : safeRest(m[3]), rawTarget.split('?')[1] ?? '');
-  if (!m || m[1] !== want || !MyApps.exists(mySpaceDir(app))) return notFound();
-  const hit = myAppsFor(app).resolve(m[2]);
-  if (!hit) return notFound();
+  if (!m || m[1] !== want) return notFound();
+  // The URL carries only a bearer token. Resolve it against this household space's
+  // active companions without combining their application lists or data.
+  const candidates = app.companions?.all().map(c => c.app) ?? [app];
+  let store: MyApps | undefined;
+  let hit: ReturnType<MyApps['resolve']>;
+  for (const candidate of candidates) {
+    if (!MyApps.exists(mySpaceDir(candidate))) continue;
+    const pool = myAppsFor(candidate);
+    const found = pool.resolve(m[2]);
+    if (!found) continue;
+    if (hit) return notFound();
+    hit = found;
+    store = pool;
+  }
+  if (!hit || !store) return notFound();
   if (!m[3]) return out(res, 308, 'text/plain; charset=utf-8', '', { location: hit.root });
   let rest: string;
   try {
@@ -442,7 +454,6 @@ export async function serveMyApp(app: AppContext, req: IncomingMessage, res: Ser
   } catch {
     return notFound();
   }
-  const store = myAppsFor(app);
   if (rest === '_data' || rest.startsWith('_data/')) {
     const key = rest.slice(6);
     if (method === 'OPTIONS') return out(res, 204, 'text/plain; charset=utf-8', '', { 'access-control-allow-methods': 'GET, PUT, DELETE', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' });

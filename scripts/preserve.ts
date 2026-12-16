@@ -1,9 +1,22 @@
 // Local operator entry point. No server, bot, model, plugin or scheduler is started.
-import { openSync, closeSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, openSync, closeSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inspectHome, rehearse, deploy, rollback, verifyPair, compare, type Plan } from '../src/preservation/studio.ts';
 import { seal, restore } from '../src/preservation/vault.ts';
-import { relay } from '../src/preservation/relay.ts';
+import { translate, writeProtected, baseline } from '../src/preservation/operator.ts';
+import { openRecords, searchRecords } from '../src/preservation/records.ts';
+import { DatabaseSync } from 'node:sqlite';
+import { mountRecords } from '../src/preservation/recall.ts';
+import { schedule, receipts, convertLegacy, cancelJob } from '../src/preservation/automation.ts';
+import { checkAgentRoot } from '../src/agent-boundary.ts';
+import { createHash } from 'node:crypto';
+function approvedBytes(file: string, digest: string, flag: string) {
+  if (flag !== '--offline-approved') throw Error('Approval missing');
+  const data = readFileSync(file);
+  if (createHash('sha256').update(data).digest('hex') !== digest) throw Error('Approval stale');
+  return data;
+}
+import { relay, verifyResponse } from '../src/preservation/relay.ts';
 
 const [command, a, b, c, d, flag] = process.argv.slice(2);
 const secret = () => readFileSync(0, 'utf8').trimEnd();
@@ -29,12 +42,13 @@ function inspect() {
       fingerprint: r.fingerprint,
       accepted: [],
       archiveReviewed: false,
+      unmapped: Object.fromEntries(r.unmapped.map((table) => [table, ''])),
       operations: Object.fromEntries(r.operations.map((x) => [x.ref, ''])),
       telegram: Object.fromEntries(r.routes.map((x) => [x.ref, ''])),
       trials: [],
       recall: [],
     };
-    write(join(b, 'preservation-plan.json'), plan);
+    write(join(b, 'preservation-plan.json'), { ...plan, restricted: {} });
     emit({
       files: Object.keys(r.sources).length,
       omissions: r.omitted.length,
@@ -70,6 +84,60 @@ function dashboard() {
 try {
   process.umask(0o077);
   switch (command) {
+    case 'convert':
+      write(c, convertLegacy(a, json(b)));
+      break;
+    case 'cancel':
+    case 'mount':
+    case 'schedule':
+    case 'receipts': {
+      checkAgentRoot(a);
+      const id = b === 'main' ? 'main' : json(join(a, 'companion.json')).id;
+      if (id !== b || (id === 'main' && existsSync(join(a, 'companion.json'))) || !existsSync(join(a, 'sara.db'))) throw Error('Wrong agent');
+      const db = new DatabaseSync(join(a, 'sara.db'), { readOnly: command === 'receipts' });
+      try {
+        if (command === 'cancel') {
+          if (d !== '--offline-approved') throw Error('Requires offline approval');
+          cancelJob(db, id, c);
+        }
+        if (command === 'mount') {
+          const data = approvedBytes(c, d, flag);
+          mountRecords(db, a, id, openRecords(id, secret(), data));
+          break;
+        }
+        if (command === 'schedule') {
+          const job = JSON.parse(approvedBytes(c, d, flag).toString('utf8'));
+          if (job.agent !== id || (job.kind === 'telegram' && json(join(a, 'settings.json')).telegram?.ownerChatId !== job.owner))
+            throw Error('Unverified recipient');
+          schedule(db, id, job);
+        }
+        emit({
+          jobs: receipts(db, id),
+          history: db.prepare('SELECT id,due,finished,status FROM portable_receipts WHERE agent=? ORDER BY finished DESC LIMIT 100').all(id),
+        });
+      } finally {
+        db.close();
+      }
+      break;
+    }
+    case 'baseline':
+      if (b === 'restore' && d !== '--offline-approved') throw Error('Requires offline approval');
+      emit(baseline(a, b, c));
+      break;
+    case 'translate':
+      writeProtected(d, c, secret(), translate(a, json(b)));
+      break;
+    case 'protect':
+      writeProtected(c, a, secret(), json(b).records);
+      break;
+    case 'recover':
+      write(c, { records: openRecords(a, secret(), readFileSync(b)) });
+      break;
+    case 'lookup': {
+      const q = json(c);
+      write(d, { records: searchRecords(openRecords(a, secret(), readFileSync(b)), q.scope, q.context ?? '', q.cue) });
+      break;
+    }
     case 'seal':
       await seal(a, b, secret());
       break;
@@ -103,6 +171,12 @@ try {
       rollback(a, b, c);
       console.log('Retired to a recoverable folder');
       break;
+    case 'verify-relay': {
+      const { request } = json(a);
+      const response = verifyResponse(request, json(b), secret());
+      write(join(c, response.nonce + '.json'), { response });
+      break;
+    }
     case 'relay': {
       const { request, signature } = json(c);
       write(d, relay(a, b, request, signature, secret()));

@@ -642,7 +642,7 @@ export class TelegramBridge {
     const place: Place = isPrivate ? (fromOwner ? 'owner-dm' : 'partner-dm') : ownerWork ? 'work-room' : 'room';
     // Phase 107: commands come first (before the queue, so /stop and /reset work while she answers).
     // Others' plain /start keeps today's hello; a chat she doesn't talk in gets no commands either.
-    const cmd = text && !msg.document ? parseCommand(text, { herName: this.#app.persona.name, botUsername: this.#bot?.username, namePrefix: chatsSettings(this.#app).namePrefix }) : undefined;
+    const cmd = text && !msg.document ? parseCommand(text, { herName: this.#app.persona.name, botUsername: this.#bot?.username, namePrefix: chatsSettings(this.#app).namePrefix, ownerStop: fromOwner, direct: isOwnerChat }) : undefined;
     // Phase 119: /when and /continue don't exist for anyone else (their line stays a message).
     if (cmd && !(cmd.name === 'start' && !fromOwner) && !(OWNER_ONLY_COMMANDS.has(cmd.name) && !fromOwner) && (isOwnerChat || ownerWork || cfg.allowOthers)) return this.#command(msg, cmd, place, fromOwner);
     // C24: a group linked to one of the app's group chats: the room's companions answer there.

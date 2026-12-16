@@ -1,3 +1,4 @@
+import { strictAgents } from './agent-boundary.ts';
 // Non-secret owner settings, stored as JSON in the data directory.
 import type { BriefingSettings } from './briefing.ts';
 import type { OffsiteSettings } from './offsite.ts';
@@ -426,10 +427,14 @@ export class SettingsStore {
   }
 
   get(): Settings {
-    return structuredClone(this.#settings);
+    const effective = structuredClone(this.#settings);
+    if (strictAgents()) Object.assign(effective, { memorySharing: 'own', companionPlanner: 'separate', companionLibrary: 'separate' });
+    return effective;
   }
 
   update(patch: Partial<Settings>): Settings {
+    if (strictAgents() && [patch.memorySharing, patch.companionPlanner, patch.companionLibrary].includes('shared'))
+      throw Error('Agent isolation forbids sharing');
     // Saved first: if the disk refuses, the running server keeps what is really on disk.
     const before = this.#settings;
     const next = { ...before, ...patch };

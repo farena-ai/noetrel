@@ -1,3 +1,4 @@
+import { strictAgents } from '../agent-boundary.ts';
 // N4 (docs/MY_DETAILS.md): Settings → You → My details, in each person's own space (the owner's, or a
 // household member's own store.db; never the demo). Values shaped like a card number or an SSN are refused.
 //   GET    /api/my-details    {details, updatedAt, leaveStoreTab}
@@ -40,6 +41,7 @@ export function createMyDetailsRoutes(ctx: RouteCtx): RouteHandler {
     const store = app.myDetails ?? myDetailsFor(app.store.db);
     // T62: each companion keeps her own details; the main companion's, when a second one may copy them.
     const copyFrom = () => {
+      if (strictAgents()) return undefined;
       const main = ctx.opts.companions?.main;
       if (!main || main.app === app || ctx.opts.member || app.member || Object.keys(store.get()).length) return undefined;
       const theirs = main.app.myDetails ?? myDetailsFor(main.app.store.db);

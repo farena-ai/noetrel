@@ -73,6 +73,7 @@ export function cleanContacts(v: unknown): CareContact[] {
 
 /** Someone else's log, only when it already exists (nothing is created by looking). */
 function logOf(app: AppContext, id: string): HealthLog | undefined {
+  if (app.companionId && app.companionId !== 'main') return undefined;
   const dir = app.family?.spaceDirOf?.(id);
   if (!dir || !existsSync(join(dir, 'health-log', 'health.db'))) return undefined;
   const h = HealthLog.open(dir);

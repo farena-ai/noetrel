@@ -39,9 +39,6 @@
 "Last saved": "Zuletzt gespeichert",
 "Chat unavailable for reference": "Chat als Verweis nicht verfügbar",
 "Reference in current chat": "Im aktuellen Chat darauf verweisen",
-"Check failed tests again and retrieve recent chats faster.": "Prüfe fehlgeschlagene Tests erneut und rufe die letzten Chats schneller ab.",
-"Keep companion voices and personal memories separate across linked chats.": "Stimmen und persönliche Erinnerungen der Begleiter bleiben in verknüpften Chats getrennt.",
-"Copy a chat ID and preview an earlier conversation before referring to it.": "Kopiere die Chat-ID und sieh dir eine Vorschau an, bevor du auf den Chat verweist.",
 "Chat options": "Chatoptionen",
 "Copy chat ID": "Chat-ID kopieren",
 "Whole image": "Gesamtes Bild",
@@ -30060,5 +30057,10 @@
   "Rehearse a companion migration offline and review what stays archived.": "Teste die Migration eines Begleiters offline und prüfe, was im Archiv bleibt.",
   "Keep messages for missing companions from reaching another agent.": "Verhindere, dass Nachrichten für fehlende Begleiter einen anderen Agenten erreichen.",
   "See Discord GIFs and images when responding to a post.": "GIFs und Bilder beim Antworten auf Discord-Beiträge sehen.",
-  "Ask about a GIF by replying to it or referring to a recent post.": "Frage nach einem GIF, indem du darauf antwortest oder einen aktuellen Beitrag erwähnst."
+  "Ask about a GIF by replying to it or referring to a recent post.": "Frage nach einem GIF, indem du darauf antwortest oder einen aktuellen Beitrag erwähnst.",
+  "Each companion now has a separate health log, journal and memory timeline.": "Jeder Begleiter hat ein eigenes Gesundheitsprotokoll, Tagebuch und eine eigene Erinnerungszeitleiste.",
+  "All 11 positions on each personality slider now give distinct instructions.": "Jede der 11 Stufen der Persönlichkeitsregler gibt jetzt eine eigene Anweisung.",
+  "Agent isolation forbids account sharing.": "Die Agententrennung verhindert die gemeinsame Nutzung von Konten.",
+  "I stopped a repeated document request. Check the files already created before asking for more.": "Ich habe eine wiederholte Dokumentanfrage gestoppt. Prüfe die bereits erstellten Dateien, bevor du weitere anforderst.",
+  "Agent isolation forbids sharing.": "Die Agententrennung verhindert die Datenfreigabe."
 }

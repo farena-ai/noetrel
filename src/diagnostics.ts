@@ -456,7 +456,7 @@ const parseRef = (v: unknown): WorkspaceRef | null => {
 const dbs = new Map<string, ChecksDb>();
 /** The checks database of this server's data folder (opened once). */
 export function checksDb(app: AppContext): ChecksDb {
-  const file = join(app.rootDir ?? app.dataDir, 'cache', 'codemap', 'checks.db');
+  const file = join(app.dataDir, 'cache', 'codemap', 'checks.db');
   let d = dbs.get(file);
   if (!d) {
     d = new ChecksDb(file);
@@ -466,7 +466,7 @@ export function checksDb(app: AppContext): ChecksDb {
 }
 /** Closes the checks database of a data folder (app shutdown, tests). */
 export function closeChecks(app: AppContext): void {
-  const file = join(app.rootDir ?? app.dataDir, 'cache', 'codemap', 'checks.db');
+  const file = join(app.dataDir, 'cache', 'codemap', 'checks.db');
   dbs.get(file)?.close();
   dbs.delete(file);
 }

@@ -339,3 +339,18 @@ test('her coding instructions: preview and test web work, show the proof, never 
   const chat = buildSystemPrompt(persona, { now: clock.now, tools: ['preview_start', 'browser_open'], coding: false });
   assert.doesNotMatch(chat, /## Web apps/);
 });
+
+test('three browser pools keep the same conversation ID independent', async t=>{
+ const cdp=await fakeCdp();
+ const pools=Array.from({length:3},()=>new BrowserManager({
+ info:()=>({found:true,path:'/fake/chrome',kind:'chrome',name:'Fake',how:''}),
+ sandbox:()=>app.sandbox,
+ previews:new PreviewManager({owns:async()=>true}),
+ launcher:async()=>({wsUrl:cdp.url,kill:()=>{},exited:Promise.resolve()})
+ }));
+ t.after(async()=>{await Promise.all(pools.map(p=>p.closeAll()));cdp.close()});
+ const sessions=await Promise.all(pools.map(p=>p.session('same-id',false)));
+ assert.equal(new Set(sessions).size,3);
+ await pools[0].close('same-id');
+ assert.deepEqual(pools.map(p=>p.has('same-id')),[false,true,true]);
+});

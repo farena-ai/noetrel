@@ -131,12 +131,20 @@ test('work dials: lines only in coding conversations and only away from the midd
   assert.match(focused, /keep your replies terse/);
   // A shared work channel counts as work too.
   assert.match(buildSystemPrompt(p, { now: new Date(), ownerName: 'Alex', work: true }), /While you work together/);
-  // Middle settings (4-6) add nothing; the switch off adds nothing.
+  // Five preserves the baseline. Four and six are deliberately subtle and opposite.
   for (const v of [4, 5, 6]) {
     const mid = P({ traits: { banter: v, celebrate: v, bugTease: v } });
-    assert.doesNotMatch(buildSystemPrompt(mid, { now: new Date(), coding: true, focused: true }), /While you work together/, `value ${v}`);
+    const prompt = buildSystemPrompt(mid, { now: new Date(), coding: true, focused: true });
+    if (v === 5) assert.doesNotMatch(prompt, /While you work together/);
+    else {
+      assert.match(prompt, /While you work together/);
+      assert.equal(workLines(mid.traits).length, 3);
+      for (const line of workLines(mid.traits)) assert.ok(prompt.includes(line) && line.includes(v + '/10'));
+    }
   }
-  assert.deepEqual(workLines({ banter: 2, celebrate: 8 }, false, true), [TRAITS.find((d) => d.id === 'banter')!.lines[1], TRAITS.find((d) => d.id === 'celebrate')!.lines[2]]);
+  const [banter, celebrate] = workLines({ banter: 2, celebrate: 8 }, false, true);
+  assert.ok(banter.includes('2/10') && banter.endsWith(TRAITS.find((d) => d.id === 'banter')!.lines[1]));
+  assert.ok(celebrate.includes('8/10') && celebrate.endsWith(TRAITS.find((d) => d.id === 'celebrate')!.lines[2]));
   // Every work dial has a line for each non-middle band.
   for (const id of WORK_IDS) {
     for (const v of [0, 1, 2, 3, 7, 8, 9, 10]) assert.equal(workLines({ [id]: v }).length, 1, `${id}=${v}`);

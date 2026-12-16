@@ -168,10 +168,9 @@ export class LaneBook {
   }
 }
 
-/** The person's own folder: a member's space, or the owner's data folder (shared by her companions). */
+/** The current companion owns this store, even when several companions serve one person. */
 function spaceDir(app: AppContext): string {
-  if (app.member) return app.dataDir;
-  return app.family?.spaceDirOf?.('owner') ?? app.dataDir;
+  return app.dataDir;
 }
 
 export function laneOf(app: AppContext): LaneBook {
@@ -179,6 +178,10 @@ export function laneOf(app: AppContext): LaneBook {
   let b = OPEN.get(dir);
   if (!b) OPEN.set(dir, (b = new LaneBook(dir)));
   return b;
+}
+export function closeLane(dir: string): void {
+  OPEN.get(dir)?.close();
+  OPEN.delete(dir);
 }
 export function closeLanes(): void {
   for (const b of OPEN.values()) b.close();

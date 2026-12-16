@@ -476,6 +476,14 @@ function thinkingOrThrow(v: unknown): 'quick' | 'balanced' | 'thorough' | 'max' 
 
 export function createSaraServer(opts: ServerOptions): Server {
   const { app, auth } = opts;
+  // A preview link has a bearer token and no companion selector. Resolve only its issuing pool.
+  function previewPool(path: string) {
+    const token = /^\/preview\/([a-f0-9]{32})(?:[/?]|$)/.exec(path)?.[1];
+    if (token && app.companions) {
+      for (const c of app.companions.all()) if (c.app.previews?.get(token)) return c.app.previews;
+    }
+    return app.previews;
+  }
   const operations = new OperationsMonitor();
   // EC3: metrics and traces for operators (src/telemetry/, docs/ops/EC3_DESIGN.md); off by default.
   const telemetry = new Telemetry({ version: opts.info?.version ?? 'dev' });
@@ -3942,7 +3950,7 @@ export function createSaraServer(opts: ServerOptions): Server {
       const rawTarget = req.url ?? '/';
       if (rawTarget === '/preview' || rawTarget.startsWith('/preview/') || rawTarget.startsWith('/preview?')) {
         if (!app.previews || opts.demo) throw new HttpError(404, 'Not found');
-        return await app.previews.handle(req, res, rawTarget);
+        return await previewPool(rawTarget)!.handle(req, res, rawTarget);
       }
       // V3.1 My apps: kept apps, authorised by the token in the address only (src/my-apps.ts).
       if (rawTarget.startsWith('/myapp/')) {
@@ -4100,7 +4108,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     // T143: hot-reload sockets of a preview, authorised like its pages (src/preview.ts).
     if (path.startsWith('/preview/')) {
       if (!app.previews || opts.demo) return refuseUpgrade(socket, 404, 'Not Found');
-      return void app.previews.handleUpgrade(req, socket, head, req.url ?? '/').catch(() => socket.destroy());
+      return void previewPool(path)!.handleUpgrade(req, socket, head, req.url ?? '/').catch(() => socket.destroy());
     }
     // T149: the Open Responses WebSocket transport (the /v1 rules: a paused member or a kid gets none).
     if (path === '/v1/responses') {

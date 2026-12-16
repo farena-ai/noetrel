@@ -1,3 +1,5 @@
+import {privateRecall} from './preservation/recall.ts';
+import {privateLocalOn as localRecallOnly} from './net-guard.ts';
 /**
  * C1 (the turn function, to the end): what her memory gives one turn (notes, People, last time, what
  * he refers to, reminders that come up, a picked-up chat). Moved out of runTurnInner unchanged.
@@ -135,6 +137,10 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
       } catch (err) {
         console.warn(`people: ${(err as Error).message}`);
       }
+    }
+    if (app.companionId && !external && !app.demo && !workNow && userMsg?.role === 'user') {
+      const restricted = privateRecall(store.db,app.dataDir,app.companionId,conv,opts,text,localRecallOnly());
+      if (restricted) peopleText = [peopleText, restricted].filter(Boolean).join('\n');
     }
     injection = selectMemories(app.memory, {
       ...ownerMemoryInput(app, conv, text, now, {

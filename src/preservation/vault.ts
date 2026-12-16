@@ -49,7 +49,13 @@ export function inventory(home: string) {
         name.split('/').length < 12
       )
         walk(join(dir, ent.name), name + '/');
-      else if (ent.isFile() && safe(name)) files.push(name);
+      else if (
+        ent.isFile() &&
+        safe(name) &&
+        !/(?:^|[._-])(?:pre[_-]|snapshot|copy\b|old\b|retired\b)/i.test(name) &&
+        lstatSync(join(home, name)).nlink === 1
+      )
+        files.push(name);
       else omitted.push(name);
     }
   }
@@ -59,7 +65,7 @@ export function inventory(home: string) {
 export const database = (n: string) => /\.(?:db|sqlite|sqlite3)$/i.test(n);
 function read(fd: number, size: number) {
   const buf = Buffer.alloc(size);
-  for (let i = 0; i < size; ) {
+  for (let i = 0; i < size;) {
     const n = readSync(fd, buf, i, size - i, null);
     if (!n) throw Error('Incomplete file');
     i += n;
@@ -67,7 +73,7 @@ function read(fd: number, size: number) {
   return buf;
 }
 function write(fd: number, buf: Buffer) {
-  for (let i = 0; i < buf.length; ) i += writeSync(fd, buf, i);
+  for (let i = 0; i < buf.length;) i += writeSync(fd, buf, i);
 }
 export function hashFile(path: string) {
   const fd = openSync(path, 'r'),

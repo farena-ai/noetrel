@@ -8,17 +8,18 @@ import { Redactor } from '../redact.ts';
 import { database, digest, hashFile, inventory, readonlyDB } from './vault.ts';
 
 const groups = {
-  identity: 'self_profile self_state agency_state executive_values',
+  identity: 'self_profile self_state agency_state executive_values working_memory_slots',
   person: 'persons people',
-  relation: 'relationship_states relationship_state_history person_models person_snapshots person_facts trust_ledger person_aliases',
+  relation:
+    'relationship_states relationship_state_history person_models person_snapshots person_facts trust_ledger person_aliases relationship_repairs social_stance_history',
   links: 'external_identities',
   evidence: 'memories facts pinned_owner_truths',
   episode: 'autobiographical_episodes raw_events reflections life_narrative',
-  opinion: 'beliefs taste_observations preferences interests curiosities',
+  opinion: 'beliefs taste_observations preferences interests curiosities learned_action_policies internal_conflicts knowledge_claims',
   feeling: 'affect_state appraisal_events experience_appraisals',
-  intent: 'intentions open_loops prospective_memories followups executive_commitments',
+  intent: 'intentions open_loops prospective_memories followups executive_commitments daily_plans daily_plan_items autonomous_tasks',
   project: 'independent_projects executive_projects project_progress_archive',
-  decision: 'action_outcomes delivery_receipts live_decisions consequential_choices choice_outcomes decision_traces',
+  decision: 'action_outcomes delivery_receipts live_decisions consequential_choices choice_outcomes decision_traces executive_decisions',
   communication: 'outreach_feedback social_threads communication_preferences',
   correction: 'memory_corrections relationship_corrections episode_revisions belief_audit',
   room: 'rooms room_controls sessions room_arcs',
@@ -48,6 +49,7 @@ export interface Entry {
   room: string;
   when: string;
   hold: string;
+  scope?: 'owner' | 'relationship' | 'task' | 'room';
   pinned: boolean;
   status: string;
 }
@@ -85,6 +87,12 @@ function record(source: string, kind: Family, r: Row, ordinal: number): Entry {
     'result',
     'reason',
     'message_text',
+    'rationale',
+    'policy',
+    'resolution',
+    'stance',
+    'plan',
+    'slot_value',
   );
   const disputed =
     ['0', 'false'].includes(field(r, 'active').toLowerCase()) ||
@@ -96,6 +104,18 @@ function record(source: string, kind: Family, r: Row, ordinal: number): Entry {
     /candidate|retract|reject|disput|contradic|supersed|revok|delete|forget|forgot|invalid|withdraw|expire|archive|cancel|private/i.test(
       [r.state, r.status, r.stage].join(' '),
     );
+  const label = field(r, 'privacy_scope').toLowerCase();
+  const sensitivity = field(r, 'sensitivity').toLowerCase();
+  const scope =
+    label === 'owner_relationship'
+      ? 'relationship'
+      : label === 'owner_private' || label === 'owner'
+        ? 'owner'
+        : label === 'task_private'
+          ? 'task'
+          : label === 'server_context'
+            ? 'room'
+            : undefined;
   const restricted = ['privacy_scope', 'sensitivity', 'visibility', 'scope'].some(
     (k) => !['', 'owner', 'normal', 'public', 'low', 'standard'].includes(field(r, k).toLowerCase()),
   );
@@ -126,6 +146,17 @@ function record(source: string, kind: Family, r: Row, ordinal: number): Entry {
     room,
     when: field(r, 'created_at', 'timestamp', 'occurred_at', 'updated_at', 'date'),
     hold,
+    ...(hold === 'scope' &&
+    kind === 'evidence' &&
+    scope &&
+    !field(r, 'visibility') &&
+    !field(r, 'scope') &&
+    ['', 'private', 'normal', 'low', 'public', 'owner_private'].includes(sensitivity) &&
+    (!['room', 'task'].includes(scope) || !['private', 'owner_private'].includes(sensitivity)) &&
+    text.length <= 12000 &&
+    permitted(text)
+      ? { scope }
+      : {}),
     status,
     pinned: source.endsWith(':pinned_owner_truths') || field(r, 'pinned') === '1',
   };
@@ -136,12 +167,15 @@ export interface Operation {
   active: boolean;
   scripted: boolean;
   transport: string;
+  dependencies?: string[];
   schedule?: { repeat?: Repeat; dueAt?: string | null };
 }
 export function inspectHome(home: string, each?: (e: Entry) => void) {
   const { files, omitted } = inventory(home);
   const counts: Record<string, number> = Object.create(null),
     held: Record<string, number> = Object.create(null);
+  const unmapped: string[] = [];
+  const schemas: Record<string, string[]> = Object.create(null);
   const sources: Record<string, string> = Object.create(null);
   const operations: Operation[] = [];
   const links = new Map<string, Map<string, Set<string>>>();
@@ -169,10 +203,15 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
           const kind = family(table),
             source = name + ':' + table;
           const quoted = '"' + table.replaceAll('"', '""') + '"';
+          schemas[source] = db
+            .prepare('PRAGMA table_info(' + quoted + ')')
+            .all()
+            .map((x) => String(x.name));
           counts[source] = 0;
           if (kind === 'other') {
             const n = Number(db.prepare('SELECT count(*) n FROM ' + quoted).get()!.n);
             counts[source] = n;
+            if (n) unmapped.push(source);
             total += n;
             held.archive = (held.archive ?? 0) + n;
             continue;
@@ -186,15 +225,22 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
               const id = field(row, 'memory_id', 'target_memory_id', 'original_memory_id', 'target_id');
               if (id) corrections.add(name + '#' + id);
             }
-            if (kind === 'links' && e.status === 'approved' && e.person) {
+            if (
+              kind === 'links' &&
+              e.status === 'approved' &&
+              e.person &&
+              !field(row, 'revoked_at', 'deleted_at', 'withdrawn_at', 'superseded_by') &&
+              !['0', 'false'].includes(field(row, 'active').toLowerCase())
+            ) {
               const platform = field(row, 'platform').toLowerCase();
               const id = field(row, 'external_id');
               if (id && ['telegram', 'imessage', 'bluebubbles', 'photon'].includes(platform)) {
-                const map = links.get(e.person) ?? new Map<string, Set<string>>();
+                const subject = JSON.stringify([name, e.person]);
+                const map = links.get(subject) ?? new Map<string, Set<string>>();
                 const ids = map.get(platform) ?? new Set<string>();
                 ids.add(id);
                 map.set(platform, ids);
-                links.set(e.person, map);
+                links.set(subject, map);
               }
             }
             if (kind === 'evidence' && field(row, 'memory_id', 'id')) e.status += ' #' + field(row, 'memory_id', 'id');
@@ -209,7 +255,28 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
     if (/^(scripts|plugins|hooks|skills)\//.test(name)) {
       const skill = name.endsWith('/SKILL.md');
       const e = record(name, skill ? 'skill' : 'helper', { hash: sources[name] }, 0);
-      if (skill || !name.endsWith('.md')) operations.push({ ref: e.ref, source: name, active: false, scripted: !skill, transport: 'unknown' });
+      if (skill || !name.endsWith('.md')) {
+        const text = statSync(path).size <= 2 * 1024 * 1024 ? readFileSync(path, 'utf8') : '';
+        const checks: Record<string, RegExp> = {
+          macOS: /\/Users\/|osascript|launchctl|\/Applications\//i,
+          loopback: /localhost|127\.0\.0\.1|\[::1\]/i,
+          shell: /subprocess|child_process|os\.system|\bexec\(/,
+          legacy: /imessage|bluebubbles|photon/i,
+          telegram: /telegram/i,
+          discord: /discord/i,
+          network: /https?:\/\/|\bfetch\(|\brequests\./i,
+          credentials: /process\.env|os\.environ|getenv\(/,
+        };
+        const dependencies = text ? Object.keys(checks).filter((k) => checks[k].test(text)) : ['unread'];
+        operations.push({
+          ref: e.ref,
+          source: name,
+          active: false,
+          scripted: !skill,
+          dependencies,
+          transport: dependencies.includes('legacy') ? 'legacy' : dependencies.includes('telegram') ? 'telegram' : 'review',
+        });
+      }
       visit(e);
       continue;
     }
@@ -260,6 +327,11 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
   return {
     fingerprint: digest(JSON.stringify({ sources, omitted })),
     sources,
+    schemas,
+    unmapped: unmapped.sort(),
+    duplicates: Object.entries(sources)
+      .filter(([name, hash]) => database(name) && files.some((f) => f < name && sources[f] === hash))
+      .map(([name]) => name),
     omitted,
     counts,
     held,
