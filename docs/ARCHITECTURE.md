@@ -1,5 +1,13 @@
 # Architecture
 
+## 6.12.2 — Explicit references and complete check-ins
+
+The composer and turn parser share web/chat-id.js. An owner-only group reference resolves a local conversation ID to a room, checks every participant’s current access and intersects attributed lines on each attempt. Only quoted excerpts reach the prompt. An explicit full room title resolves to an ID only when unambiguous. Follow-ups recheck recent owner text in this room within 30 minutes, never assistant suggestions. No transcript cache, general group session tool or new permission. The direct session tool rechecks eligibility on cursor restart.
+
+For natural shared recall, each speaker independently searches up to 120 recent summary pointers. The top three candidates are checked against the source range, requested date and original shared dialogue. The evidence includes speaker, time and a per-agent authorship flag. Summary prose is never used as the evidence. If memory is disabled, the room is linked or history was withdrawn, this path yields no evidence. No automatic writes or model calls.
+
+The Life worker rejects interrupted proactive drafts, including stop events, exhausted output budgets and partial streams. It keeps the existing quiet hours, consent and post-generation checks. No extra model call or unsolicited retry.
+
 ## 6.12.0 — Initiative and collaboration
 
 The existing Life worker may select a single first-person plan explicitly due tomorrow in the active direct chat. The local calendar, attributable owner messages, memory controls, sensitivity checks and later updates constrain eligibility. Explicit invitations and existing calendar events have priority. The worker rechecks source, audience, date, quiet hours, limits, busy state and recent activity after generation. No separate scheduler or task execution.

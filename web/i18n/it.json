@@ -1,4 +1,8 @@
 {
+  "Recall shared group decisions from the original speakers without pasting a chat ID.": "Ricorda le decisioni del gruppo dai messaggi originali senza incollare un ID chat.",
+  "Paste a chat ID before your question to reference a shared group conversation.": "Incolla un ID chat prima della domanda per consultare una conversazione di gruppo condivisa.",
+  "Companions discard interrupted check-ins before sending them.": "Gli assistenti scartano i messaggi di aggiornamento interrotti prima di inviarli.",
+  "A stale message cursor restarts at the newest page of the requested chat.": "Se il cursore non è valido, la lettura riparte dalla pagina più recente della chat richiesta.",
   "Ask one companion to draft and another to review in a group chat.": "Chiedi a un compagno di scrivere una bozza e a un altro di rivederla in una chat di gruppo.",
   "Get a check-in on a plan for tomorrow when proactive messages are enabled.": "Con i messaggi proattivi attivi, il compagno può chiederti come va un piano per domani.",
   "Replies distinguish sampled frames, speech excerpts and scanned pages.": "Le risposte distinguono fotogrammi, frammenti di parlato e pagine scansionate.",

@@ -114,6 +114,9 @@ try {
   await page.locator('#chat-reference-preview button').click();
   assert.equal(await page.locator('#input').inputValue(), 'Chat: ' + fixture.conversationId);
   await page.locator('#input').fill('');
+  await page.locator('#input').fill(fixture.conversationId + ' - review this chat');
+  await page.locator('#chat-reference-preview').getByText('Chat unavailable for reference').waitFor();
+  await page.locator('#input').fill('');
   report.journeys.push('Copy chat ID, mobile clipboard fallback and dismissible reference preview');
   // Set a draft through the real editor; review must keep it verbatim.
   await page.locator('#input').fill('Synthetic unsent draft');

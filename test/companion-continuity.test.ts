@@ -146,7 +146,7 @@ test('room turn taking distinguishes explicit requests for space from a question
   assert.equal(roomAside('He said "no reply needed".'), false);
 });
 
-for (const action of ['send', 'answered', 'revoked', 'disabled', 'quiet', 'during', 'switched off'] as const) {
+for (const action of ['send', 'answered', 'revoked', 'disabled', 'quiet', 'during', 'switched off', 'length', 'cap', 'refusal', 'broken'] as const) {
   test('invited next-day check-in: ' + action, async t => {
     const { app, clock, chat, say } = setup(t);
     const m = say('Check in tomorrow about my audition.');
@@ -161,12 +161,17 @@ for (const action of ['send', 'answered', 'revoked', 'disabled', 'quiet', 'durin
       assert.match(JSON.stringify(req.messages), /invited a check-in/);
       if (action === 'during') app.store.updateMessageContent(m.id, 'Changed my mind.');
       if (action === 'switched off') app.settings.update({ proactive: { ...app.settings.get().proactive!, enabled: false } });
+      assert.ok(req.maxTokens! > 220);
       yield { type: 'text', text: 'How did your audition go?' };
+      if (action === 'broken') throw new Error('interrupted');
+      if (action === 'cap') yield { type: 'usage', input: 100, output: req.maxTokens! };
+      if (action === 'length' || action === 'refusal') yield { type: 'stop', reason: action };
     } });
     const worker = new LifeWorker(app, app.life!, app.inner!, () => 0.99);
     const result = await worker.maybeProactive();
-    assert.equal(calls, ['send', 'during', 'switched off'].includes(action) ? 1 : 0);
+    assert.equal(calls, ['send', 'during', 'switched off', 'length', 'cap', 'refusal', 'broken'].includes(action) ? 1 : 0);
     assert.equal(!!result.proactive, action === 'send', result.skipped);
+    if (action !== 'send') assert.ok(!app.store.messages(chat.id).some(row => row.meta?.proactive));
     if (action === 'send') {
       say('Thanks!');
       clock.now = new Date('2026-12-12T20:00:00Z');

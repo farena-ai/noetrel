@@ -46,6 +46,7 @@ test('checkpoint package probe fails when selected payload loses a history revis
   const fixture = mkdtempSync(join(tmpdir(), 'sara-checkpoint-mutant-'));
   console.error('Retained synthetic mutated-payload fixture:', fixture);
   cpSync(join(root, 'src'), join(fixture, 'src'), { recursive: true });
+  cpSync(join(root, 'web', 'chat-id.js'), join(fixture, 'web', 'chat-id.js'));
   writeFileSync(join(fixture, 'package.json'), '{"type":"module"}');
   const checkpoint = join(fixture, 'src', 'project-checkpoints.ts');
   const original = readFileSync(checkpoint, 'utf8');
@@ -60,6 +61,7 @@ test('checkpoint package probe rejects hidden extra editor rows despite a five-r
   const fixture = mkdtempSync(join(tmpdir(), 'sara-checkpoint-pruning-mutant-'));
   console.error('Retained synthetic editor-pruning mutant fixture:', fixture);
   cpSync(join(root, 'src'), join(fixture, 'src'), { recursive: true });
+  cpSync(join(root, 'web', 'chat-id.js'), join(fixture, 'web', 'chat-id.js'));
   writeFileSync(join(fixture, 'package.json'), '{"type":"module"}');
   const checkpoint = join(fixture, 'src', 'project-checkpoints.ts');
   const original = readFileSync(checkpoint, 'utf8');

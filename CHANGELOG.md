@@ -5,6 +5,13 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 6.12.2 (2026-12-16)
+
+- New: Recall shared group decisions from the original speakers without pasting a chat ID.
+- Fixed: Paste a chat ID before your question to reference a shared group conversation.
+- Fixed: Companions discard interrupted check-ins before sending them.
+- Fixed: A stale message cursor restarts at the newest page of the requested chat.
+
 ## 6.12.0 (2026-12-15)
 
 - New: Ask one companion to draft and another to review in a group chat.

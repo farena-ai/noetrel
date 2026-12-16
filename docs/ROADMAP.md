@@ -33,6 +33,10 @@ Each phase includes repeatable checks. Start evaluation fixtures now, then exten
 - [x] 19. Track attachment processing coverage and failures. Verify claims against frames, transcripts and pages.
 - [x] 20. Support attributed, permission-scoped handoffs between agents. Test private memory separation.
 
+### 6.12.2 — Chat references and check-ins
+
+Resolve copied IDs in eligible group chats, recover from stale message cursors and discard incomplete proactive drafts.
+
 ### 7.0 — Integration and evaluation
 
 21. Add memory inspection, correction, source tracing and sharing controls. Verify deletion across derived views.

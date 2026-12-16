@@ -74,7 +74,7 @@ export function quietNow(app: AppContext, now: Date = app.now()): boolean {
 }
 
 const DAY_MAX_TOKENS = 350;
-const MSG_MAX_TOKENS = 220;
+const MSG_MAX_TOKENS = 512;
 const CALL_TIMEOUT_MS = 90_000;
 
 /**
@@ -82,11 +82,12 @@ const CALL_TIMEOUT_MS = 90_000;
  * model (planning, quick, writing…; each falls back to the background model), and if it fails or
  * is slow before answering, the next model in its chain takes over.
  */
-export async function complete(app: AppContext, conv: Conversation, messages: ChatMessage[], maxTokens: number, job: RoutePurpose = 'background', stop?: AbortSignal, schema?: Record<string, unknown>): Promise<string> {
+export async function complete(app: AppContext, conv: Conversation, messages: ChatMessage[], maxTokens: number, job: RoutePurpose = 'background', stop?: AbortSignal, schema?: Record<string, unknown>, requireComplete = false): Promise<string> {
   const chain = resolveChain(app, conv, job);
   let lastErr: unknown;
   for (const [i, { provider, model }] of chain.entries()) {
     let out = '';
+    let incomplete = false;
     try {
       // Phase 103: her plans' off switch stops a call that is running (`stop`).
       const signal = stop ? AbortSignal.any([AbortSignal.timeout(CALL_TIMEOUT_MS), stop]) : AbortSignal.timeout(CALL_TIMEOUT_MS);
@@ -99,15 +100,17 @@ export async function complete(app: AppContext, conv: Conversation, messages: Ch
         async (json) => {
           for await (const ev of streamWithin((sig) => provider.stream({ model, messages, temperature: 0.8, maxTokens, reasoning: 'none', signal: sig, ...(json ? { json } : {}) }), signal, fallbackAfterMs(app, { provider, promptChars: promptChars(messages) }))) {
             if (ev.type === 'text') out += ev.text;
-            if (out.length > maxTokens * 8) break;
+            // Some providers only report the token count when a draft hits its limit.
+            if (ev.type === 'stop' || (ev.type === 'usage' && ev.output >= maxTokens)) incomplete = true;
+            if (out.length > maxTokens * 8) { incomplete = true; break; }
           }
         },
         { said: () => Boolean(out), signal },
       );
       noteCall(app, provider.config);
-      return out.trim();
+      return requireComplete && (incomplete || signal.aborted) ? '' : out.trim();
     } catch (err) {
-      if (out) return out.trim();
+      if (out) return requireComplete ? '' : out.trim();
       if (!stop?.aborted) noteCall(app, provider.config, err);
       lastErr = err;
       if (i < chain.length - 1) console.warn(`fallback (${job}): ${provider.config.label} (${model}) failed: ${(err as Error).message}; trying ${chain[i + 1].provider.config.label} (${chain[i + 1].model})`);
@@ -448,7 +451,7 @@ export class LifeWorker {
       return true;
     };
     if (!stillEligible()) return { skipped: 'source or context changed' };
-    const text = (await complete(app, conv, [{ role: 'system', content: system }, ...history, { role: 'user', content: note }], MSG_MAX_TOKENS, 'quick')).replace(/^["']|["']$/g, '').trim();
+    const text = (await complete(app, conv, [{ role: 'system', content: system }, ...history, { role: 'user', content: note }], MSG_MAX_TOKENS, 'quick', undefined, undefined, true)).replace(/^["']|["']$/g, '').trim();
 
     if (!stillEligible()) return { skipped: 'source or context changed' };
     if (!text || /^skip\b/i.test(text) || text.length > 1200) {

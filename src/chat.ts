@@ -1,3 +1,4 @@
+import { groupEpisode, groupReference } from './group-reference.ts';
 // One conversational turn: disclosure, safety checks, provider routing, then the agent loop
 // (model → tool calls → results → model …) with streaming and persistence.
 import { runCodeCall, runToolCall, type ToolCallEnv } from './tool-call.ts';
@@ -1898,6 +1899,8 @@ export function openTurnRecorder(app: AppContext, conversationId: string, text: 
 
 /** Phase 66: what one group-chat reply needs to know. */
 export interface GroupTurn {
+  referenceId?: string;
+  sharedHistory?: boolean;
   handoff?: boolean;
   /** Her first reply to a new owner message (her mood reacts to it once). */
   ownerTurn: boolean;
@@ -2304,6 +2307,7 @@ function scopeTools(app: AppContext, conv: Conversation, opts: TurnOptions, x: S
   // Phase 66: group chats get read-only tools only; C24: one that asks only on the owner's own message (the card goes to him).
   if (opts.group) tools = tools.filter((t) => GROUP_TOOLS.has(t.spec.name) && groupToolOk(app.tools.permission(t.spec.name, app.settings.get().toolPermissions), opts.group!));
   // EC26: at work, her work tools only (research, the work workspace's files, calendar; commands when allowed).
+  if (opts.group?.referenceId) tools = tools.filter(t => !['library', 'recall'].includes(t.spec.name));
   if (atWork(app, conv)) tools = workTools(tools, workProfile(app));
   return tools;
 }
@@ -2931,7 +2935,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   debugLine(app.log, () => `turn ${conv.id.slice(0, 8)}: history budget ${budget} characters (mode ${turnHistory.mode}, window ${turnHistory.windowTokens || 'unknown'} tokens, limits from ${turnHistory.source}${turnHistory.capped ? `, capped: ${turnHistory.capped}` : ''}${turnHistory.numCtx ? `, num_ctx ${turnHistory.numCtx}` : ''}${saver.on ? ', saver on' : ''})`);
   // C1: her memory for this turn and what the turn may draw on (src/turn-memory.ts).
   const crisisNow = detectCrisis(text) || label === 'CRISIS';
-  const reference = directOwnerInput && sessionContinuity && !crisisNow ? chatReference(userText) : undefined;
+  const reference = crisisNow ? undefined : opts.group?.referenceId ?? (directOwnerInput && sessionContinuity ? chatReference(userText) : undefined);
   const memory = await turnMemory(app, conv, opts, { reference, text, now, s, budget, userMsg, external, workNow, memCfg });
   const { injection, peopleText, peopleFound, relatedNotes, appSafe, peopleGate } = memory;
   let { usedMarked, lastTime, recalled } = memory;
@@ -3371,7 +3375,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     if (!reference && sessionCurrent && sessionContinuity && continuityAllowed(app, conv, opts)) {
       try {
         // R1C: the R1A note and Project now share the existing 3,800-character budget.
-        const budget = 3800 - (ctx.projectNow?.length ?? 0);
+        const budget = Math.max(900, 3800 - (ctx.projectNow?.length ?? 0));
         const note = freshSessionNote(app, conv, sessionContinuity, pickupSource, budget);
         if (note) messages.push({ role: 'system', content: note });
       } catch (err) {
@@ -3418,11 +3422,25 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
         receipt = delivered(vision);
         messages[0] = { ...messages[0], content: messages[0].content + '\n\n' + coverageNote(receipt) };
       }
-      if (reference && sessionCurrent && sessionContinuity && continuityAllowed(app, conv, opts)) {
+      if (reference && opts.group?.referenceId) {
+        const content = groupReference(app, conv.id, reference, userText)?.note ??
+          SESSION_CONTINUITY_MARK + '\nRequested chat unavailable to this room. Never guess, substitute another chat or search notes or documents for this ID. Ask for the exact copied chat ID if a name is ambiguous, or ask for an excerpt.';
+        const note: ChatMessage = { role: 'system', content };
+        messages.push(note);
+        contextNotes.push(note);
+      } else if (reference && sessionCurrent && sessionContinuity && continuityAllowed(app, conv, opts)) {
         const content = referenceNote(sessionContinuity, reference, 3800 - (ctx.projectNow?.length ?? 0));
         const note: ChatMessage = { role: 'system', content };
         messages.push(note);
         contextNotes.push(note);
+      }
+      if (!reference && !crisisNow && opts.group?.sharedHistory) {
+        const content = groupEpisode(app, conv.id, userText);
+        if (content) {
+          const note: ChatMessage = { role: 'system', content };
+          messages.push(note);
+          contextNotes.push(note);
+        }
       }
       if (!reference && chatVoice && !crisisSteer && directOwnerInput && step === 0) {
         const view = continuity(app, conv.id, userMsg.id, opts);

@@ -17,7 +17,7 @@ import { identityOf } from './persona.ts';
 import { en, trOwner } from './i18n.ts';
 import { VERIFY_TOOLS, verifyAction } from './verify-action.ts';
 import { type ImageData, type Provider, type ToolCall } from './providers/types.ts';
-import { continuityAllowed, type SessionContinuity } from './session-continuity.ts';
+import { continuityAllowed, SessionContinuityError, type SessionContinuity } from './session-continuity.ts';
 import { SceneError } from './shared-scenes-policy.ts';
 import { SCENE_CANON_TOOL } from './shared-scenes-tools.ts';
 import { SESSION_TOOLS } from './session-continuity-tools.ts';
@@ -777,7 +777,16 @@ function toolContext(env: ToolCallEnv, st: CallState, toolSignal: AbortSignal): 
     ...(env.sessionCurrent && sessionContinuity ? { sessionContinuity: {
       context: async (args: { action: 'list' } | { action: 'read'; conversationId: string; before?: number }) => {
         admit(env, st);
-        try { return JSON.stringify(args.action === 'list' ? sessionContinuity.list() : sessionContinuity.read(args.conversationId, args.before)); }
+        try {
+          if (args.action === 'list') return JSON.stringify(sessionContinuity.list());
+          try { return JSON.stringify(sessionContinuity.read(args.conversationId, args.before)); }
+          catch (err) {
+            if (!(err instanceof SessionContinuityError && err.status === 400 && args.before !== undefined)) throw err;
+            admit(env, st);
+            return JSON.stringify({ ...sessionContinuity.read(args.conversationId), cursorRestarted: true,
+              warning: 'Invalid cursor. Restarted at newest messages in this exact chat. Only use its nextCursor for older messages.' });
+          }
+        }
         catch (err) { throw new ToolError(trOwner((err as Error).message, env.app.settings.get())); }
       },
       handoff: async (args: { targetId: string; text: string; expectedId: number }) => {

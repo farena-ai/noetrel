@@ -439,3 +439,126 @@ test('linking a room after the draft blocks the second handoff turn', async () =
   assert.equal(mainApp.requests.length, 1);
   rooms.unlink('discord', '9876543');
 });
+
+test('copied group chat ID plus a request maps to each participant’s own history, not library or recall', async () => {
+  const source = makeRoom({ members: [sara, mia] });
+  const dest = makeRoom({ members: [sara, mia] });
+  mainApp.script.push(text('Raven proposal.'), text('I vote for indigo.'));
+  await round(source, 'Choose the Raven colors.');
+  for (const m of source.members) {
+    for (let i = 0; i < 114; i++) m.app.store.addMessage(m.convId, 'user', 'Unrelated chatter ' + i, { group: true });
+  }
+  mainApp.script.push(text('Indigo.'), text('I agree.'));
+  await round(dest, source.members[0].convId + ' - look back at the Raven chat');
+  for (const req of mainApp.requests.slice(2)) {
+    const notes = req.messages.filter(m => m.content.includes('Requested chat'));
+    assert.equal(notes.length, 1);
+    assert.match(notes[0].content, /Raven proposal/);
+    assert.match(notes[0].content, /Mia.*indigo/s);
+    assert.ok(!req.tools?.some(t => ['library', 'recall', 'session_context'].includes(t.name)));
+  }
+  assert.equal(mainApp.requests.length, 4);
+  for (const m of dest.members) assert.doesNotMatch(JSON.stringify(m.app.store.messages(m.convId)), /Raven proposal/);
+});
+
+test('group references reject direct IDs, changed audiences, guest history and withdrawn copies', async () => {
+  const src = makeRoom({ members: [sara, mia] });
+  const dest = makeRoom({ members: [sara, mia] });
+  const { groupReference } = await import('../src/group-reference.ts');
+  const read = (target = src.members[0].convId) => groupReference(mainApp, dest.members[0].convId, target, 'check')?.note;
+  const direct = mainApp.store.createConversation();
+  mainApp.store.addMessage(direct.id, 'user', 'Never disclose.');
+  assert.equal(read(direct.id), undefined);
+  const rows = src.members.map(m => m.app.store.addMessage(m.convId, 'user', 'Shared evidence.', { group: true }));
+  assert.match(read()!, /Shared evidence/);
+  const preview = await call('/api/conversations/' + dest.members[1].convId + '/reference-preview', {
+    method: 'POST', companion: mia.id, body: { id: src.members[0].convId },
+  });
+  assert.equal(preview.status, 200);
+  assert.deepEqual(Object.keys(await preview.json() as object).sort(), ['at', 'title']);
+  const bigger = makeRoom();
+  assert.equal(groupReference(mainApp, bigger.members[0].convId, src.members[0].convId, 'check'), undefined);
+  rooms.link(dest.room.id, { bridge: 'discord', key: '999800', title: 'test' }, clock.now);
+  assert.equal(read(), undefined);
+  rooms.unlink('discord', '999800');
+  src.members[1].app.store.updateMessageMeta(rows[1].id, { forgotten: true });
+  assert.equal(read(), undefined);
+  const guest = makeRoom({ members: [sara, mia] });
+  for (const m of guest.members) m.app.store.addMessage(m.convId, 'user', 'Guest text', { group: true, guest: { name: 'Guest' } });
+  assert.equal(read(guest.members[0].convId), undefined);
+});
+
+test('owner can follow a trailing label, a renamed room and a past-chat follow-up without a document search', async () => {
+  const src = makeRoom({ members: [sara, mia] });
+  const dest = makeRoom({ members: [sara, mia] });
+  for (const m of src.members) m.app.store.addMessage(m.convId, 'user', 'Choose indigo for the cover.', { group: true });
+  for (const [i, input] of [
+    src.members[0].convId + '  try that chat ID',
+    'I just renamed the group chat to Blue Project Notes - can you see that',
+    'Not this chat, the past chat - can you read that past chat now?',
+  ].entries()) {
+    if (i === 1) rooms.update(src.room.id, { title: 'Blue Project Notes' });
+    mainApp.script.push(text('Yes.'), text('Found it.'));
+    await round(dest, input);
+    assert.equal(mainApp.requests.length, (i + 1) * 2);
+    for (const req of mainApp.requests.slice(-2)) {
+      assert.ok(req.messages.some(m => m.content.includes('Requested chat') && m.content.includes('Choose indigo')), input);
+      assert.ok(!req.tools?.some(t => ['library', 'recall', 'session_context'].includes(t.name)));
+    }
+  }
+  const { resolveGroupReference } = await import('../src/group-reference.ts');
+  const viewer = dest.members[0];
+  const follow = 'Can you read that past chat?';
+  const now = clock.now;
+  try {
+    clock.now = new Date(now.getTime() + 31 * 60_000);
+    viewer.app.store.addMessage(viewer.convId, 'user', follow, { group: true });
+    assert.equal(resolveGroupReference(viewer.app, viewer.convId, follow), 'unresolved');
+  } finally { clock.now = now; }
+  const duplicate = makeRoom({ members: [sara, mia] });
+  rooms.update(duplicate.room.id, { title: 'Blue Project Notes' });
+  mainApp.script.push(text('Which ID?'), text('Please paste it.'));
+  await round(dest, 'Read the group chat Blue Project Notes');
+  for (const req of mainApp.requests.slice(-2)) {
+    assert.ok(!req.messages.some(m => m.content.includes('Choose indigo')));
+    assert.ok(req.messages.some(m => m.content.includes('Requested chat unavailable')));
+  }
+});
+
+test('shared event recall uses each companion’s own summary as a pointer and checks the attributed dialogue', async () => {
+  const src = makeRoom({ members: [sara, mia] });
+  const dest = makeRoom({ members: [sara, mia] });
+  mainApp.script.push(text('I suggested cobalt.'), text('I picked indigo for the orchard cover.'));
+  await round(src, 'Choose the orchard cover.');
+  for (const m of src.members) {
+    const rows = m.app.store.messages(m.convId);
+    m.app.memory!.add({ kind: 'summary', conversationId: m.convId, sourceFromId: rows[0].id,
+      sourceMessageId: rows.at(-1)!.id, happenedOn: clock.now.toISOString().slice(0, 10), content: 'Orchard cover. UNSUPPORTED_SUMMARY_CLAIM.' });
+  }
+  mainApp.script.push(text('Cobalt.'), text('Indigo.'));
+  const ask = 'What did we decide about the orchard cover?';
+  await round(dest, ask);
+  for (const [i, req] of mainApp.requests.slice(-2).entries()) {
+    const event = req.messages.find(m => m.content.includes('Shared event evidence'));
+    assert.ok(event);
+    assert.match(event.content, /Mia.*indigo/s);
+    assert.match(event.content, i ? /"yours":true[^\n]+indigo/ : /"yours":true[^\n]+cobalt/);
+    assert.doesNotMatch(event.content, /UNSUPPORTED_SUMMARY_CLAIM/);
+    assert.match(event.content, /not proof/);
+  }
+  const { groupEpisode } = await import('../src/group-reference.ts');
+  const read = () => groupEpisode(mainApp, dest.members[0].convId, ask);
+  assert.ok(read());
+  assert.equal(groupEpisode(mainApp, dest.members[0].convId, 'Please draw an orchard cover.'), undefined);
+  assert.equal(groupEpisode(mainApp, dest.members[0].convId, 'What did we decide about the swimming pool?'), undefined);
+  const now = clock.now;
+  try {
+    clock.now = new Date(now.getTime() + 86_400_000);
+    assert.match(groupEpisode(mainApp, dest.members[0].convId, 'What did we do yesterday?')!, /indigo/);
+    clock.now = new Date(now.getTime() + 2 * 86_400_000);
+    assert.equal(groupEpisode(mainApp, dest.members[0].convId, 'What did we do yesterday?'), undefined);
+  } finally { clock.now = now; }
+  const other = src.members[1];
+  other.app.store.updateMessageMeta(other.app.store.messages(other.convId).at(-1)!.id, { forgotten: true });
+  assert.equal(read(), undefined);
+});

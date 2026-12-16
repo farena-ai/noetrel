@@ -2,6 +2,34 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "6.12.2",
+   "date": "2026-12-16",
+   "title": "",
+   "items": [
+    {
+     "id": "6-12-2-recall-shared-group-decisions-from",
+     "kind": "new",
+     "text": "Recall shared group decisions from the original speakers without pasting a chat ID.",
+     "link": "#view=meetings"
+    },
+    {
+     "id": "6-12-2-paste-a-chat-id-before",
+     "kind": "fixed",
+     "text": "Paste a chat ID before your question to reference a shared group conversation."
+    },
+    {
+     "id": "6-12-2-companions-discard-interrupted-check-ins",
+     "kind": "fixed",
+     "text": "Companions discard interrupted check-ins before sending them."
+    },
+    {
+     "id": "6-12-2-a-stale-message-cursor-restarts",
+     "kind": "fixed",
+     "text": "A stale message cursor restarts at the newest page of the requested chat."
+    }
+   ]
+  },
+  {
    "version": "6.12.0",
    "date": "2026-12-15",
    "title": "",
@@ -161,24 +189,6 @@
      "id": "6-6-0-ask-a-compatible-local-video",
      "kind": "new",
      "text": "Ask a compatible local video model about an MP4 or WebM clip in an owner chat."
-    }
-   ]
-  },
-  {
-   "version": "6.5.1",
-   "date": "2026-12-13",
-   "title": "",
-   "items": [
-    {
-     "id": "6-5-1-keep-track-of-what-an",
-     "kind": "fixed",
-     "text": "Keep track of what an agent saw earlier when a different model replies."
-    },
-    {
-     "id": "6-5-1-give-other-speakers-room-to",
-     "kind": "fixed",
-     "text": "Give other speakers room to finish a conversation or lead a quiz.",
-     "link": "#view=study"
     }
    ]
   }

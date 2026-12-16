@@ -1,3 +1,4 @@
+import { resolveGroupReference } from './group-reference.ts';
 // Phase 66: one round of a group chat: the owner's message and the replies it gets. Each reply is
 // a normal turn of that companion (src/chat.ts runTurn with `group`): her own model and provider,
 // personality, speech style, memories, mood and safety block. The round adds what concerns the
@@ -256,6 +257,10 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
   }
 
   /** Her turn's options in this room. */
+  const sharedHistory = !crisis && !command && !room.private && allowed();
+  const referenceId = sharedHistory
+    ? resolveGroupReference(host, viewer.convId, text) : undefined;
+
   function turnOptions(m: RoundMember, mode: Mode): TurnOptions {
     const others = members.filter((x) => x !== m).map((x) => x.speaker.name);
     // C25: in a household room, who wrote the line and who her own person is depend on her.
@@ -267,6 +272,8 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     const otherIds = members.filter((x) => x !== m).map((x) => x.id);
     // C24: only the owner's own message may start a tool that needs his OK (the card goes to him).
     const group: GroupTurn = { ownerTurn: !guest && !reacted.has(m.id) && mode !== 'banter', crisis, adult, others, otherIds, approvals: !guest && mode !== 'banter', note: groupNote({ name: m.speaker.name, owner: mine, title: room.title, others, mode, lastSpeaker: members.find((x) => x.id === spoken.at(-1))?.speaker.name, ...(o.where ? { where: o.where } : {}), ...(guest ? { guest: guest.name } : {}), ...(household ? { household } : {}) }) + (o.voice ? ` ${o.voice.note}` : '') };
+    if (referenceId) group.referenceId = referenceId;
+    else if (sharedHistory) group.sharedHistory = true;
     // C25: a child in a household room: every turn is kid-safe and uses no tools.
     const extra: TurnOptions = { group, ...(o.readOnce ? { readOnce: o.readOnce } : {}), ...(guest ? { noTools: true, partnerAuthor: { platform: guest.platform, id: guest.id, name: guest.name } } : {}), ...(h?.kidSafe ? { kidSafe: h.kidSafe, noTools: true } : {}) };
     if (o.coverage?.length) extra.attachmentCoverage = o.coverage;

@@ -41,6 +41,7 @@ export function stepWordsWith(t, name, args = {}, named = '') {
     case 'note':
       if (act === 'save') return pair(t('Saving a note…'), t('Saved a note'), 'note');
       return pair(t('Looking through your notes…'), t('Looked through your notes'), 'note');
+    case 'session_context':
     case 'recall':
       return pair(t('Looking back at past chats…'), t('Looked back at past chats'), 'recall');
     case 'web_search':

@@ -1,3 +1,4 @@
+import { chatReference } from './chat-id.js';
 import { t } from './naming.js';
 
 const $ = selector => document.querySelector(selector);
@@ -127,9 +128,8 @@ let previewTimer;
 export function previewChat(current, draft) {
   const box = $('#chat-reference-preview');
   if (!box || !ctx) return;
-  const match = /(?:\b(?:chat|conversation)(?:\s+id)?[\s:#]+|^\s*)([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})(?![\w-])/i.exec(draft);
-  const id = match?.[1];
-  const key = current && id && (match[0].trim() !== id || draft.trim() === id) ? current + '/' + id : '';
+  const id = chatReference(draft);
+  const key = current && id ? current + '/' + id : '';
   if (key === previewKey) return;
   previewKey = key;
   const generation = ++previewGeneration;

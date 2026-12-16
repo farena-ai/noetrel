@@ -636,3 +636,34 @@ test('a guest author or guest row cannot become an owner chat reference', () => 
     assert.deepEqual(page.messages.map(m => m.content), ['OWNER_LINE']);
   } finally { f.close(); }
 });
+
+test('IDs pasted before instructions, session labels and clipboard punctuation all resolve the exact chat', async () => {
+  const f = fixture();
+  try {
+    const { chatReference } = await import('../src/chat-reference.ts');
+    const id = f.dm.id;
+    for (const line of [id + ' - look back at that chat', id + '  try that chat ID', 'Session ID = ' + id, 'Read chat ID "' + id + '"', 'Chat: \u0060' + id.toUpperCase() + '\u0060', 'Please reference ' + id, 'Conversation ID is ' + id]) {
+      assert.equal(chatReference(line), id, line);
+    }
+    for (const line of ['Check build ' + id, 'ticket: ' + id, 'https://example.org/' + id, 'Chat: ' + id + '-suffix']) assert.equal(chatReference(line), undefined);
+    f.app.store.addMessage(id, 'user', 'Exact chat evidence.');
+    f.app.script.push(text('Found it.'));
+    await collect(runTurn(f.app, f.web.id, id + ' - look back at that chat'));
+    assert.match(JSON.stringify(liveNotes(f)), /Exact chat evidence/);
+  } finally { f.close(); }
+});
+
+test('a foreign cursor restarts at the newest page in the requested chat only', async () => {
+  const f = fixture();
+  try {
+    for (const tool of createSessionContinuityTools()) f.app.tools.add(tool);
+    const wrong = f.app.store.addMessage(f.web.id, 'user', 'OTHER_DIALOGUE');
+    f.app.store.addMessage(f.dm.id, 'user', 'CORRECT_DIALOGUE');
+    f.app.script.push([call('read', 'session_context', { action: 'read', conversationId: f.dm.id, before: wrong.id })], text('Done.'));
+    await collect(runTurn(f.app, f.web.id, 'Read the other conversation.'));
+    const result = f.app.requests[1].messages.find(m => m.role === 'tool')!.content;
+    assert.match(result, /cursorRestarted/);
+    assert.match(result, /CORRECT_DIALOGUE/);
+    assert.doesNotMatch(result, /OTHER_DIALOGUE/);
+  } finally { f.close(); }
+});

@@ -28,7 +28,7 @@ export async function* turnSections(app: AppContext, conv: Conversation, opts: T
   const { store } = app;
   const { text, userMsg, tools, budget, workNow, external } = x;
   // Phase 44: what's in her library, what was shared in this chat, and passages for this message.
-  const libraryText = opts.group?.handoff || conv.partner || opts.outside || !app.library || opts.replay || workNow ? undefined : await librarySection(app, conv, text).catch((err: Error) => (console.warn(`library: ${err.message}`), undefined));
+  const libraryText = opts.group?.handoff || opts.group?.referenceId || conv.partner || opts.outside || !app.library || opts.replay || workNow ? undefined : await librarySection(app, conv, text).catch((err: Error) => (console.warn(`library: ${err.message}`), undefined));
   let projectText: string | undefined;
   if (!app.offRecord && conv.mode === 'coding' && app.projects && !opts.replay) {
     try {

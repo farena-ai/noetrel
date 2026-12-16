@@ -486,7 +486,7 @@ export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOption
   // A group chat with other people in it (a household room, a linked Discord or Telegram room), answering
   // someone else's line: nothing private of her own person is in her instructions (no memories, people,
   // recalled lines, library, plans, dates or bond), the same wall as a chat with another person.
-  const othersLine = Boolean(opts.group?.handoff || (opts.group && opts.partnerAuthor && !opts.partnerAuthor.owner));
+  const othersLine = Boolean(opts.group?.handoff || opts.group?.referenceId || (opts.group && opts.partnerAuthor && !opts.partnerAuthor.owner));
   const priv = !conv.partner && !othersLine;
   const focusNow = priv && focusShortNow(app) ? currentFocus(app) : undefined;
   return opts.replay ? replaySystem : buildSystemPrompt(app.persona, {

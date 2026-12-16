@@ -9,6 +9,11 @@ or give a tool permission to do anything.
 
 ## Reference one chat
 
+Since 6.12.2 the preview and chat use the same parser. Paste the ID followed by a dash and your question, or label it Chat ID, Conversation ID or Session ID. Use one ID. A trailing label also works, for example **[ID] try that chat ID**. In owner-only groups, explicitly ask to read the chat by its unique title. A past-chat follow-up checks up to four recent owner lines within 30 minutes and stops at a topic or audience change. A stale page cursor in a model tool request restarts at the newest page of the same eligible conversation and marks the restart.
+
+In the web app an explicit reference between two owner-only companion groups can select shared excerpts from the last 500 rows of each copy, prioritizing words in the question. Each current companion must have a copy and allow continuity. No linked, private, archived, guest or withdrawn source history. This never enables the direct session tools in groups.
+
+
 Choose **Copy chat ID** in its sidebar menu. Paste the ID alone, or type `Reference chat: <ID>` and your question in a different eligible chat. The preview shows an eligible title and date only. Dismiss it without changing your draft or remove the ID to cancel. Exact lookup can reach beyond the recent list. Only the most recent messages that fit the context budget are shown at first. Older pages require the session read tool. Archived, forgotten, work-profile and inaccessible histories cannot be opened this way. The ID is a locator, never a permission or a memory entry.
 
 ## Turn it on or off

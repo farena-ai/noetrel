@@ -45,7 +45,7 @@
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 6.12.0 — **Initiative and collaboration** · Ask one companion to draft and another to review in a group chat. [See what changed](#whats-new)
+> **Status:** 6.12.2 — **Chat references and check-ins** · Paste a chat ID before your question to reference a shared group conversation. [See what changed](#whats-new)
 >
 > See the [latest release](https://github.com/farena-ai/noetrel/releases/latest) for available installers and signing details. [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -266,9 +266,9 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ## What's New
 
+- **6.12.2** · Companions discard interrupted check-ins before sending them.
 - **6.12.0** · Get a check-in on a plan for tomorrow when proactive messages are enabled.
 - **6.11.0** · Discord distinguishes shared names and corrected relationships.
-- **6.10.0** · See layout warnings with browser screenshots.
 
 <!-- sara:recent-releases:start -->
 
@@ -276,6 +276,7 @@ Recent releases · 15 December 2026. [Full changelog](CHANGELOG.md) · [All down
 
 | Release | What changed for you |
 |---|---|
+| **[6.12.2](https://github.com/farena-ai/noetrel/releases/tag/v6.12.2)** | Paste a chat ID before your question to reference a shared group conversation. A stale message cursor restarts at the newest page of the requested chat. |
 | **[6.12.0](https://github.com/farena-ai/noetrel/releases/tag/v6.12.0)** | Ask one companion to draft and another to review in a group chat. Replies distinguish sampled frames, speech excerpts and scanned pages. |
 | **[6.11.0](https://github.com/farena-ai/noetrel/releases/tag/v6.11.0)** | Pick up a recent plan in another verified direct chat. Companions vary repeated openings and give conversations room to breathe. |
 | **[6.10.0](https://github.com/farena-ai/noetrel/releases/tag/v6.10.0)** | Find related tests as you edit and follow unfinished work after an interruption. Coding model rankings now consider recorded test results. |

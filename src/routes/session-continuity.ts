@@ -1,3 +1,4 @@
+import { groupReference } from '../group-reference.ts';
 import { HttpError, readJson, send } from '../http.ts';
 import { en } from '../i18n.ts';
 import { adultModeOn } from '../settings.ts';
@@ -29,6 +30,11 @@ export function createSessionContinuityRoutes(ctx: RouteCtx): RouteHandler {
       requireOwner();
       if (typeof body?.id !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(body.id)) throw unavailable();
       try {
+        if (app.store.getConversation(parts[1])?.channel === 'group') {
+          const room = groupReference(app, parts[1], body.id.toLowerCase(), '');
+          if (!room) throw unavailable();
+          return send(res, 200, { title: room.title, at: room.at });
+        }
         const source = continuityForTurn(app, parts[1])?.read(body.id.toLowerCase()).source;
         if (!source) throw unavailable();
         return send(res, 200, { title: source.title, at: source.lastDialogueAt });
