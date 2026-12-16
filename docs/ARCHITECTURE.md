@@ -1,5 +1,9 @@
 # Architecture
 
+## 7.1.1 — Discord visual shares
+
+The Discord bridge separates foreground media from optional background observation. It folds a delayed preview into the same turn and uses the existing bounded download, FFmpeg, safety and vision paths. See [chat apps](CHATS.md).
+
 ## 7.1 — Local companion preservation
 
 [Operator guide](PRESERVATION.md). The migration CLI runs separately from the server. Encrypted source snapshots stay offline. Node reads an explicit selection into a new native store, validates the reviewed output and installs only generated files under a new companion ID. No old permissions, executable code or active destinations are installed. The live dispatcher rejects stale companion requests and unowned message events stay out of companion subscribers.

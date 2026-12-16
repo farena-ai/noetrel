@@ -53,3 +53,25 @@ test('queue serializes background reads, forgets deleted work', async () => {
   await q.idle();
   assert.deepEqual(got, [1]);
 });
+
+test('Discord animated embeds use the proxy movie, keep a safe poster and reject arbitrary hosts', () => {
+  const video = { url: 'https://example.org/motion.mp4', proxy_url: 'https://images-ext-1.discordapp.net/external/hash/movie.mp4?format=mp4' };
+  const thumbnail = { proxy_url: 'https://images-ext-2.discordapp.net/external/hash/poster.webp' };
+  const gif = { type: 'gifv', video, thumbnail };
+  const files = embedPictures([gif, gif]);
+  assert.equal(files.length, 1);
+  assert.equal(files[0].url, video.proxy_url);
+  assert.equal(files[0].content_type, 'video/mp4');
+  assert.equal(files[0].preview?.url, thumbnail.proxy_url);
+  assert.equal(embedPictures([{ type: 'gifv', thumbnail }])[0].url, thumbnail.proxy_url);
+  for (const proxy_url of [
+    'https://images-ext-1.discordapp.net.example.org/m.mp4',
+    'http://images-ext-1.discordapp.net/m.mp4',
+    'https://u@cdn.discordapp.com/a.mp4',
+    'https://127.0.0.1/x.mp4',
+    'https://cdn.discordapp.com:444/v.mp4',
+  ]) {
+    assert.deepEqual(embedPictures([{ type: 'gifv', video: { ...video, proxy_url } }]), []);
+  }
+  assert.equal(mediaKind('Can you see the GIFs?'), 'gif');
+});

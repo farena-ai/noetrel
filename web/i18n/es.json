@@ -30057,9 +30057,8 @@
 "Hands-free": "Manos libres",
 "Local model ran short of memory; compressing context and retrying with a smaller window.": "El modelo local se quedó sin memoria suficiente; comprimiendo el contexto y reintentando con una ventana más pequeña.",
 "Context exceeded the model window; compressing earlier steps and retrying.": "El contexto superó la ventana del modelo; comprimiendo pasos anteriores y reintentando.",
-  "Keep working through long coding tasks with shorter tool output and automatic retries when context runs out.": "Continúa con tareas largas de programación gracias a resultados más breves y reintentos automáticos al agotarse el contexto.",
-  "Dismiss status bars at the top of chat and keep your place while typing.": "Oculta las barras de estado en la parte superior del chat y conserva tu posición al escribir.",
-  "Save important project decisions with fewer prompts.": "Guarda las decisiones importantes del proyecto con menos interrupciones.",
   "Rehearse a companion migration offline and review what stays archived.": "Ensaya una migración de compañero sin conexión y revisa qué queda archivado.",
-  "Keep messages for missing companions from reaching another agent.": "Evita que los mensajes para compañeros ausentes lleguen a otro agente."
+  "Keep messages for missing companions from reaching another agent.": "Evita que los mensajes para compañeros ausentes lleguen a otro agente.",
+  "See Discord GIFs and images when responding to a post.": "Ver GIF e imágenes de Discord al responder a una publicación.",
+  "Ask about a GIF by replying to it or referring to a recent post.": "Pregunta por un GIF respondiendo a él o mencionando una publicación reciente."
 }

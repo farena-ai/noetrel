@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 
 export function mediaKind(q: string) {
-  if (/\b(?:screenshots?|screen ?shots?|photos?|images?|pics?|pictures?|memes?|png|jpe?g|webp|gif|heic|avif)\b/i.test(q)) return 'image';
+  if (/\b(?:gifs?|gifv|animation|animated gif)\b/i.test(q)) return 'gif';
+  if (/\b(?:screenshots?|screen ?shots?|photos?|images?|pics?|pictures?|memes?|png|jpe?g|webp|heic|avif)\b/i.test(q)) return 'image';
   if (/\b(?:videos?|clips?|mp4|webm|mov)\b/i.test(q)) return 'video';
   if (/\b(?:audio|recording|mp3|wav|voice note)\b/i.test(q)) return 'audio';
   if (/\b(?:pdfs?|docx?|documents?|slides?|xlsx?|spreadsheets?|pptx?|csv)\b/i.test(q)) return 'document';
@@ -12,7 +13,7 @@ export function mediaKind(q: string) {
 }
 export function wantsMedia(q: string) {
   return (
-    /\b(?:read|review|summari[sz]e|find|check|open|show|saw|see|look at|compare|watch|analy[sz]e|earlier|previous|last|latest|posted|shared|uploaded|sent|thoughts on|think of|that|this|those|these|my)\b/i.test(
+    /\b(?:read|review|summari[sz]e|find|check|open|show|saw|see|look at|compare|watch|analy[sz]e|earlier|previous|last|latest|posted|shared|uploaded|sent|thoughts on|think of|describe|react to|what(?:'s| is| was)|that|this|those|these|my)\b/i.test(
       q,
     ) && !/\bhow (?:do|can|should) (?:i|you|we) (?:take|make|post|send|upload|create)\b/i.test(q)
   );
@@ -22,36 +23,59 @@ export function requestedSender(q: string, me: string, bot?: string) {
   if (tags.length > 1) return { id: 'invalid' };
   if (tags.length) return { id: tags[0] };
   if (/\b(?:my|mine|i (?:posted|sent|shared|uploaded))\b/i.test(q)) return { id: me };
-  const who = /\b([\p{L}\d_.-]+)(?:\s+(?:posted|shared|uploaded|sent)\b|['’]s\s+(?:last\s+)?(?:pic|photo|video|file|screenshot|image|pdf|clip)\b)/iu.exec(
-    q,
-  )?.[1];
+  const who =
+    /\b([\p{L}\d_.-]+)(?:\s+(?:posted|shared|uploaded|sent)\b|['’]s\s+(?:last\s+)?(?:pic|photo|video|file|screenshot|image|gif|pdf|clip)\b)/iu.exec(
+      q,
+    )?.[1];
   return who && !/^(?:you|he|she|they|who|what|that|just|was|it|there|is|has|someone)$/i.test(who) ? { name: who.toLowerCase() } : {};
 }
 
-export type Embed = { image?: { url?: string; proxy_url?: string }; thumbnail?: { url?: string; proxy_url?: string } };
-export function embedPictures(embeds: Embed[] = []) {
-  const seen = new Set<string>();
-  const files = [];
-  for (const e of embeds.slice(0, 10)) {
-    const im = e.image ?? e.thumbnail;
-    if (!im) continue;
-    for (const raw of [im.proxy_url, im.url]) {
-      if (!raw || raw.length > 4096) continue;
-      try {
-        const u = new URL(raw);
-        if (u.protocol !== 'https:' || u.username || u.password || u.port || !['media.discordapp.net', 'cdn.discordapp.com'].includes(u.hostname)) continue;
-        const match = /\.(png|jpe?g|webp|gif|avif|heic)$/i.exec(u.pathname);
-        if (!match || seen.has(u.pathname)) continue;
-        seen.add(u.pathname);
-        const ext = match[1].toLowerCase();
-        files.push({ filename: 'embed.' + ext, url: u.href, content_type: 'image/' + (ext === 'jpg' ? 'jpeg' : ext) });
-        break;
-      } catch {
+type Asset = { url?: string; proxy_url?: string };
+export type Embed = { type?: string; image?: Asset; thumbnail?: Asset; video?: Asset };
+type Media = { filename: string; url: string; content_type: string; animation?: boolean; preview?: Media };
+
+function asset(a: Asset | undefined, movie = false): Media | undefined {
+  for (const raw of [a?.proxy_url, a?.url]) {
+    if (!raw || raw.length > 4096) continue;
+    try {
+      const u = new URL(raw);
+      if (
+        u.protocol !== 'https:' ||
+        u.username ||
+        u.password ||
+        u.port ||
+        !/^(?:media\.discordapp\.net|cdn\.discordapp\.com|images-ext-[12]\.discordapp\.net)$/.test(u.hostname)
+      )
         continue;
-      }
+      const ext = (movie ? /\.(mp4|webm|mov)$/i : /\.(png|jpe?g|webp|gif|avif|heic)$/i).exec(u.pathname)?.[1].toLowerCase();
+      if (!ext) continue;
+      const mime = movie ? 'video/' + (ext === 'mov' ? 'quicktime' : ext) : 'image/' + (ext === 'jpg' ? 'jpeg' : ext);
+      return { filename: 'embed.' + ext, url: u.href, content_type: mime };
+    } catch {
+      continue;
     }
   }
+}
+
+export function embedPictures(embeds: Embed[] = []): Media[] {
+  const seen = new Set<string>(),
+    files: Media[] = [];
+  for (const e of embeds.slice(0, 10)) {
+    const still = asset(e.image) ?? asset(e.thumbnail);
+    const movie = asset(e.video, true);
+    const media = movie ?? still;
+    if (!media || seen.has(media.url)) continue;
+    seen.add(media.url);
+    files.push({ ...media, ...(e.type === 'gifv' ? { animation: true } : {}), ...(movie && still ? { preview: still } : {}) });
+  }
   return files;
+}
+
+// Only a hint to wait for Discord's preview. Never fetch or resolve a URL from message text.
+export function awaitsPreview(text: string) {
+  return /https:\/\/(?:(?:www\.|media\d*\.)?(?:klipy\.com|tenor\.com|giphy\.com)\/|[^\s<>]+\.(?:gifv?|png|jpe?g|webp|webm|mp4)(?:[?#\s>]|$))/i.test(
+    text,
+  );
 }
 
 /** Fetch only Discord-provided attachment URLs. Never accept a redirect from a preview. */
@@ -127,7 +151,9 @@ export function pendingReads(dataDir: string, change?: (items: PendingRead[]) =>
   try {
     const raw = JSON.parse(readFileSync(path, 'utf8'));
     if (Array.isArray(raw))
-      rows = raw.filter((e) => e && [e.channel, e.guild, e.id].every((v) => typeof v === 'string' && /^\d{1,22}$/.test(v)) && Date.now() - e.at < 900000);
+      rows = raw.filter(
+        (e) => e && [e.channel, e.guild, e.id].every((v) => typeof v === 'string' && /^\d{1,22}$/.test(v)) && Date.now() - e.at < 900000,
+      );
   } catch {
     /* No interrupted reads. */
   }

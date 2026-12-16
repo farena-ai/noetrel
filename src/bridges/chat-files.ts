@@ -59,6 +59,8 @@ export interface ChatFile {
   mime?: string;
   size?: number;
   get: () => Promise<Buffer>;
+  animation?: boolean;
+  poster?: () => Promise<IncomingFile>;
 }
 
 export interface ShareContext {
@@ -157,7 +159,7 @@ export interface VideoLook {
 const clock = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** A few frames spread over the video, and the words of its sound when hearing is set up. */
-export async function lookAtVideo(app: AppContext, name: string, bytes: Buffer, audioOnly = false, cached?: Timeline, query = '', current?: () => boolean): Promise<VideoLook> {
+export async function lookAtVideo(app: AppContext, name: string, bytes: Buffer, audioOnly = false, cached?: Timeline, query = '', current?: () => boolean, animation = false): Promise<VideoLook> {
   const bin = videoTools.ffmpeg();
   if (!bin) return { frames: [], problem: (audioOnly ? 'audio clips' : 'videos') + ' need FFmpeg on the computer running the app, and it is not installed (Settings → Programs)' };
   const dir = mkdtempSync(join(tmpdir(), 'noetrel-video-'));
@@ -170,7 +172,7 @@ export async function lookAtVideo(app: AppContext, name: string, bytes: Buffer, 
     const sound = /Stream #[^\n]*Audio:/.test(probe.stderr);
     if (!d && !sound && !/Stream #[^\n]*Video:/.test(probe.stderr)) return { frames: [], problem: "the video couldn't be opened (it may be damaged or in a format FFmpeg doesn't know)" };
     const { depth } = intelligence(app);
-    const n = audioOnly ? 0 : seconds < 2 ? 1 : depth === 'quick' ? 3 : Math.min(depth === 'deep' ? 16 : 8, Math.max(VIDEO_FRAMES, Math.ceil(seconds / (depth === 'deep' ? 12 : 30))));
+    const n = audioOnly ? 0 : seconds < 2 ? (animation && seconds >= 0.15 ? 3 : 1) : depth === 'quick' ? 3 : Math.min(depth === 'deep' ? 16 : 8, Math.max(VIDEO_FRAMES, Math.ceil(seconds / (depth === 'deep' ? 12 : 30))));
     const stamp = /\b(?:(\d{1,2}):)?(\d{1,3}):([0-5]\d)\b/.exec(query);
     const focus = stamp ? Number(stamp[1] || 0) * 3600 + Number(stamp[2]) * 60 + Number(stamp[3]) : -1;
     const targeted = focus >= 0 && focus < seconds;
@@ -198,7 +200,7 @@ export async function lookAtVideo(app: AppContext, name: string, bytes: Buffer, 
       const out = join(dir, `frame-${i}.jpg`);
       const r = await videoTools.run(bin, ['-hide_banner', '-loglevel', 'error', '-y', '-ss', at.toFixed(2), ...input(src), '-frames:v', '1', '-vf', scaled(depth === 'deep' ? 1536 : 1024), '-q:v', '4', out]).catch(() => ({ code: 1 }));
       const frame = r.code === 0 && outputBytes(out);
-      if (frame) frames.push({ bytes: frame, mime: 'image/jpeg', name: `frame-${i + 1}.jpg`, label: `Frame at ${clock(at)} of the video "${name}"` });
+      if (frame) frames.push({ bytes: frame, mime: 'image/jpeg', name: `frame-${i + 1}.jpg`, label: `Frame at ${clock(at)}${animation ? " (sample " + (i + 1) + " of " + times.length + ")" : ""} of the video "${name}"` });
     }
     const look: VideoLook = { frames, times, ...(seconds ? { seconds } : {}) };
     if (frames.length < n) problems.push(`only ${frames.length} of ${n} frame samples decoded`);
@@ -266,6 +268,19 @@ export async function takeSharedFiles(app: AppContext, ctx: ShareContext, files:
       if (!out.lines.includes(VIDEOS_OFF_LINE)) out.lines.push(VIDEOS_OFF_LINE);
       continue;
     }
+    const poster = async (bytes?: Buffer) => {
+      if (!video || out.frames.length >= MAX_VISUALS_IN || (ctx.current && !ctx.current())) return false;
+      const still = f.mime === 'video/gif' && bytes?.subarray(0, 4).toString() === 'GIF8'
+        ? { bytes, mime: 'image/gif', name: f.name }
+        : await f.poster?.().catch(() => undefined);
+      if (!still || (ctx.current && !ctx.current())) return false;
+      out.frames.push({ ...still, label: 'Still preview only. Motion was unavailable.', sample: { evidence, index: 0 } });
+      evidence.expected = 1;
+      said.push('📎 ' + f.name);
+      once.push('[Only a still preview was available. Do not infer movement or audio.]');
+      if (ctx.diagnostics) recordAnalysis(app, 'video', 'partial', 'still preview only');
+      return true;
+    };
     const cap = video || audio ? VIDEO_MAX_BYTES : READ_ONCE_MAX_BYTES;
     if ((f.size ?? 0) > cap) {
       if(ctx.diagnostics)recordAnalysis(app,'attachment','skipped','size');
@@ -279,6 +294,7 @@ export async function takeSharedFiles(app: AppContext, ctx: ShareContext, files:
       if (ctx.current && !ctx.current()) break;
       if (bytes.length > cap) throw new Error(`it's too big (over ${cap / 1024 / 1024} MB)`);
     } catch (err) {
+      if (await poster()) continue;
       said.push(`📎 ${f.name}`);
       if(ctx.diagnostics)recordAnalysis(app,'attachment','failed','download');
       once.push(cantReadNote(who, f.name, `it couldn't be downloaded (${(err as Error).message.replace(/\.$/, '')})`));
@@ -289,14 +305,15 @@ export async function takeSharedFiles(app: AppContext, ctx: ShareContext, files:
     const config = intelligence(app);
     const ttl = config.cacheMinutes * 60_000;
     const key = ttl && ctx.scope && ctx.senderId && ctx.private === false && !ctx.passive
-      ? createHash('sha256').update(JSON.stringify([ctx.scope, ctx.senderId, ctx.who, ctx.othersPhotos, f.name, f.mime, config.depth, config.ocr, video || audio ? [app.settings.get().voice?.stt,ctx.query?.match(/\b(?:\d{1,2}:)?\d{1,3}:[0-5]\d\b/)?.[0]] : ctx.query])).update(bytes).digest('hex') : '';
+      ? createHash('sha256').update(JSON.stringify([ctx.scope, ctx.senderId, ctx.who, ctx.othersPhotos, f.name, f.mime, config.depth, config.ocr, f.animation, video || audio ? [app.settings.get().voice?.stt,ctx.query?.match(/\b(?:\d{1,2}:)?\d{1,3}:[0-5]\d\b/)?.[0]] : ctx.query])).update(bytes).digest('hex') : '';
     if (video || audio) {
       const cache = timelines.open(app, app.now().getTime(), ttl, key);
-      const look = await lookAtVideo(app, f.name, bytes, audio, cache.hit, ctx.query, ctx.current).catch((err: Error) => ({ frames: [], problem: err.message }) as VideoLook);
+      const look = await lookAtVideo(app, f.name, bytes, audio, cache.hit, ctx.query, ctx.current, f.animation).catch((err: Error) => ({ frames: [], problem: err.message }) as VideoLook);
       const kind = audio ? 'audio clip' : 'video';
       said.push(`${audio ? '🎧' : '🎬'} ${f.name}`);
       evidence.expected = look.times?.length ?? look.frames.length;
       if (!look.frames.length && look.words === undefined) {
+        if (await poster(bytes)) continue;
         if (ctx.diagnostics) recordAnalysis(app, evidence.kind, 'failed');
         once.push(cantReadNote(who, f.name, look.problem ?? "the video couldn't be looked at"));
         continue;
@@ -323,7 +340,7 @@ export async function takeSharedFiles(app: AppContext, ctx: ShareContext, files:
       if (ctx.diagnostics) recordAnalysis(app, evidence.kind, look.problem ? 'partial' : 'ready',
         look.frames.length + '/' + evidence.expected + ' selected, ' + evidence.ranges.length + ' speech intervals');
       out.frames.push(...look.frames);
-      const parts = [`${who} shared ${audio ? 'an audio clip' : 'a video'}, "${f.name}"${look.seconds ? ` (${clock(look.seconds)} long)` : ''}.`];
+      const parts = [`${who} shared ${audio ? 'an audio clip' : f.animation ? 'an animated GIF' : 'a video'}, "${f.name}"${look.seconds ? ` (${clock(look.seconds)} long)` : ''}.`];
       if (look.frames.length) parts.push(`${look.frames.length === 1 ? 'One picture' : `${look.frames.length} pictures`} taken from it come with this message${owner ? '' : ' (described by the picture model)'}.`);
       if (look.words === '') parts.push('Its sound has no words that could be made out.');
       if (look.problem) parts.push(`Not everything could be used: ${look.problem}.`);

@@ -54,7 +54,7 @@ const wav = (): Buffer => {
 };
 
 /** A stand-in FFmpeg: a 20 s video with sound; frames are real pictures, the sound a WAV. Returns the calls. */
-function fakeFfmpeg(o: { sound?: boolean } = {}): { calls: string[][]; restore: () => void } {
+function fakeFfmpeg(o: { sound?: boolean; short?: boolean } = {}): { calls: string[][]; restore: () => void } {
   const calls: string[][] = [];
   const saved = { ...videoTools };
   const run: VideoRun = async (_bin, args) => {
@@ -62,7 +62,7 @@ function fakeFfmpeg(o: { sound?: boolean } = {}): { calls: string[][]; restore: 
     const out = args.at(-1)!;
     if (args.includes('-frames:v')) writeFileSync(out, makeTestPicture(8));
     else if (args.includes('-vn')) writeFileSync(out, wav());
-    else return { code: 1, stderr: `Input #0, mov,mp4\n  Duration: 00:00:20.00, start: 0.000000, bitrate: 900 kb/s\n  Stream #0:0: Video: h264, yuv420p, 640x360\n${o.sound === false ? '' : '  Stream #0:1: Audio: aac, 44100 Hz, stereo\n'}At least one output file must be specified` };
+    else return { code: 1, stderr: `Input #0, mov,mp4\n  Duration: 00:00:${o.short ? "01.50" : "20.00"}, start: 0.000000, bitrate: 900 kb/s\n  Stream #0:0: Video: h264, yuv420p, 640x360\n${o.sound === false ? '' : '  Stream #0:1: Audio: aac, 44100 Hz, stereo\n'}At least one output file must be specified` };
     return { code: 0, stderr: '' };
   };
   videoTools.ffmpeg = () => 'ffmpeg';
@@ -484,3 +484,63 @@ test('T200 pickEarlier and asksAboutFile', () => {
   assert.ok(asksAboutFile('what do you think of resume.docx'));
   assert.ok(!asksAboutFile('how was your day?'));
 });
+
+import { setNetTransport } from '../src/net-guard.ts';
+const animation = {
+  type: 'gifv',
+  video: { url: 'https://example.org/ignored.mp4', proxy_url: 'https://images-ext-1.discordapp.net/external/hash/clip.mp4' },
+  thumbnail: { proxy_url: 'https://images-ext-2.discordapp.net/external/hash/poster.webp' },
+};
+for(const mode of ['immediate','delayed','reply','recent','fallback','deleted','off','native','image','sticker','short','refresh']){
+  test('Discord visual share without background awareness: '+mode,async t=>{
+    const {app,bridge,rest}=await dcSetup(t,{media:{photosFromOthers: mode==='off'?'off':'describe'}});
+    app.settings.update({discord:{...app.settings.get().discord,alwaysRespond:true}});
+    const ff=fakeFfmpeg({sound:false,short:mode==='short'});
+    t.after(ff.restore);
+    const gets:string[]=[];
+    const original={id:'321',channel_id:'200',guild_id:'g',author:BOB,content:'https://klipy.com/gifs/fixture',attachments:[],embeds:[animation],timestamp:'2026-12-01T11:59:59Z'};
+    setNetTransport(async(input,init)=>{
+      const url=String(input);
+      if(url===animation.video.proxy_url || url===animation.thumbnail.proxy_url || url.endsWith('/direct.gif') || url==='https://cdn.discordapp.com/stickers/123.png'){
+        gets.push(url);
+        assert.equal(init?.redirect,'error');
+        if(mode==='fallback' && url===animation.video.proxy_url) return new Response(null,{status:404});
+        return new Response(new Uint8Array(makeTestPicture(8)));
+      }
+      if(url.includes('/channels/200/messages?limit='))return Response.json([original]);
+      if(url.endsWith('/channels/200/messages/321')) return Response.json(original);
+      if(!url.startsWith(rest.url)) throw Error('External URLs are forbidden in this test');
+      return fetch(input,init);
+    });
+    t.after(()=>setNetTransport());
+    const still=mode==='fallback'||mode==='image'||mode==='sticker';
+    for(let i=0;i<(still?1:mode==='short'?3:4);i++) app.script.push(text('LABEL: ok\nDESCRIPTION: A lighthouse at stage '+(i+1)+'.'));
+    app.script.push(text('A lighthouse!'));
+    if(mode==='reply'||mode==='recent'){
+      await bridge.handleMessage(inRoom({id:'456',content:'<@900> what was that GIF?',...(mode==='reply'?{referenced_message:original}:{})}));
+    }else if(mode==='delayed'||mode==='deleted'){
+      const turn=bridge.handleMessage(inRoom({...original,embeds:[],mentions:[]}));
+      await new Promise(r=>setTimeout(r,25));
+      if(mode==='deleted')bridge.handleDelete(original);
+      else bridge.handleUpdate({channel_id:'200',id:'321',embeds:[animation]});
+      await turn;
+    }else if(mode==='refresh'){
+      await bridge.handleMessage(inRoom({...original,embeds:[],mentions:[]}));
+    }else if(mode==='sticker'){
+      await bridge.handleMessage(inRoom({content:'',sticker_items:[{id:'123',format_type:1}]}));
+    }else if(mode==='native'){
+      await bridge.handleMessage(inRoom({content:'',attachments:[{filename:'direct.gif',content_type:'image/gif',url:rest.url+'/direct.gif'}]}));
+    }else await bridge.handleMessage(inRoom({...original,mentions:[],embeds:mode==='image'?[{image:animation.thumbnail}]:[animation]}));
+    if(mode==='off'||mode==='deleted'){
+      assert.equal(gets.length,0);
+      if(mode==='deleted')assert.equal(app.requests.length,0);
+      return;
+    }
+    assert.ok(gets.length>0,mode);
+    const last=lastUser(app.requests.at(-1)!)!.content;
+    assert.match(last,/A lighthouse at stage 1/);
+    if(!still)assert.match(last,mode==='short'?/A lighthouse at stage 3/:/A lighthouse at stage 4/);
+    if(mode==='fallback')assert.match(last,/still preview/i);
+    assert.equal(rest.texts('200').filter(x=>x.includes('A lighthouse!')).length,1);
+  });
+}

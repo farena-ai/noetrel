@@ -2,6 +2,23 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.1.1",
+   "date": "2026-12-16",
+   "title": "",
+   "items": [
+    {
+     "id": "7-1-1-see-discord-gifs-and-images",
+     "kind": "fixed",
+     "text": "See Discord GIFs and images when responding to a post."
+    },
+    {
+     "id": "7-1-1-ask-about-a-gif-by",
+     "kind": "fixed",
+     "text": "Ask about a GIF by replying to it or referring to a recent post."
+    }
+   ]
+  },
+  {
    "version": "7.1.0",
    "date": "2026-12-16",
    "title": "",
@@ -161,28 +178,6 @@
      "id": "6-9-0-check-failed-tests-again-and",
      "kind": "new",
      "text": "Check failed tests again and retrieve recent chats faster."
-    }
-   ]
-  },
-  {
-   "version": "6.8.0",
-   "date": "2026-12-15",
-   "title": "",
-   "items": [
-    {
-     "id": "6-8-0-keep-working-through-long-coding",
-     "kind": "new",
-     "text": "Keep working through long coding tasks with shorter tool output and automatic retries when context runs out."
-    },
-    {
-     "id": "6-8-0-dismiss-status-bars-at-the",
-     "kind": "new",
-     "text": "Dismiss status bars at the top of chat and keep your place while typing."
-    },
-    {
-     "id": "6-8-0-save-important-project-decisions-with",
-     "kind": "new",
-     "text": "Save important project decisions with fewer prompts."
     }
    ]
   }

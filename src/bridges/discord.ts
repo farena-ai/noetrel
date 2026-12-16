@@ -225,13 +225,14 @@ const DISCORD_STATUS = en('How full this chat is (the owner sees more)');
 import { supportFor } from '../work/support.ts';
 import { personalRecall, ambiguousRoomQuestion } from '../discord-speaker.ts';
 import { intelligence, recordAnalysis, watching } from '../intelligence.ts';
-import { BackgroundQueue, embedPictures, fetchAttachment, mediaKind, wantsMedia, requestedSender, pendingReads, type Embed } from './discord-perception.ts';
+import { BackgroundQueue, awaitsPreview, embedPictures, fetchAttachment, mediaKind, wantsMedia, requestedSender, pendingReads, type Embed } from './discord-perception.ts';
 import { fenceLines } from '../cheap.ts';
 import { isPicture, MAX_VISUAL_BYTES, MAX_VISUALS_IN, VISUAL_SIZE_LINE } from './media.ts';
 import { minorInText, isAudio, READ_ONCE_MAX_BYTES, VIDEO_MAX_BYTES } from './chat-files.ts';
-type DAttachment = { sourceId?: string; sourceRoom?: string; sourceAuthor?: string; id?: string; url: string; filename?: string; content_type?: string; size?: number; duration_secs?: number; description?: string };
+type DAttachment = { animation?: boolean; preview?: DAttachment; sourceId?: string; sourceRoom?: string; sourceAuthor?: string; id?: string; url: string; filename?: string; content_type?: string; size?: number; duration_secs?: number; description?: string };
 interface DMessage {
   embeds?: Embed[];
+  sticker_items?: { id: string; format_type: number }[];
   id: string;
   channel_id: string;
   guild_id?: string;
@@ -248,7 +249,7 @@ interface DMessage {
   /** Phase 110: when it was sent (ISO), and the message it replies to. */
   timestamp?: string;
   message_reference?: { message_id?: string; channel_id?:string } | null;
-  referenced_message?: { id?: string; channel_id?:string; content?:string; author?: DUser; attachments?: DAttachment[] } | null;
+  referenced_message?: { sticker_items?: DMessage["sticker_items"]; embeds?: Embed[]; id?: string; channel_id?:string; content?:string; author?: DUser; attachments?: DAttachment[] } | null;
   /** C24: 7 = someone joined the server (the welcome line in its system channel). */
   type?: number;
 }
@@ -402,12 +403,12 @@ export class DiscordBridge {
     }
   }
 
-  async #rest<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async #rest<T>(method: string, path: string, body?: unknown, timeout = 30_000): Promise<T> {
     const res = await netFetch(`${this.#api}${path}`, {
       method,
       headers: { authorization: `Bot ${this.#token}`, 'content-type': 'application/json' },
       ...(body ? { body: JSON.stringify(body) } : {}),
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(timeout),
     });
     return this.#answer<T>(method, path, res);
   }
@@ -993,6 +994,7 @@ export class DiscordBridge {
     this.#background.cancel(id);
   }
   resetAwareness() {
+    for (const cancel of this.#previews.values()) cancel();
     for (const row of this.#observed.values()) if (row.timer) clearTimeout(row.timer);
     this.#observed.clear();
     this.#background.pending.clear();
@@ -1103,18 +1105,57 @@ export class DiscordBridge {
         this.#remember(this.#prepare({ ...m, guild_id: entry.guild }), entry.at);
     }
   }
-  #prepare(msg: DMessage): DMessage {
+  // Discord sometimes publishes a share before its preview. Fold one matching edit into
+  // the original turn. Never create another reply or fetch the member's link directly.
+  readonly #previews = new Map<string, (update?: Partial<DMessage>) => void>();
+  async #withPreview(msg: DMessage): Promise<DMessage | undefined> {
+    const ready = this.#prepare(msg, true);
+    if (ready.attachments?.length || !awaitsPreview(msg.content) || this.#previews.size >= 32) return ready;
+    const key = msg.channel_id + ':' + msg.id;
+    if (this.#previews.has(key)) return;
+    let cancelled = false;
+    try {
+      const edit = await new Promise<Partial<DMessage> | undefined>((resolve) => {
+        const timer = setTimeout(() => resolve(undefined), 1300);
+        this.#previews.set(key, (update) => {
+          clearTimeout(timer);
+          if (!update || (update.content !== undefined && update.content !== msg.content) ||
+              (update.author && update.author.id !== msg.author.id)) cancelled = true;
+          resolve(update);
+        });
+      });
+      if (cancelled) return;
+      if (edit?.embeds?.length && embedPictures(edit.embeds).length) return this.#prepare({ ...msg, embeds: edit.embeds }, true);
+      const fresh = await this.#rest<DMessage>('GET', '/channels/' + msg.channel_id + '/messages/' + msg.id, undefined, 2500).catch(() => undefined);
+      if (cancelled) return;
+      if (!fresh?.id) return ready;
+      if (fresh.id !== msg.id || fresh.channel_id !== msg.channel_id || fresh.author?.id !== msg.author.id ||
+          fresh.author.bot || fresh.webhook_id || fresh.content !== msg.content || (fresh.guild_id && fresh.guild_id !== msg.guild_id)) return;
+      return this.#prepare({ ...msg, embeds: fresh.embeds }, true);
+    } finally { this.#previews.delete(key); }
+  }
+  #prepare(msg: DMessage, responding = false): DMessage {
     const files = [...(msg.attachments ?? [])];
     const dc = discordSettings(this.#app);
     if (
-      msg.guild_id &&
+      !msg.author.bot && !msg.webhook_id && (responding || (msg.guild_id &&
       !(dc.ownerWorkInServers && isDiscordOwner(dc, msg.author.id)) &&
       intelligence(this.#app).awareness === 'media' &&
-      watching(intelligence(this.#app), msg.channel_id)
+      watching(intelligence(this.#app), msg.channel_id)))
     ) {
       for (const e of embedPictures(msg.embeds)) if (!files.some((a) => a.url === e.url)) files.push(e);
+      for (const s of (msg.sticker_items ?? []).slice(0, 3)) {
+        if (!/^\d{1,22}$/.test(s.id) || ![1, 2, 4].includes(s.format_type)) continue;
+        const ext = s.format_type === 4 ? 'gif' : 'png';
+        const url = 'https://cdn.discordapp.com/stickers/' + s.id + '.' + ext;
+        if (!files.some(a => a.url === url)) files.push({ url, filename: 'sticker.' + ext, content_type: 'image/' + ext });
+      }
     }
-    return { ...msg, attachments: files.map((a) => ({ ...a, sourceId: msg.id, sourceRoom: msg.channel_id, sourceAuthor: msg.author.id })) };
+    return { ...msg, attachments: files.map((a) => {
+      const gif = a.content_type === 'image/gif' || /\.gif$/i.test(a.filename ?? '');
+      return { ...a, ...(gif ? { animation: true, content_type: 'video/gif' } : {}),
+        sourceId: msg.id, sourceRoom: msg.channel_id, sourceAuthor: msg.author.id };
+    }) };
   }
   async #download(a: DAttachment, max: number) {
     const refresh = async () => {
@@ -1143,6 +1184,10 @@ export class DiscordBridge {
         (msg.message_reference?.channel_id && msg.message_reference.channel_id !== msg.channel_id))
     )
       return own;
+    if (ref?.id && (ref.sticker_items?.length || ref.embeds?.length || awaitsPreview(ref.content ?? '') || ref.attachments?.some(a => a.content_type === 'image/gif'))) {
+      this.#recent.clear(msg.channel_id, msg.author.id);
+      return own;
+    }
     const back = ref?.author?.id === msg.author.id && ref.attachments?.length ? ref.attachments : this.#recent.take(msg.channel_id, msg.author.id);
     if (back === ref?.attachments) this.#recent.clear(msg.channel_id, msg.author.id);
     return [...own, ...back.filter((a) => !(a.content_type ?? '').startsWith('audio/'))];
@@ -1167,7 +1212,7 @@ export class DiscordBridge {
               .replace(/\d+$/, '') === target.name || n?.toLowerCase() === target.name,
         ));
     const usable = (a: DAttachment) =>
-      !kind ||
+      !kind || ((kind === 'gif' || kind === 'image') && Boolean(a.animation)) ||
       kind ===
         (isPicture(a.content_type, a.filename) ? 'image' : isVideo(a.content_type, a.filename) ? 'video' : isAudio(a.content_type, a.filename) ? 'audio' : 'document');
     const ref = msg.referenced_message;
@@ -1177,7 +1222,7 @@ export class DiscordBridge {
       roomAside(ref?.content ?? '')
     )
       return;
-    if (ref?.id && ref.author && ref.author.id !== this.#me?.id && !ref.author.bot && ref.attachments?.some(usable)) {
+    if (ref?.id && ref.author && ref.author.id !== this.#me?.id && !ref.author.bot && (ref.attachments?.length || ref.sticker_items?.length || ref.embeds?.length || awaitsPreview(ref.content ?? ''))) {
       // The referenced copy in the event can carry an old link: fetch the message again.
       const fresh = await this.#rest<DMessage>('GET', `/channels/${msg.channel_id}/messages/${ref.id}`).catch(() => undefined);
       if (
@@ -1186,11 +1231,11 @@ export class DiscordBridge {
         fresh.id !== ref.id ||
         fresh.channel_id !== msg.channel_id ||
         fresh.author?.id !== ref.author.id ||
-        fresh.webhook_id ||
+        fresh.author.bot || fresh.webhook_id || (fresh.guild_id && fresh.guild_id !== msg.guild_id) ||
         roomAside(fresh.content ?? '')
       )
         return;
-      return { author: ref.author, files: (fresh.attachments ?? []).filter(usable) };
+      return { author: ref.author, files: (this.#prepare({ ...fresh, guild_id: msg.guild_id }, true).attachments ?? []).filter(usable) };
     }
     const list = await this.#rest<DMessage[]>('GET', `/channels/${msg.channel_id}/messages?limit=${EARLIER_MESSAGES}&before=${msg.id}`).catch(() => undefined);
     if (!Array.isArray(list)) return undefined;
@@ -1207,13 +1252,13 @@ export class DiscordBridge {
         (m) =>
           m?.author &&
           matches(m.author) &&
-          m.channel_id === msg.channel_id &&
+          m.channel_id === msg.channel_id && (!m.guild_id || m.guild_id === msg.guild_id) &&
           m.author.id !== this.#me?.id &&
           !m.author.bot &&
           !m.webhook_id &&
           !roomAside(m.content ?? ''),
       )
-      .map((m) => this.#prepare({ ...m, guild_id: msg.guild_id }))
+      .map((m) => this.#prepare({ ...m, guild_id: msg.guild_id }, true))
       .filter((m) => m.attachments?.some(usable))
       .map((m) => ({
         authorId: m.author.id,
@@ -1239,6 +1284,8 @@ export class DiscordBridge {
       name: (a.filename ?? decodeURIComponent(new URL(a.url).pathname.split('/').pop() ?? 'file')).slice(0, 120) || 'file',
       ...(a.content_type ? { mime: a.content_type } : {}),
       ...(a.size !== undefined ? { size: a.size } : {}),
+      animation: a.animation,
+      ...(a.preview ? { poster: async () => ({ bytes: await this.#download(a.preview!, MAX_VISUAL_BYTES), mime: a.preview!.content_type, name: a.preview!.filename }) } : {}),
       get: () => this.#download(a, isVideo(a.content_type, a.filename) || isAudio(a.content_type, a.filename) ? VIDEO_MAX_BYTES : READ_ONCE_MAX_BYTES),
     };
   }
@@ -1284,6 +1331,7 @@ export class DiscordBridge {
 
   /** MESSAGE_UPDATE (public for tests): the logged line takes the new text. */
   handleUpdate(d: Partial<DMessage> & { id: string; channel_id: string }): void {
+    if (d.embeds?.length || d.content !== undefined) this.#previews.get(d.channel_id + ':' + d.id)?.(d);
     const previous = this.#observed.get(d.id);
     if (previous && (d.content !== undefined || d.attachments || d.embeds)) {
       this.#forgetObservation(d.id);
@@ -1302,6 +1350,7 @@ export class DiscordBridge {
 
   /** MESSAGE_DELETE (public for tests): a deleted message is removed from the log. */
   handleDelete(d: { id: string; channel_id: string }): void {
+    this.#previews.get(d.channel_id + ':' + d.id)?.();
     const room = this.#keeping(d.channel_id);
     for (const [key, b] of this.#bursts) if (b.ids.includes(d.id)) this.#bursts.delete(key);
     this.#forgetObservation(d.id);
@@ -1603,6 +1652,11 @@ export class DiscordBridge {
     // T78: a reply to one of the companions' webhook posts calls on the room too.
     const ref = msg.referenced_message as { webhook_id?: string } | null | undefined;
     const calledHere = this.#called(msg, cfg) || Boolean(ref?.webhook_id && ref.webhook_id === this.#hookOf(msg.channel_id)?.id);
+    if (calledHere && !msg.author.bot && (msg.embeds?.length || msg.sticker_items?.length || awaitsPreview(msg.content)) && (fromOwner || othersPhotosOn(this.#app, 'discord', msg.channel_id))) {
+      const ready = await this.#withPreview(msg);
+      if (!ready) return;
+      msg = ready;
+    }
     // T78: a voice message is heard like one in her DMs (the owner's always; someone else's only when it replies to her).
     let heard = '';
     const note = (msg.attachments ?? []).find((a) => (a.content_type ?? '').startsWith('audio/'));
@@ -1803,6 +1857,11 @@ export class DiscordBridge {
         return;
       }
     }
+    if (!isBot && (msg.embeds?.length || msg.sticker_items?.length || awaitsPreview(msg.content)) && (isOwnerDm || ownerWork || othersPhotosOn(this.#app, 'discord', msg.channel_id))) {
+      const ready = await this.#withPreview(msg);
+      if (!ready) return;
+      msg = ready;
+    }
     const prefs = intelligence(this.#app);
     if (
       prefs.delay &&
@@ -1918,7 +1977,7 @@ export class DiscordBridge {
       !isDm &&
       !all.length &&
       !pictures.length &&
-      (((asksAboutFile(heard || text) || mediaKind(heard || text)) && wantsMedia(heard || text)) || Boolean(msg.referenced_message?.attachments?.length))
+      (((asksAboutFile(heard || text) || mediaKind(heard || text)) && wantsMedia(heard || text)) || Boolean(msg.referenced_message?.attachments?.length || msg.referenced_message?.sticker_items?.length || msg.referenced_message?.embeds?.length || awaitsPreview(msg.referenced_message?.content ?? '')))
     ) {
       const found = await this.#earlierFiles(msg, heard || text).catch(() => undefined);
       if (!found?.files.length) {

@@ -1,5 +1,9 @@
 # Roadmap
 
+## 7.1.1 — Discord preview fix
+
+- [x] Handle delayed Discord GIF and image previews on permitted turns, including replies and recent history. Sample short animations and label still fallbacks.
+
 ## 7.1.0 — Companion preservation and migration rehearsals
 
 Local operator workflow. Each phase uses invented data. A release does not authorize a real migration.

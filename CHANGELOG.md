@@ -5,6 +5,11 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.1.1 (2026-12-16)
+
+- Fixed: See Discord GIFs and images when responding to a post.
+- Fixed: Ask about a GIF by replying to it or referring to a recent post.
+
 ## 7.1.0 (2026-12-16)
 
 - New: Rehearse a companion migration offline and review what stays archived.

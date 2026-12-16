@@ -24,7 +24,7 @@
 
 **Mettre à jour :** sur un serveur Linux, `sudo noetrel update` (sauvegarde d’abord, revient en arrière s’il ne répond pas) · Docker : `sudo git pull && sudo docker compose up -d --build` · apps Windows et Mac : Réglages → Données et santé → Mises à jour · Android : Google Play. [Mettre à niveau](docs/INSTALL.md#upgrading).
 
-> **État :** 7.1.0 — **Simulation de migration des compagnons** · Simulez la migration d’un compagnon hors ligne et vérifiez les éléments archivés. [Voir les nouveautés](#quoi-de-neuf)
+> **État :** 7.1.1 — **Animations Discord** · Voir les GIF et images Discord en répondant à un message. [Voir les nouveautés](#quoi-de-neuf)
 >
 > Consultez les programmes d’installation et leurs signatures dans la [dernière version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,7 +161,7 @@ Des tutoriels d'une minute, enregistrés sur un serveur de test avec un modèle 
 
 ## Quoi de neuf
 
-- **7.1.0** · Empêchez les messages destinés à un compagnon absent de parvenir à un autre agent.
+- **7.1.1** · Posez une question sur un GIF en y répondant ou en évoquant un message récent.
 - **6.12.2** · Les compagnons écartent les messages de suivi interrompus avant leur envoi.
 - **6.12.0** · Avec les messages proactifs, votre compagnon peut prendre des nouvelles d’un projet prévu pour demain.
 
@@ -171,6 +171,7 @@ Versions récentes · 15 décembre 2026. [Journal complet](CHANGELOG.md) · [Tou
 
 | Version | Ce qui change pour vous |
 |---|---|
+| **[7.1.1](https://github.com/farena-ai/noetrel/releases/tag/v7.1.1)** | Voir les GIF et images Discord en répondant à un message. Posez une question sur un GIF en y répondant ou en évoquant un message récent. |
 | **[7.1.0](https://github.com/farena-ai/noetrel/releases/tag/v7.1.0)** | Simulez la migration d’un compagnon hors ligne et vérifiez les éléments archivés. Empêchez les messages destinés à un compagnon absent de parvenir à un autre agent. |
 | **[7.0.0](https://github.com/farena-ai/noetrel/releases/tag/v7.0.0)** | Retrouvez qui a dit quoi dans vos souvenirs partagés et corrigez vos récits. Comparez les délais de réponse, les tests de code et vos avis par modèle. |
 | **[6.12.2](https://github.com/farena-ai/noetrel/releases/tag/v6.12.2)** | Collez un identifiant de chat avant votre question pour consulter une discussion de groupe partagée. Si le curseur est périmé, la lecture reprend à la page la plus récente de la discussion demandée. |
