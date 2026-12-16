@@ -2644,7 +2644,7 @@ export class DiscordBridge {
     const cfg = discordSettings(this.#app);
     if (!cfg.ownerUserId) return;
     const conv = this.#app.store.getConversation(ev.conversationId);
-    if (conv?.partner) return;
+    if (!conv || conv.partner || conv.private || (ev.companion && ev.companion !== (this.#app.companionId ?? 'main'))) return;
     // Her DMs with an owner and owner work channels get their own reminders back where they were set.
     const isOwnerConv = conv?.channel === 'discord' || Boolean(conv?.channel.startsWith('discord-work'));
     // Her pictures on her own reach Discord only as a chosen destination (sendOwnPicture), never mirrored.

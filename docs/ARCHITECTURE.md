@@ -1,5 +1,9 @@
 # Architecture
 
+## 7.1 — Local companion preservation
+
+[Operator guide](PRESERVATION.md). The migration CLI runs separately from the server. Encrypted source snapshots stay offline. Node reads an explicit selection into a new native store, validates the reviewed output and installs only generated files under a new companion ID. No old permissions, executable code or active destinations are installed. The live dispatcher rejects stale companion requests and unowned message events stay out of companion subscribers.
+
 ## 7.0 — Event recall and evaluation
 
 Phases 21–30 reuse owner-origin rows, companion-local summaries and run receipts. Direct event scope is per companion. Up to 200 recent and 200 topic-selected rows are eligible for consideration. Direct queries use indexed terms and limited English word associations. Associations are hints. Only matching completed non-branch runs can supply a companion quote. Tool outcomes expose names and status without arguments or raw output. The episode_changes table is created on first correction. Source deletion, withdrawal or edits invalidate derived corrections. Explicit references and stored facts retain their own controls.

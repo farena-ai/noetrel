@@ -24,7 +24,7 @@
 
 **Actualizar:** en un servidor Linux, `sudo noetrel update` (antes hace una copia de seguridad y vuelve atrás si el servidor no responde) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows y Mac: Ajustes → Datos y salud → Actualizaciones · Android: Google Play. [Cómo actualizar](docs/INSTALL.md#upgrading).
 
-> **Estado:** 7.0.0 — **Recuerdos compartidos y resultados de modelos** · Consulta quién dijo qué en los recuerdos compartidos y corrige tus relatos. [Ver qué cambió](#novedades)
+> **Estado:** 7.1.0 — **Ensayos de migración de compañeros** · Ensaya una migración de compañero sin conexión y revisa qué queda archivado. [Ver qué cambió](#novedades)
 >
 > Consulta los instaladores y sus firmas en la [última versión](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,7 +161,7 @@ Guías de un minuto, grabadas en un servidor de prueba con un modelo local (en i
 
 ## Novedades
 
-- **7.0.0** · Elige qué chats puede usar tu compañero para recordar eventos.
+- **7.1.0** · Evita que los mensajes para compañeros ausentes lleguen a otro agente.
 - **6.12.2** · Los compañeros descartan los mensajes de seguimiento interrumpidos antes de enviarlos.
 - **6.12.0** · Con los mensajes proactivos activados, tu compañero puede preguntarte por un plan para mañana.
 
@@ -171,6 +171,7 @@ Versiones recientes · 15 de diciembre de 2026. [Historial completo](CHANGELOG.m
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[7.1.0](https://github.com/farena-ai/noetrel/releases/tag/v7.1.0)** | Ensaya una migración de compañero sin conexión y revisa qué queda archivado. Evita que los mensajes para compañeros ausentes lleguen a otro agente. |
 | **[7.0.0](https://github.com/farena-ai/noetrel/releases/tag/v7.0.0)** | Consulta quién dijo qué en los recuerdos compartidos y corrige tus relatos. Compara tiempos de respuesta, pruebas de código y valoraciones por modelo. |
 | **[6.12.2](https://github.com/farena-ai/noetrel/releases/tag/v6.12.2)** | Pega el ID de un chat antes de tu pregunta para consultar una conversación grupal compartida. Si el cursor caducó, la lectura se reinicia en la página más reciente del chat solicitado. |
 | **[6.12.0](https://github.com/farena-ai/noetrel/releases/tag/v6.12.0)** | Pide a un compañero que prepare un borrador y a otro que lo revise en un chat grupal. Las respuestas distinguen fotogramas, fragmentos de voz y páginas escaneadas. |

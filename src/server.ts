@@ -406,6 +406,21 @@ export const COMPANION_COOKIE = 'sara_companion';
  * notifications from any companion open in the right place); otherwise the app's choice, from
  * the x-sara-companion header or the sara_companion cookie; otherwise the first companion.
  */
+// A stale tab or removed phone line must never send its traffic to another companion.
+export function routeCompanion(cm: import('./companions.ts').CompanionManager, req: IncomingMessage) {
+  const door = (req as unknown as Record<symbol, string | undefined>)[DOOR_COMPANION];
+  if (door) return cm.get(door);
+  const path = (req.url ?? '/').split('?')[0];
+  if (path.startsWith('/tel/twilio/')) {
+    const id = new URL(req.url ?? '/', 'http://x').searchParams.get('c');
+    if (id !== null) return cm.get(id);
+  }
+  const header = req.headers['x-sara-companion'];
+  const id = (Array.isArray(header) ? header[0] : header) || cookies(req)[COMPANION_COOKIE];
+  if (id && !cm.get(id) && (path.startsWith('/api/') || req.headers.upgrade) && !(req.method === 'GET' && path === '/api/session')) return undefined;
+  return pickCompanion(cm, req);
+}
+
 export function pickCompanion(companions: import('./companions.ts').CompanionManager, req: IncomingMessage): import('./companions.ts').Companion {
   // T89: a request through a companion's own Tailscale door is hers, whatever it asks for.
   const door = (req as unknown as Record<symbol, string | undefined>)[DOOR_COMPANION];

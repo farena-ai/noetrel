@@ -132,7 +132,8 @@ export class CompanionHub extends EventHub {
   /** Only her own events (bridges, workers). */
   override subscribe(fn: (ev: HubEvent) => void): () => void {
     return this.#base.subscribe((ev) => {
-      if (!ev.companion || ev.companion === this.#id) fn(ev);
+      // An unscoped message has no safe recipient. Keep global status events available.
+      if (ev.companion === this.#id || (!ev.companion && ev.type !== 'message')) fn(ev);
     });
   }
   override subscribeAll(fn: (ev: HubEvent) => void): () => void {

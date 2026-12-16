@@ -365,7 +365,7 @@ import { RoomKeeper } from './bridges/keepup.ts';
 import { setChatPeers } from './bridges/own-bots.ts';
 import { paceFactor, tensionHalfLife } from './bond.ts';
 import { CompanionManager, CompanionSettings, companionDirs, LinkedToolRegistry, MAIN_ID, type Companion } from './companions.ts';
-import { pickCompanion, type HouseholdHooks, type MemberHooks } from './server.ts';
+import { routeCompanion, type HouseholdHooks, type MemberHooks } from './server.ts';
 import { tailnodes } from './tailscale-nodes.ts';
 import { actTokenSpace } from './phone-actions.ts';
 import { createServer, type IncomingMessage } from 'node:http';
@@ -2384,15 +2384,20 @@ function availableModels(): (ModelPick & { label: string })[] {
 /** Notifications: a space's messages and calls go to that person's devices, named after the companion. */
 function notifyFrom(space: Space): void {
   space.events.subscribe((ev) => {
-    const c = space.companions.get(ev.companion) ?? space.companions.main;
+    const c = ev.companion ? space.companions.get(ev.companion) : space.companions.main;
+    if (!c) return;
     void space.push?.onEvent(ev, c.app.persona.name, (id) => Boolean(space.companions.byConversation(id)?.app.store.getConversation(id)?.partner), (s) => redactor.redact(s)).catch((err: Error) => console.warn(`push: ${err.message}`));
     void ntfyOnEvent(c.app, ev, c.app.persona.name, (s) => redactor.redact(s)).catch(() => undefined); // T119: her own ntfy topic
   });
-  // T119: her notes for him reach the ntfy topic of the companion whose chat it is (the main one otherwise).
+  // Only unscoped notes use the main companion's topic.
   // T207 C (item 26): do not disturb holds the person's notifications (approvals go out silently).
   if (space.push) space.push.hold = (n) => pushHold(space.companions.main.app, n);
   // T212 P7: a plain approval card also gets ntfy buttons (its own one-time token; src/ntfy.ts ntfyActions).
-  if (space.push) space.push.onNote = (title, text, conv, act) => void ntfyNote((conv ? space.companions.byConversation(conv) : undefined)?.app ?? space.companions.main.app, title, text, (s) => redactor.redact(s), { conv, ...(act?.acts.length && space.push ? { act: { token: space.push.actions.mint(act), acts: act.acts } } : {}) }).catch(() => undefined);
+  if (space.push) space.push.onNote = (title, text, conv, act) => {
+    const recipient = conv ? space.companions.byConversation(conv) : space.companions.main;
+    if (!recipient) return;
+    void ntfyNote(recipient.app, title, text, (s) => redactor.redact(s), { conv, ...(act?.acts.length && space.push ? { act: { token: space.push.actions.mint(act), acts: act.acts } } : {}) }).catch(() => undefined);
+  };
 }
 function buildMemberSpace(member: MemberRecord, dir: string, givenAuth?: OwnerAuth): Space {
   const limits = () => household.get(member.id)?.limits ?? { models: [], messagesPerDay: 0, costPerDay: 0, voice: false, pictures: false };
@@ -2666,11 +2671,16 @@ async function spaceBySignIn(req: IncomingMessage): Promise<Space | undefined> {
 // Phase 71: first the person's space, then the companion inside it.
 const server = createServer((req, res) => {
   aliasHeaders(req); // T128: x-noetrel-* is read as x-sara-* (before the companion is picked)
+  const dispatch = (sp: Space) => {
+    const c = routeCompanion(sp.companions, req);
+    if (!c) { res.writeHead(404); res.end(); return; }
+    c.server.emit('request', req, res);
+  };
   const known = spaceByCredential(req);
-  if (known) return void pickCompanion(known.companions, req).server.emit('request', req, res);
-  if (!memberSpaces.size) return void pickCompanion(companions, req).server.emit('request', req, res);
+  if (known) return dispatch(known);
+  if (!memberSpaces.size) return dispatch(ownerSpace);
   void spaceBySignIn(req).then(
-    (sp) => pickCompanion((sp ?? ownerSpace).companions, req).server.emit('request', req, res),
+    (sp) => dispatch(sp ?? ownerSpace),
     () => {
       res.statusCode = 400;
       res.end();
@@ -2679,7 +2689,9 @@ const server = createServer((req, res) => {
 });
 server.on('upgrade', (req, socket, head) => {
   aliasHeaders(req);
-  pickCompanion((spaceByCredential(req) ?? ownerSpace).companions, req).server.emit('upgrade', req, socket, head);
+  const c = routeCompanion((spaceByCredential(req) ?? ownerSpace).companions, req);
+  if (!c) return void socket.destroy();
+  c.server.emit('upgrade', req, socket, head);
 });
 
 server.listen(port, host, () => {

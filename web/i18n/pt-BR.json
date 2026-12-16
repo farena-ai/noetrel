@@ -30054,13 +30054,12 @@
 "How do I use my own Basalt image engine?": "Como uso meu próprio mecanismo de imagens Basalt?",
 "As the server owner, save your local OpenAI-compatible provider and its key under Providers and plans. In Settings → Models &amp; usage, search for Basalt. Test your connection, choose whether to allow photos and chat requests, then select Enable and save. A hosted server needs its own private route to your computer.": "Como proprietário do servidor, salve o provedor local compatível com OpenAI e a chave em Provedores e planos. Em Configurações → Modelos e uso, procure Basalt. Teste a conexão, escolha se permite fotos e solicitações pelo chat e selecione Ativar e salvar. Um servidor hospedado precisa de uma conexão privada com o seu computador.",
 "In a personal chat, attach the picture to edit first and a permitted reference portrait second. Describe the change. Use Edit to select an earlier result or open Image studio to paint a selection. Keep the original and check the result before sharing. A reference guides appearance and may produce a different likeness.": "Em um chat pessoal, anexe primeiro a foto a editar e depois um retrato de referência autorizado. Descreva a alteração. Selecione Editar em um resultado anterior ou abra o estúdio de imagens para pintar uma seleção. Guarde o original e confira o resultado antes de compartilhar. A semelhança pode variar.",
-  "Create and edit images with an optional Basalt connection in personal chat or Image studio.": "Crie e edite imagens com uma conexão opcional ao Basalt no chat pessoal ou no estúdio de imagens.",
-  "Use reference photos, brush over an area to edit or expand the canvas.": "Use fotos de referência, marque uma área com o pincel ou amplie a tela.",
-  "Send a message on mobile with one tap while the keyboard is open.": "Envie uma mensagem no celular com um toque enquanto o teclado estiver aberto.",
 "Hands-free": "Mãos livres",
 "Local model ran short of memory; compressing context and retrying with a smaller window.": "O modelo local ficou sem memória suficiente; comprimindo o contexto e tentando novamente com uma janela menor.",
 "Context exceeded the model window; compressing earlier steps and retrying.": "O contexto excedeu a janela do modelo; comprimindo etapas anteriores e tentando novamente.",
   "Keep working through long coding tasks with shorter tool output and automatic retries when context runs out.": "Continue tarefas longas de programação com resultados mais curtos e novas tentativas automáticas quando o contexto se esgotar.",
   "Dismiss status bars at the top of chat and keep your place while typing.": "Oculte as barras de status no topo do chat e mantenha sua posição enquanto digita.",
-  "Save important project decisions with fewer prompts.": "Salve decisões importantes do projeto com menos interrupções."
+  "Save important project decisions with fewer prompts.": "Salve decisões importantes do projeto com menos interrupções.",
+  "Rehearse a companion migration offline and review what stays archived.": "Simule a migração de um companheiro offline e confira o que fica arquivado.",
+  "Keep messages for missing companions from reaching another agent.": "Evite que mensagens para companheiros ausentes cheguem a outro agente."
 }

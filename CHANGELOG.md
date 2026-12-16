@@ -5,6 +5,11 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.1.0 (2026-12-16)
+
+- New: Rehearse a companion migration offline and review what stays archived.
+- Fixed: Keep messages for missing companions from reaching another agent.
+
 ## 7.0.0 (2026-12-16)
 
 - New: Trace shared memories to the original speakers and correct personal reports.

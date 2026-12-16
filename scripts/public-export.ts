@@ -7,7 +7,7 @@
 //   node scripts/public-export.ts [--out outputs/public-export] [--check-only] [--replace]
 // --replace explicitly declares an existing checked output directory disposable.
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { openSync, readSync, closeSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -137,6 +137,14 @@ export function scan(files: { path: string; text: string }[], never: [string, Re
   return out;
 }
 
+// Test the bytes as well as the filename, including binary assets renamed as images.
+export function rejectPrivateStore(path: string, head: Buffer): void {
+  if (/(?:^|\/)(?:SOUL|CONSTITUTION|IDENTITY|USER|MEMORY)\.md$|(?:^|\/)(?:baseline\.json|preservation[-.](?:review|catalog|plan)\.[\w.]+|[^/]+\.(?:sqlite3?|db)(?:-wal|-shm)?)$/i.test(path)
+      || head.subarray(0,9).toString() === 'PRESERVE1' || head.subarray(0,16).toString() === 'SQLite format 3\0'
+      || head.subarray(0,28).toString().startsWith('{"privatePreservation":true')) {
+    throw new Error('Private migration data cannot be published.');
+  }
+}
 const isText = (p: string) => !/\.(png|jpe?g|gif|webp|ico|mp3|wav|jar|jks|keystore|zip|gz|bz2|pdf|ttf|woff2?)$/i.test(p);
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -145,6 +153,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const keep = tracked.filter((p) => !PRIVATE.some((re) => re.test(p)));
   // Check binary entries too, and finish this preflight before scanning or deleting output.
   const sources = new Map(keep.map((p) => [p, assertExportSource(p)]));
+  for (const [path, src] of sources) if (src) {
+    const fd = openSync(src, 'r');
+    const head = Buffer.alloc(32);
+    try { readSync(fd, head); } finally { closeSync(fd); }
+    rejectPrivateStore(path, head);
+  }
   const files = keep.filter(isText).map((p) => ({ path: p, text: sources.get(p) ? readFileSync(sources.get(p)!, 'utf8') : '' }));
   const never = loadPrivatePatterns();
   if (!never.length) console.log('Note: no private patterns file (.secrets/private-patterns.json); only generic secrets are checked.');

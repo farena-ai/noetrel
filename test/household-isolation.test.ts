@@ -617,7 +617,10 @@ test('targeted checks: uploads, faces, search, exports, companion header, owner 
   assert.equal((await call(ana, 'GET', `/api/companions/${ownerSecondCompanion}/face`)).status, 404);
   // Picking the owner's companion with the header/cookie stays inside the member's own space.
   const hdr = await call(ana, 'GET', '/api/conversations', undefined, { 'x-sara-companion': ownerSecondCompanion });
-  assert.ok(!hdr.text.includes(owner.conv) && hdr.text.includes(ana.conv));
+  assert.equal(hdr.status, 404);
+  assert.ok(!hdr.text.includes(owner.conv) && !hdr.text.includes(ana.conv));
+  const ownList = await call(ana, 'GET', '/api/conversations');
+  assert.ok(ownList.text.includes(ana.conv) && !ownList.text.includes(owner.conv));
   const comps = await call(ana, 'GET', '/api/companions');
   assert.ok(!comps.text.includes('Zelda'));
   // Search and recall look only in one's own space.

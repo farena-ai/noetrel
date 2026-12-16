@@ -1,5 +1,36 @@
 # Roadmap
 
+## 7.1.0 — Companion preservation and migration rehearsals
+
+Local operator workflow. Each phase uses invented data. A release does not authorize a real migration.
+
+- [x] 1. Inspect exported homes, stores and compatibility gaps.
+- [x] 2. Retain complete identity documents and verify their hashes.
+- [x] 3. Protect the original baseline separately from the editable persona.
+- [x] 4. Keep all personality dials adjustable on the imported baseline.
+- [x] 5. Compare model responses against owner-defined behavioral checks.
+- [x] 6. Read relational memory stores by schema, independent of filenames.
+- [x] 7. Preserve people, identity links, relationships and trust without granting permissions.
+- [x] 8. Keep evidence and correction history. Quarantine disputed and superseded rows.
+- [x] 9. Preserve autobiographical episodes and original events.
+- [x] 10. Carry reviewed personal beliefs and preferences into self notes.
+- [x] 11. Retain historical emotional and relationship context with dates.
+- [x] 12. Track unfinished plans, promises and intentions separately from completed actions.
+- [x] 13. Preserve room membership, attribution and dialogue without rejoining rooms.
+- [x] 14. Deduplicate reviewed memories inside one independent companion.
+- [x] 15. Derive private reflections without contacting providers in rehearsal.
+- [x] 16. Reconstruct ongoing interests and project progress.
+- [x] 17. Compare past choices and verified outcomes without replaying actions.
+- [x] 18. Review outreach timing and preferences without enabling delivery.
+- [x] 19. Inventory skills and scheduled scripts, recording replacement decisions.
+- [x] 20. Support offline Mac capability handoff through a restricted local helper.
+- [x] 21. Plan verified Telegram destinations with separate recipient checks.
+- [x] 22. Encrypt snapshots and verify restoration.
+- [x] 23. Rehearse offline without registering or starting a live companion.
+- [x] 24. Compare personality and recall against synthetic or operator-supplied expectations.
+- [x] 25. Report disposition counts, omissions and blocking issues.
+- [x] 26. Require an approved, unchanged rehearsal for offline installation and rollback.
+
 ## Engineering and companion roadmap through 7.0
 
 Each phase includes repeatable checks. Start evaluation fixtures now, then extend them with each release. Future tracks are proposals.

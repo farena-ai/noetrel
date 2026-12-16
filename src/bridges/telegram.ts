@@ -1423,7 +1423,7 @@ export class TelegramBridge {
     const cfg = telegramSettings(this.#app);
     if (!cfg.ownerChatId) return;
     const conv = this.#app.store.getConversation(ev.conversationId);
-    if (conv?.partner) return;
+    if (!conv || conv.partner || conv.private || (ev.companion && ev.companion !== (this.#app.companionId ?? 'main'))) return;
     // Her chats with an owner and owner work groups get their own reminders back where they were set.
     const ownChat = conv && !conv.partner && (conv.channel === 'telegram' || conv.channel.startsWith('telegram-work')) && conv.channelKey ? Number(conv.channelKey) : undefined;
     const isTelegramConv = ownChat !== undefined;
