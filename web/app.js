@@ -9626,6 +9626,7 @@ async function openMemory(opts = {}) {
   state.memDecay = s.decay ?? { halfLifeDays: 0, reuseWeight: 0.1, minStanding: 0.5 };
   $('#mem-halflife').value = String(Math.min(1095, Math.max(7, state.memDecay.halfLifeDays || 120)));
   showDecay();
+  $('#mem-episodes').value = s.episodes ?? 'across';
   $('#mem-sharing').value = s.sharing ?? 'own';
   $('#mem-sharing-row').hidden = !(state.companions?.companions.length > 1);
   $('#mem-budget').value = String([1000, 2500, 4500].reduce((b, v) => (Math.abs(v - s.injectBudgetChars) < Math.abs(b - s.injectBudgetChars) ? v : b), 2500));
@@ -9916,6 +9917,7 @@ onSave($('#memory'), async () => {
       injectBudgetChars: Number($('#mem-budget').value),
       fade: $('#mem-fade').value,
       recall: $('#mem-recall').value,
+      episodes: $('#mem-episodes').value,
       sharing: $('#mem-sharing').value,
       // Phase 76: the half-life only counts for "Custom"; the presets set their own.
       ...($('#mem-fade').value === 'custom' ? { decay: { halfLifeDays: Number($('#mem-halflife').value) } } : {}),
@@ -15078,6 +15080,7 @@ function renderCompanionStudio(p) {
   let request = 0;
   async function refresh() {
     const ticket = ++request;
+    $('#lc-results').replaceChildren();
     const conv = state.currentId;
     history.replaceChildren();
     feedback.textContent = '';
@@ -15094,6 +15097,15 @@ function renderCompanionStudio(p) {
         return l;
       }));
       rooms.replaceChildren(...data.rooms.map(r => btn(r.name, () => void openRoom(r.id))));
+      for (const r of data.quality ?? []) {
+        const card = el('div', 'lc-result');
+        const times = [r.retrieval, r.first, r.generation].map(v => v ?? '—').join(' / ');
+        card.append(el('strong', '', r.model + ' · ' + data.version), el('div', '', times + ' ms'),
+          el('div', 'muted small', t('Coding checks (passed / failed / unchecked)') + ' · ' + [r.passed, r.failed, r.unchecked].join(' / ')),
+          el('div', 'muted small', t('Replies accepted / rated') + ' · ' + r.accepted + ' / ' + r.rated));
+        $('#lc-results').append(card);
+      }
+      if (!data.quality?.length) $('#lc-results').append(el('p', 'muted small', t('No measurements yet.')));
       if (!data.events.length) history.append(el('p', 'muted small', t('No matching personal reports.')));
       for (const e of data.events) {
         const b = el('button', 'ghost lc-event');
@@ -15104,7 +15116,33 @@ function renderCompanionStudio(p) {
           $('#settings').close();
           void openConversation(e.conversation).then(() => jumpToMessage(e.id));
         };
-        history.append(b);
+        const item = el('div', 'lc-result');
+        const meta = [e.date, e.channel, e.corrected ? t('Corrected') : ''].filter(Boolean);
+        b.querySelector('time').textContent = meta.join(' · ');
+        item.append(b);
+        const save = async change => {
+          if (!stillHere() || ticket !== request || state.currentId !== conv) return;
+          try {
+            await api('/persona/studio/insights', { method: 'POST', body: { expectedCompanionId: id, conversationId: conv, query: query.value, message: e.id, revision: e.revision, ...change } });
+            if (stillHere() && ticket === request && state.currentId === conv) await refresh();
+          } catch (err) { if (stillHere() && ticket === request) feedback.textContent = err.message; }
+        };
+        const edit = btn(t('Correct report'), () => {
+          const content = prompt(t('Correct the report in your own words. The original message stays unchanged.'), e.text);
+          if (content?.trim() && content.trim() !== e.text) void save({ action: 'correct', content: content.trim() });
+        });
+        if (e.revision) item.append(edit);
+        if (e.outcome?.receipts?.length) item.append(el('p', 'muted small', e.outcome.receipts.map(r => r.tool + ' · ' + r.status).join(' / ')));
+        if (e.rating) {
+          const details = el('details');
+          const actions = el('div', 'lc-search');
+          for (const [rating, label] of [['accepted', t('Helpful')], ['rejected', t('Missed the point')]]) {
+            actions.append(btn(label, () => void save({ action: 'rate', reply: e.rating.id, rating })));
+          }
+          details.append(el('summary', '', t('Rate this reply')), el('p', '', e.rating.text), actions);
+          item.append(details);
+        }
+        history.append(item);
       }
     } catch (err) { if (stillHere() && ticket === request) feedback.textContent = err.message; }
   }

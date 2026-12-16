@@ -22,6 +22,7 @@ import { maskCardsAndSsn } from './facts.ts';
 import { withoutHealth } from './health-terms.ts';
 
 export interface MemorySettings {
+  episodes?: 'across' | 'here' | 'off';
   enabled: boolean;
   quietMinutes: number;
   injectBudgetChars: number;

@@ -1,3 +1,4 @@
+import { measure, timed, offerRating } from './turn-quality.ts';
 import { groupEpisode, groupReference } from './group-reference.ts';
 // One conversational turn: disclosure, safety checks, provider routing, then the agent loop
 // (model → tool calls → results → model …) with streaming and persistence.
@@ -2936,7 +2937,10 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   // C1: her memory for this turn and what the turn may draw on (src/turn-memory.ts).
   const crisisNow = detectCrisis(text) || label === 'CRISIS';
   const reference = crisisNow ? undefined : opts.group?.referenceId ?? (directOwnerInput && sessionContinuity ? chatReference(userText) : undefined);
+  const observeQuality = !conv.private && !conv.partner && !external && !opts.replay && !opts.recorder && !opts.outside && !opts.partnerAuthor && !opts.group && !app.member && !app.demo && !app.offRecord;
+  const retrievalStart = performance.now();
   const memory = await turnMemory(app, conv, opts, { reference, text, now, s, budget, userMsg, external, workNow, memCfg });
+  const retrievalMs = performance.now() - retrievalStart;
   const { injection, peopleText, peopleFound, relatedNotes, appSafe, peopleGate } = memory;
   let { usedMarked, lastTime, recalled } = memory;
 
@@ -3405,6 +3409,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     let beforeCompression: ChatMessage[] | undefined;
     const contextNotes: ChatMessage[] = [];
     const refreshAttempt = (vision: boolean) => {
+      const refreshStart = performance.now();
       // Remove our prior additions before StepContext replaces history by index on a retry.
       for (const note of contextNotes.splice(0)) {
         const at = messages.indexOf(note);
@@ -3479,6 +3484,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
           }
         }
       }
+      if (observeQuality) measure(app, { model: provider.config.id + '/' + model, retrieval: (step === 0 ? retrievalMs : 0) + performance.now() - refreshStart });
       if (!rec.on) return;
       const sent = new Set<ChatMessage>(ctx.hist.messages);
       rec.refreshModelInputs({
@@ -3519,7 +3525,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
         if (video && (p.config.id !== route.provider.config.id || m !== route.model || p.config.baseUrl !== route.provider.config.baseUrl)) {
           throw new Error(en('Select a local OpenAI-compatible video model in this chat first.'));
         }
-        yield* streamModelStep({ app, p, m, messages, video, keptThinking, offered, outMax, selfSearch, webTurn, conversationId: conv.id, callThink: callThink ?? homeChatThink(p.config, m, store.getConversation(conv.id) ?? conv), callCtx, lastInChain: ci >= chain.length - 1, auto: chain[ci]?.from === 'auto', signal: AbortSignal.any([signal, cut.signal]), building, fresh: () => refreshAttempt(sees(p, m)) }, stepOut);
+        yield* streamModelStep({ observeQuality, app, p, m, messages, video, keptThinking, offered, outMax, selfSearch, webTurn, conversationId: conv.id, callThink: callThink ?? homeChatThink(p.config, m, store.getConversation(conv.id) ?? conv), callCtx, lastInChain: ci >= chain.length - 1, auto: chain[ci]?.from === 'auto', signal: AbortSignal.any([signal, cut.signal]), building, fresh: () => refreshAttempt(sees(p, m)) }, stepOut);
       } finally {
         // Also when the call failed part way: what she had written is kept by the catch below.
         ({ reply, reasoningChars, stopReason, slowSaid } = stepOut);
@@ -3919,6 +3925,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   if (editedBy && rec.on && !opts.replay && !opts.recorder && !signal.aborted) {
     const result = checkedResult();
     rec.recordCodingCheck(editedBy, result);
+    if (observeQuality) measure(app, { model: editedBy, coding: result ?? 'unchecked' });
     if (engineeringKey && proof && result && result !== 'unchecked' && !proofStale()) {
       const stamp = projectStamp();
       if (stamp && proof.revision && codingSummary(receipts).runner === proof.family) rec.recordEngineering({
@@ -3930,6 +3937,9 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   lastAssistantId = yield* finishTurn({ app, store, conv, opts, rec, s, text, userMsg, signal, meter, nudge, autoSkill, mentionHits, pluginSteps, checks, memMark, model, provider, lastAssistantId, pendingAttachments: Boolean(pendingImages.length || pendingProof.length || pendingFiles.length), takeImages, addAssistantMessage });
   if (!conv.partner && !checkpointExternal && !opts.editor && !opts.replay && !opts.group && !app.member && !app.demo) {
     const finalMsg = lastAssistantId ? store.messageById(lastAssistantId) : undefined;
+    if (observeQuality && chatVoice && finalMsg?.content && !finalMsg.meta?.blocked && !signal.aborted && directOwnerInput) {
+      offerRating(app, userMsg.id, finalMsg, provider.config.id + '/' + model);
+    }
     observeTurnForSelfImprovement(app, {
       conversationId: conv.id,
       userText: text,
@@ -3964,6 +3974,7 @@ export function carUnread(app: AppContext, max = 3): string[] {
  * runTurnInner, and what it used passed as one typed object).
  */
 interface ModelStepEnv {
+  observeQuality: boolean;
   video?: ChatRequest['video'];
   app: AppContext;
   p: Provider;
@@ -4014,7 +4025,8 @@ async function* streamModelStep(env: ModelStepEnv, step: ModelStepOut): AsyncGen
   // X1: a busy server gets two more tries only when no other model is waiting to take over (Phase 38
   // hands over at once when one is).
   // C7: a busy server's retry comes after a wait, so `fresh` runs before each try.
-  const stream = streamWithin((sig) => retryingStream(() => (fresh?.(), p.stream({ model: m, ...(env.video ? { video: env.video } : {}), messages: withKeptThinking(messages, keptThinking), tools: offered, signal: sig, ...(outMax ? { maxTokens: outMax } : {}), ...(callThink ? { reasoning: callThink } : {}), ...(callCtx ? { numCtx: callCtx } : {}), ...(selfSearch ? { selfSearch } : {}) })), sig, { ...(lastInChain ? {} : { tries: 0 }), onRetry: (err, n, ms) => console.warn(`retry ${n} for ${p.config.label} (${m}) in ${ms} ms: ${String((err as Error)?.message ?? err).slice(0, 160)}`) }), signal, auto && !lastInChain ? Math.min(autoTiming.firstMs, fallbackAfterMs(app, { provider: p, promptChars: promptChars(messages) })) : fallbackAfterMs(app, { provider: p, promptChars: promptChars(messages) }), onCpu ? streamIdleTiming.cpuMs : streamIdleTiming.anyMs);
+  const observed = (request: ChatRequest) => env.observeQuality ? timed(app, p.config.id + '/' + m, p.stream(request)) : p.stream(request);
+  const stream = streamWithin((sig) => retryingStream(() => (fresh?.(), observed({ model: m, ...(env.video ? { video: env.video } : {}), messages: withKeptThinking(messages, keptThinking), tools: offered, signal: sig, ...(outMax ? { maxTokens: outMax } : {}), ...(callThink ? { reasoning: callThink } : {}), ...(callCtx ? { numCtx: callCtx } : {}), ...(selfSearch ? { selfSearch } : {}) })), sig, { ...(lastInChain ? {} : { tries: 0 }), onRetry: (err, n, ms) => console.warn(`retry ${n} for ${p.config.label} (${m}) in ${ms} ms: ${String((err as Error)?.message ?? err).slice(0, 160)}`) }), signal, auto && !lastInChain ? Math.min(autoTiming.firstMs, fallbackAfterMs(app, { provider: p, promptChars: promptChars(messages) })) : fallbackAfterMs(app, { provider: p, promptChars: promptChars(messages) }), onCpu ? streamIdleTiming.cpuMs : streamIdleTiming.anyMs);
   for await (const ev of slowMs ? markSlow(stream, slowMs) : stream) {
     if (ev.type === 'slow_mark') {
       step.slowSaid = true;

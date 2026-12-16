@@ -37,11 +37,18 @@ Each phase includes repeatable checks. Start evaluation fixtures now, then exten
 
 Resolve copied IDs in eligible group chats, recover from stale message cursors and discard incomplete proactive drafts.
 
-### 7.0 — Integration and evaluation
+### 7.0.0 — Integration, evaluation and shared history
 
-21. Add memory inspection, correction, source tracing and sharing controls. Verify deletion across derived views.
-22. Measure retrieval, provider and generation latency. Bound resource use per installation.
-23. Integrate coding and companion evaluations by model and version. Separate simulated inputs from scored outputs and live acceptance.
+- [x] 21. Add memory inspection, correction, source tracing and sharing controls. Verify deletion across derived views.
+- [x] 22. Measure retrieval, provider and generation latency. Bound resource use per installation.
+- [x] 23. Integrate coding and companion evaluations by model and version. Separate simulated inputs from scored outputs and live acceptance.
+- [x] 24. Reconstruct shared events from original dialogue with timestamps and source navigation. Recheck visibility on every read.
+- [x] 25. Preserve each companion’s own words, peers and owner contributions independently. Keep individual dials and locks authoritative.
+- [x] 26. Continue relationships across verified owner channels within the same project and space. Allow single-chat scope or opt-out.
+- [x] 27. Distinguish verified tool results, failed attempts, plans, owner reports and fictional dialogue. Never infer external completion from a reply.
+- [x] 28. Retrieve by topic, related wording, participant and date with bounded context and ambiguity handling.
+- [x] 29. Apply owner corrections, withdrawals and newer outcomes without rewriting original dialogue. Recheck deleted sources.
+- [x] 30. Exercise long histories, multiple companions and channels, model changes, all personality controls and rollback. Record automated results separately from live observations.
 
 ## 6.9.0 — Chat references and independent companions (2026-12-15)
 

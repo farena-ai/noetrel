@@ -149,12 +149,13 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
     // Phase 32: pick up from last time at the start of a conversation, and look up what the
     // owner refers to ("remember when…") in the real past messages.
     const ownerName = s.ownerName?.trim() || 'the owner';
-    if (!x.reference && visible.filter((m) => m.role === 'user' || m.role === 'assistant').length <= 6) {
+    const across = (memCfg.episodes ?? 'across') === 'across';
+    if (across && !x.reference && visible.filter((m) => m.role === 'user' || m.role === 'assistant').length <= 6) {
       lastTime = lastTimeNote(app, conv.id, ownerName, undefined, opts.externalApp);
       // The conversation before this one gets its summary now, not after the usual quiet time.
       app.memoryNudge?.();
     }
-    if (!x.reference) recalled = autoRecall(app, text, { conversationId: conv.id, fromId: oldestHistoryId }, ownerName, opts.externalApp);
+    if (across && !x.reference) recalled = autoRecall(app, text, { conversationId: conv.id, fromId: oldestHistoryId }, ownerName, opts.externalApp);
     // Phase 101: anything naming a person stays out of turns that may leave her space.
     if (peopleGate && !peopleGate.text(lastTime)) lastTime = undefined;
     if (peopleGate && !peopleGate.text(recalled)) recalled = undefined;

@@ -3439,6 +3439,7 @@
       <label id="mem-halflife-row" hidden><span>Old notes fade after about: <span id="mem-halflife-n"></span> <button type="button" class="tip" data-tip="How many days until an old note counts half as much. Short = she lives in the present; long = old things stay close. Notes that match what you say still come up, and pinned notes never fade.">?</button></span><input id="mem-halflife" type="range" min="7" max="1095" step="1" value="120"><small class="muted slider-means">Pinned notes never fade.</small></label>
       <p id="mem-decay" class="muted small"><span>How fading works:</span> <button type="button" class="tip" data-tip="The rule she uses right now, in plain words. Pin a note (on the Memory list or in She remembered) to keep it from fading.">?</button> <span id="mem-decay-text"></span></p>
       <label>Recall on her own <button type="button" class="tip" data-tip="When something matches her past runs (the same error, a command that failed, a file you have a note about), she gets a short note with where it came from, shown as Remembered on her own. Coding only: just coding chats.">?</button> <select id="mem-recall"><option value="off">Off</option><option value="coding">Coding conversations only</option><option value="everywhere">Everywhere</option></select></label>
+      <label>Event recall <button type="button" class="tip" data-tip="Use personal event history across verified chats, limit it to the current chat, or turn it off. Saved notes and explicit chat IDs have separate controls.">?</button> <select id="mem-episodes"><option value="across">Eligible chats and shared events</option><option value="here">Current chat only</option><option value="off">Off</option></select></label>
       <label id="mem-sharing-row" hidden>Between companions <button type="button" class="tip" data-tip="Shared: what one companion learns about you (your job, your sister's name) the others know too. Their conversations, notes and what they say about themselves stay their own either way.">?</button> <select id="mem-sharing"><option value="own">Each knows only what you told her</option><option value="shared">Share what they know about you</option></select></label>
       <p id="mem-error" class="error" role="alert"></p>
       </div>
@@ -4074,6 +4075,10 @@
             <div class="lc-search"><input aria-describedby="lc-query-help" type="search" maxlength="120" id="lc-query"><button type="button" class="ghost" id="lc-search">Search history</button></div>
             <p id="lc-query-help" class="muted small">Search direct reports in personal chats from this workspace and project. Open a source to review or forget it.</p>
             <div id="lc-history" aria-live="polite"></div>
+            <details><summary>Model results on this device</summary>
+              <p class="muted small">Recent medians in ms for retrieval, first text and generation. Coding checks and your ratings are separate. Resets on restart.</p>
+              <div id="lc-results"></div>
+            </details>
             <h4>Simulated state</h4><p class="muted small">These are estimates from recent state and the character sheet.</p><div id="lc-state" class="lc-grid"></div>
             <h4>Room preferences</h4><p class="muted small">Open the room to review what is known about each speaker.</p><div id="lc-rooms"></div>
           </div>

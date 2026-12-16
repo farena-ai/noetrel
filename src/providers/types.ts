@@ -70,6 +70,8 @@ export interface ToolSpec {
 }
 
 export interface ChatRequest {
+  /** Let a background writer discard a draft when usage is consumed by the meter. */
+  reportCutoff?: boolean;
   /** Current attachment only. Never copied into conversation history or tool output. */
   video?: { mime: 'video/mp4' | 'video/webm'; data: string };
   model: string;

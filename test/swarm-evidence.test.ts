@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { listMissionRuns, pauseMissionRun, steerMissionRun, subscribeMissionEvents } from '../src/mission-control.ts';
 import { buildFinished, buildRun, startBuild } from '../src/build/card-loop.ts';
@@ -89,14 +89,17 @@ test('swarm treats failing, skipped, denied and conflicting checks as unverified
     assert.equal((await runParallelSwarmWorkers(app, ws, [tester])).succeeded, 0);
   }
   const { app, ws } = fixture(t);
+  const checkouts = new Set<string>();
   const result = await runParallelSwarmWorkers(app, ws, [fix, fix, tester], undefined, {
     executor: async (_, ctx) => {
+      checkouts.add(basename(ctx.cwd));
       writeFileSync(join(ctx.cwd, 'answer.cjs'), 'module.exports = ' + JSON.stringify(ctx.workerId));
       return 'patch';
     },
   });
   assert.equal(result.verified, false);
-  assert.match(result.error!, /conflict/i);
+  assert.equal(checkouts.size, 2, JSON.stringify(result.workers.map(w => w.error)));
+  assert.match(result.error!, /conflict/i, JSON.stringify(result.workers.map(w => w.error)));
 });
 test('real coding chat emits nested edit and test approvals and never mutates parent', async t => {
   for (const approve of [false, true]) {

@@ -24,7 +24,7 @@
 
 **Mettre à jour :** sur un serveur Linux, `sudo noetrel update` (sauvegarde d’abord, revient en arrière s’il ne répond pas) · Docker : `sudo git pull && sudo docker compose up -d --build` · apps Windows et Mac : Réglages → Données et santé → Mises à jour · Android : Google Play. [Mettre à niveau](docs/INSTALL.md#upgrading).
 
-> **État :** 6.12.2 — **Références et suivi** · Collez un identifiant de chat avant votre question pour consulter une discussion de groupe partagée. [Voir les nouveautés](#quoi-de-neuf)
+> **État :** 7.0.0 — **Souvenirs partagés et résultats des modèles** · Retrouvez qui a dit quoi dans vos souvenirs partagés et corrigez vos récits. [Voir les nouveautés](#quoi-de-neuf)
 >
 > Consultez les programmes d’installation et leurs signatures dans la [dernière version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Des tutoriels d'une minute, enregistrés sur un serveur de test avec un modèle 
 
 ## Quoi de neuf
 
+- **7.0.0** · Choisissez les discussions que votre compagnon peut consulter pour se souvenir des événements.
 - **6.12.2** · Les compagnons écartent les messages de suivi interrompus avant leur envoi.
 - **6.12.0** · Avec les messages proactifs, votre compagnon peut prendre des nouvelles d’un projet prévu pour demain.
-- **6.11.0** · Discord distingue les homonymes et tient compte des corrections sur les relations.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versions récentes · 15 décembre 2026. [Journal complet](CHANGELOG.md) · [Tou
 
 | Version | Ce qui change pour vous |
 |---|---|
+| **[7.0.0](https://github.com/farena-ai/noetrel/releases/tag/v7.0.0)** | Retrouvez qui a dit quoi dans vos souvenirs partagés et corrigez vos récits. Comparez les délais de réponse, les tests de code et vos avis par modèle. |
 | **[6.12.2](https://github.com/farena-ai/noetrel/releases/tag/v6.12.2)** | Collez un identifiant de chat avant votre question pour consulter une discussion de groupe partagée. Si le curseur est périmé, la lecture reprend à la page la plus récente de la discussion demandée. |
 | **[6.12.0](https://github.com/farena-ai/noetrel/releases/tag/v6.12.0)** | Dans un groupe, demandez à un compagnon de rédiger un brouillon et à un autre de le relire. Les réponses distinguent les images extraites, les extraits audio et les pages numérisées. |
 | **[6.11.0](https://github.com/farena-ai/noetrel/releases/tag/v6.11.0)** | Reprenez un projet récent dans une autre discussion directe vérifiée. Les compagnons varient leurs débuts de réponse et laissent respirer la conversation. |

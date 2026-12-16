@@ -546,7 +546,20 @@ test('shared event recall uses each companion’s own summary as a pointer and c
     assert.doesNotMatch(event.content, /UNSUPPORTED_SUMMARY_CLAIM/);
     assert.match(event.content, /not proof/);
   }
-  const { groupEpisode } = await import('../src/group-reference.ts');
+  const { groupEpisode, sharedExchange } = await import('../src/group-reference.ts');
+  const earlier = clock.now;
+  try {
+    clock.now = new Date(earlier.getTime() + 90_000);
+    for (const m of src.members) {
+      const db = m.app.store.db;
+      db.exec('BEGIN');
+      for (let n = 0; n < 510; n++) m.app.store.addMessage(m.convId, 'user', 'Newer discussion ' + n, { group: true });
+      db.exec('COMMIT');
+    }
+    const evidence = sharedExchange(mainApp, dest.members[0].convId, 'Remember the orchard artwork?')!;
+    assert.ok(evidence.events.some(e => e.conversation === src.members[0].convId && /Mia.*indigo/.test(e.text)));
+    assert.ok(!evidence.events.some(e => /Newer/.test(e.text)));
+  } finally { clock.now = earlier; }
   const read = () => groupEpisode(mainApp, dest.members[0].convId, ask);
   assert.ok(read());
   assert.equal(groupEpisode(mainApp, dest.members[0].convId, 'Please draw an orchard cover.'), undefined);
@@ -561,4 +574,29 @@ test('shared event recall uses each companion’s own summary as a pointer and c
   const other = src.members[1];
   other.app.store.updateMessageMeta(other.app.store.messages(other.convId).at(-1)!.id, { forgotten: true });
   assert.equal(read(), undefined);
+});
+
+test('Studio edits are revision checked, local to one companion and separate from the original chat', async () => {
+  const chat = mainApp.store.createConversation();
+  const row = mainApp.store.addMessage(chat.id, 'user', 'I painted the orchard fence blue.');
+  mainApp.store.markDirectOwnerMessage(row.id);
+  const ask = (extra = {}, companion = sara.id) => call('/api/persona/studio/insights', {
+    method: 'POST', companion, body: { conversationId: chat.id, expectedCompanionId: sara.id, query: 'orchard', ...extra },
+  });
+  const response = await ask();
+  assert.equal(response.status, 200);
+  const data = await response.json() as { events: { revision: string; text: string }[] };
+  const edit = { action: 'correct', message: row.id, revision: data.events[0].revision, content: 'I painted the orchard fence green.' };
+  assert.equal((await ask(edit, mia.id)).status, 409);
+  assert.equal((await ask(edit)).status, 200);
+  assert.equal((await ask(edit)).status, 409);
+  assert.match(await (await ask()).text(), /fence green/);
+  assert.equal(mainApp.store.messageById(row.id)?.content, row.content);
+  const scope = (episodes: string) => call('/api/memory/settings', { method: 'PUT', body: { episodes } });
+  assert.equal((await scope('anywhere')).status, 400);
+  assert.equal((await scope('off')).status, 200);
+  assert.doesNotMatch(await (await ask()).text(), /fence green/);
+  assert.equal((await scope('across')).status, 200);
+  mainApp.store.deleteMessagesFrom(chat.id, row.id);
+  assert.doesNotMatch(await (await ask()).text(), /fence green/);
 });

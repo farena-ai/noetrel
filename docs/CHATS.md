@@ -1,5 +1,15 @@
 # Chats in Telegram and Discord: commands
 
+## Event recall in 7.0
+
+Open **Memory → Notes → Settings → Event recall** for the selected companion. Use eligible chats and shared events, restrict automatic personal event retrieval to the current chat, or switch it off. Saved facts, explicit chat IDs and session handoffs have separate controls. Direct reports stay within verified owner chats for the same companion, workspace and project.
+
+In **Companion Studio → Shared history**, search for a topic such as “orchard”. In a direct chat, open the dated source or use **Correct report**. Enter a short first-person sentence such as “I painted the orchard fence green.” This changes the recalled report without rewriting your chat. Edit or forget the source to invalidate the correction. Review saved notes separately in Memory. In an eligible group, search for shared speaker lines from an earlier room. Group sources are read-only here.
+
+Ask “What did we decide about the orchard artwork?” or “What did you say about the fence?” A verified exchange can include the companion’s original reply. A story or promise never proves something happened outside chat. Similar terms help find possible matches. Use a chat ID if a topic has several meanings.
+
+Rate a recent direct reply in Shared history. **Model results on this device** shows medians in milliseconds and separate counts for verified coding checks and your own ratings. Samples are kept in the server process for this companion and reset on restart. They are not a model leaderboard.
+
 ## Working together in 6.12.0
 
 In a group chat in the app, type **Handoff @Mia to @Sara: draft a migration plan and check rollback risks.** Replace the names with two distinct companions in that room. The first drafts, the second reviews. Everyone in the room can read both replies. Use an owner-only text room without Discord or Telegram links. This command hands off a discussion, never permission to run tools or access personal notes.

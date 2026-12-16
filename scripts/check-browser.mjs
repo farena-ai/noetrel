@@ -89,6 +89,16 @@ try {
   await page.keyboard.press('Escape');
   await page.goto(`${fixture.origin}/#c=${encodeURIComponent(fixture.conversationId)}`);
   await page.locator('#bb-chat').click();
+  for (const scope of ['here', 'off', 'across']) {
+    await page.locator('#open-memory').evaluate(button => button.click());
+    await page.locator('#memory[open]').waitFor();
+    const picker = page.locator('#mem-episodes');
+    await picker.selectOption(scope);
+    await page.waitForFunction(async value => (await (await fetch('/api/memory/settings')).json()).episodes === value, scope, { polling: 300 });
+    await page.keyboard.press('Escape');
+    await page.locator('#memory[open]').waitFor({ state: 'detached' });
+  }
+  report.journeys.push('Event recall saves each scope through the mobile memory panel');
   // Intercept clipboard writes in the fixture instead of touching the operator's clipboard.
   const row = page.locator(`#conversations a.conv[data-id="${fixture.conversationId}"]`);
   await page.setViewportSize({ width: 1440, height: 900 });

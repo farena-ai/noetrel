@@ -441,6 +441,7 @@ export function metered(provider: Provider, store: UsageStore, tag: { purpose?: 
               scope.usd = (scope.usd ?? 0) + (row.usd ?? 0);
               scope.reported = (scope.reported ?? 0) + 1;
             }
+            if (req.reportCutoff && req.maxTokens && ev.output >= req.maxTokens) yield { type: 'stop', reason: 'length' };
             continue;
           }
           yield ev;

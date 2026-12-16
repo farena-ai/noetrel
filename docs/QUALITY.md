@@ -1,5 +1,11 @@
 # Getting it right the first time (N1)
 
+## Comparing 7.0 results
+
+Run `node scripts/eval-seven.ts observations.json` on a local JSON array (up to 8 MB and 10,000 rows). Each observation has model, version, language and domain (coding or companion). Use kind fixture for an unscored synthetic input, kind acceptance with boolean accepted for an independently reviewed response, or kind output for observed output. For coding outputs supply actions with name, status, args and output from a scrubbed trace. For companion outputs supply reply, required and forbidden literal string arrays. Missing required criteria or missing test evidence remain unscored. Literal checks cannot establish subjective quality. Output contains aggregate counts only. No external call is made.
+
+In Companion Studio the local rolling view groups the currently running version by provider and model. A missing time is displayed as a dash. Human ratings are voluntary and distinct from automated test evidence.
+
 Three small things that make Sara's answers more dependable: the right model per job (Auto), a
 "did it work?" check after every change she makes, and a weekly look at how her replies went.
 

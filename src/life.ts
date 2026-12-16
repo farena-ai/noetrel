@@ -98,7 +98,7 @@ export async function complete(app: AppContext, conv: Conversation, messages: Ch
         model,
         schema,
         async (json) => {
-          for await (const ev of streamWithin((sig) => provider.stream({ model, messages, temperature: 0.8, maxTokens, reasoning: 'none', signal: sig, ...(json ? { json } : {}) }), signal, fallbackAfterMs(app, { provider, promptChars: promptChars(messages) }))) {
+          for await (const ev of streamWithin((sig) => provider.stream({ model, messages, temperature: 0.8, maxTokens, ...(requireComplete ? { reportCutoff: true } : {}), reasoning: 'none', signal: sig, ...(json ? { json } : {}) }), signal, fallbackAfterMs(app, { provider, promptChars: promptChars(messages) }))) {
             if (ev.type === 'text') out += ev.text;
             // Some providers only report the token count when a draft hits its limit.
             if (ev.type === 'stop' || (ev.type === 'usage' && ev.output >= maxTokens)) incomplete = true;

@@ -1,3 +1,6 @@
+import { sharedExchange } from '../group-reference.ts';
+import { correctReport } from '../episodes.ts';
+import { measure, quality } from '../turn-quality.ts';
 // Her: persona, character files and cards, look, avatar, together, gallery, adult mode, companions, phone widgets.
 // Moved from src/server.ts unchanged (wave 3); shared state comes from the RouteCtx (src/routes/context.ts).
 import { timeline } from '../companion-continuity.ts';
@@ -298,7 +301,24 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
         const values = app.inner && app.settings.get().persona?.innerLife !== false ? stateView(app.inner.get(now), app.persona, now, app.settings.get().timeZone) : [];
         const events = timeline(app, String(body.conversationId ?? ''), String(body.query ?? '').slice(0, 120));
         const rooms = listRooms(app).filter(reading).slice(0, 20).map(r => ({ id: r.id, name: roomName(r) }));
-        return send(res, 200, { values, events, rooms });
+        res.setHeader('cache-control', 'no-store');
+        if (body.action !== undefined) {
+          const event = events.find(e => e.id === body.message && e.revision === body.revision);
+          const row = event && app.store.messageById(event.id);
+          if (!row || !event) throw new HttpError(409, 'Refresh history.');
+          if (body.action === 'correct' && typeof body.content === 'string') {
+            if (!correctReport(app, row, body.content.trim())) throw new HttpError(400, 'Check the correction.');
+          } else if (body.action === 'rate' && event.rating && body.reply === event.rating.id &&
+              (body.rating === 'accepted' || body.rating === 'rejected')) {
+            measure(app, { model: event.rating.model, reply: event.rating.id, dialogue: body.rating });
+          } else throw new HttpError(400, 'Invalid change.');
+          return send(res, 200, { ok: true });
+        }
+        const query = String(body.query ?? '').trim().slice(0, 120);
+        const current = String(body.conversationId ?? '');
+        const shared = query && app.store.getConversation(current)?.channel === 'group'
+          ? sharedExchange(app, current, 'Remember ' + query)?.events : undefined;
+        return send(res, 200, { values, events: shared ?? events, rooms, quality: quality(app), version: opts.info?.version ?? 'dev' });
       }
       if (c === 'try' && method === 'POST') {
         const body = await readJson(req);

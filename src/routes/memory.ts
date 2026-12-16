@@ -37,7 +37,9 @@ export function createMemoryRoutes(ctx: RouteCtx): RouteHandler {
         if (method === 'PUT') {
           const body = await readJson(req);
           const cur = memorySettings(app);
+          if (body.episodes !== undefined && body.episodes !== 'across' && body.episodes !== 'here' && body.episodes !== 'off') throw new HttpError(400, 'Invalid history scope.');
           const next: MemorySettings = {
+            ...(body.episodes !== undefined || cur.episodes ? { episodes: body.episodes ?? cur.episodes } : {}),
             enabled: body.enabled === undefined ? cur.enabled : Boolean(body.enabled),
             quietMinutes: body.quietMinutes === undefined ? cur.quietMinutes : Math.min(1440, Math.max(1, Math.round(Number(body.quietMinutes) || cur.quietMinutes))),
             injectBudgetChars: body.injectBudgetChars === undefined ? cur.injectBudgetChars : Math.min(6000, Math.max(200, Math.round(Number(body.injectBudgetChars) || cur.injectBudgetChars))),
@@ -150,6 +152,7 @@ export function createMemoryRoutes(ctx: RouteCtx): RouteHandler {
             if (!parseOnDate(onDate)) throw new HttpError(400, 'Pick a real date.');
           }
           const m = (body.content === undefined && onDate === undefined ? mem.get(id) : mem.update(id, content, onDate)) ?? cur;
+          if (body.content !== undefined && content !== cur.content) app.vectors?.forget(id);
           return send(res, 200, view(m));
         }
         if (!c && method === 'DELETE') {

@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 6.12.2 — **Referências e acompanhamento** · Cole o ID de um chat antes da pergunta para consultar uma conversa em grupo compartilhada. [Veja o que mudou](#novidades)
+> **Status:** 7.0.0 — **Memórias compartilhadas e resultados dos modelos** · Confira quem disse o quê nas memórias compartilhadas e corrija seus relatos. [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
+- **7.0.0** · Escolha quais chats seu companheiro pode usar para lembrar eventos.
 - **6.12.2** · Os companheiros descartam mensagens de acompanhamento interrompidas antes do envio.
 - **6.12.0** · Com mensagens proativas ativadas, seu companheiro pode perguntar sobre um plano para amanhã.
-- **6.11.0** · O Discord distingue nomes iguais e considera correções sobre relacionamentos.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versões recentes · 15 de dezembro de 2026. [Histórico completo](CHANGELOG.md)
 
 | Versão | O que muda para você |
 |---|---|
+| **[7.0.0](https://github.com/farena-ai/noetrel/releases/tag/v7.0.0)** | Confira quem disse o quê nas memórias compartilhadas e corrija seus relatos. Compare tempos de resposta, testes de código e avaliações por modelo. |
 | **[6.12.2](https://github.com/farena-ai/noetrel/releases/tag/v6.12.2)** | Cole o ID de um chat antes da pergunta para consultar uma conversa em grupo compartilhada. Se o cursor estiver desatualizado, a leitura recomeça na página mais recente do chat solicitado. |
 | **[6.12.0](https://github.com/farena-ai/noetrel/releases/tag/v6.12.0)** | Peça a um companheiro para criar um rascunho e a outro para revisá-lo no chat em grupo. As respostas distinguem quadros de vídeo, trechos de fala e páginas digitalizadas. |
 | **[6.11.0](https://github.com/farena-ai/noetrel/releases/tag/v6.11.0)** | Retome um plano recente em outro chat direto verificado. Os companheiros variam o início das respostas e dão espaço à conversa. |

@@ -1898,6 +1898,9 @@ body:not(.member) [data-member-only] { display: none !important; }
 .lc-control output { margin-left: auto; font-variant-numeric: tabular-nums; }
 .lc-control input[type="range"] { flex-basis: 100%; width: 100%; margin: 0; accent-color: var(--accent); }
 .lc-search input { flex: 1 1 130px; min-width: 0; }
+.lc-result { display: grid; gap: 8px; padding-block: 12px; border-block-end: 1px solid var(--line); overflow-wrap: anywhere; min-width: 0; }
+.lc-result > button:not(.lc-event) { justify-self: start; }
+.lc-result summary { cursor: pointer; }
 .lc-event { width: 100%; display: grid; gap: 4px; text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .lc-meter { display: grid; gap: 5px; }
 .lc-meter meter { width: 100%; }

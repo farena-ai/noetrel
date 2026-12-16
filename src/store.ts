@@ -881,9 +881,11 @@ export class Store {
   }
 
   /** Persistent source predicates; filtering precedes the bounded newest-row selection. */
-  followUpEvidenceSince(iso: string, opts: { workspace: string; until: string; conversationId?: string; messageId?: number; topics?: string[] }): StoredMessage[] {
+  followUpEvidenceSince(iso: string, opts: { workspace: string; until: string; conversationId?: string; messageId?: number; topics?: string[]; corrections?: boolean }): StoredMessage[] {
     const terms = opts.topics?.filter(x => /^[\p{L}\p{N}]{2,64}$/u.test(x)).slice(0, 8);
     const query = terms?.map(x => '"' + x + '"').join(' OR ');
+    const amended = query && opts.corrections && this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='episode_changes'").get()
+      ? ' UNION SELECT message_id FROM episode_changes WHERE ' + terms!.map(() => 'instr(lower(correction),?)>0').join(' OR ') : '';
     return (this.db.prepare(`SELECT m.* FROM messages m JOIN conversations c ON c.id=m.conversation_id
 WHERE m.role='user' AND m.owner_origin='direct-v1'
 AND julianday(m.created_at) >= julianday(?) AND julianday(m.created_at) <= julianday(?)
@@ -894,8 +896,8 @@ AND (m.meta IS NULL OR (json_valid(m.meta) AND json_type(m.meta)='object'))
 AND NOT EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(m.meta) THEN m.meta ELSE '{}' END) j
   WHERE j.key IN ('guest','partnerAuthor','fromRoom','group','groupFrom','untrusted','hookFrom','importedFrom','forgotten','skipped','external','externalApp','replay','resume','outside','clientHistory','clientNote','roomId','roomNote','roomNow','roomCrisis','voiceRoom','persist','recorder'))
 ${opts.conversationId ? 'AND c.id=?' : ''} ${opts.messageId !== undefined ? 'AND m.id=?' : ''}
-${query ? 'AND m.id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)' : ''}
-ORDER BY m.id DESC LIMIT 200`).all(iso, opts.until, opts.workspace, ...(opts.conversationId ? [opts.conversationId] : []), ...(opts.messageId !== undefined ? [opts.messageId] : []), ...(query ? [query] : [])) as Row[]).reverse().map(toMessage);
+${query ? 'AND m.id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?' + amended + ')' : ''}
+ORDER BY m.id DESC LIMIT 200`).all(iso, opts.until, opts.workspace, ...(opts.conversationId ? [opts.conversationId] : []), ...(opts.messageId !== undefined ? [opts.messageId] : []), ...(query ? [query] : []), ...(amended ? terms! : [])) as Row[]).reverse().map(toMessage);
   }
 
   /** Time of the latest owner message (any owner conversation) before a given message id. */

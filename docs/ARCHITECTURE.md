@@ -1,5 +1,13 @@
 # Architecture
 
+## 7.0 — Event recall and evaluation
+
+Phases 21–30 reuse owner-origin rows, companion-local summaries and run receipts. Direct event scope is per companion. Up to 200 recent and 200 topic-selected rows are eligible for consideration. Direct queries use indexed terms and limited English word associations. Associations are hints. Only matching completed non-branch runs can supply a companion quote. Tool outcomes expose names and status without arguments or raw output. The episode_changes table is created on first correction. Source deletion, withdrawal or edits invalidate derived corrections. Explicit references and stored facts retain their own controls.
+
+For group events the most recent 120 summaries locate up to three ranges. Read up to 500 rows per copy around the historical endpoint. Select by shared attributed lines and validate the audience on every attempt. Peer timestamps are paging hints only. An automatic group lookup needs every participant to permit it. Do not copy personal notes into another companion.
+
+Live timing, coding results and owner ratings are bounded to 256 samples per companion store, 16 displayed models and 256 recent reply pointers. Timing includes context preparation, provider start to first nonempty text and remaining stream duration. No text is kept by that sampler. The separate offline evaluator groups fixture counts, scored outputs and explicit acceptance by version, model, language and domain. See [Quality](QUALITY.md).
+
 ## 6.12.2 — Explicit references and complete check-ins
 
 The composer and turn parser share web/chat-id.js. An owner-only group reference resolves a local conversation ID to a room, checks every participant’s current access and intersects attributed lines on each attempt. Only quoted excerpts reach the prompt. An explicit full room title resolves to an ID only when unambiguous. Follow-ups recheck recent owner text in this room within 30 minutes, never assistant suggestions. No transcript cache, general group session tool or new permission. The direct session tool rechecks eligibility on cursor restart.

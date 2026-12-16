@@ -2,7 +2,7 @@
 // commit leaves one. No commit, branch, or merge is made in the owner's checkout.
 import { lstat, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { unlinkLinks } from '../worktrees.ts';
 import { hostFor } from '../workspace-host.ts';
 import { crewDeps, crewGit as checked } from './crew.ts';
@@ -29,7 +29,9 @@ export async function withWorkerTree<T>(dir: string, base: string, signal: Abort
   signal.throwIfAborted();
   const git = crewDeps.git();
   const parent = await mkdtemp(join(tmpdir(), 'noetrel-worker-'));
-  const cwd = join(parent, 'tree');
+  // Git names its shared administrative directory after the checkout basename.
+  // Use the random suffix allocated by mkdtemp for parallel workers as well.
+  const cwd = join(parent, 'tree-' + basename(parent).slice(-6));
   const file = join(parent, 'change.patch');
   let added = false;
   const run = (...args: string[]) => {

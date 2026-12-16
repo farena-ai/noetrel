@@ -2,6 +2,29 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.0.0",
+   "date": "2026-12-16",
+   "title": "",
+   "items": [
+    {
+     "id": "7-0-0-trace-shared-memories-to-the",
+     "kind": "new",
+     "text": "Trace shared memories to the original speakers and correct personal reports.",
+     "link": "#view=meetings"
+    },
+    {
+     "id": "7-0-0-choose-which-conversations-your-companio",
+     "kind": "new",
+     "text": "Choose which conversations your companion can use for event recall."
+    },
+    {
+     "id": "7-0-0-compare-response-times-coding-checks",
+     "kind": "new",
+     "text": "Compare response times, coding checks and your own reply ratings by model."
+    }
+   ]
+  },
+  {
    "version": "6.12.2",
    "date": "2026-12-16",
    "title": "",
@@ -165,30 +188,6 @@
      "id": "6-7-0-send-a-message-on-mobile",
      "kind": "fixed",
      "text": "Send a message on mobile with one tap while the keyboard is open."
-    }
-   ]
-  },
-  {
-   "version": "6.6.0",
-   "date": "2026-12-14",
-   "title": "",
-   "items": [
-    {
-     "id": "6-6-0-agents-are-prompted-to-check",
-     "kind": "new",
-     "text": "Agents are prompted to check claims and explain corrections even under pressure to agree."
-    },
-    {
-     "id": "6-6-0-resize-coding-workspace-open-community",
-     "kind": "new",
-     "text": "Resize Coding workspace, open community messages from the sidebar and dismiss progress without losing your place.",
-     "link": "#view=msgs",
-     "owner": true
-    },
-    {
-     "id": "6-6-0-ask-a-compatible-local-video",
-     "kind": "new",
-     "text": "Ask a compatible local video model about an MP4 or WebM clip in an owner chat."
     }
    ]
   }

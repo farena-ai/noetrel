@@ -5,6 +5,12 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.0.0 (2026-12-16)
+
+- New: Trace shared memories to the original speakers and correct personal reports.
+- New: Choose which conversations your companion can use for event recall.
+- New: Compare response times, coding checks and your own reply ratings by model.
+
 ## 6.12.2 (2026-12-16)
 
 - New: Recall shared group decisions from the original speakers without pasting a chat ID.
