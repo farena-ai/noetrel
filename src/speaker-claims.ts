@@ -6,6 +6,7 @@ export interface SpeakerClaim {
   value: string;
   single: boolean;
   relation?: boolean;
+  retracts?: string;
 }
 
 export const normalName = (s: string) => s.normalize('NFKC').trim().toLowerCase();
@@ -20,6 +21,10 @@ export function speakerClaim(text: string): SpeakerClaim | undefined {
     value: normalName(value).replace(/^(?:now |named |called )/, '').replace(/,? not .+$/, ''),
     single, target, relation: relationship.test(topic),
   });
+  const change = /^([\p{L}][\p{L}'_-]{0,49}) is my (.+?), not my (.+)$/iu.exec(body);
+  if (change && relationship.test(change[2]) && relationship.test(change[3])) {
+    return { ...result(change[2], change[1], false), retracts: normalName(change[3]) };
+  }
   const reverse = /^([\p{L}][\p{L}'_-]{0,49}) is my (.+)$/iu.exec(body);
   if (reverse && relationship.test(reverse[2])) return result(reverse[2], reverse[1], false);
   const self = /^my ([\p{L} \d'-]{1,50}?) (?:is|are|has become|goes by) (.+)$/iu.exec(body);

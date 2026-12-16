@@ -1,4 +1,7 @@
 {
+  "Pick up a recent plan in another verified direct chat.": "Retoma un plan reciente en otro chat directo verificado.",
+  "Discord distinguishes shared names and corrected relationships.": "Discord distingue nombres iguales y tiene en cuenta las correcciones sobre relaciones.",
+  "Companions vary repeated openings and give conversations room to breathe.": "Los compañeros varían el inicio de sus respuestas y dejan espacio para conversar.",
 "Open a local web project in a coding chat.": "Abre un proyecto web local en un chat de programación.",
 "Compare the same page at phone, tablet and desktop widths.": "Compara la misma página en anchos de móvil, tableta y escritorio.",
 "The report separates results for 390, 768 and 1280 pixels.": "El informe separa los resultados para 390, 768 y 1280 píxeles.",
@@ -29970,9 +29973,6 @@
 "Coding task not found.": "No se encontró la tarea de programación.",
 "Task workspace changed.": "El espacio de trabajo de la tarea ha cambiado.",
 "Local task workspace unavailable.": "El espacio de trabajo local de la tarea no está disponible.",
-"Always Respond skips messages clearly addressed to someone else.": "Respuesta Automática omite los mensajes claramente dirigidos a otra persona.",
-"Personal recall in Discord uses the sender’s account, even when two people share a display name.": "En Discord, los recuerdos personales se buscan por la cuenta de quien escribe, aunque dos personas usen el mismo nombre visible.",
-"Weekly Discord notes skip facts when the speaker is unclear.": "Las notas semanales de Discord omiten datos si no está claro quién los compartió.",
 "Companion intelligence": "Inteligencia de la compañera",
 "Channel awareness": "Seguimiento del canal",
 "Text only": "Solo texto",

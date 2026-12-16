@@ -18,14 +18,14 @@ Each phase includes repeatable checks. Start evaluation fixtures now, then exten
 
 ### 6.11.0 — Companion identity
 
-10. Separate stable identity, learned preferences and short-lived state. Test provider changes.
-11. Track speaker, subject, source, audience and corrections per relationship. Test duplicate names.
-12. Rank events, established facts and open commitments separately. Evaluate delayed recall.
-13. Carry context across verified accounts. Test private to public transitions.
-14. Improve group participation decisions. Measure correct silence and addressing.
-15. Test every personality slider against actual behavior in blinded voice comparisons.
-16. Test disagreement, uncertainty and evidence-driven corrections in both directions.
-17. Tune conversational timing, brevity and variation. Check repetition over long exchanges.
+- [x] 10. Separate stable identity, learned preferences and short-lived state. Test provider changes.
+- [x] 11. Track speaker, subject, source, audience and corrections per relationship. Test duplicate names.
+- [x] 12. Rank events, established facts and open commitments separately. Evaluate delayed recall.
+- [x] 13. Carry context across verified accounts. Test private to public transitions.
+- [x] 14. Improve group participation decisions. Measure correct silence and addressing.
+- [x] 15. Test every personality slider against actual behavior in blinded voice comparisons.
+- [x] 16. Test disagreement, uncertainty and evidence-driven corrections in both directions.
+- [x] 17. Tune conversational timing, brevity and variation. Check repetition over long exchanges.
 
 ### 6.12.0 — Initiative and collaboration
 

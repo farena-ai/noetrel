@@ -17,7 +17,7 @@ export function roomCallback(rows: readonly StoredMessage[], current: StoredMess
   for (let i = end - 1; i >= 0 && i >= end - 500; i--) {
     const row = rows[i]!;
     if (row.conversationId !== current.conversationId || row.id >= firstKept || row.role !== 'user' ||
-        isForgotten(row) || row.meta?.importedFrom || row.content.length > 450) continue;
+        isForgotten(row) || row.meta?.untrusted || row.meta?.speakerExcluded || row.meta?.discordBot || row.meta?.importedFrom || row.content.length > 450) continue;
     const words = new Set(row.content.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu));
     let score = 0;
     for (const term of terms) if (words.has(term)) score++;

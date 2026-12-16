@@ -1,5 +1,15 @@
 # Architecture
 
+## 6.11.0 — Companion evidence
+
+Conversation voice preserves the saved persona across provider changes. Learned style cues stay subordinate to the dials. Day-scale mood expires. Rhythm looks at four recent replies for repeated openings and chains of questions, adding only fixed guidance. No new state is persisted.
+
+Direct recall uses the existing owner, workspace, project, audience and memory gates. Report ranking selects current single-valued facts, recent events and plans separately. Explicit matching resolutions retire plans. A bare resumption request can suggest a single recent, non-sensitive plan within three days. This is a bounded English heuristic, never an action trigger. The source messages remain authoritative. Quoted reports stay at user authority.
+
+Discord relationship retractions require the same room, speaker, named person and prior relation. Duplicate display names block attribution even in a mixed question. Generic callbacks cannot bypass indexed speaker evidence. Explicit Discord mentions retain priority. Independent answer checks distinguish pressure from a claimed correction without treating either as proof.
+
+For a local blind comparison with Ollama and ornith:9b already installed, run `node scripts/voice-pairs.ts trial-1` with an unused run name and existing outputs directory. Score the more pronounced reply per trait in the JSONL as 0 (first), 1 (second) or tied, then compare with the separate key. Inspect for ungrounded claims separately. These are isolated trait prompts, not a provider-wide quality score.
+
 ## 6.10.0 — Coding evidence
 
 The coding turn refreshes bounded CodeMap suggestions when its working set changes. It follows two import levels and intersects literal API paths and SQL table names across indexed chunks. These are candidate relationships, never proof of test coverage. The existing run policy stores project check summaries by hashed workspace and worktree with manifest and Git revision fingerprints. Only an eligible local owner coding context can recall a matching history hint. The stored summary contains a tool family and outcome, never the command or test output. Private runs are excluded from recall. The task checkpoint keeps numeric progress and a constrained check state.

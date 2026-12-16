@@ -26,7 +26,7 @@ type Index = ReturnType<typeof evidenceFor>;
 
 const termsOf = (text: string) => new Set(normalName(bodyOf(text)).match(/[\p{L}\d_-]+/gu));
 
-const namedQuestion = (text: string) => !personalRecall(text) && /[?？]|\b(?:who|what|when|where|remember|recall)\b/i.test(bodyOf(text));
+const namedQuestion = (text: string) => /[?？]|\b(?:who|what|when|where|remember|recall)\b/i.test(bodyOf(text));
 
 export function ambiguousQuestion(index: Index, current: Pick<StoredMessage, 'content'>): boolean {
   if (!namedQuestion(current.content)) return false;
@@ -90,13 +90,15 @@ export function speakerCallback(index: Index, current: StoredMessage, firstKept:
   if (terms.has('get')) terms.add('got');
   const personal = personalRecall(current.content);
   if (!personal && (mode === 'strict' || !/[?？]|\b(?:remember|recall|remind)\b/.test(body))) return;
+  if (ambiguousQuestion(index, current)) return;
+  const named = ' ' + (body.match(/[\p{L}\d_-]+/gu) ?? []).join(' ') + ' ';
   const quotes = [];
   for (const [id, { account, claim, evidence }] of [...index.entries].reverse()) {
     if (id >= firstKept || id >= current.id || evidence.state !== 'active' || claim.target) continue;
     const own = account === current.meta.discordSpeaker;
     const name = evidence.speaker.replace(/ \(#\d+\)$/, '');
     const alias = normalName(name);
-    if (personal ? !own : !terms.has(alias) || index.aliases.get(alias)?.size !== 1) continue;
+    if (personal ? !own : !named.includes(' ' + alias + ' ') || index.aliases.get(alias)?.size !== 1) continue;
     const words = (claim.topic + ' ' + claim.value).match(/[\p{L}\d]{3,}/gu) ?? [];
     const matched = words.some(w => terms.has(w) && !/^(the|was|and|have|now|new|that|are)$/.test(w));
     if (!matched && !(personal && (/\babout me\b/.test(body) || (claim.relation && /\brelated\b/.test(body))))) continue;

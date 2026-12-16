@@ -69,6 +69,10 @@ export function evidenceFor(rows: readonly StoredMessage[], conversationId: stri
       confidence: !account ? 'unknown' : claim.target ? 'reported' : 'direct',
     };
     if (!claim.target && evidence.state === 'active') {
+      if (claim.retracts) {
+        const old = latest.get(JSON.stringify([account, claim.retracts, claim.value]));
+        if (old) old.state = 'superseded';
+      }
       const slot = JSON.stringify([account, claim.topic, claim.single ? '' : claim.value]);
       const prior = latest.get(slot);
       if (prior) prior.state = 'superseded';

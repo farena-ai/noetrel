@@ -1,5 +1,13 @@
 # Chats in Telegram and Discord: commands
 
+## Continuing a conversation in 6.11.0
+
+Try “Where did we leave off?” in another verified direct chat with the same companion. With memory and inner life enabled, one eligible plan from the past three days can be suggested. If several fit, name the topic. A plan never authorizes an action. For an older thread, ask “Remember the Sunbird?” or use its chat ID.
+
+In Discord, use an explicit mention when names overlap. To correct a relationship, try “Correction: Alex is my cousin, not my brother.” This changes how your statements are interpreted in that room. It does not change someone else’s history.
+
+Saved personality stays in effect when you switch models. Recent mood and repeated feedback can adjust the delivery. Even a curious companion can pause after several questions. Models vary in how closely they follow style instructions.
+
 ## Coding with 6.10.0
 
 In a coding chat, allow file reading and code mapping for automatic suggestions about dependencies and nearby tests. Matching decisions and past mistakes can return across chats even after newer notes arrive. Pinned lessons keep priority. Literal API paths and SQL table names can connect files even without imports. When memory and recording are enabled, recent check summaries from the same workspace, project, space and agent can inform the next task. Always recheck current files before trusting historical results.

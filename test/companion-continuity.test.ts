@@ -267,3 +267,63 @@ test('a shorter direct correction survives a stronger lexical match and stays at
   assert.match(result?.trail ?? '', /Sunbird is blue/);
   assert.match(result?.guide ?? '', /explicit correction/);
 });
+
+test('delayed recall keeps one fact per slot and distinct events and open plans', t => {
+  const { app, clock, chat, say } = setup(t);
+  say('My Sunbird color is red.');
+  say('Correction: my Sunbird color is blue.');
+  say('I will repaint the Sunbird.');
+  say('I started the Sunbird.');
+  say('I drove the Sunbird.');
+  say('I parked the Sunbird.');
+  clock.now = new Date('2027-06-01T12:00:00Z');
+  const read = () => continuity(app, chat.id, say('Remember the Sunbird?').id, {})?.trail ?? '';
+  const trail = read();
+  assert.match(trail, /blue.*plan.*repaint.*event.*parked/i);
+  assert.doesNotMatch(trail, /\bred\b/);
+  say('I finished repainting the Sunbird.');
+  assert.doesNotMatch(read(), /will repaint/);
+});
+
+test('verified handoff requires an explicit continuation and one recent plan', t => {
+  const { app, say, clock } = setup(t);
+  const read = (channel: string, partner?: string) => {
+    const c = app.store.createConversation({ channel, partner });
+    return continuity(app, c.id, say('Where did we leave off?', c.id).id, {})?.trail ?? '';
+  };
+  say('I will rotate the server password.');
+  assert.doesNotMatch(read('web'), /password/);
+  say('I plan to restore the Sunbird.');
+  assert.match(read('plugin-signal'), /Sunbird/);
+  assert.doesNotMatch(read('discord', 'room'), /Sunbird/);
+  clock.now = new Date(clock.now.getTime() + 4 * 86400000);
+  assert.doesNotMatch(read('web'), /Sunbird/);
+  say('I plan to restore the Sunbird.');
+  say('I will finish the bicycle.');
+  assert.doesNotMatch(read('telegram'), /Sunbird|bicycle/);
+});
+
+test('provider changes preserve identity and dials while learned style yields and mood expires', async t => {
+  const { app, chat, say, clock } = setup(t);
+  const p = app.settings.get().providers[0]!;
+  app.settings.update({ providers: [p, { ...p, id: 'other' }] });
+  app.persona.name = 'Indigo';
+  app.persona.traits = { talkative: 10 };
+  say('I prefer short replies.');
+  say('I prefer short replies.');
+  say('I feel overwhelmed.');
+  for (const provider of ['p', 'other']) {
+    app.settings.update({ defaultProviderId: provider, defaultModel: provider + '-model' });
+    app.script.push(text('Okay.'));
+    const c = provider === 'p' ? chat : app.store.createConversation({ channel: 'telegram' });
+    for await (const e of runTurn(app, c.id, 'Any thoughts on gardening?')) if (e.type === 'error') throw Error(e.message);
+    const req = app.requests.at(-1)!;
+    assert.equal(req.model, provider + '-model');
+    const system = req.messages.filter(m => m.role === 'system').map(m => m.content).join('\n');
+    assert.match(system, /Indigo/);
+    assert.match(system, /fuller reply/);
+    assert.doesNotMatch(system, /welcomed short replies/);
+    assert.equal(system.includes('gentle pace'), provider === 'p');
+    clock.now = new Date(clock.now.getTime() + 2 * 86400000);
+  }
+});

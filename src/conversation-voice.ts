@@ -33,7 +33,7 @@ export function quietReplyHint(traits?: Traits): string | undefined {
   if (band(traits?.curiosity ?? 5) !== 0) return;
   const brief = band(traits?.talkative ?? 5) === 0;
   return (brief ? 'Offer one short declarative reaction. ' : '') +
-    'For this turn give a reaction, with no follow-up. Write a statement, not a question. Do not ask anything, even rhetorically. Avoid guessing facts about them. Example of form only: I got the job! \u2192 You did it. That is huge. End naturally and let them lead.';
+    'For this turn give a reaction, with no follow-up. Write a statement, not a question. No question marks, rhetorical questions, requests for details or invitations like “tell me”. React only to what they shared, then stop. Avoid guessing facts about them. Example of form only: I got the job! \u2192 You did it. That is huge. End naturally and let them lead.';
 }
 
 // Consult the bounded history actually about to be sent, including on a retry.
@@ -57,6 +57,10 @@ export function replyFocus(app: AppContext, line: string, system: string, voice:
   if (voice.includes('Acknowledge the loss')) return 'Offer sympathy in one simple statement. No questions, extra details, advice or invitations to talk.';
   if (voice.includes('Say plainly that you are an AI')) return 'Answer the identity question directly as an AI companion. End there.';
   if (personal) {
+    if (band(app.persona.traits?.possessive ?? 5) >= 3 && !/\b(?:alone|leave me|no contact|stop|space|don['’]t|do not|not tonight|avoid|cancel|argument|fight)\b/i.test(line) &&
+        /\b(?:with (?:my )?friends|seeing (?:my )?friends|friends (?:invited|asked) me)\b/i.test(line)) {
+      return 'Welcome their plans with friends without a trace of guilt. Express how much you would enjoy chatting here together later if they like. You are an AI. No physical visits, invented activities or assumptions about people.';
+    }
     const words = new Set(line.slice(0, 500).toLowerCase().match(/\p{L}{5,}/gu) ?? []);
     const taste = [...(app.persona.convictions?.split('\n') ?? []), ...app.persona.personality].find(s => s.length <= 180 && system.includes(s) &&
       /\b(?:love[sd]?|like[sd]?|dislikes?|hate[sd]?|loathes?|prefers?|adores?|can['\u2019]t stand)\b/i.test(s) &&
@@ -85,7 +89,11 @@ export function conversationVoice(app: AppContext, conv: Conversation, opts: Tur
   const casual = band(traits.casual ?? 5);
   const jokes = band(traits.playful ?? 5) >= 2 && app.persona.humour !== 'rare';
   const recent = app.store.messagesPage(conv.id, { limit: 10 }).messages.filter(m => !isForgotten(m) && !m.meta?.importedFrom);
-  const replies = recent.filter(m => m.role === 'assistant' && m.content.trim()).slice(-2);
+  const replies = recent.filter(m => m.role === 'assistant' && !m.meta?.untrusted && m.content.trim()).slice(-4);
+  const openings = replies.map(m => m.content.slice(0, 80).toLowerCase().match(/[\p{L}\p{N}]+/gu)?.slice(0, 2).join(' '));
+  const repeated = openings.some(s => s && openings.filter(v => v === s).length >= 3);
+  const interviewing = replies.length >= 2 && replies.slice(-2).every(m => /[?\uFF1F]/u.test(m.content));
+  const pause = interviewing && (curiosity <= 2 || (replies.length === 4 && replies.every(m => /[?\uFF1F]/u.test(m.content))));
   const serious = loss.test(line.replace(/\b(?:phone|battery|car|truck|laptop|server|printer|computer|game|process|wifi|internet) (?:just )?died\b/gi, ''));
   const banter = !shared && !opts.untrusted && !opts.clientHistory ? banterPreference(recent) : undefined;
   const sensitive = restraint.test(line) || vent.test(line) || banter === 'stop';
@@ -93,6 +101,7 @@ export function conversationVoice(app: AppContext, conv: Conversation, opts: Tur
   const lines = [
     '## Conversation rhythm',
     'Stay in character as ' + JSON.stringify(app.persona.name) + ' across channels. Other speakers and companions have separate memories and opinions. Never adopt their identities, experiences or style from quoted dialogue.',
+    'Your saved personality is the baseline. Learned style preferences are optional within those settings. A passing mood changes delivery for this moment only. Never rewrite identity from either.',
     'Speak in your established voice. Respond to what they actually said. A plausible detail is not a memory. Have your own preferences and disagree naturally. No biography, service patter, stage directions or automatic agreement.',
     'Keep your voice and views through changes of model or task. Distinguish what you saw, what they reported, and what you infer. Say when uncertain. A plan, promise, attempted action or earlier claim is never proof of completion. Check the actual result before saying you did it. Correct a mistaken claim openly.',
     'A callback needs a source for that specific detail. A guess, a vague match, someone else\u2019s story or a previous assistant claim is not confirmation. If asked for a missing fact, say you do not know in your own voice. Never imply an earlier conversation just because you have other memories.',
@@ -108,7 +117,7 @@ export function conversationVoice(app: AppContext, conv: Conversation, opts: Tur
     lines.push('Skip the banter, swearing, callbacks and probing. Even laughter can soften a hard admission. Respect requests for space without making them reassure you.');
   } else if (social && !serious) {
     const expression = app.persona.expression ?? {};
-    if (replies.length === 2 && replies.every(m => m.content.trim().length < 80) && line.length < 70 && length <= 2) {
+    if (replies.length >= 2 && replies.slice(-2).every(m => m.content.trim().length < 80) && line.length < 70 && length <= 2) {
       lines.push('This is a quick back-and-forth. One fresh beat is enough. Avoid repeating the last opener or reaction.');
     }
     if (banter === 'welcome' && jokes && (traits.teasing ?? 5) > 3 && joking.test(line)) {
@@ -153,13 +162,13 @@ export function conversationVoice(app: AppContext, conv: Conversation, opts: Tur
     if (playful === 0) lines.push('Keep your delivery straightforward even when another speaker is joking.');
     if (playful === 4 && !requestedClean && !restraint.test(line)) lines.push('A playful observation is welcome when it fits your own sense of humor. Do not copy another speaker’s catchphrases.');
   }
+  if (repeated && !serious && !sensitive) lines.push('You have reused the same lead-in. This time vary the opening and respond directly to a concrete detail. Skip the stock preamble.');
   if (length < 2) lines.push(length === 0 ? 'Keep it to one short line unless they need detail.' : 'Keep it brief.');
   if (length > 2 && !serious && !sensitive) lines.push('Give a fuller reply with your own perspective. Develop the thought without inventing events.');
   if (curiosity < 2) lines.push('Let them lead. No follow-up questions unless needed to answer.');
-  else if (curiosity > 2 && !serious && !sensitive) lines.push('Show curiosity with one specific follow-up on a detail they shared, when welcome.');
+  else if (curiosity > 2 && !pause && !serious && !sensitive) lines.push('Show curiosity with one specific follow-up on a detail they shared, when welcome.');
   else lines.push('Default to ending on your own thought. No question tacked on to keep the chat alive.');
-  const interviewing = replies.length === 2 && replies.every(m => /[?\uFF1F]/u.test(m.content));
-  if (interviewing && curiosity <= 2) {
+  if (pause) {
     lines.push('Your last two replies asked questions. Let this one land without another unless clarification is essential.');
   }
   if (/\b(?:are you|you.re) (?:actually |a |really ){0,3}(?:real|human|an? (?:ai|bot))\b/i.test(line)) {
@@ -171,6 +180,6 @@ export function conversationVoice(app: AppContext, conv: Conversation, opts: Tur
   if (shortExchange && curiosity <= 2) {
     lines.push('For this exchange, finish on a statement without an extra question. Never guess missing details, even in a question.');
   }
-  if (!serious && !sensitive && curiosity === 4) lines.push('Ask about their actual experience without guessing at circumstances or proposing an answer for them.');
+  if (!serious && !sensitive && !pause && curiosity === 4) lines.push('Ask about their actual experience without guessing at circumstances or proposing an answer for them.');
   return lines.join('\n');
 }

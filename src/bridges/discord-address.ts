@@ -32,14 +32,21 @@ export class DiscordAddresses {
     const greeting = lead !== raw;
     const first = normalize(lead);
     const self = normalize(name);
+    const known = this.#channels.get(channel);
+    const recent = (n: string) => now - (known?.get(n) ?? -Infinity) < 6 * 60 * 60 * 1000;
+    const pair = /^(.{1,64}?)\s+(?:and|&)\s+(.{1,64}?)(?:[,!?:]|$)/u.exec(first);
+    if (pair && (greeting || /[,!?:]/u.test(first)) && (recent(pair[1]) || pair[1] === self) && (recent(pair[2]) || pair[2] === self)) {
+      return pair[1] === self || pair[2] === self ? 'self' : 'other';
+    }
     if (self && startsName(first, '@' + self)) return 'self';
     if (self && startsName(first, self)) {
       if (!greeting && /^\s+(?:is|was|has|said|told|asked|thinks|wants|did|went)\b(?!\s+you\b)/u.test(first.slice(self.length))) return 'open';
       return 'self';
     }
     if (/^@(?!everyone\b|here\b|all\b)[\p{L}\p{N}_]/iu.test(first)) return 'other';
-    const known = this.#channels.get(channel);
-    const recent = (n: string) => now - (known?.get(n) ?? -Infinity) < 6 * 60 * 60 * 1000;
+    const suffix = /,\s*@?([^,?!.\n]{1,64})[?!.]*$/u.exec(first)?.[1];
+    if (suffix && suffix === self) return 'self';
+    if (suffix && recent(suffix)) return 'other';
     for (const n of known?.keys() ?? []) {
       if (!recent(n) || !startsName(first, n)) continue;
       if (greeting || /^(?:$|[,!?;:]|\s+(?:can|could|will|would|do|did|are|have|you|please|what|where|why|how)\b)/u.test(first.slice(n.length))) return 'other';

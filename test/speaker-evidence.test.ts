@@ -206,3 +206,19 @@ test('a trusted bot flag survives a display-name change and cannot establish a r
   assert.equal(rows.length, 1);
   assert.match(rows[0].quote, /Casey/);
 });
+
+test('multiword names, a shared name in a mixed question and explicit relationship corrections', async t => {
+  const { app, room, say, prompt } = fixture(t);
+  const old = say('one', 'Alex is my brother.', 'Sam Green');
+  say('one', 'Correction: Alex is my cousin, not my brother.', 'Sam Green');
+  say('two', 'Alex is my brother.', 'Chris');
+  const q = say('three', 'Who is the cousin of Sam Green?', 'Dana');
+  const index = evidenceFor(app.store.messages(room.id), room.id);
+  assert.equal(index.entries.get(old.id)?.evidence.state, 'superseded');
+  assert.match(speakerCallback(index, q, q.id, 'rich') ?? '', /Alex is my cousin/);
+  assert.equal(speakerAudit(app, room.id).filter(e => e.topic === 'brother' && e.state === 'active').length, 1);
+  say('four', 'Hi', 'Sam Green');
+  const req = await prompt('three', 'Do I know the cousin of Sam Green?');
+  assert.match(req, /Several accounts/);
+  assert.doesNotMatch(req, /Alex is my/);
+});

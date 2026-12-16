@@ -2,6 +2,28 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "6.11.0",
+   "date": "2026-12-15",
+   "title": "",
+   "items": [
+    {
+     "id": "6-11-0-pick-up-a-recent-plan",
+     "kind": "new",
+     "text": "Pick up a recent plan in another verified direct chat."
+    },
+    {
+     "id": "6-11-0-discord-distinguishes-shared-names-and",
+     "kind": "new",
+     "text": "Discord distinguishes shared names and corrected relationships."
+    },
+    {
+     "id": "6-11-0-companions-vary-repeated-openings-and",
+     "kind": "new",
+     "text": "Companions vary repeated openings and give conversations room to breathe."
+    }
+   ]
+  },
+  {
    "version": "6.10.0",
    "date": "2026-12-15",
    "title": "",
@@ -155,31 +177,6 @@
      "id": "6-5-0-choose-how-an-agent-follows",
      "kind": "new",
      "text": "Choose how an agent follows a channel and when it joins the conversation."
-    }
-   ]
-  },
-  {
-   "version": "6.4.1",
-   "date": "2026-12-13",
-   "title": "",
-   "items": [
-    {
-     "id": "6-4-1-always-respond-skips-messages-clearly",
-     "kind": "fixed",
-     "text": "Always Respond skips messages clearly addressed to someone else.",
-     "link": "#view=msgs",
-     "owner": true
-    },
-    {
-     "id": "6-4-1-personal-recall-in-discord-uses",
-     "kind": "fixed",
-     "text": "Personal recall in Discord uses the sender’s account, even when two people share a display name."
-    },
-    {
-     "id": "6-4-1-weekly-discord-notes-skip-facts",
-     "kind": "fixed",
-     "text": "Weekly Discord notes skip facts when the speaker is unclear.",
-     "link": "#view=meetings"
     }
    ]
   }

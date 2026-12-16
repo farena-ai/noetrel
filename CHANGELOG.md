@@ -5,6 +5,12 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 6.11.0 (2026-12-15)
+
+- New: Pick up a recent plan in another verified direct chat.
+- New: Discord distinguishes shared names and corrected relationships.
+- New: Companions vary repeated openings and give conversations room to breathe.
+
 ## 6.10.0 (2026-12-15)
 
 - New: Find related tests as you edit and follow unfinished work after an interruption.

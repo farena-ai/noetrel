@@ -407,7 +407,7 @@ function stepHistory(env: StepHistoryEnv): ReturnType<typeof buildHistory> & { s
     const current = rows.findLast(row => row.id === userMsg.id);
     const mode = intelligence(app).recall;
     const direct = evidence && current && speakerCallback(evidence, current, hist.firstKeptId, mode);
-    const quote = direct ?? (current && mode !== 'strict' && !personalRecall(current.content)
+    const quote = direct ?? (!evidence && current && mode !== 'strict' && !personalRecall(current.content)
       ? roomCallback(rows, current, hist.firstKeptId) : undefined);
     if (quote && hist.messages.reduce((n, m) => n + m.content.length + 20, quote.length + 20) <= stepBudget) {
       hist.messages.unshift({ role: 'user', content: quote });
