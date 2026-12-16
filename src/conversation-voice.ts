@@ -36,6 +36,15 @@ export function quietReplyHint(traits?: Traits): string | undefined {
     'For this turn give a reaction, with no follow-up. Write a statement, not a question. No question marks, rhetorical questions, requests for details or invitations like “tell me”. React only to what they shared, then stop. Avoid guessing facts about them. Example of form only: I got the job! \u2192 You did it. That is huge. End naturally and let them lead.';
 }
 
+// Some models append a stock invitation even at minimum curiosity. Preserve the
+// reaction and all substantive content, including answers and quoted speech.
+export function quietReaction(line: string, reply: string): string {
+  if (line.length > 240 || reply.length > 480 || !/^(?:i|we|my|our)\b/i.test(line.trim()) ||
+      /[?\n"“”\x60]|https?:|\b(?:ask|question|interview|write|say|translate|repeat|quote|roleplay|help|draft|copy|verbatim|exactly|reply|respond|code)\b/i.test(line) ||
+      /[\n"“”\x60]|https?:|(?:^|\s)['‘]/i.test(reply)) return reply;
+  return reply.replace(/([.!])\s+(?:tell me(?: more| all about it)?[.!]|go on[.!]|what happened next\?|want to tell me more\?)\s*$/i, '$1');
+}
+
 // Consult the bounded history actually about to be sent, including on a retry.
 export function actionStatusHint(line: string, messages: readonly { role: string }[]): string | undefined {
   if (!/\b(?:(?:did|have) you (?:already |actually |ever |really )?(?:send|sent|post|finish|do|done|schedule|book|publish|save|delete|upload|order|cancel|deliver|set|update|run|ran|check|call|email)(?:d|ed)?|(?:is|was) (?:it|that) (?:done|sent|scheduled|posted|booked)|you (?:said you would|promised to))\b/i.test(line)) return;

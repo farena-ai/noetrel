@@ -52,9 +52,10 @@ const SUMMARY_NOTE: Partial<Record<SummaryState, string>> = {
 
 function docLine(d: LibraryDoc): string {
   const what = d.summary ? `: ${d.summary}` : '';
+  const limits = d.warnings?.length ? ' (reader reported limitations, verify passages before claiming coverage)' : '';
   const pages = d.pages ? ` (${d.pages} pages)` : '';
   const state = d.status === 'ready' ? '' : d.status === 'failed' ? ' (couldn\'t be read)' : ' (still being read)';
-  return `- ${d.title && d.title.length < 80 ? `${d.title} (${d.name})` : d.name}${pages}${what}${state}`;
+  return `- ${d.title && d.title.length < 80 ? `${d.title} (${d.name})` : d.name}${pages}${what}${state}${limits}`;
 }
 
 /**
@@ -105,6 +106,7 @@ export async function librarySection(app: AppContext, conv: Conversation, text: 
     }
     if (out.length) blocks.push(`### Found just now in your library\n${out.join('\n\n')}`);
   }
+  if (blocks.length) blocks.push('A listing or summary does not establish page contents. Verify page claims against a matching passage in the document. If processing failed or is incomplete, identify the gap and do not fill it by guessing.');
   return blocks.join('\n');
 }
 

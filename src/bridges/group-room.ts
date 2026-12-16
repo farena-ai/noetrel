@@ -258,12 +258,14 @@ export async function answerLinkedRoom(main: AppContext, room: GroupRoom, msg: R
     let images: Record<string, string[]> | undefined;
     // T199: a paste is the text of the message; someone else's document is read once; a video gives frames and words.
     let readOnce = '';
+    let coverage: import('./coverage.ts').Coverage[] | undefined;
     if (msg.shared?.length) {
       const s = await takeSharedFiles(main, { who: guest ? 'person' : 'owner', name: guest?.name ?? 'the owner', othersPhotos: !guest || othersPhotosOn(main, msg.bridge, msg.key) }, msg.shared);
       if (s.blocked) return say(MINOR_BLOCK_REPLY);
       for (const l of s.lines) await out.post(l, null);
       text = withShared(text, s);
       readOnce = s.readOnce;
+      coverage = s.coverage;
       if (s.frames.length) msg = { ...msg, photos: [...(msg.photos ?? []), ...s.frames] };
       if (!text && !msg.photos?.length && !msg.docs?.length) return 0;
     }
@@ -271,7 +273,12 @@ export async function answerLinkedRoom(main: AppContext, room: GroupRoom, msg: R
       const first = members[0];
       if (!guest) {
         // The owner's own pictures: every member keeps her own copy and sees them.
-        images = Object.fromEntries(members.map((m) => [m.id, msg.photos!.flatMap((f) => (m.app.uploads ? [m.app.uploads.saveBytes(f.bytes).id] : []))]));
+        images = Object.fromEntries(members.map((m) => [m.id, msg.photos!.flatMap((f) => {
+          if (!m.app.uploads) return [];
+          const id = m.app.uploads.saveBytes(f.bytes).id;
+          if (f.sample) (f.sample.evidence.direct ??= []).push({ id, index: f.sample.index });
+          return [id];
+        })]));
       } else {
         // Someone else's: only where the owner allows them, described first (never shown to the talking model).
         if (!othersPhotosOn(main, msg.bridge, msg.key)) return say(PHOTOS_OFF_LINE);
@@ -301,7 +308,7 @@ export async function answerLinkedRoom(main: AppContext, room: GroupRoom, msg: R
     let replies = 0;
     let speaker: Speaker | null = null;
     const viewer = members[0];
-    for await (const ev of runGroupRound({ room, rooms: rs, members, viewerId: viewer.id, text, signal: ctl.signal, via: msg.bridge, where: msg.where, adultRoom: msg.adult, ...(guest ? { guest } : {}), ...(images ? { images } : {}), ...(docs ? { docs, outside: true } : {}), ...(readOnce ? { readOnce } : {}) })) {
+    for await (const ev of runGroupRound({ room, rooms: rs, coverage, members, viewerId: viewer.id, text, signal: ctl.signal, via: msg.bridge, where: msg.where, adultRoom: msg.adult, ...(guest ? { guest } : {}), ...(images ? { images } : {}), ...(docs ? { docs, outside: true } : {}), ...(readOnce ? { readOnce } : {}) })) {
       if (ev.type === 'speaker') speaker = ev.speaker;
       else if (ev.type === 'approval') await out.approval({ approvalId: ev.approvalId, summary: ev.summary, speaker });
       // The AI notices and crisis help show in the chat too.

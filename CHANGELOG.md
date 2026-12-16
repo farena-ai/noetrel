@@ -5,6 +5,12 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 6.12.0 (2026-12-15)
+
+- New: Ask one companion to draft and another to review in a group chat.
+- New: Get a check-in on a plan for tomorrow when proactive messages are enabled.
+- New: Replies distinguish sampled frames, speech excerpts and scanned pages.
+
 ## 6.11.0 (2026-12-15)
 
 - New: Pick up a recent plan in another verified direct chat.

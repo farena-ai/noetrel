@@ -22,7 +22,7 @@ import { fitSmallPrompt, smallPromptChars } from './small-prompt.ts';
 import { turnHooks } from './turn-hooks.ts';
 import { smallTalk } from './expression.ts';
 import { continuity } from './companion-continuity.ts';
-import { actionStatusHint, conversationVoice, quietReplyHint, replyFocus } from './conversation-voice.ts';
+import { actionStatusHint, conversationVoice, quietReplyHint, quietReaction, replyFocus } from './conversation-voice.ts';
 import { turnMemory, turnReminders } from './turn-memory.ts';
 import { turnRoute } from './turn-route.ts';
 import { turnSections, turnToolsFor } from './turn-sections.ts';
@@ -46,6 +46,7 @@ import { packPaused } from './packs/install.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { onThisComputer } from './private-local.ts';
 import { naturalReply, receiptNote, revise } from './bridges/discord-floor.ts';
+import { coverageNote, coverageOf, correctCoverage, status as coverageStatus, type Coverage } from './bridges/coverage.ts';
 import { recordAnalysis } from './intelligence.ts';
 import { discordSpeaker } from './discord-speaker.ts';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -1460,6 +1461,7 @@ export interface TurnOptions {
    * file someone else shared in a chat app (fenced as their words), notes on what couldn't be read.
    */
   readOnce?: string;
+  attachmentCoverage?: Coverage[];
   discordTurn?: import('./bridges/discord-floor.ts').DiscordTurn;
   /** Phase 44: documents shared with this message (kept in her library or read once here). */
   docs?: import('./library/intake.ts').SharedDoc[];
@@ -1896,6 +1898,7 @@ export function openTurnRecorder(app: AppContext, conversationId: string, text: 
 
 /** Phase 66: what one group-chat reply needs to know. */
 export interface GroupTurn {
+  handoff?: boolean;
   /** Her first reply to a new owner message (her mood reacts to it once). */
   ownerTurn: boolean;
   /** The owner's message may be a crisis: supportive, crisis note in her instructions. */
@@ -3382,6 +3385,13 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     // E2: source-derived notes are resolved after awaited hooks/approvals, at the actual
     // provider boundary (lateNotes in src/turn-context.ts).
     lateNotes(app, conv, opts, messages, { directOwnerInput, appSafe, taskFocused: isTaskFocused(proactive) });
+    const coverage = opts.attachmentCoverage;
+    let receipt: Coverage[] = [];
+    const delivered = (vision: boolean) => {
+      const last = messages.findLast(m => m.role === 'user');
+      const ids = opts.images ?? [];
+      return coverageOf(coverage ?? [], vision && ids.length === last?.images?.length ? ids : []);
+    };
     const focus = chatVoice && !crisisSteer && !opts.docs?.length && !opts.images?.length && step === 0 ? replyFocus(app, text, messages[0].content, chatVoice, directOwnerInput) : undefined;
     if (focus && smallTalk(text)) messages[0] = { ...messages[0], content: beforeClock(messages[0].content, focus) };
     else if (focus) messages.push({ role: 'system', content: focus });
@@ -3390,7 +3400,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     // C7: every wait of this step is behind us; nothing removed meanwhile goes out.
     let beforeCompression: ChatMessage[] | undefined;
     const contextNotes: ChatMessage[] = [];
-    const refreshAttempt = () => {
+    const refreshAttempt = (vision: boolean) => {
       // Remove our prior additions before StepContext replaces history by index on a retry.
       for (const note of contextNotes.splice(0)) {
         const at = messages.indexOf(note);
@@ -3404,6 +3414,10 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       }
       beforeCompression = messages.slice();
       compactCurrent();
+      if (coverage?.length) {
+        receipt = delivered(vision);
+        messages[0] = { ...messages[0], content: messages[0].content + '\n\n' + coverageNote(receipt) };
+      }
       if (reference && sessionCurrent && sessionContinuity && continuityAllowed(app, conv, opts)) {
         const content = referenceNote(sessionContinuity, reference, 3800 - (ctx.projectNow?.length ?? 0));
         const note: ChatMessage = { role: 'system', content };
@@ -3487,7 +3501,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
         if (video && (p.config.id !== route.provider.config.id || m !== route.model || p.config.baseUrl !== route.provider.config.baseUrl)) {
           throw new Error(en('Select a local OpenAI-compatible video model in this chat first.'));
         }
-        yield* streamModelStep({ app, p, m, messages, video, keptThinking, offered, outMax, selfSearch, webTurn, conversationId: conv.id, callThink: callThink ?? homeChatThink(p.config, m, store.getConversation(conv.id) ?? conv), callCtx, lastInChain: ci >= chain.length - 1, auto: chain[ci]?.from === 'auto', signal: AbortSignal.any([signal, cut.signal]), building, fresh: refreshAttempt }, stepOut);
+        yield* streamModelStep({ app, p, m, messages, video, keptThinking, offered, outMax, selfSearch, webTurn, conversationId: conv.id, callThink: callThink ?? homeChatThink(p.config, m, store.getConversation(conv.id) ?? conv), callCtx, lastInChain: ci >= chain.length - 1, auto: chain[ci]?.from === 'auto', signal: AbortSignal.any([signal, cut.signal]), building, fresh: () => refreshAttempt(sees(p, m)) }, stepOut);
       } finally {
         // Also when the call failed part way: what she had written is kept by the catch below.
         ({ reply, reasoningChars, stopReason, slowSaid } = stepOut);
@@ -3584,6 +3598,14 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       if (turn.social && (!workNow || opts.images?.length) && !calls.length && !opts.docs?.length && !/role.?play|write|story|quote|translate|repeat/i.test(text)) {
         untagged = naturalReply(untagged, recent.filter(m => m.role === 'assistant').slice(-3).map(m => m.content));
       }
+    }
+    if (quietHint && directOwnerInput && !calls.length && !opts.images?.length && !opts.docs?.length && !opts.readOnce && !coverage?.length) {
+      untagged = quietReaction(text, untagged);
+    }
+    if (coverage?.length && !calls.length && !crisisNow) {
+      const rows = receipt;
+      if (!conv.private && conv.partner) for (const r of rows) recordAnalysis(app, r.kind, coverageStatus(r), (r.frames.length + r.pages.length) + '/' + r.expected + ' visual samples, ' + r.ranges.length + ' speech intervals');
+      untagged = correctCoverage(untagged, rows);
     }
     const saved = addAssistantMessage(untagged, meta);
     releaseSessionStep();

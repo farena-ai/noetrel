@@ -486,7 +486,7 @@ export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOption
   // A group chat with other people in it (a household room, a linked Discord or Telegram room), answering
   // someone else's line: nothing private of her own person is in her instructions (no memories, people,
   // recalled lines, library, plans, dates or bond), the same wall as a chat with another person.
-  const othersLine = Boolean(opts.group && opts.partnerAuthor && !opts.partnerAuthor.owner);
+  const othersLine = Boolean(opts.group?.handoff || (opts.group && opts.partnerAuthor && !opts.partnerAuthor.owner));
   const priv = !conv.partner && !othersLine;
   const focusNow = priv && focusShortNow(app) ? currentFocus(app) : undefined;
   return opts.replay ? replaySystem : buildSystemPrompt(app.persona, {
@@ -521,13 +521,13 @@ export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOption
     lastTime: othersLine ? undefined : lastTime,
     recalled: othersLine ? undefined : recalled,
     library: othersLine ? undefined : libraryText,
-    day: innerState ? app.life?.get(localDate(now.toISOString(), s.timeZone)) : undefined,
-    inner: innerState ? describeInner(innerState, now, s.timeZone, s.ownerName?.trim() || 'the owner', { shiftMin: dayShiftMin(s, now), gapHours, daysKnown: daysKnown(store, now, s.timeZone), away: awayLine(app.persona.away), conflict: app.persona.conflict ? CONFLICT[app.persona.conflict]?.line : undefined }) : undefined,
+    day: innerState && !opts.group?.handoff ? app.life?.get(localDate(now.toISOString(), s.timeZone)) : undefined,
+    inner: innerState && !opts.group?.handoff ? describeInner(innerState, now, s.timeZone, s.ownerName?.trim() || 'the owner', { shiftMin: dayShiftMin(s, now), gapHours, daysKnown: daysKnown(store, now, s.timeZone), away: awayLine(app.persona.away), conflict: app.persona.conflict ? CONFLICT[app.persona.conflict]?.line : undefined }) : undefined,
     // His upcoming reminders stay out of work rooms (others read her replies there) and private/partner turns.
     agenda: !opts.outside && !isWorkChannel(conv.channel) && !workNow && priv && app.planner && tools.some((t) => t.spec.name === 'todo' || t.spec.name === 'remind') ? app.planner.agenda(now, s.timeZone) : undefined,
     // Phase 12: dates that matter to the owner (never in chats with other people) and her own threads.
     dates: priv && !opts.outside && app.memory && memCfg.enabled ? joinNotes(datesNote(app.memory, localDate(now.toISOString(), s.timeZone), undefined, appSafe), peopleGate ? undefined : birthdaysNote(app.people, localDate(now.toISOString(), s.timeZone))) : undefined,
-    threads: innerState ? threadsNote(app.life) : undefined,
+    threads: innerState && !opts.group?.handoff ? threadsNote(app.life) : undefined,
     stayYourself: nudge ? nudge.note || 'it sounded generic, not like you' : undefined,
     ...(opts.outside || workNow || othersLine || companionOffIn(app) ? {} : bondContext(app, innerState?.closeness)),
     ...(opts.group ? { adultOn } : {}),

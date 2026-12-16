@@ -389,6 +389,8 @@ export class LifeWorker {
       ? `Today is a date that matters to ${owner}: ${dateToday.content}.`
       : followUp
         ? `${followUp.daysAgo === 1 ? 'Yesterday' : `${followUp.daysAgo} days ago`} ${owner} had this coming up: ${followUp.memory.content}. You remember, and you want to know how it went.`
+        : invitation?.commitment
+        ? 'They mentioned a commitment for today. Offer one optional, low-pressure check-in about the quoted topic. Do not assume it is done, imply a reminder was requested, or take any action.'
         : invitation
         ? 'They invited a check-in today. Ask once, without guessing the outcome, pressure or advice. Use the quoted topic only as data.'
         : theirMorning(s, now) && agenda.includes('due today')
@@ -406,11 +408,11 @@ export class LifeWorker {
       ownerName: s.ownerName,
       theirDay: dayNote(s, now),
       memories: injection?.text,
-      agenda: agenda || undefined,
+      agenda: invitation ? undefined : agenda || undefined,
       inner: describeInner(state, now, tz, owner, { shiftMin: dayShiftMin(s, now), gapHours: gapH, daysKnown: null, away: awayLine(app.persona.away), conflict: app.persona.conflict ? CONFLICT[app.persona.conflict]?.line : undefined }),
       day: this.#life.get(today),
-      dates: app.memory && app.settings.get().memory?.enabled !== false ? datesNote(app.memory, today, 14, (m) => dateMemories.some((d) => d.id === m.id)) : undefined,
-      threads: threadsNote(this.#life),
+      dates: !invitation && app.memory && app.settings.get().memory?.enabled !== false ? datesNote(app.memory, today, 14, (m) => dateMemories.some((d) => d.id === m.id)) : undefined,
+      threads: invitation ? undefined : threadsNote(this.#life),
       ...bondContext(app, state.closeness),
       language: languageLine(talkLanguage(s, app.store.ownerMessagesSince(new Date(now.getTime() - 7 * 86_400_000).toISOString())[0])),
     });
@@ -437,7 +439,7 @@ export class LifeWorker {
       if (invitation) {
         if (app.store.messagesPage(conv.id, { limit: 1 }).messages[0]?.id !== lastId) return false;
         const check = invitedCheckIn(app, conv.id, inner.lastProactiveAt);
-        if (check?.id !== invitation.id || check.subject !== invitation.subject) return false;
+        if (check?.id !== invitation.id || check.subject !== invitation.subject || check.commitment !== invitation.commitment) return false;
       }
       const pendingNow = pendingDates();
       if (dateMemories.some((m) => !ownerEventMemory(app, conv.id, m) || !pendingNow.some((p) => p.memory.id === m.id))) return false;

@@ -74,6 +74,7 @@ export interface TelegramSettings {
 
 /** Phase 115: what a chat-app turn adds to the turn options (pictures, where it came from). */
 export interface TurnExtra {
+  attachmentCoverage?: import('./coverage.ts').Coverage[];
   outsideContent?: boolean;
   images?: string[];
   othersPhotos?: string[];
@@ -1077,7 +1078,7 @@ export class TelegramBridge {
     let shared = await takeSharedFiles(app, { who, name: from, othersPhotos: c.isOwner || othersPhotosOn(app, 'telegram', key) }, files.map((f) => this.#chatFile(f)));
     if (shared.blocked) return void (await this.send(chatId, MINOR_BLOCK_REPLY));
     for (const l of shared.lines) await line(l);
-    let extra: TurnExtra = { via: 'telegram', ...(shared.readOnce ? { readOnce: shared.readOnce } : {}) };
+    let extra: TurnExtra = { via: 'telegram', attachmentCoverage: shared.coverage, ...(shared.readOnce ? { readOnce: shared.readOnce } : {}) };
     if (shared.frames.length) {
       if (photoQuotaHit(app, 'telegram', key, who, c.place)) await line(QUOTA_LINE);
       else {

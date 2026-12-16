@@ -1,5 +1,13 @@
 # Chats in Telegram and Discord: commands
 
+## Working together in 6.12.0
+
+In a group chat in the app, type **Handoff @Mia to @Sara: draft a migration plan and check rollback risks.** Replace the names with two distinct companions in that room. The first drafts, the second reviews. Everyone in the room can read both replies. Use an owner-only text room without Discord or Telegram links. This command hands off a discussion, never permission to run tools or access personal notes.
+
+With proactive messages and memory enabled, try “I will finish the Sunbird tomorrow.” Your companion may check in the next local day in that chat. The Initiative setting, frequency limits, quiet hours and Do Not Disturb still apply. Mentioning the outcome, canceling, or asking for space can suppress the check-in. Use a scheduled reminder for a deadline.
+
+For a Discord or Telegram file, ask about one clip or page at a time. Video analysis samples frames. Speech is transcribed in chunks. Missing frames, cropped excerpts and unreadable scans can leave gaps. A document listing alone cannot support a page citation.
+
 ## Continuing a conversation in 6.11.0
 
 Try “Where did we leave off?” in another verified direct chat with the same companion. With memory and inner life enabled, one eligible plan from the past three days can be suggested. If several fit, name the topic. A plan never authorizes an action. For an older thread, ask “Remember the Sunbird?” or use its chat ID.

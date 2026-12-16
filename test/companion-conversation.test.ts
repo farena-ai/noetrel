@@ -191,3 +191,31 @@ test('personal Discord recall filters other speakers, summaries and unverified r
   assert.doesNotMatch(prompt, /RedKite|RedNote|UnknownNote|RedSummary/);
   assert.ok(!prompt.includes(String(users[0].meta?.discordSpeaker)));
 });
+
+test('minimum curiosity drops an unsolicited trailing prompt only on casual updates', async t => {
+  const { app, close } = setup();
+  t.after(close);
+  const reply = 'A letter! That sounds unexpected. Tell me more.';
+  const line = 'I got a letter today.';
+  for (const [value, input, expected] of [
+    [0, line, 'A letter! That sounds unexpected.'],
+    [1, line, 'A letter! That sounds unexpected.'],
+    [5, line, reply],
+    [10, line, reply],
+    [0, 'I got a letter. Ask me about it.', reply],
+    [0, 'Repeat these words exactly.', reply],
+    [0, 'I have a question. Can you help?', reply],
+  ] as const) {
+    const conv = app.store.createConversation({ channel: 'web' });
+    app.persona.traits = { curiosity: value };
+    app.script.push(text(reply));
+    let visible = '';
+    for await (const e of runTurn(app, conv.id, input)) {
+      if (e.type === 'error') assert.fail(e.message);
+      if (e.type === 'token') visible += e.text;
+      if (e.type === 'replace') visible = e.text;
+    }
+    assert.equal(app.store.messages(conv.id).at(-1)?.content, expected);
+    assert.equal(visible, expected);
+  }
+});

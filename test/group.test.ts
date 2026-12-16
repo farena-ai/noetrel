@@ -403,3 +403,39 @@ test('Stop ends the whole round', async () => {
   }
   assert.equal(speakersOf(evs).length, 1, 'nobody else answers after Stop');
 });
+
+test('explicit in-room handoff runs in requested order with no tools or personal memory', async () => {
+  const r = makeRoom({ turnStyle: 'everyone', banter: 2 });
+  for (const m of r.members) m.app.memory!.addOwner({ kind: 'fact', content: 'My Sunbird is PrivateCanary.', happenedOn: '2026-12-01' });
+  mainApp.script.push(text('Draft for review.'), text('My independent review.'));
+  const evs = await round(r, 'Handoff @Mia to @Sara: review the Sunbird design.');
+  assert.deepEqual(speakersOf(evs), ['Mia', 'Sara']);
+  assert.match(systemOf(0), /handoff/i);
+  assert.match(systemOf(1), /independent review/i);
+  assert.match(lastUserOf(1), /Mia, another AI companion.*Draft for review/);
+  for (const req of mainApp.requests) {
+    assert.equal(req.tools?.length ?? 0, 0);
+    assert.doesNotMatch(JSON.stringify(req.messages), /PrivateCanary/);
+  }
+});
+
+test('an invalid handoff cannot fall through to an ordinary group turn', async () => {
+  const r = makeRoom();
+  for (const s of ['Handoff @Sara to @Sara: discuss', 'Handoff @Mia to @Absent: discuss']) {
+    assert.deepEqual(speakersOf(await round(r, s)), []);
+  }
+  assert.equal(mainApp.requests.length, 0);
+});
+
+test('linking a room after the draft blocks the second handoff turn', async () => {
+  const r = makeRoom();
+  mainApp.script.push(text('Visible draft.'), text('Must not be sent.'));
+  const spoken: string[] = [];
+  for await (const ev of runGroupRound({ ...r, rooms, viewerId: r.members[0].id, text: 'Handoff @Sara to @Mia: review this.', signal: new AbortController().signal })) {
+    if (ev.type === 'speaker') spoken.push(ev.speaker!.name);
+    if (ev.type === 'done') rooms.link(r.room.id, { bridge: 'discord', key: '9876543', title: 'test' }, clock.now);
+  }
+  assert.deepEqual(spoken, ['Sara']);
+  assert.equal(mainApp.requests.length, 1);
+  rooms.unlink('discord', '9876543');
+});

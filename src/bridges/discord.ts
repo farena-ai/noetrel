@@ -1898,6 +1898,7 @@ export class DiscordBridge {
       );
       if (shared.blocked) return void (await this.send(msg.channel_id, MINOR_BLOCK_REPLY));
       for (const l of shared.lines) await this.send(msg.channel_id, say(this.#app, lang, l));
+      extra.attachmentCoverage = shared.coverage;
       if (shared.readOnce) extra = { ...extra, readOnce: shared.readOnce };
     }
     if (!isDm && !ownerWork) {
@@ -1947,6 +1948,7 @@ export class DiscordBridge {
         const own = !theirs && ownerFile ? earlier.said : '';
         const note = `[Note from the app: ${theirs ? `this message asks about a file ${poster} posted earlier in this channel` : 'this message asks about a file they posted earlier in this channel'}: ${found.files.map((a) => `"${a.filename ?? 'file'}"`).join(', ')}. What could be read of it follows.]`;
         if (theirs) extra.outsideContent = true;
+        extra.attachmentCoverage = [...(extra.attachmentCoverage ?? []), ...(earlier.coverage ?? [])];
         const once = [theirs ? fenceLines([note], 'SOURCE') : note, earlier.readOnce].filter(Boolean).join('\n\n');
         extra = { ...extra, readOnce: [extra.readOnce, once].filter(Boolean).join('\n\n') };
         // A quoted attachment keeps its original author's trust level. Never attach their bytes as the asker's.

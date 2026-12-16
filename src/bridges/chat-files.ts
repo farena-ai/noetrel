@@ -16,6 +16,7 @@
 //   so she says it plainly instead of promising to "go and open it": no tool of hers opens a chat
 //   app's attachment, and the note says so.
 // The owner's own documents keep going to the library (src/library/intake.ts takeChatDocument).
+import type { Coverage } from './coverage.ts';
 import { AnalysisCache, excerpts, input, outputBytes, scaled, videoTools } from './perception.ts';
 import { intelligence, recordAnalysis } from '../intelligence.ts';
 export { videoTools, type VideoRun } from './perception.ts';
@@ -77,6 +78,7 @@ export interface ShareContext {
 }
 
 export interface Shared {
+  coverage?: Coverage[];
   extracted?: boolean;
   /** Goes into the stored message (the owner's paste and video sound; a short line for each file of someone else's). */
   said: string;
@@ -132,6 +134,7 @@ export function cantReadNote(who: string, name: string, why: string): string {
 // ------------------------------------------------------------------ video
 
 interface Timeline {
+  ranges?: [number, number][];
   seconds?: number;
   times: number[];
   words?: string;
@@ -141,6 +144,7 @@ const timelines = new AnalysisCache<Timeline>();
 const documents = new AnalysisCache<Extract<ReadOnce, { ok: true }>>();
 
 export interface VideoLook {
+  ranges?: [number, number][];
   times?: number[];
   frames: IncomingFile[];
   /** The words heard in its sound ('' none; undefined: not listened to). */
@@ -198,7 +202,7 @@ export async function lookAtVideo(app: AppContext, name: string, bytes: Buffer, 
     }
     const look: VideoLook = { frames, times, ...(seconds ? { seconds } : {}) };
     if (frames.length < n) problems.push(`only ${frames.length} of ${n} frame samples decoded`);
-    if (reuse) look.words = reuse.words;
+    if (reuse) { look.words = reuse.words; look.ranges = reuse.ranges; }
     else if (sound) {
       const limit = { quick: 300, balanced: 900, deep: 1800 }[depth];
       const begin = targeted ? Math.max(0,focus-5) : 0;
@@ -217,6 +221,7 @@ export async function lookAtVideo(app: AppContext, name: string, bytes: Buffer, 
           if (current && !current()) return { frames: [], problem: 'cancelled' };
           const text = (await speechOf(app).transcribe(readFileSync(wav))).trim();
           listened = true;
+          if (text) (look.ranges ??= []).push([start, Math.min(end, start + VIDEO_HEAR_SECONDS)]);
           if (text) words.push((targeted || end > VIDEO_HEAR_SECONDS ? `[${clock(start)}] ` : '') + text);
         } catch {
           problems.push(`transcription unavailable from ${clock(start)}`);
@@ -255,6 +260,8 @@ export async function takeSharedFiles(app: AppContext, ctx: ShareContext, files:
     const f = { ...file, name: file.name.replace(/[\p{Cc}\p{Cf}\[\]"]/gu, '_').slice(0, 240) };
     const audio = isAudio(f.mime, f.name);
     const video = isVideo(f.mime, f.name);
+    const evidence: Coverage = { kind: audio ? 'audio' : video ? 'video' : 'document', expected: 0, frames: [], pages: [], ranges: [], partial: true, text: false };
+    (out.coverage ??= []).push(evidence);
     if (video && !owner && !ctx.othersPhotos) {
       if (!out.lines.includes(VIDEOS_OFF_LINE)) out.lines.push(VIDEOS_OFF_LINE);
       continue;
@@ -288,22 +295,33 @@ export async function takeSharedFiles(app: AppContext, ctx: ShareContext, files:
       const look = await lookAtVideo(app, f.name, bytes, audio, cache.hit, ctx.query, ctx.current).catch((err: Error) => ({ frames: [], problem: err.message }) as VideoLook);
       const kind = audio ? 'audio clip' : 'video';
       said.push(`${audio ? '🎧' : '🎬'} ${f.name}`);
-      if (ctx.diagnostics) recordAnalysis(app, audio ? 'audio' : 'video', !look.frames.length && look.words === undefined ? 'failed' : look.problem ? 'partial' : 'ready', `${look.frames.length} frames, ${look.words?.length ?? 0} chars`);
+      evidence.expected = look.times?.length ?? look.frames.length;
       if (!look.frames.length && look.words === undefined) {
+        if (ctx.diagnostics) recordAnalysis(app, evidence.kind, 'failed');
         once.push(cantReadNote(who, f.name, look.problem ?? "the video couldn't be looked at"));
         continue;
       }
       if (look.words && minorInText(look.words)) return { ...out, blocked: true };
       if (look.words && look.words.length > OTHERS_TEXT_CHARS) {
+        look.ranges = [];
         look.words = excerpts(look.words, OTHERS_TEXT_CHARS, ctx.query);
         look.problem = [look.problem, 'only selected transcript excerpts shown'].filter(Boolean).join(', ');
       }
       if (!cache.hit && !look.problem && look.times && look.seconds && (look.words?.length ?? 0) <= 100_000) {
-        cache.put({ times: look.times, seconds: look.seconds, words: look.words });
+        cache.put({ times: look.times, ranges: look.ranges, seconds: look.seconds, words: look.words });
       }
       const available = MAX_VISUALS_IN - out.frames.length;
       if (look.frames.length > available) look.problem = [look.problem, 'visual limit reached'].filter(Boolean).join(', ');
       look.frames = look.frames.slice(0, available);
+      evidence.partial = !!look.problem;
+      evidence.text = !!look.words;
+      evidence.ranges = look.ranges ?? [];
+      for (const frame of look.frames) {
+        const stamp = /^Frame at (\d+):(\d+)/.exec(frame.label ?? '');
+        if (stamp) frame.sample = { evidence, index: Number(stamp[1]) * 60 + Number(stamp[2]) };
+      }
+      if (ctx.diagnostics) recordAnalysis(app, evidence.kind, look.problem ? 'partial' : 'ready',
+        look.frames.length + '/' + evidence.expected + ' selected, ' + evidence.ranges.length + ' speech intervals');
       out.frames.push(...look.frames);
       const parts = [`${who} shared ${audio ? 'an audio clip' : 'a video'}, "${f.name}"${look.seconds ? ` (${clock(look.seconds)} long)` : ''}.`];
       if (look.frames.length) parts.push(`${look.frames.length === 1 ? 'One picture' : `${look.frames.length} pictures`} taken from it come with this message${owner ? '' : ' (described by the picture model)'}.`);
@@ -318,6 +336,8 @@ export async function takeSharedFiles(app: AppContext, ctx: ShareContext, files:
     }
     if (isPaste(f.name, f.mime)) {
       const text = decodeText(bytes).replace(/\r\n?/g, '\n').trim();
+      evidence.text = !!text;
+      evidence.partial = text.length > (owner ? OWNER_PASTE_CHARS : OTHERS_TEXT_CHARS);
       if (ctx.diagnostics) recordAnalysis(app, 'paste', text.length > (owner ? OWNER_PASTE_CHARS : OTHERS_TEXT_CHARS) ? 'partial' : 'ready', `${text.length} chars`);
       if (!owner && minorInText(text)) return { ...out, blocked: true };
       if (owner) {
@@ -342,6 +362,9 @@ export async function takeSharedFiles(app: AppContext, ctx: ShareContext, files:
     if (!cache.hit && cacheable) cache.put(r);
     const budget = Math.max(0, Math.min(MAX_VISUALS_IN - out.frames.length, { quick: 4, balanced: 8, deep: 16 }[config.depth]));
     const pages = ctx.othersPhotos && config.ocr ? Math.min(budget, r.pages.length) : 0;
+    evidence.expected = r.pages.length;
+    evidence.text = !!r.text;
+    evidence.partial = r.cut || !!r.warnings?.length || pages < r.pages.length;
     if (pages) {
       const requested=ctx.query?.match(/\b(?:page|slide|sheet)\s*#?\s*(\d+)\b/i)?.[1];
       const indices=new Set<number>();
@@ -350,7 +373,11 @@ export async function takeSharedFiles(app: AppContext, ctx: ShareContext, files:
         if(match>=0)indices.add(match);
       }
       for(let i=0;i<pages && indices.size<pages;i++) indices.add(pages<2?0:Math.round(i*(r.pages.length-1)/(pages-1)));
-      for(const idx of indices)out.frames.push(r.pages[idx]);
+      for (const idx of indices) {
+        const page = r.pages[idx];
+        const number = /\b(?:page|sheet|slide)\s*(\d+)\b/i.exec(page.label?.split(' of "')[0] ?? '');
+        out.frames.push(number ? { ...page, sample: { evidence, index: Number(number[1]) } } : page);
+      }
     }
     const warnings = r.warnings?.slice(0, 4).join(' ').slice(0, 600);
     const cut = r.cut ? ` Only selected excerpts from ${r.total.toLocaleString('en-US')} extracted characters are shown. Do not claim complete coverage.` : '';

@@ -322,6 +322,7 @@ export function mediaCounts(app: AppContext): Record<string, { photosIn: number;
 // ------------------------------------------------------------------ in
 
 export interface IncomingFile {
+  sample?: { evidence: import('./coverage.ts').Coverage; index: number };
   bytes: Buffer;
   name?: string;
   mime?: string;
@@ -423,6 +424,7 @@ export async function takeIncoming(app: AppContext, conv: Conversation, ctx: Tak
         const id = app.uploads.saveBytes(bytes).id;
         recordShared(app, { ...base, uploadId: id, status: 'ok' });
         out.images.push(id);
+        if (f.sample) (f.sample.evidence.direct ??= []).push({ id, index: f.sample.index });
         report('ready', 'direct');
       } catch {
         out.refused.push(en("I couldn't look at that picture right now."));
@@ -476,6 +478,10 @@ export async function takeIncoming(app: AppContext, conv: Conversation, ctx: Tak
     const expiresAt = uploadId && ctx.who === 'person' ? new Date(app.now().getTime() + mediaSettings(app).keepOthersDays * 86_400_000).toISOString() : null;
     recordShared(app, { ...base, uploadId, status: 'ok', reason: d.label === 'ok' ? null : d.label, expiresAt });
     report(partial ? 'partial' : 'ready', hit ? 'cached' : 'described');
+    if (f.sample && d.text.trim()) {
+      const { evidence, index } = f.sample;
+      (evidence.kind === 'document' ? evidence.pages : evidence.frames).push(index);
+    }
     descriptions.push(`${f.label ? `${f.label}, from` : 'Photo from'} ${ctx.name}, described by the picture model: ${d.text}`);
   }
   if (descriptions.length) out.described = `\n\n${fenceLines(descriptions, 'PHOTO', randomBytes(6).toString('hex'))}`;

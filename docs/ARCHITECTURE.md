@@ -1,5 +1,13 @@
 # Architecture
 
+## 6.12.0 — Initiative and collaboration
+
+The existing Life worker may select a single first-person plan explicitly due tomorrow in the active direct chat. The local calendar, attributable owner messages, memory controls, sensitivity checks and later updates constrain eligibility. Explicit invitations and existing calendar events have priority. The worker rechecks source, audience, date, quiet hours, limits, busy state and recent activity after generation. No separate scheduler or task execution.
+
+For shared files, chat-files.ts records attempted samples, transcript intervals with words and scan identifiers. media.ts marks successful descriptions or direct upload IDs. At each provider attempt chat.ts reconciles those IDs with vision availability and the attached image count. The coverage module adds a bounded evidence summary and checks explicit English claims about full viewing, timestamps and page numbers. The model receives no file paths or upload identifiers from that summary. Diagnostics use counts. Speech intervals indicate transcribed chunks, not word alignment. Content accuracy still depends on readers and models.
+
+An explicit text handoff in an owner-only group runs a draft and an independent review in that order. Each model sees its own instructions and the attributed room transcript. Standard tool calls, personal memory retrieval, library retrieval, personal day context and automatic banter are disabled for the handoff. Room membership, privacy, linkage and names are checked before each turn. No standalone cross-agent inbox or transfer of approvals.
+
 ## 6.11.0 — Companion evidence
 
 Conversation voice preserves the saved persona across provider changes. Learned style cues stay subordinate to the dials. Day-scale mood expires. Rhythm looks at four recent replies for repeated openings and chains of questions, adding only fixed guidance. No new state is persisted.

@@ -24,7 +24,7 @@
 
 **Mettre à jour :** sur un serveur Linux, `sudo noetrel update` (sauvegarde d’abord, revient en arrière s’il ne répond pas) · Docker : `sudo git pull && sudo docker compose up -d --build` · apps Windows et Mac : Réglages → Données et santé → Mises à jour · Android : Google Play. [Mettre à niveau](docs/INSTALL.md#upgrading).
 
-> **État :** 6.11.0 — **Continuité des échanges** · Reprenez un projet récent dans une autre discussion directe vérifiée. [Voir les nouveautés](#quoi-de-neuf)
+> **État :** 6.12.0 — **Initiative et collaboration** · Dans un groupe, demandez à un compagnon de rédiger un brouillon et à un autre de le relire. [Voir les nouveautés](#quoi-de-neuf)
 >
 > Consultez les programmes d’installation et leurs signatures dans la [dernière version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Des tutoriels d'une minute, enregistrés sur un serveur de test avec un modèle 
 
 ## Quoi de neuf
 
+- **6.12.0** · Avec les messages proactifs, votre compagnon peut prendre des nouvelles d’un projet prévu pour demain.
 - **6.11.0** · Discord distingue les homonymes et tient compte des corrections sur les relations.
 - **6.10.0** · Consultez les alertes de mise en page avec les captures du navigateur.
-- **6.9.0** · Gardez les voix et les souvenirs personnels des compagnons distincts dans les discussions liées.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versions récentes · 15 décembre 2026. [Journal complet](CHANGELOG.md) · [Tou
 
 | Version | Ce qui change pour vous |
 |---|---|
+| **[6.12.0](https://github.com/farena-ai/noetrel/releases/tag/v6.12.0)** | Dans un groupe, demandez à un compagnon de rédiger un brouillon et à un autre de le relire. Les réponses distinguent les images extraites, les extraits audio et les pages numérisées. |
 | **[6.11.0](https://github.com/farena-ai/noetrel/releases/tag/v6.11.0)** | Reprenez un projet récent dans une autre discussion directe vérifiée. Les compagnons varient leurs débuts de réponse et laissent respirer la conversation. |
 | **[6.10.0](https://github.com/farena-ai/noetrel/releases/tag/v6.10.0)** | Trouvez les tests associés pendant la modification et reprenez les tâches après une interruption. Le classement des modèles de programmation tient désormais compte des résultats des tests enregistrés. |
 | **[6.9.0](https://github.com/farena-ai/noetrel/releases/tag/v6.9.0)** | Copiez l’identifiant d’une discussion et affichez un aperçu avant de la citer. Revérifiez les tests en échec et retrouvez plus vite les discussions récentes. |

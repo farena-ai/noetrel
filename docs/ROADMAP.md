@@ -29,9 +29,9 @@ Each phase includes repeatable checks. Start evaluation fixtures now, then exten
 
 ### 6.12.0 — Initiative and collaboration
 
-18. Follow up on real commitments under frequency, audience and quiet-hour controls.
-19. Track attachment processing coverage and failures. Verify claims against frames, transcripts and pages.
-20. Support attributed, permission-scoped handoffs between agents. Test private memory separation.
+- [x] 18. Follow up on real commitments under frequency, audience and quiet-hour controls.
+- [x] 19. Track attachment processing coverage and failures. Verify claims against frames, transcripts and pages.
+- [x] 20. Support attributed, permission-scoped handoffs between agents. Test private memory separation.
 
 ### 7.0 — Integration and evaluation
 

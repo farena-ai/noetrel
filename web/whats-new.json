@@ -2,6 +2,30 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "6.12.0",
+   "date": "2026-12-15",
+   "title": "",
+   "items": [
+    {
+     "id": "6-12-0-ask-one-companion-to-draft",
+     "kind": "new",
+     "text": "Ask one companion to draft and another to review in a group chat."
+    },
+    {
+     "id": "6-12-0-get-a-check-in-on-a",
+     "kind": "new",
+     "text": "Get a check-in on a plan for tomorrow when proactive messages are enabled.",
+     "link": "#view=msgs",
+     "owner": true
+    },
+    {
+     "id": "6-12-0-replies-distinguish-sampled-frames-speec",
+     "kind": "new",
+     "text": "Replies distinguish sampled frames, speech excerpts and scanned pages."
+    }
+   ]
+  },
+  {
    "version": "6.11.0",
    "date": "2026-12-15",
    "title": "",
@@ -155,28 +179,6 @@
      "kind": "fixed",
      "text": "Give other speakers room to finish a conversation or lead a quiz.",
      "link": "#view=study"
-    }
-   ]
-  },
-  {
-   "version": "6.5.0",
-   "date": "2026-12-13",
-   "title": "",
-   "items": [
-    {
-     "id": "6-5-0-review-who-said-what-in",
-     "kind": "new",
-     "text": "Review who said what in Discord and exclude mistaken sources from personal recall."
-    },
-    {
-     "id": "6-5-0-ask-about-earlier-screenshots-and",
-     "kind": "new",
-     "text": "Ask about earlier screenshots and inspect sampled video scenes and scanned pages."
-    },
-    {
-     "id": "6-5-0-choose-how-an-agent-follows",
-     "kind": "new",
-     "text": "Choose how an agent follows a channel and when it joins the conversation."
     }
    ]
   }

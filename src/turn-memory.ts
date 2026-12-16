@@ -61,7 +61,9 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
   const spaceGate0 = memoryGate(app, turnSpace);
   const spaceGate = spaceGate0 ? (m: { conversationId: string | null; id?: number }) => spaceGate0({ id: m.id ?? -1, conversationId: m.conversationId }) : undefined;
   const appSafe = appSafe0 || peopleGate || spaceGate ? (m: { conversationId: string | null; id?: number; content?: string }) => (!appSafe0 || appSafe0(m)) && (!peopleGate || peopleGate.memory(m)) && (!spaceGate || spaceGate(m)) : undefined;
-  if (opts.replay) {
+  if (opts.group?.handoff) {
+    // The handoff can draw on room history only, including on the first speaker's turn.
+  } else if (opts.replay) {
     // Phase 83: the recorded (or edited) picks; nothing is marked as used on a branch.
     injection = opts.replay.injection;
     usedMarked = true;

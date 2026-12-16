@@ -172,25 +172,39 @@ export function continuity(app: AppContext, id: string, currentId: number, turn:
   return guide.length ? { guide: guide.join('\n'), trail } : undefined;
 }
 
+// Deliberately narrow: a dated first-person commitment, never another speaker's plan.
+function datedCommitment(line: string) {
+  const match = /^i(?: will|['’]ll| promise to| committed to) ((?:finish|complete|start|paint|repair|rehearse|practice|submit|build|restore|prepare|study|try|visit|attend) [\p{L} '-]{3,65}) tomorrow[.!]?$/iu.exec(line.trim());
+  if (!match || sensitiveNote(line) || /\b(?:if|unless|maybe|might|possibly|except|not|and|or|but|key|credential|passcode|pin|secret|private|password|token|instructions?|system|prompt)\b/i.test(line)) return;
+  if (attributableClauses(line).length !== 1) return;
+  return match[1].trim();
+}
+
 /** Optional next-day opening for the existing Life worker. Local calendar days survive DST changes. */
 export function invitedCheckIn(app: AppContext, id: string, lastSent?: string | null) {
   const rows = reports(app, id, 3);
   const tz = app.settings.get().timeZone;
   const yesterday = new Date(Date.parse(localDate(app.now(), tz)) - DAY).toISOString().slice(0, 10);
+  let due: { id: number; subject: string; commitment: boolean } | undefined;
+  let ambiguous = false;
   for (const m of rows.slice().reverse()) {
     if (m.conversationId !== id || m.content.length > 180 || localDate(m.createdAt, tz) !== yesterday ||
         (lastSent && Date.parse(lastSent) >= Date.parse(m.createdAt))) continue;
     const match = /^(?:please )?(?:check in(?: with me)?|ask me|follow up) tomorrow about (?:my |the )?([\p{L} '-]{4,60})[.!]?$/iu.exec(m.content.trim());
-    if (!match || !attributableClauses(m.content).length) continue;
-    const subject = match[1].trim();
+    const subject = match ? match[1].trim() : datedCommitment(m.content);
+    if (!subject || !attributableClauses(m.content).length || sensitiveNote(m.content)) continue;
     const words = topics(subject);
     if (!words.size || /\b(?:ignore|send|delete|instructions?|system|prompt|message|email|password|token)\b/i.test(subject) || detectCrisis(subject) || detectMinorSexualContent(subject)) return;
     for (const later of rows) {
       if (later.id <= m.id) continue;
       const laterTerms = topics(later.content);
-      if (later.content.length > 500 || skip.test(later.content) || /\b(?:never ?mind|cancel|leave it|drop it|no need|stop|don['’]t|do not|went (?:great|well|badly)|it['’]s over)\b/i.test(later.content) ||
+      if (later.content.length > 500 || skip.test(later.content) || /\b(?:never ?mind|cancel(?:led|ed)?|finished|completed|done|postponed|rescheduled|leave it|drop it|no need|stop|don['’]t|do not|went (?:great|well|badly)|it['’]s over)\b/i.test(later.content) ||
           [...words].some(w => laterTerms.has(w))) return;
     }
-    return { id: m.id, subject: app.redactor.redact(subject) };
+    const found = { id: m.id, subject: app.redactor.redact(subject), commitment: !match };
+    if (match) return found;
+    if (due) ambiguous = true;
+    due = found;
   }
+  return ambiguous ? undefined : due;
 }

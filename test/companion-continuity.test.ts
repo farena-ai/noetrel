@@ -327,3 +327,50 @@ test('provider changes preserve identity and dials while learned style yields an
     clock.now = new Date(clock.now.getTime() + 2 * 86400000);
   }
 });
+
+for (const mode of ['due', 'revoked', 'resolved', 'ambiguous', 'secret', 'room', 'quiet', 'changed', 'limit'] as const) {
+  test('dated owner commitment: ' + mode, async t => {
+    const { app, clock, chat, say } = setup(t);
+    const m = say(mode === 'secret' ? 'I will reset my password tomorrow.' : 'I will finish the Sunbird tomorrow.');
+    if (mode === 'revoked') say('Please do not follow up.');
+    if (mode === 'resolved') say('I finished the Sunbird.');
+    if (mode === 'ambiguous') say('I will finish the canoe tomorrow.');
+    if (mode === 'room') app.store.updateMessageContent(m.id, 'They will finish the Sunbird tomorrow.');
+    if (mode === 'limit') app.inner!.save({ ...app.inner!.get(clock.now), proactiveDay: '2026-12-12', proactiveCount: 2 });
+    clock.now = new Date(mode === 'quiet' ? '2026-12-12T02:00:00Z' : '2026-12-12T17:00:00Z');
+    let calls = 0;
+    app.providerFactory = config => ({ config, async listModels() { return ['m']; }, async *stream(req) {
+      calls++;
+      assert.match(JSON.stringify(req.messages), /Sunbird/);
+      assert.match(JSON.stringify(req.messages), /commitment/);
+      if (mode === 'changed') app.store.updateMessageContent(m.id, 'Canceled.');
+      yield { type: 'text', text: 'How is the Sunbird going?' };
+    } });
+    const worker = new LifeWorker(app, app.life!, app.inner!, () => 0.99);
+    const result = await worker.maybeProactive();
+    assert.equal(calls, mode === 'due' || mode === 'changed' ? 1 : 0, result.skipped);
+    assert.equal(!!result.proactive, mode === 'due');
+    if (mode === 'due') {
+      say('Thanks!');
+      clock.now = new Date('2026-12-12T20:00:00Z');
+      assert.equal((await worker.maybeProactive()).proactive, undefined);
+      assert.equal(calls, 1);
+    }
+  });
+}
+
+test('initiative settings gate the same plan at low and high positions, including across quiet hours', async t => {
+  const { initiativeToProactive } = await import('../src/traits.ts');
+  for (const value of [0, 10]) {
+    const { app, say, clock } = setup(t);
+    app.persona.traits = { initiative: value };
+    app.settings.update({ proactive: { enabled: true, ...initiativeToProactive(value), quietStart: 22, quietEnd: 8 } });
+    say('I will finish the Sunbird tomorrow.');
+    app.script.push(text('How is the Sunbird coming along?'));
+    const worker = new LifeWorker(app, app.life!, app.inner!, () => 0.99);
+    clock.now = new Date('2026-12-12T07:59:00Z');
+    assert.equal((await worker.maybeProactive()).proactive, undefined);
+    clock.now = new Date('2026-12-12T08:01:00Z');
+    assert.equal(!!(await worker.maybeProactive()).proactive, value === 10);
+  }
+});

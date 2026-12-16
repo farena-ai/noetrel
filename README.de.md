@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 6.11.0 — **Vertraute Gespräche** · Greife einen kürzlich besprochenen Plan in einem anderen verifizierten Direktchat auf. [Was sich geändert hat](#was-ist-neu)
+> **Status:** 6.12.0 — **Initiative und Zusammenarbeit** · Lass im Gruppenchat einen Begleiter einen Entwurf schreiben und einen anderen ihn prüfen. [Was sich geändert hat](#was-ist-neu)
 >
 > Verfügbare Installationsprogramme und Angaben zur Signatur findest du in der [aktuellen Version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Einminütige Anleitungen, aufgenommen auf einem Testserver mit einem lokalen Mod
 
 ## Was ist neu
 
+- **6.12.0** · Bei aktivierten proaktiven Nachrichten kann dein Begleiter bei Plänen für morgen nachfragen.
 - **6.11.0** · Discord unterscheidet gleiche Namen und berücksichtigt korrigierte Beziehungen.
 - **6.10.0** · Sieh dir Layoutwarnungen mit Browser-Screenshots an.
-- **6.9.0** · Stimmen und persönliche Erinnerungen der Begleiter bleiben in verknüpften Chats getrennt.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Aktuelle Releases · 15. Dezember 2026. [Vollständiges Änderungsprotokoll](CHA
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[6.12.0](https://github.com/farena-ai/noetrel/releases/tag/v6.12.0)** | Lass im Gruppenchat einen Begleiter einen Entwurf schreiben und einen anderen ihn prüfen. Antworten unterscheiden Einzelbilder, Sprachausschnitte und gescannte Seiten. |
 | **[6.11.0](https://github.com/farena-ai/noetrel/releases/tag/v6.11.0)** | Greife einen kürzlich besprochenen Plan in einem anderen verifizierten Direktchat auf. Begleiter variieren wiederholte Einstiege und lassen mehr Raum für das Gespräch. |
 | **[6.10.0](https://github.com/farena-ai/noetrel/releases/tag/v6.10.0)** | Finde beim Bearbeiten passende Tests und verfolge offene Aufgaben nach einer Unterbrechung. Die Rangliste der Programmiermodelle berücksichtigt jetzt erfasste Testergebnisse. |
 | **[6.9.0](https://github.com/farena-ai/noetrel/releases/tag/v6.9.0)** | Kopiere die Chat-ID und sieh dir eine Vorschau an, bevor du auf den Chat verweist. Prüfe fehlgeschlagene Tests erneut und rufe die letzten Chats schneller ab. |

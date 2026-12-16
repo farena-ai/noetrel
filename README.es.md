@@ -24,7 +24,7 @@
 
 **Actualizar:** en un servidor Linux, `sudo noetrel update` (antes hace una copia de seguridad y vuelve atrás si el servidor no responde) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows y Mac: Ajustes → Datos y salud → Actualizaciones · Android: Google Play. [Cómo actualizar](docs/INSTALL.md#upgrading).
 
-> **Estado:** 6.11.0 — **Continuidad en las conversaciones** · Retoma un plan reciente en otro chat directo verificado. [Ver qué cambió](#novedades)
+> **Estado:** 6.12.0 — **Iniciativa y colaboración** · Pide a un compañero que prepare un borrador y a otro que lo revise en un chat grupal. [Ver qué cambió](#novedades)
 >
 > Consulta los instaladores y sus firmas en la [última versión](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guías de un minuto, grabadas en un servidor de prueba con un modelo local (en i
 
 ## Novedades
 
+- **6.12.0** · Con los mensajes proactivos activados, tu compañero puede preguntarte por un plan para mañana.
 - **6.11.0** · Discord distingue nombres iguales y tiene en cuenta las correcciones sobre relaciones.
 - **6.10.0** · Consulta las alertas de diseño junto a las capturas del navegador.
-- **6.9.0** · Mantén separadas las voces y los recuerdos personales de los acompañantes en los chats vinculados.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versiones recientes · 15 de diciembre de 2026. [Historial completo](CHANGELOG.m
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[6.12.0](https://github.com/farena-ai/noetrel/releases/tag/v6.12.0)** | Pide a un compañero que prepare un borrador y a otro que lo revise en un chat grupal. Las respuestas distinguen fotogramas, fragmentos de voz y páginas escaneadas. |
 | **[6.11.0](https://github.com/farena-ai/noetrel/releases/tag/v6.11.0)** | Retoma un plan reciente en otro chat directo verificado. Los compañeros varían el inicio de sus respuestas y dejan espacio para conversar. |
 | **[6.10.0](https://github.com/farena-ai/noetrel/releases/tag/v6.10.0)** | Encuentra pruebas relacionadas al editar y retoma las tareas pendientes tras una interrupción. La clasificación de modelos de programación ahora incluye los resultados de las pruebas registradas. |
 | **[6.9.0](https://github.com/farena-ai/noetrel/releases/tag/v6.9.0)** | Copia el ID de un chat y consulta una vista previa antes de mencionarlo. Vuelve a comprobar las pruebas fallidas y accede más rápido a los chats recientes. |

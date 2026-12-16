@@ -137,3 +137,62 @@ test('mixed PDFs retain text and distribute scan samples, respecting permission'
   assert.equal(off.frames.length, 0);
   assert.match(off.readOnce, /pictures disabled/);
 });
+
+test('only delivered samples support frame, spoken interval and scanned page claims', async t => {
+  const { app } = setup(t);
+  const { correctCoverage, coverageNote } = await import('../src/bridges/coverage.ts');
+  const evidence = [
+    { kind: 'video' as const, frames: [12, 90], pages: [], ranges: [[0, 60] as [number, number]], partial: true, text: true, expected: 4 },
+    { kind: 'document' as const, frames: [], pages: [3], ranges: [], partial: true, text: true, expected: 6 },
+  ];
+  for (const claim of ['I saw the train at 1:30.', 'At 0:12 the frame shows a train.', 'On page 3 it says red.', 'At 0:30 the speaker says hello.']) {
+    assert.equal(correctCoverage(claim, evidence), claim);
+  }
+  for (const claim of ['I watched the entire video.', 'I heard every word.', 'I saw the train at 0:30.', 'On page 7 it says blue.', 'At 1:30 the speaker says hello.', 'I read the whole document.']) {
+    assert.notEqual(correctCoverage(claim, evidence), claim, claim);
+  }
+  assert.match(coverageNote(evidence), /2\/4/);
+  const failed = await takeSharedFiles(app, { ...ctx, diagnostics: true }, [{ name: 'hidden.mp4', get: async () => { throw Error('gone'); } }]);
+  assert.match(coverageNote(failed.coverage!), /failed/);
+  assert.doesNotMatch(coverageNote(failed.coverage!), /hidden|gone/);
+  assert.notEqual(correctCoverage('I saw the train at 0:12.', failed.coverage!), 'I saw the train at 0:12.');
+});
+
+test('failed visual analysis cannot turn a decoded sample into a delivered frame', async t => {
+  const { app, conv } = setup(t);
+  const { coverageOf } = await import('../src/bridges/coverage.ts');
+  const evidence = { kind: 'video' as const, frames: [], pages: [], ranges: [], partial: false, text: false, expected: 1 };
+  const frame = { bytes: Buffer.from('invalid'), name: 'bad.jpg', mime: 'image/jpeg', sample: { evidence, index: 30 } };
+  await takeIncoming(app, conv, ctx, [frame]);
+  assert.deepEqual(coverageOf([evidence], []).at(0)?.frames, []);
+  assert.equal(coverageOf([evidence], []).at(0)?.partial, true);
+});
+
+test('coverage reaches the model and revises unsupported claims before persistence', async t => {
+  const { app } = setup(t);
+  const { runTurn } = await import('../src/chat.ts');
+  const conv = app.store.createConversation({ channel: 'telegram' });
+  const { coverageOf } = await import('../src/bridges/coverage.ts');
+  const evidence = { kind: 'video' as const, frames: [], pages: [], ranges: [], text: false, partial: false, expected: 1, direct: [{ id: 'private-upload', index: 42 }] };
+  assert.deepEqual(coverageOf([evidence], ['private-upload'])[0].frames, [42]);
+  assert.deepEqual(coverageOf([evidence], [])[0].frames, []);
+  app.script.push(text('I watched the entire video. I saw a rocket at 0:42.'));
+  let final = '';
+  for await (const ev of runTurn(app, conv.id, 'Describe this clip.', undefined, { attachmentCoverage: [evidence] })) {
+    if (ev.type === 'error') assert.fail(ev.message);
+    if (ev.type === 'replace') final = ev.text;
+  }
+  assert.match(app.requests.at(-1)!.messages[0].content, /video failed 0\/1/);
+  assert.match(final, /verify/);
+  assert.doesNotMatch(JSON.stringify(app.store.messages(conv.id)), /rocket|private-upload|entire video/);
+});
+
+test('real extracted PDF scan indices survive selection and never become text-only citations', async t => {
+  const { app } = setup(t);
+  const path = join(app.dataDir, 'scanned.pdf');
+  makeBigPdf(path, { pages: 20, scanned: 10 });
+  const batch = await takeSharedFiles(app, ctx, [{ name: 'fake page 900.pdf', get: async () => readFileSync(path) }]);
+  assert.equal(batch.coverage![0].expected, 10);
+  assert.ok(batch.frames.every(f => f.sample && f.sample.index > 0 && f.sample.index <= 20));
+  assert.deepEqual(batch.coverage![0].pages, []);
+});
