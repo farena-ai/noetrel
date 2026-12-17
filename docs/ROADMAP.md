@@ -1,5 +1,58 @@
 # Roadmap
 
+## 7.6.0 — Memory review and workflow checks
+
+These 48 items define the scope of [Preservation](PRESERVATION.md). Shared software supports evidence review, bounded native operations and offline comparisons. Acceptance for a particular installation requires its own private evidence. Dynamic dependencies, unsupported work, unreviewed losses and missing approvals remain on hold. The report has no activation path.
+
+1. Freeze a versioned, per-profile inventory and reconcile prior decisions by source revision.
+2. Decode allowlisted metadata fields for role, author, direction, source, message, session, thread and workspace.
+3. Separate author, subject, addressee, observer and performing agent.
+4. Bind identities within profile, agent, platform, account, room and time interval.
+5. Reconcile session lineage using exact identifiers, parent links, approved archival maps and source message IDs.
+6. Enforce original audience and workspace before retrieval, ranking, summarization or model calls.
+7. Rebuild consolidation batches from verified source runs, event lists and revision history.
+8. Index original turns by verified thread, session, actor, audience and source time.
+9. Reconstruct logical Markdown records including wrapped lists, headings, qualifiers and shifted offsets.
+10. Track evidence dependencies and original versus derivative material.
+11. Compare a specific assertion with the relevant clause, including entity, polarity, dates, quantities and reported uncertainty.
+12. Classify support, conflict, historical change, missing context, weak similarity and no evidence separately.
+13. Provide an operator-only local review screen with encrypted, resumable queues and counts by reason.
+14. Prioritize high-consequence claims, identity issues, prior recall and active commitments.
+15. Review grouped batches with side-by-side original evidence, support, disagreement and audience.
+16. Support owner confirmation, correction, explicit retirement, exclusion and deferral.
+17. Route restricted records to their existing dedicated stores or keep them sealed.
+18. Persist an agent-bound withdrawal and correction history across reindex, restore, cache refresh and rollback.
+19. Inventory scheduled, suspended, completed, manual, startup, native hook and externally triggered work.
+20. Add a read-only user-service inventory for macOS, with a portable service description for other hosts.
+21. Establish service and helper ownership, including shared infrastructure and alternate profiles.
+22. Trace script entry points, imports, wrappers, subprocess targets, shared helpers and plugin registrations.
+23. Distinguish executable calls from comments, literals, unused imports and unavailable branches.
+24. Produce an evidence-backed contract for every job, tool, command and service.
+25. Provide agent-local read projections, file access and versioned state transactions.
+26. Implement ingestion, consolidation, repair and reconciliation workflows using the evidence model.
+27. Implement reflection, curiosity, relationship and project-continuity handlers with per-agent limits.
+28. Implement private reminders, summaries, monitoring, backup checks and maintenance with actual outcomes.
+29. Reauthorize integrations and model routes independently for each agent.
+30. Replace platform-specific secrets and service dependencies where possible. Design a restricted host adapter only for proven residual needs.
+31. Normalize source timezone, calendar, interval anchor, sleep, restart, catch-up and missed-run rules.
+32. Add bounded workflow steps with per-agent leases, resource budgets, deadlines, cancellation and fairness.
+33. Inventory every send path including inline helpers, origin routing, retries, fallback and failure alerts.
+34. Map approved outbound legacy messaging to freshly verified Telegram recipients.
+35. Use a common delivery ledger for scheduler and internal sends with agent, effect, recipient and occurrence identity.
+36. Model job and host dependency failures, silence, quiet hours and escalation per agent.
+37. Connect real native handlers to synthetic databases, clocks, providers, files and transport substitutes.
+38. Compare expected and actual effects for success, no-op, denied, partial, failed and interrupted runs.
+39. Record reproducible evidence tied to agent, source, dependencies, test input and candidate revision.
+40. Validate all personality controls and independent development on three simultaneous agents.
+41. Compare personality, recall, relationships, commitments, corrections and uncertainty across supported channels and models.
+42. Stress cross-agent isolation across every storage and transport path.
+43. Reconcile every source record, service, workflow and recipient against a frozen manifest.
+44. Rehearse encrypted backup, selective restore and full rollback in disposable targets.
+45. Support seven consecutive days of observed, isolated comparison with the source remaining the only active writer.
+46. Recheck source changes and rehearse a single-writer handoff using synthetic participants.
+47. Verify public export and installed artifacts independently with synthetic fixtures.
+48. Present separate software-release and private-readiness results with blockers, accepted losses and rollback evidence.
+
 ## 7.5.0 — Evidence and workflows
 
 The 80 items below describe product scope. The offline review and qualification commands in [Preservation](PRESERVATION.md) track source-specific acceptance independently. Each installation still needs its own evidence, approved service replacements, private rehearsal and decision before a transfer.

@@ -11,6 +11,9 @@ import { calendarNext } from './automation.ts';
 
 type Trigger = 'timer' | 'owner-turn' | 'startup' | 'command' | 'tool';
 export interface Program {
+  work?: boolean;
+  steps?: WorkflowStep[];
+  contract?: { revision: string; inventory: string; approval: string };
   agent: string;
   id: string;
   version: number;
@@ -24,8 +27,8 @@ export interface Program {
   trigger?: Trigger;
   minutes?: number;
   calendar?: { expr: string; zone: string };
-  route?: { channel: 'discord' | 'telegram'; recipient: string };
-  model?: { provider: string; name: string; tokens: number };
+  route?: { channel: 'discord' | 'telegram'; account?: string; recipient: string };
+  model?: { provider: string; name: string; tokens: number; endpoint?: string };
   plugin?: { id: string; schedule: string; revision: string };
 }
 export interface Host {
@@ -67,12 +70,19 @@ export function validateProgram(agent: string, p: Program) {
     throw Error('Invalid workload');
   if (
     p.input &&
-    (!['summarize', 'reflect', 'explore'].includes(p.action) ||
+    (!['summarize', 'reflect', 'explore', 'maintain'].includes(p.action) ||
       !name(p.input.name) ||
       !Number.isSafeInteger(p.input.revision) ||
       p.input.revision < 1)
   )
     throw Error('Invalid input');
+  if (p.work !== undefined && typeof p.work !== 'boolean') throw Error('Invalid work context');
+  validateSteps(p);
+  if (
+    p.contract &&
+    ![p.contract.revision, p.contract.inventory, p.contract.approval].every((x) => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x))
+  )
+    throw Error('Invalid contract');
   if (p.minutes !== undefined && (!Number.isSafeInteger(p.minutes) || p.minutes < 3 || p.minutes > 525600)) throw Error('Invalid period');
   if (p.calendar && (calendarNext(p.calendar, p.due - 60000) !== p.due || p.minutes)) throw Error('Invalid schedule');
   if (
@@ -85,6 +95,7 @@ export function validateProgram(agent: string, p: Program) {
     (p.action === 'notify') !== !!p.route ||
     (p.route &&
       (!['telegram', 'discord'].includes(p.route.channel) ||
+        (p.route.account !== undefined && (typeof p.route.account !== 'string' || !/^[1-9][0-9]{0,21}$/.test(p.route.account))) ||
         typeof p.route.recipient !== 'string' ||
         !/^[1-9][0-9]{0,21}$/.test(p.route.recipient) ||
         p.limit > 24))
@@ -93,7 +104,8 @@ export function validateProgram(agent: string, p: Program) {
   if (
     ['reflect', 'explore'].includes(p.action) !== !!p.model ||
     (p.model &&
-      (!p.model.provider ||
+      ((p.model.endpoint !== undefined && !/^[a-f0-9]{64}$/.test(p.model.endpoint)) ||
+        !p.model.provider ||
         !p.model.name ||
         !Number.isSafeInteger(p.model.tokens) ||
         p.model.tokens < 16 ||
@@ -252,6 +264,87 @@ export function changeProgram(
     h.db.prepare('update native_work set state=?,due=?,next=? where id=?').run(next, due, due, id);
   });
 }
+export type WorkflowStep = 'integrity' | 'inspect' | 'consolidate' | 'checkpoint';
+function validateSteps(p: Program) {
+  if (p.steps === undefined) return;
+  if (
+    !Array.isArray(p.steps) ||
+    !p.steps.length ||
+    p.steps.length > 4 ||
+    new Set(p.steps).size !== p.steps.length ||
+    p.steps.some((x) => !['integrity', 'inspect', 'consolidate', 'checkpoint'].includes(x)) ||
+    (p.steps.includes('checkpoint') && p.steps.at(-1) !== 'checkpoint') ||
+    (p.steps.includes('inspect') && !p.input) ||
+    (p.steps.includes('consolidate') &&
+      (!p.steps.includes('inspect') || p.steps.indexOf('inspect') > p.steps.indexOf('consolidate') || p.action !== 'maintain'))
+  )
+    throw Error('Invalid workflow sequence');
+}
+const sequence = new WeakMap<DatabaseSync, Map<string, AbortController>>();
+export function stopWork(h: Host, id: string) {
+  const current = sequence.get(h.db)?.get(id);
+  if (!current) return false;
+  open(h);
+  current.abort();
+  return true;
+}
+export function effects(h: Host, id: string, now = Date.now()) {
+  if (!exists(h.db) || !h.db.prepare("select 1 from sqlite_master where type='table' and name='native_effects'").get()) return [];
+  const v = open(h);
+  return h.db
+    .prepare('select * from native_effects where id=? order by due desc,position limit 200')
+    .all(id)
+    .map((row) => {
+      const payload = JSON.parse(v.unseal(String(row.body), aad(h, id, Number(row.version), 'effect-' + row.due + '-' + row.position)));
+      if (withdrawn(v, h.agent, payload.refs) || payload.expires <= now) return { position: row.position, due: row.due, held: true };
+      return payload;
+    });
+}
+function stage(h: Host, p: Program, due: number, now: number, signal: AbortSignal) {
+  const records: { step: string; value: string }[] = [];
+  const v = open(h);
+  let input: Field | undefined;
+  for (const step of p.steps ?? []) {
+    signal.throwIfAborted();
+    if (step === 'checkpoint') continue;
+    if (step === 'integrity') {
+      if (h.db.prepare('pragma quick_check(1)').get()?.quick_check !== 'ok') throw Error('Invalid store');
+      records.push({ step, value: 'ok' });
+    } else if (step === 'inspect') {
+      input = readField(h, p.input!.name, now);
+      if (input.revision !== p.input!.revision) throw Error('Changed field');
+      records.push({ step, value: digest(JSON.stringify(input)) });
+    } else if (step === 'consolidate') {
+      if (!input || input.kind !== 'note' || !permitted(input.text)) throw Error('Missing reviewed input');
+      records.push({
+        step,
+        value: JSON.stringify({
+          category: 'proposed',
+          interpretation: 'reported',
+          when: input.when,
+          source: input.source,
+          run: p.source,
+          due,
+          text: input.text,
+        }),
+      });
+    }
+  }
+  return (status: string, receipt: string) => {
+    if (signal.aborted || status === 'uncertain') return;
+    const refs = [p.source, ...(input ? [input.source] : [])];
+    if (withdrawn(v, h.agent, refs)) throw Error('Withdrawn');
+    if (p.steps?.includes('checkpoint')) records.push({ step: 'checkpoint', value: String(due) });
+    const route = p.route ? digest(JSON.stringify([h.agent, p.route])) : null;
+    records.push({ step: p.action, value: digest(JSON.stringify([h.agent, p.source, p.version, due, route, p.body, status, receipt])) });
+    const save = h.db.prepare('insert into native_effects values(?,?,?,?,?)');
+    for (const [i, r] of records.entries()) {
+      const entry = { ...r, due, refs, route, expires: Math.min(p.until, input?.expires ?? Infinity), version: p.version };
+      save.run(p.id, p.version, due, i, v.seal(JSON.stringify(entry), aad(h, p.id, p.version, 'effect-' + due + '-' + i)));
+    }
+  };
+}
+
 const busy = new WeakSet<DatabaseSync>();
 export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?: string) {
   const { db } = h;
@@ -263,6 +356,9 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
       db.prepare("update native_runs set status='uncertain' where status='running' and finished<?").run(now - 900000);
       db.prepare("update native_work set state='uncertain' where state='running' and claim<?").run(now - 900000);
     });
+    db.exec(
+      'create table if not exists native_effects(id text,version integer,due integer,position integer,body text,primary key(id,version,due,position))',
+    );
     const day = Math.floor(now / 86400000);
     let ran = 0;
     for (const r of db.prepare("select * from native_work where state='ready' and next<=? order by next,id").all(now)) {
@@ -313,10 +409,20 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
         return true;
       });
       if (!claimed) continue;
+      const controller = new AbortController(),
+        signal = AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]);
+      const running = sequence.get(h.db) ?? new Map<string, AbortController>();
+      sequence.set(h.db, running);
+      running.set(id, controller);
+      let persist: ReturnType<typeof stage> | undefined,
+        receipt = '';
       let status = 'completed',
         sealed: string | null = null;
       try {
         // Reserve the occurrence before an effect. Missing acknowledgements require an operator.
+        persist = stage(h, p, due, now, signal);
+        if (h.allow && !h.allow(p)) throw Error('Permission changed');
+        signal.throwIfAborted();
         v.set(watermark, String(due));
         if (p.action === 'notify') {
           let timer: ReturnType<typeof setTimeout> | undefined;
@@ -333,13 +439,19 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
             clearTimeout(timer);
           }
         } else {
-          const result = await h.handle!(p, AbortSignal.timeout(60000));
+          const result = await Promise.race([
+            h.handle!(p, signal),
+            new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(Error('Interrupted')), { once: true })),
+          ]);
+          receipt = result;
           if (typeof result !== 'string' || result.length > 4000) throw Error('Unexpected result');
           sealed = v.seal(result, aad(h, id, version, String(due)));
         }
       } catch {
         status = 'uncertain';
       }
+      running.delete(id);
+      if (signal.aborted) status = 'uncertain';
       let next = 0;
       if (status !== 'uncertain')
         try {
@@ -364,6 +476,7 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
             ).changes
         )
           return;
+        persist?.(status, receipt);
         db.prepare('update native_runs set status=?,finished=?,result=? where id=? and version=? and due=?').run(
           status,
           now,
@@ -433,4 +546,33 @@ export function readField(h: Host, id: string, now = Date.now()) {
   )
     throw Error('Unavailable field');
   return f;
+}
+type Floor = { agent: string; entries: [string, string][]; binding: string };
+export function floor(h: Host): Floor {
+  const v = open(h),
+    entries = v.reviewMarks();
+  const proof = h.db.prepare('select proof from private_review_owner where slot=1').get();
+  if (!proof) throw Error('Missing binding');
+  return { agent: h.agent, entries, binding: digest(String(proof.proof)) };
+}
+export function mergeFloor(h: Host, current: Floor) {
+  const saved = floor(h),
+    v = open(h);
+  if (!current || current.agent !== h.agent || current.binding !== saved.binding || !Array.isArray(current.entries))
+    throw Error('Wrong recovery checkpoint');
+  const merged = new Map(saved.entries);
+  for (const [key, value] of current.entries) {
+    if (!/^withdraw-[a-f0-9]{64}$/.test(key) || value !== 'withdrawn') {
+      if (!/^work75-[a-f0-9]{64}$/.test(key) || !stamp(Number(value)) || typeof value !== 'string') throw Error('Invalid watermark');
+      if (Number(merged.get(key) ?? 0) > Number(value)) continue;
+    }
+    merged.set(key, value);
+  }
+  v.set('restore-pending', 'true');
+  for (const [k, x] of merged) if (v.get(k) !== x) v.set(k, x);
+  const after = v.reviewMarks();
+  if (after.length !== merged.size || !after.every(([k, x]) => merged.get(k) === x)) throw Error('Incomplete withdrawal history');
+  if (exists(h.db)) h.db.exec("UPDATE native_work SET state='suspended' WHERE state='ready'");
+  v.set('restore-pending', 'false');
+  return { count: after.length, receipt: digest(JSON.stringify(after)) };
 }

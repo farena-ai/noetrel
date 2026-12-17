@@ -2,6 +2,23 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.6.0",
+   "date": "2026-12-17",
+   "title": "",
+   "items": [
+    {
+     "id": "7-6-0-compare-memories-with-the-original",
+     "kind": "new",
+     "text": "Compare memories with the original conversation."
+    },
+    {
+     "id": "7-6-0-check-workflow-results-before-a",
+     "kind": "new",
+     "text": "Check workflow results before a move."
+    }
+   ]
+  },
+  {
    "version": "7.5.0",
    "date": "2026-12-17",
    "title": "",
@@ -125,29 +142,6 @@
      "text": "Keep messages for missing companions from reaching another agent.",
      "link": "#view=msgs",
      "owner": true
-    }
-   ]
-  },
-  {
-   "version": "7.0.0",
-   "date": "2026-12-16",
-   "title": "",
-   "items": [
-    {
-     "id": "7-0-0-trace-shared-memories-to-the",
-     "kind": "new",
-     "text": "Trace shared memories to the original speakers and correct personal reports.",
-     "link": "#view=meetings"
-    },
-    {
-     "id": "7-0-0-choose-which-conversations-your-companio",
-     "kind": "new",
-     "text": "Choose which conversations your companion can use for event recall."
-    },
-    {
-     "id": "7-0-0-compare-response-times-coding-checks",
-     "kind": "new",
-     "text": "Compare response times, coding checks and your own reply ratings by model."
     }
    ]
   }

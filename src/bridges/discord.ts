@@ -345,6 +345,11 @@ export class DiscordBridge {
     return this.#app.vault.get(botVaultOf(this.#app, 'discord'));
   }
 
+  workflowAccount(): string | undefined {
+    const id = this.#me?.id;
+    return id ? String(id) : undefined;
+  }
+
   status(): { running: boolean; bot: string | null; linked: boolean; error: string | null; menu: { at: string | null; error: string | null } | null } {
     const m = this.#app.store.bridgeMenu('discord');
     return { running: Boolean(this.#me) && !this.#stopped, bot: this.#me?.username ?? null, linked: Boolean(discordSettings(this.#app).ownerUserId), error: this.#error ?? null, menu: m ? { at: m.at, error: m.error } : null };

@@ -20,6 +20,10 @@ const within = (s: string, v: string) => !!v && (' ' + s + ' ').includes(' ' + v
 const time = (r: DataRow) => instant(r.created_at) ?? 0;
 const expiryOf = (r: DataRow) => Math.min(instant(r.expires_at) ?? Infinity, instant(r.retention_until) ?? Infinity);
 type Proof = {
+  relation?: string;
+  witness?: string;
+  session?: string;
+  recipient?: string;
   actor?: string;
   origin?: string;
   observed?: number;
@@ -27,9 +31,14 @@ type Proof = {
   quote: string;
   kind: string;
   position?: number;
+  range?: number[];
   until?: number;
 };
 type Item = {
+  revision?: string;
+  context?: string;
+  speaker?: string;
+  risk?: number;
   group?: string;
   warnings: string[];
   ref: string;
@@ -45,7 +54,7 @@ type Item = {
   until?: number;
   opposition: boolean;
 };
-interface Queue {
+export interface Queue {
   references: Record<string, Record<string, number>>;
   agent: string;
   fingerprint: string;
@@ -61,9 +70,25 @@ function dictionaryRows(db: DatabaseSync, t: string) {
   return st.iterate();
 }
 function documentsIndex(docs: Map<string, string>) {
-  const idx = new Map<string, { lines: string[]; words: Map<string, number[]>; digest: string }>();
+  const idx = new Map<string, { ranges: number[][]; lines: string[]; words: Map<string, number[]>; digest: string }>();
   for (const [path, raw] of docs) {
-    const lines = raw.split(/\r?\n/).filter((l) => l.trim() && !l.trimStart().startsWith('#'));
+    const lines: string[] = [],
+      ranges: number[][] = [];
+    let continuation = false;
+    raw.split(/\r?\n/).forEach((l, i) => {
+      if (!l.trim() || l.trimStart().startsWith('#')) {
+        continuation = false;
+        return;
+      }
+      if (continuation && /^\s{2,}\S/.test(l) && !/^\s*(?:[-+*]|\d+\.)\s/.test(l)) {
+        lines[lines.length - 1] += '\n' + l;
+        ranges[ranges.length - 1][1] = i + 1;
+      } else {
+        lines.push(l);
+        ranges.push([i + 1, i + 1]);
+        continuation = /^\s*(?:[-+*]|\d+\.)\s/.test(l);
+      }
+    });
     const words = new Map<string, number[]>();
     lines.forEach((l, i) => {
       for (const w of new Set(normalized(l).split(' '))) {
@@ -72,7 +97,7 @@ function documentsIndex(docs: Map<string, string>) {
         words.set(w, list);
       }
     });
-    idx.set(path, { lines, words, digest: digest(raw) });
+    idx.set(path, { lines, words, ranges, digest: digest(raw) });
   }
   return idx;
 }
@@ -85,11 +110,253 @@ function span(doc: ReturnType<typeof documentsIndex> extends Map<string, infer D
     .sort((a, b) => a.length - b.length)[0];
   return smallest.filter((i) => within(normalized(doc.lines[i]), key));
 }
-function opposite(a: string, b: string) {
-  const neg = /\b(no|never|not|cannot|isn't|don't|stopped|formerly|without|dislike)\b/i;
-  return neg.test(a) !== neg.test(b);
+type Origin = {
+  role: string;
+  author: string;
+  session: string;
+  thread: string;
+  room: string;
+  workspace: string;
+  platform: string;
+  message: string;
+  person: string;
+  scope: string;
+  subject: string;
+  recipient: string;
+  run: string;
+};
+function originOf(row: DataRow, agent: string, event = false): Origin | undefined {
+  const person = str(row.person_id ?? row.canonical_person_id),
+    scope = str(row.privacy_scope);
+  let nested: DataRow = {};
+  try {
+    const raw = str(row.metadata_json);
+    if (raw.length > 65536) return;
+    if (raw) nested = JSON.parse(raw);
+    if (!nested || Array.isArray(nested) || typeof nested !== 'object') return;
+    const get = (...keys: string[]) => {
+      const seen = new Set<string>();
+      for (const obj of [row, nested])
+        for (const key of keys) {
+          const v = obj[key];
+          if (v == null || v === '') continue;
+          if (
+            !['string', 'number', 'bigint'].includes(typeof v) ||
+            !str(v) ||
+            str(v).length > 500 ||
+            (typeof v === 'number' && !Number.isSafeInteger(v))
+          )
+            throw Error();
+          seen.add(str(v));
+        }
+      if (seen.size > 1) throw Error();
+      return [...seen][0] ?? '';
+    };
+    if (
+      (get('person_id') !== person && get('person_id')) ||
+      (get('privacy_scope') !== scope && get('privacy_scope')) ||
+      (get('agent_id') && get('agent_id') !== agent)
+    )
+      return;
+    if (
+      [row, nested].some((o) =>
+        [
+          'is_bot',
+          'bot',
+          'is_control',
+          'is_derivative',
+          'forwarded',
+          'is_forwarded',
+          'is_quote',
+          'quoted',
+          'deleted',
+          'is_deleted',
+          'revoked',
+          'redacted',
+          'is_summary',
+        ].some((k) => o[k] != null && !['0', 'false', ''].includes(str(o[k]).toLowerCase())),
+      )
+    )
+      return;
+    if (
+      [row, nested].some((o) =>
+        ['forward_from', 'forwarded_from', 'quoted_message', 'quoted_message_id', 'deleted_at', 'withdrawn_at'].some((k) => !!str(o[k])),
+      )
+    )
+      return;
+    const role = get('role', 'author_role').toLowerCase();
+    if (
+      event &&
+      (!['user', 'owner', 'human'].includes(role) ||
+        !['', 'in', 'inbound', 'incoming', 'received'].includes(get('direction').toLowerCase()) ||
+        /assistant|system|developer|bot|reflection|summary|control|derivative|outbound|tool|forward|quote/i.test(
+          [nested.event_type, nested.kind, nested.source_type, nested.speaker].map(str).join(' '),
+        ))
+    )
+      return;
+    if (nested.sensitivity && !['normal', 'low', 'public'].includes(str(nested.sensitivity))) return;
+    if (['expires_at', 'retention_until'].some((k) => str(nested[k]) && str(row[k]) !== str(nested[k]))) return;
+    const info = {
+      person,
+      scope,
+      role,
+      author: get('author_id', 'sender_id', 'speaker_id'),
+      session: get('session_id', 'source_session_id'),
+      thread: get('thread_id'),
+      room: get('room_id', 'channel_id'),
+      workspace: get('workspace', 'workspace_id'),
+      platform: get('source_platform', 'platform').toLowerCase(),
+      message: get('source_event_id', 'message_id'),
+      subject: get('subject_person_id') || person,
+      recipient: get('recipient_id', 'addressee_id'),
+      run: get('consolidation_run_id', 'batch_id'),
+    };
+    if (info.subject !== person) return;
+    return info;
+  } catch {
+    return;
+  }
 }
-export function recoverIndex(db: DatabaseSync, agent: string, documents = new Map<string, string>(), now = Date.now(), manifest = '') {
+function sessionsOf(rows: Iterable<DataRow>) {
+  const all = new Map<string, { parent: string; workspace: string; person: string; scope: string; held: boolean }>();
+  for (const row of rows) {
+    const id = str(row.session_id ?? row.id);
+    if (!id) continue;
+    all.set(id, {
+      parent: str(row.parent_session_id),
+      workspace: str(row.workspace ?? row.workspace_id),
+      person: str(row.person_id),
+      scope: str(row.privacy_scope),
+      held: all.has(id) || disputedRow(row) || !!str(row.deleted_at),
+    });
+  }
+  return (v: Origin) => {
+    const lineage = new Set<string>();
+    let id = v.session;
+    while (id) {
+      if (lineage.has(id) || lineage.size >= 64) return;
+      const s = all.get(id);
+      if (!s) {
+        if (lineage.size || all.size) return;
+        lineage.add(id);
+        break;
+      }
+      if (s.held || (s.workspace && s.workspace !== v.workspace) || (s.scope && s.scope !== v.scope) || (s.person && s.person !== v.person))
+        return;
+      lineage.add(id);
+      id = s.parent;
+    }
+    return lineage;
+  };
+}
+function compatible(a: Origin, b: Origin, parents: Set<string>) {
+  if (a.person !== b.person || a.scope !== b.scope || a.subject !== b.subject) return false;
+  if (a.session !== b.session && !parents.has(b.session)) return false;
+  return (['workspace', 'thread', 'room', 'platform', 'author'] as const).every((k) => a[k] === b[k]);
+}
+const assertionWords = (s: string) =>
+  normalized(s)
+    .split(' ')
+    .filter(
+      (w) =>
+        w.length > 1 &&
+        !/^(a|an|the|is|was|are|were|do|does|did|to|and|but|not|no|never|don|doesn|on|in|for|has|had|at|of|his|her|she|he|they|that|this|with|my|its)$/.test(
+          w,
+        ),
+    )
+    .map((w) => (w.length > 4 ? w.replace(/s$/, '') : w));
+export function relationTo(claim: string, passage: string) {
+  const neg = (s: string) =>
+    /\b(no|never|not|cannot|isn't|doesn't|didn't|don't|stopped|formerly|without|dislike[sd]?)\b/i.test(s.replace(/[’]/g, "'"));
+  if (passage.includes('?') || /^\s*(?:>|[“”"])/.test(passage)) return 'weak';
+  const chunks = passage.split(/(?:[!?\n;]|\.\s+|,\s+|\b(?:but|however|whereas|although)\b)/i).filter((x) => x.trim());
+  const tokens = (s: string) => assertionWords(s.replace(/\bdislike/gi, 'like')).filter((w) => !/\d/.test(w));
+  const wanted = new Set(tokens(claim));
+  if (wanted.size < 2) return 'weak';
+  const nums = (v: string): string[] => v.match(/\b\d+(?:[.:/-]\d+)*\b/g) ?? [];
+  const numbers = nums(claim);
+  let status = 'weak';
+  for (const part of chunks) {
+    const terms = new Set(tokens(part));
+    const aligned = [...wanted].every((w) => terms.has(w));
+    if (!aligned) continue;
+    if (/\b(maybe|might|perhaps|possibly|unclear|allegedly|rumor|rumour)\b/i.test(part) || part.includes('?')) continue;
+    if (/\b(used to|previously|formerly|until|no longer|instead|changed from)\b/i.test(part)) return 'change';
+    if (neg(part) !== neg(claim)) return 'opposes';
+    if (numbers.length && nums(part).length && JSON.stringify(nums(part)) !== JSON.stringify(numbers)) return 'different value';
+    if (within(normalized(part), normalized(claim)) && numbers.every((n) => nums(part).includes(n))) status = 'phrase';
+    else if (status === 'weak') status = 'related';
+  }
+  return status;
+}
+export function reconcileQueues(old: Queue, current: Queue) {
+  if (old.agent !== current.agent) throw Error('Different companion');
+  const a = new Map(old.items.map((x) => [x.ref, x])),
+    seen = new Set<string>();
+  const changes = current.items.map((x) => {
+    if (seen.has(x.ref)) throw Error('Duplicate row');
+    seen.add(x.ref);
+    const before = a.get(x.ref);
+    a.delete(x.ref);
+    return { ref: x.ref, state: !before ? 'added' : hash(before) === hash(x) ? 'unchanged' : 'changed', reason: x.reason };
+  });
+  for (const x of a.values()) changes.push({ ref: x.ref, state: 'removed', reason: 'withdrawn' });
+  return { agent: current.agent, previous: old.fingerprint, current: current.fingerprint, changes };
+}
+export interface ArchiveMap {
+  database: string;
+  agent: string;
+  sessions: { id: string; parent?: string; workspace: string; person: string; scope: 'task_private'; revision: string }[];
+  links: { ref: string; session: string; revision: string; events: string[]; ownerReviewed: boolean }[];
+}
+export function archivedContext(agent: string, source: string, plan?: ArchiveMap) {
+  const sessions = new Map<string, DataRow>(),
+    links = new Map<string, ArchiveMap['links'][number]>(),
+    verified = new Set<string>();
+  if (plan) {
+    if (!source || source !== plan.database || agent !== plan.agent) throw Error('Foreign archive');
+    for (const row of plan.sessions) {
+      if (
+        !row.id ||
+        !row.workspace?.trim() ||
+        !row.person ||
+        row.scope !== 'task_private' ||
+        sessions.has(row.id) ||
+        !/^[a-f0-9]{64}$/.test(row.revision)
+      )
+        throw Error('Archive binding');
+      sessions.set(row.id, {
+        session_id: row.id,
+        parent_session_id: row.parent,
+        person_id: row.person,
+        workspace: row.workspace,
+        privacy_scope: row.scope,
+      });
+    }
+    for (const row of plan.links) {
+      if (
+        !row.ref ||
+        !sessions.has(row.session) ||
+        row.ownerReviewed !== true ||
+        links.has(row.ref) ||
+        !row.events.length ||
+        !row.events.every((x) => typeof x === 'string' && !!x) ||
+        !/^[a-f0-9]{64}$/.test(row.revision)
+      )
+        throw Error('Missing archive review');
+      links.set(row.ref, row);
+    }
+  }
+  return { sessions, links, verified };
+}
+export function recoverIndex(
+  db: DatabaseSync,
+  agent: string,
+  documents = new Map<string, string>(),
+  now = Date.now(),
+  manifest = '',
+  archive = archivedContext(agent, ''),
+) {
   if (!/^[a-z0-9-]{4,40}$/.test(agent)) throw Error('Invalid agent');
   const graph = lineage(db, now),
     docs = documentsIndex(documents);
@@ -150,7 +417,31 @@ export function recoverIndex(db: DatabaseSync, agent: string, documents = new Ma
     }
   }
   for (const list of anchors.values()) list.sort((a, b) => a.ordinal - b.ordinal);
-  const events = new Map<string, { person: string; scope: string; quote: string; at: number; until: number; key: string }>(),
+  const registered = [...rows('sessions')],
+    sessionIds = new Set(registered.map((r) => str(r.session_id ?? r.id)));
+  const chain = sessionsOf([...registered, ...[...archive.sessions].filter(([key]) => !sessionIds.has(key)).map(([, s]) => s)]),
+    duplicates = new Set<string>(),
+    eventKeys = new Set<string>();
+  const accounts = new Map<string, Set<string>>();
+  for (const r of rows('external_identities')) {
+    const platform = str(r.platform).toLowerCase(),
+      external = str(r.external_id),
+      pid = graph.history.actor(r);
+    if (!platform || !external) continue;
+    const k = hash(platform, external),
+      set = accounts.get(k) ?? new Set<string>();
+    set.add(str(r.status) === 'approved' && pid && graph.history.valid(pid) && !graph.check('external_identities', r).blocked ? pid : '');
+    accounts.set(k, set);
+  }
+  const accountValid = (v: Origin) => {
+    if (!v.author) return v.scope !== 'server_context';
+    const ids = accounts.get(hash(v.platform, v.author));
+    return ids ? ids.size === 1 && ids.has(v.person) : !v.platform && accounts.size === 0;
+  };
+  const events = new Map<
+      string,
+      { origin: Origin; person: string; scope: string; quote: string; at: number; until: number; key: string }
+    >(),
     bySubject = new Map<string, string[]>();
   for (const r of rows('raw_events')) {
     const key = str(r.event_id),
@@ -166,15 +457,43 @@ export function recoverIndex(db: DatabaseSync, agent: string, documents = new Ma
       (scope === 'server_context' && ['private', 'owner_private'].includes(str(r.sensitivity)))
     )
       continue;
+    if (eventKeys.has(key)) {
+      duplicates.add(key);
+      events.delete(key);
+      continue;
+    }
+    eventKeys.add(key);
+    let origin = originOf(r, agent, true);
+    if (origin && origin.scope === 'task_private' && origin.session && !origin.workspace && archive.sessions.has(origin.session)) {
+      origin = { ...origin, workspace: str(archive.sessions.get(origin.session)!.workspace) };
+    }
+    if (!origin || !chain(origin) || !accountValid(origin) || !time(r) || !graph.history.valid(person)) continue;
+    if (
+      (scope === 'task_private' && (!origin.workspace || !origin.session)) ||
+      (scope === 'server_context' && (!origin.room || !origin.author))
+    )
+      continue;
     const quote = str(r.content);
     if (!quote || quote.length > 12000) continue;
-    events.set(key, { person, scope, quote, at: time(r), until: expiryOf(r), key: hash(agent, 'raw_event', key, person, scope, quote) });
+    events.set(key, {
+      origin,
+      person,
+      scope,
+      quote,
+      at: time(r),
+      until: expiryOf(r),
+      key: hash(agent, 'raw_event', key, person, scope, quote, origin),
+    });
     const k = hash(person, scope),
       ids = bySubject.get(k) ?? [];
     ids.push(key);
     bySubject.set(k, ids);
   }
-  for (const ids of bySubject.values()) ids.sort((a, b) => events.get(a)!.at - events.get(b)!.at);
+  for (const [k, list] of bySubject) {
+    const ids = list.filter((i) => !duplicates.has(i));
+    bySubject.set(k, ids);
+    ids.sort((a, b) => events.get(a)!.at - events.get(b)!.at);
+  }
   const items: Item[] = [],
     refs = new Set<string>();
   for (const r of rows('person_facts')) {
@@ -257,6 +576,43 @@ export function recoverIndex(db: DatabaseSync, agent: string, documents = new Ma
       item.reason = 'invalid';
       continue;
     }
+    item.revision = hash(agent, id, claim, person, scope, when, source);
+    const mapped = archive.links.get(ref);
+    let origin = originOf(r, agent);
+    if (mapped) {
+      const entry = archive.sessions.get(mapped.session)!;
+      if (
+        !origin ||
+        scope !== 'task_private' ||
+        person !== entry.person_id ||
+        (origin.session && origin.session !== mapped.session) ||
+        (origin.workspace && origin.workspace !== entry.workspace) ||
+        mapped.revision !== hash(agent, id, claim, person, scope, when, source) ||
+        (ids.length && hash(ids) !== hash(mapped.events))
+      )
+        throw Error('Stale archive link');
+      origin = { ...origin, workspace: str(entry.workspace), session: mapped.session };
+      ids = mapped.events;
+      archive.verified.add(ref);
+      item.warnings.push('reviewed archival map');
+    }
+    const parents = origin && chain(origin);
+    if (!origin || !parents || !accountValid(origin)) {
+      item.reason = 'binding';
+      continue;
+    }
+    item.risk = Number(!!origin.author) + Number(scope === 'owner_relationship') + Number(!!r.pinned) * 3;
+    if (scope === 'task_private' || scope === 'server_context') {
+      const context = scope === 'task_private' ? origin.workspace : origin.room;
+      if (!context || (scope === 'task_private' && !origin.session) || (scope === 'server_context' && !origin.author)) {
+        item.reason = 'context';
+        continue;
+      }
+      item.context = context;
+      if (scope === 'server_context') item.speaker = origin.author;
+    }
+    item.batch = hash(agent, person, scope, origin.session, origin.thread, origin.workspace, origin.room, origin.run || when || id);
+    if (category === 'consolidation') item.group = hash(item.batch, ids.length ? ids : id);
     if (ids.some((i) => !events.has(i))) {
       item.reason = 'unavailable';
       continue;
@@ -267,6 +623,10 @@ export function recoverIndex(db: DatabaseSync, agent: string, documents = new Ma
     }
     if (ids.some((i) => events.get(i)!.person !== person)) {
       item.reason = 'identity';
+      continue;
+    }
+    if (ids.some((i) => !compatible(origin, events.get(i)!.origin, parents))) {
+      item.reason = 'context';
       continue;
     }
     if (!trace.blocked && source && (live.has(source) || graph.history.recovered.has(k))) {
@@ -285,20 +645,38 @@ export function recoverIndex(db: DatabaseSync, agent: string, documents = new Ma
     if (category === 'blank' || category === 'marker') item.warnings.push('no citation');
     if (!when) item.warnings.push('no timestamp');
     if (category === 'consolidation' && !ids.length) item.warnings.push('no events');
-    const add = (quote: string, kind: string, key: string, limit = Infinity, position?: number, observed?: number, origin?: string) => {
+    const add = (
+      quote: string,
+      kind: string,
+      key: string,
+      limit = Infinity,
+      position?: number,
+      observed?: number,
+      origin?: string,
+      witness?: Origin,
+      range?: number[],
+    ) => {
       if (!permitted(quote) || !graph.history.matches(quote, person) || quote.length > 2000 || item.evidence.length >= 12) return;
       if (item.evidence.some((e) => normalized(e.quote) === normalized(quote))) {
         item.warnings.push('duplicate');
         return;
       }
-      const dates = (v: string): string[] => v.match(/\b(?:19|20)\d\d(?:-\d\d-\d\d)?\b/g) ?? [];
-      const a = dates(claim),
-        b = dates(quote);
-      if (opposite(claim, quote) || (a.length && b.length && a.some((date) => !b.includes(date)))) {
+      const relation = relationTo(claim, range ? quote.replace(/\n[ \t]+/g, ' ') : quote);
+      if (['opposes', 'change', 'different value'].includes(relation)) {
         item.opposition = true;
-        item.warnings.push('possible contradiction');
+        item.warnings.push(relation);
       }
+      if (relation === 'weak') item.warnings.push('weak overlap');
       item.evidence.push({
+        relation,
+        range,
+        ...(witness
+          ? {
+              witness: hash(agent, witness.author || witness.person),
+              session: hash(agent, witness.session),
+              recipient: witness.recipient ? hash(agent, witness.recipient) : undefined,
+            }
+          : {}),
         quote,
         kind,
         key,
@@ -324,16 +702,39 @@ export function recoverIndex(db: DatabaseSync, agent: string, documents = new Ma
       if (!left || !right) item.warnings.push('missing neighbor');
       else if (left.line >= right.line) item.warnings.push('reversed anchors');
       else if (right.line - left.line !== right.ordinal - left.ordinal) item.warnings.push('shifted');
-      const good = bounded.length === 1;
+      const good =
+        bounded.length === 1 &&
+        list.filter((a) => a.ordinal === left?.ordinal).length === 1 &&
+        list.filter((a) => a.ordinal === right?.ordinal).length === 1;
       for (const n of good ? bounded : hits.slice(0, 12))
-        add(doc.lines[n], good ? 'bracketed' : 'text', hash(agent, doc.digest, n, doc.lines[n]), Infinity, n, undefined, doc.digest);
-      item.reason = good && item.evidence.length === 1 ? 'anchored' : hits.length ? 'ambiguous' : 'unresolved';
+        add(
+          doc.lines[n],
+          good ? 'bracketed' : 'text',
+          hash(agent, doc.digest, n, doc.lines[n]),
+          Infinity,
+          n,
+          undefined,
+          doc.digest,
+          undefined,
+          doc.ranges[n],
+        );
+      item.reason =
+        good && item.evidence.length === 1 && item.evidence[0].relation === 'phrase'
+          ? 'anchored'
+          : hits.length
+            ? 'ambiguous'
+            : 'unresolved';
     } else if (ids.length) {
       for (const i of ids) {
         const e = events.get(i)!;
-        add(e.quote, 'explicit', e.key, e.until, undefined, e.at);
+        add(e.quote, 'explicit', e.key, e.until, undefined, e.at, undefined, e.origin);
       }
-      item.reason = item.evidence.length === ids.length ? 'explicit' : 'unavailable';
+      item.reason =
+        item.evidence.length !== ids.length
+          ? 'unavailable'
+          : item.evidence.every((e) => e.relation === 'phrase')
+            ? 'explicit'
+            : 'candidate';
     } else if (when && category === 'consolidation') {
       const all = bySubject.get(hash(person, scope)) ?? [];
       let lo = 0,
@@ -349,19 +750,23 @@ export function recoverIndex(db: DatabaseSync, agent: string, documents = new Ma
           .filter((w) => w.length >= 4),
       );
       const ranked = [];
-      for (let ix = lo - 1; ix >= Math.max(0, lo - 200); ix--) {
+      for (let ix = lo - 1; ix >= Math.max(0, lo - (origin.session ? 2000 : 200)); ix--) {
         const e = events.get(all[ix])!;
-        if (e.at < when - 86400000) break;
+        if (e.at < when - (origin.session ? 30 : 1) * 86400000) break;
+        if (!compatible(origin, e.origin, parents)) continue;
         const score = [...new Set(normalized(e.quote).split(' '))].filter((w) => words.has(w)).length;
         if (score >= 2 || within(normalized(e.quote), normalized(claim))) ranked.push({ score, e });
       }
-      for (const { e } of ranked.sort((a, b) => b.score - a.score).slice(0, 4)) add(e.quote, 'nearby', e.key, e.until, undefined, e.at);
+      for (const { e } of ranked.sort((a, b) => b.score - a.score).slice(0, 4))
+        add(e.quote, 'nearby', e.key, e.until, undefined, e.at, undefined, e.origin);
       if (item.evidence.length) item.reason = 'candidate';
     }
     if (item.opposition) item.reason = 'conflict';
   }
+  if (archive.verified.size !== archive.links.size) throw Error('Unmatched archive links');
   items.sort(
     (a, b) =>
+      (b.risk ?? 0) - (a.risk ?? 0) ||
       b.uses - a.uses ||
       Number(b.opposition) - Number(a.opposition) ||
       b.warnings.length - a.warnings.length ||
@@ -371,6 +776,7 @@ export function recoverIndex(db: DatabaseSync, agent: string, documents = new Ma
   const counts: Record<string, number> = {};
   for (const x of items) counts[x.reason] = (counts[x.reason] ?? 0) + 1;
   const fingerprint = hash(
+    'review76',
     agent,
     manifest,
     [...docs.values()].map((d) => d.digest),
@@ -409,6 +815,7 @@ export function decide(q: Queue, decisions: Decision[], now = Date.now()) {
       state.set(d.ref, d.action);
       continue;
     }
+    if (!['accept', 'confirm'].includes(d.action)) throw Error('Unknown decision');
     const testimony = d.action === 'confirm';
     const mapping = d.target && testimony && x.reason === 'identity' ? resolveIdentity(q, x.subject, d.target) : undefined;
     if (d.target && !mapping) throw Error('Cannot reassign a source');
@@ -422,20 +829,27 @@ export function decide(q: Queue, decisions: Decision[], now = Date.now()) {
     if (
       !mapping &&
       (!x.claim ||
-        x.opposition ||
+        (x.opposition && !testimony) ||
         !['accept', 'confirm'].includes(d.action) ||
-        !['anchored', 'explicit', 'candidate', 'unresolved', 'ambiguous'].includes(x.reason))
+        !['anchored', 'explicit', 'candidate', 'unresolved', 'ambiguous', 'conflict'].includes(x.reason))
     )
       throw Error('Held evidence');
     const scoped = x.scope === 'server_context' || x.scope === 'task_private';
     if (
       scoped &&
-      (!d.context?.trim() || d.context.length > 500 || (x.scope === 'server_context' && (!d.speaker?.trim() || d.speaker.length > 120)))
+      (x.context !== d.context ||
+        (x.scope === 'server_context' && x.speaker !== d.speaker) ||
+        !d.context?.trim() ||
+        d.context.length > 500 ||
+        (x.scope === 'server_context' && (!d.speaker?.trim() || d.speaker.length > 120)))
     )
       throw Error('Explicit context binding required');
     const text = testimony ? str(d.correction) : x.claim;
     if (!text || !permitted(text) || text.length > 2000) throw Error('Unsafe claim');
-    if (!testimony && (!x.when || !['anchored', 'explicit'].includes(x.reason) || !x.evidence.some((p) => p.key === d.proof)))
+    if (
+      !testimony &&
+      (!x.when || !['anchored', 'explicit'].includes(x.reason) || !x.evidence.some((p) => p.key === d.proof && p.relation === 'phrase'))
+    )
       throw Error('Require independent evidence');
     const limit = Math.min(x.until ?? Infinity, ...x.evidence.map((e) => e.until ?? Infinity));
     if (!(now < limit)) throw Error('Expired');
@@ -489,6 +903,7 @@ export function resolveIdentity(q: Queue, from: string, to: string) {
   };
 }
 export interface Snapshot {
+  archive?: ArchiveMap;
   agent: string;
   database: string;
   documents: { name: string; source: string; hash: string }[];
@@ -527,7 +942,7 @@ export function readSnapshot(root: string, s: Snapshot) {
     const version = db.prepare('pragma user_version').get()?.user_version;
     const clock = Date.now();
     const q = {
-      ...recoverIndex(db, s.agent, docs, clock, hash(before, s)),
+      ...recoverIndex(db, s.agent, docs, clock, hash(before, s), archivedContext(s.agent, before, s.archive)),
       manifest: { clock, schema, version, zone: s.zone, database: before, profile: digest(s.profile) },
     };
     for (const d of s.documents) if (hashFile(file(d.name, /^[\w-]+\.md$/i)) !== d.hash) throw Error('Changed document');

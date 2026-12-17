@@ -23,7 +23,7 @@ function approvedBytes(file: string, digest: string, flag: string) {
 import { relay, verifyResponse } from '../src/preservation/relay.ts';
 
 import { sealQueue, openQueue } from '../src/preservation/records.ts';
-import { decide, readSnapshot, resolveIdentity } from '../src/preservation/recovery.ts';
+import { reconcileQueues, decide, readSnapshot, resolveIdentity } from '../src/preservation/recovery.ts';
 import { withdraw, deadlines } from '../src/preservation/reasoning.ts';
 import { digest, readonlyDB } from '../src/preservation/vault.ts';
 import { assess, simulate, clinicalCheck, matrix, activity, replay, compileWork } from '../src/preservation/qualification.ts';
@@ -122,6 +122,20 @@ try {
       emit({ counts: q.counts, fingerprint: q.fingerprint, manifest: q.manifest });
       break;
     }
+    case 'review-center': {
+      if (!process.stdout.isTTY) throw Error('Use an interactive terminal');
+      const { reviewCenter } = await import('../src/preservation/review-center.ts');
+      const { address, credential } = await reviewCenter(a, secret(), readFileSync(b), c);
+      console.log('Local review for 30 minutes', address, 'Operator code', credential);
+      break;
+    }
+    case 'reconcile-queues': {
+      const key = secret(),
+        report = reconcileQueues(openQueue(a, key, readFileSync(b)), openQueue(a, key, readFileSync(c)));
+      writeFileSync(d, sealQueue(a, key, report), { flag: 'wx', mode: 0o600 });
+      emit({ count: report.changes.length });
+      break;
+    }
     case 'review': {
       const q = openQueue(a, secret(), readFileSync(b));
       const offset = Number(c ?? 0);
@@ -145,8 +159,13 @@ try {
       const plan = JSON.parse(approvedBytes(b, d, flag).toString('utf8'));
       const q = readSnapshot(a, plan.snapshot);
       if (q.fingerprint !== plan.fingerprint) throw Error('Changed source');
-      const decision = decide(q, plan.decisions);
-      writeProtected(c, q.agent, secret(), decision.records);
+      const key = secret();
+      if (plan.journal && plan.decisions) throw Error('Ambiguous review');
+      const decisions = plan.journal
+        ? (await import('../src/preservation/review-center.ts')).resumeReview(q, key, approvedBytes(plan.journal, plan.journalHash, flag))
+        : plan.decisions;
+      const decision = decide(q, decisions);
+      writeProtected(c, q.agent, key, decision.records);
       emit({ counts: q.counts, accepted: decision.records.length, pending: decision.pending, decisions: decision.decisions });
       break;
     }
@@ -178,7 +197,8 @@ try {
     case 'replay': {
       const x = json(a);
       write(b, {
-        report: command === 'forecast' ? simulate(x.programs, x.start, x.days) : await replay(x.programs, x.start, x.days, x.events),
+        report:
+          command === 'forecast' ? simulate(x.programs, x.start, x.days) : await replay(x.programs, x.start, x.days, x.events, x.scenario),
       });
       break;
     }
@@ -195,8 +215,32 @@ try {
     case 'compile-work':
       write(c, { agent: json(b).agent, operation: 'enroll', program: compileWork(json(a), json(b)) });
       break;
+    case 'handoff-trial':
+      emit((await import('../src/preservation/certification.ts')).handoff(json(a)));
+      break;
+    case 'attest-day': {
+      const record = JSON.parse(approvedBytes(a, c, d).toString('utf8'));
+      const receipt = (await import('../src/preservation/certification.ts')).attest(record, secret());
+      write(b, { ...receipt, previous: digest(JSON.stringify([receipt.record, receipt.signature])) });
+      break;
+    }
+    case 'attest-capability': {
+      const report = JSON.parse(approvedBytes(a, d, flag).toString('utf8'));
+      write(c, (await import('../src/preservation/certification.ts')).attestCapability(report, b, secret()));
+      break;
+    }
+    case 'certify': {
+      const packet = json(a);
+      const queue = openQueue(packet.review.agent, secret(), readFileSync(b));
+      emit(
+        await (
+          await import('../src/preservation/certification.ts')
+        ).certify(packet, queue, readFileSync(c, 'utf8'), readFileSync(d, 'utf8')),
+      );
+      break;
+    }
     case 'qualify':
-      emit(assess(json(a)));
+      emit({ ...assess(json(a)), scope: 'preliminary', migrationAuthorized: false });
       break;
     case 'recipe':
       write(c, compileRecipe(a, json(b), Date.now()));
@@ -252,6 +296,21 @@ try {
           if (op.agent !== id) throw Error('Wrong agent');
           const h = { db, agent: id, dir: a };
           switch (op.operation) {
+            case 'save-floor': {
+              const data = (await import('../src/preservation/programs.ts')).floor(h);
+              const blob = sealQueue(id, secret(), data);
+              writeFileSync(op.output, blob, { flag: 'wx', mode: 0o600 });
+              emit({ receipt: digest(blob), count: data.entries.length });
+              break;
+            }
+            case 'restore-floor': {
+              const bytes = approvedBytes(op.file, op.receipt, flag);
+              emit((await import('../src/preservation/programs.ts')).mergeFloor(h, openQueue(id, secret(), bytes)));
+              break;
+            }
+            case 'effects':
+              emit((await import('../src/preservation/programs.ts')).effects(h, op.id));
+              break;
             case 'field':
               putField(h, op.field);
               break;

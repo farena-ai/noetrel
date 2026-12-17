@@ -148,7 +148,7 @@ export function withdraw(v: Vault, agent: string, ref: string) {
   v.set(withdrawalKey(agent, ref), 'withdrawn');
 }
 export function withdrawn(v: Vault, agent: string, refs: string[]) {
-  return refs.some((ref) => v.has(withdrawalKey(agent, ref)));
+  return v.get('restore-pending')==='true'||refs.some((ref) => v.has(withdrawalKey(agent, ref)));
 }
 export function ancestry(rows: PrivateRecord[]) {
   const byKey = new Map<string, PrivateRecord>();

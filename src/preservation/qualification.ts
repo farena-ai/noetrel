@@ -124,6 +124,8 @@ export function clinicalCheck(
 type Finding = { id: string; digest: string; flags: string[]; jobs: number; uses: number; register: [string, string | null][] };
 type Job = { id: string; revision: string; flags: string[]; destination: string };
 export interface Inventory {
+  inactive?: { id: string; revision: string }[];
+  services?: { id: string; revision: string; status: string; flags: string[]; dependencies: string[] }[];
   fingerprint: string;
   files: Record<string, Finding>;
   jobs: Job[];
@@ -180,6 +182,8 @@ export function matrix(inv: Inventory, choices: Choice[] = [], usage: ReturnType
     });
   }
   for (const j of inv.jobs) add(j.id, j.revision, 'job', 1);
+  for (const j of inv.inactive ?? []) add(j.id, j.revision, 'inactive', 0);
+  for (const s of inv.services ?? []) add(s.id, s.revision, 'service', s.status === 'running' ? 3 : 1);
   if (decisions.size) throw Error('Unknown capability');
   return items.sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id));
 }
@@ -237,6 +241,13 @@ export function assess(r: Review) {
     )
   )
     blockers.add('job review');
+  for (const service of r.inventory.services ?? []) {
+    if (
+      !r.allowances.includes(checksum([r.agent, service.id, service.revision, 'ownership'])) ||
+      service.dependencies.some((id) => !coverage.some((c) => c.id === id && c.verified))
+    )
+      blockers.add('service owner');
+  }
   const topics = [
     'personality',
     'recall',
@@ -313,7 +324,20 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { DatabaseSync as Sandbox } from 'node:sqlite';
-import { enroll, dispatch, reviewState, changeProgram, type Runtime } from './programs.ts';
+import { LifeStore } from '../life.ts';
+import { PlannerStore } from '../planner.ts';
+import { draftMessages, pendingDraft, localOperation } from './runtime.ts';
+import {
+  enroll,
+  dispatch,
+  reviewState,
+  changeProgram,
+  effects as recordsFor,
+  putField,
+  readField,
+  type Field,
+  type Runtime,
+} from './programs.ts';
 
 export function compileWork(
   inv: Inventory,
@@ -329,6 +353,14 @@ export function compileWork(
     delivery: 'none' | 'owner';
     fallback: 'hold';
     purpose: string;
+    effects?: {
+      kind: 'send' | 'read' | 'history' | 'failure' | 'origin' | 'none';
+      outcome: 'preserve' | 'retire' | 'replace';
+      approved: boolean;
+      recipient?: string;
+      channel?: string;
+      proof: string;
+    }[];
   },
 ) {
   const p = plan.program;
@@ -350,15 +382,70 @@ export function compileWork(
     (job.destination === 'unknown' && !plan.reviewedFlags.includes('destination'))
   )
     throw Error('Incomplete contract');
-  return p;
+  if ((p.route && !p.route.account) || (p.model && !p.model.endpoint)) throw Error('Review the account or endpoint');
+  if (
+    job.flags.some((x) =>
+      [
+        'hiddenDelivery',
+        'deliveryCall',
+        'legacyCall',
+        'legacySendCall',
+        'legacy-route',
+        'failureRoute',
+        'originRoute',
+        'outbound',
+        'legacy-unknown',
+      ].includes(x),
+    ) ||
+    job.destination !== 'local'
+  ) {
+    if (
+      !plan.effects?.length ||
+      plan.effects.some(
+        (e) =>
+          !proof(e.proof) ||
+          e.approved !== true ||
+          !['preserve', 'replace', 'retire'].includes(e.outcome) ||
+          !['send', 'read', 'history', 'failure', 'origin', 'none'].includes(e.kind),
+      )
+    )
+      throw Error('Review all effects');
+    const sends = plan.effects.filter((e) => e.kind === 'send' && e.outcome !== 'retire');
+    if (
+      (job.flags.includes('failureRoute') && !plan.effects.some((e) => e.kind === 'failure' && e.outcome === 'retire')) ||
+      (job.flags.includes('originRoute') && !plan.effects.some((e) => e.kind === 'origin')) ||
+      ((job.flags.some((x) => ['hiddenDelivery', 'legacySendCall', 'deliveryCall'].includes(x)) || job.destination !== 'local') &&
+        !plan.effects.some((e) => e.kind === 'send')) ||
+      sends.length !== Number(!!p.route) ||
+      sends.some((e) => !p.route || p.route.recipient !== e.recipient || p.route.channel !== e.channel) ||
+      (['imessage', 'photon', 'bluebubbles'].includes(job.destination) && p.route && p.route.channel !== 'telegram') ||
+      (job.flags.includes('legacySendCall') && p.route && p.route.channel !== 'telegram')
+    )
+      throw Error('Undeclared delivery');
+  }
+  if (p.steps?.some((step) => !plan.permissions.includes(step)) || (p.steps?.includes('checkpoint') && !plan.writes.includes('checkpoint')))
+    throw Error('Undeclared workflow step');
+  return { ...p, contract: { inventory: inv.fingerprint, revision: job.revision, approval: checksum(plan) } };
 }
 
+export interface Scenarios {
+  models?: { agent: string; provider: string; name: string; persona: Persona; response: string }[];
+  adapters?: { agent: string; job: string; revision: string; outcome: 'offline' | 'acknowledged' }[];
+  fields?: { agent: string; field: Field }[];
+  outcomes?: { agent: string; id: string; at: number; issue: 'deny' | 'before' | 'after' | 'silent' | 'no-host' }[];
+}
+export function observeEffects(expected: unknown, actual: unknown) {
+  const a = checksum(expected),
+    b = checksum(actual);
+  return { expected: a, actual: b, matched: a === b };
+}
 // Use the production dispatcher with no app, providers, live vault, credentials or transports.
 export async function replay(
   programs: Program[],
   start: number,
   days = 7,
   events: { agent: string; at: number; trigger: 'command' | 'startup' | 'tool' | 'owner-turn'; id?: string }[] = [],
+  scenario: Scenarios = {},
 ) {
   const forecast = simulate(programs, start, days),
     end = start + days * day;
@@ -369,24 +456,82 @@ export async function replay(
   const root = mkdtempSync(join(tmpdir(), 'rehearse-work-'));
   try {
     let time = start;
+    const activity = new Map<
+      string,
+      { tasks: () => string[]; projects: () => string[]; maintenance: number; unverified: number; attempts: number; sent: number }
+    >();
+    const fault = (job: Program) => scenario.outcomes?.find((x) => x.agent === job.agent && x.id === job.id && x.at === time)?.issue;
     for (const p of programs) {
       if (p.version !== 1) throw Error('Use the initial version');
       if (!hosts.has(p.agent)) {
         if (!/^[a-z0-9-]{4,40}$/.test(p.agent)) throw Error('Invalid subject');
         const dir = mkdtempSync(join(root, 'candidate-'));
-        hosts.set(p.agent, {
+        const db = new Sandbox(':memory:');
+        const life = new LifeStore(db),
+          planner = new PlannerStore(db, () => new Date(time));
+        const state = {
+          maintenance: 0,
+          attempts: 0,
+          sent: 0,
+          unverified: 0,
+          tasks: () => planner.tasks().map((x) => checksum([p.agent, x.title, x.dueAt])),
+          projects: () => life.threads().map((x) => checksum([p.agent, x.title])),
+        };
+        activity.set(p.agent, state);
+        let current: Program;
+        const host: Runtime = {
           agent: p.agent,
-          db: new Sandbox(':memory:'),
+          db,
           dir,
+          allow: (job) => {
+            if (job.agent !== p.agent) return false;
+            current = job;
+            return !['deny', 'silent', 'no-host'].includes(fault(job) ?? '');
+          },
           send: async (route, text) => {
-            effects.push(checksum([p.agent, time, route, text]));
+            state.attempts++;
+            if (fault(current) === 'before') throw Error('Interrupted');
+            effects.push(checksum([p.agent, time, current.id, route, text]));
+            state.sent++;
+            if (fault(current) === 'after') throw Error('Missing receipt');
           },
-          handle: async (job) => {
-            if (p.agent !== job.agent) throw Error('Foreign action');
-            effects.push(checksum([p.agent, time, job]));
-            return 'simulated';
+          handle: async (job, signal) => {
+            signal.throwIfAborted();
+            if (job.agent !== p.agent || fault(job) === 'before') throw Error('Interrupted');
+            let result = localOperation(host, job, new Date(time), {
+              life,
+              memoryNudge: () => {
+                state.maintenance++;
+              },
+            });
+            if (job.model) {
+              const spec = job.model;
+              const model = scenario.models?.find((x) => x.agent === job.agent && x.provider === spec.provider && x.name === spec.name);
+              if (model) {
+                const persona = validatePersona(model.persona);
+                if ((persona.traits?.initiative ?? 5) < 2 || (job.action === 'explore' && (persona.traits?.curiosity ?? 5) < 3))
+                  throw Error('Disabled by controls');
+                const messages = draftMessages(job, persona, new Date(time), job.input ? readField(host, job.input.name, time) : undefined);
+                result = checksum([messages, pendingDraft(job, model.response)]);
+              }
+            }
+            if (job.action === 'plugin' || job.action === 'relay') {
+              const adapter = scenario.adapters?.find(
+                (a) => a.agent === job.agent && a.job === job.id && a.revision === (job.plugin?.revision ?? job.source),
+              );
+              if (adapter?.outcome === 'acknowledged') result = job.action === 'plugin' ? 'plugin acknowledged' : 'confirmed available';
+            }
+            if (result === undefined) {
+              state.unverified++;
+              throw Error('Private adapter rehearsal required');
+            }
+            effects.push(checksum([p.agent, time, job.id, job.action, job.body, result]));
+            if (fault(job) === 'after') throw Error('Missing receipt');
+            return result;
           },
-        });
+        };
+        hosts.set(p.agent, host);
+        for (const row of scenario.fields ?? []) if (row.agent === p.agent) putField(host, row.field);
       }
       const h = hosts.get(p.agent)!;
       enroll(h, p);
@@ -426,7 +571,31 @@ export async function replay(
       if (next <= time) throw Error('Clock stalled');
       time = next;
     }
+    const observations = [...hosts].map(([agent, h]) => {
+      const state = activity.get(agent)!;
+      const jobs = reviewState(h).map((row) => {
+        const records = recordsFor(h, row.id, start);
+        return {
+          ...row,
+          checkpoints: records.filter((x) => x.step === 'checkpoint').length,
+          last: records[0]?.due ?? null,
+          proof: checksum(records),
+        };
+      });
+      return {
+        agent,
+        tasks: state.tasks(),
+        projects: state.projects(),
+        maintenance: state.maintenance,
+        attempts: state.attempts,
+        sent: state.sent,
+        unverified: state.unverified,
+        jobs,
+      };
+    });
     return {
+      observations,
+      trace: checksum([programs, start, days, events, scenario, observations, effects]),
       outbound: 0,
       actions: effects.length,
       receipt: checksum(effects),

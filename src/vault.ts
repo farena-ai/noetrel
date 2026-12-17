@@ -277,6 +277,13 @@ export class Vault {
     return out;
   }
 
+  /** Only review withdrawals and dispatch high-water marks. Never return credentials or references. */
+  reviewMarks(): [string,string][] {
+    this.#fresh();
+    return Object.keys(this.#data).sort().filter(k=>/^withdraw-[a-f0-9]{64}$/.test(k)&&this.#data[k]==='withdrawn'||
+     /^work75-[a-f0-9]{64}$/.test(k)&&/^[0-9]{1,16}$/.test(this.#data[k])).map(k=>[k,this.#data[k]]);
+  }
+
   has(name: string): boolean {
     this.#fresh();
     return name in this.#data;

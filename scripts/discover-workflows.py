@@ -39,6 +39,85 @@ def safe(path):
         raise ValueError('unsafe source')
     return path.read_bytes()
 
+def inspect_call(node, flags):
+    if not isinstance(node, ast.Call):
+        return
+    name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, 'id', '')
+    literal = ' '.join(n.value for arg in node.args for n in ast.walk(arg)
+                       if isinstance(n, ast.Constant) and isinstance(n.value, str))
+    if re.search(r'(?:^send(?:_|Message|$)|deliver|notify|webhook|sendmail|^post$)', name, re.I):
+        flags.add('deliveryCall')
+    if re.search(r'imessage|photon|bluebubbles', name + ' ' + literal, re.I):
+        flags.add('legacyCall')
+        if re.search(r'send|notify|deliver', name, re.I):
+            flags.add('legacySendCall')
+    if name in ('run','Popen','system','check_call','check_output','call','execv'):
+        flags.add('processCall')
+        if re.search(r'launchctl|keychain|find-generic-password|osascript',literal,re.I):
+            flags.add('hostCall')
+        if re.search(r'curl|wget|send|webhook',literal,re.I):
+            flags.add('deliveryCall')
+    if name in ('exec_module','spec_from_file_location','import_module','eval','exec','__import__'):
+        flags.add('dynamic')
+    if name in ('write_text','write_bytes','unlink','rename','save_state','commit') or (
+        name in ('execute','executemany','executescript') and re.search(r'\b(insert|delete|update|create|alter|drop)\b',literal,re.I)):
+        flags.add('mutationCall')
+
+def inspect_services(root, inventory, state=None):
+    """Parse operator-selected manifests. Values of process arguments and environment stay local."""
+    import plistlib
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError('service root')
+    result=[]
+    seen=set()
+    for path in sorted(root.glob('*.plist')):
+        data=safe(path)
+        obj=plistlib.loads(data)
+        label=obj.get('Label')
+        if not isinstance(label,str) or not label or label in seen:
+            raise ValueError('duplicate or invalid label')
+        seen.add(label)
+        sid=fingerprint(['service',label])
+        args=obj.get('ProgramArguments',[])
+        if not isinstance(args,list) or any(not isinstance(a,str) for a in args):
+            raise ValueError('invalid arguments')
+        args=[obj.get('Program',''),*args]
+        roots=set()
+        flags={'ownershipReview'}
+        if obj.get('EnvironmentVariables'):flags.add('environment')
+        if any('profiles/' in a or '--profile' in a for a in args):flags.add('profile')
+        for arg in args:
+            if arg in ('-c','-e','--eval'):flags.add('dynamic')
+            if Path(arg).suffix.lower() not in EXT:continue
+            options=[p for p in inventory['files'] if p==arg or arg.endswith('/'+p)]
+            if len(options)!=1:flags.add('missing')
+            else:roots.add(options[0])
+        if not roots:flags.add('opaque')
+        closure=set()
+        stack=list(roots)
+        while stack:
+            file=stack.pop()
+            if file in closure:continue
+            closure.add(file)
+            item=inventory['files'][file]
+            stack.extend(item['helpers'])
+            flags.update(item['flags'])
+        live=(state or {}).get(sid,{})
+        status=live.get('status','unknown')
+        if status not in ('unknown','disabled','installed','loaded','running','waiting','failed'):raise ValueError('invalid status')
+        triggers=[k for k in ('KeepAlive','RunAtLoad','StartInterval','StartCalendarInterval','WatchPaths','QueueDirectories','Sockets','MachServices') if obj.get(k)]
+        if safe(path)!=data:raise ValueError('service changed')
+        result.append(dict(id=sid,revision=fingerprint([fingerprint(data),[(x,inventory['files'][x]['digest']) for x in sorted(closure)]]),
+                           triggers=triggers,status=status,flags=sorted(flags),dependencies=sorted(inventory['files'][x]['id'] for x in closure),
+                           disposition='suspended'))
+    return result
+
+def attach_services(inventory, directory, state):
+    inventory['services']=inspect_services(directory,inventory,state)
+    inventory['fingerprint']=fingerprint([inventory['fingerprint'],inventory['services']])
+    inventory['summary']['services']=len(inventory['services'])
+    return inventory
+
 def scan(home, observations=None, aggregate=True):
     home=Path(home)
     if home.is_symlink() or not home.is_dir() or (home/'cron').is_symlink():
@@ -79,6 +158,7 @@ def scan(home, observations=None, aggregate=True):
                         for node in ast.walk(tree):
                             if isinstance(node,(ast.Module,ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef)) and node.body and ast.get_docstring(node) is not None:
                                 node.body=node.body[1:]
+                            inspect_call(node,flags)
                             if isinstance(node,ast.Import):imports.update(a.name for a in node.names)
                             if isinstance(node,ast.ImportFrom):
                                 if node.module: imports.add(node.module)
@@ -123,11 +203,12 @@ def scan(home, observations=None, aggregate=True):
             elif len(choices)>1:entry['flags'].append('ambiguous')
             elif not choices and f in literal:entry['flags'].append('missing')
         entry['helpers']=sorted(edges-{name})
-    fan=Counter(); contracts=[]; active=Counter(); usage=observations or {}
+    fan=Counter(); contracts=[]; inactive=[]; active=Counter(); usage=observations or {}
     if len({str(j.get('id')) for j in jobs})!=len(jobs):raise ValueError('duplicate jobs')
     for j in jobs:
         if not j.get('enabled',True) or j.get('state') in ('paused','completed'):
             counts['inactiveJobs']+=1
+            inactive.append(dict(id=fingerprint(['job',j.get('id')]),revision=fingerprint(j),disposition='inactive'))
             continue
         script=j.get('script') or ''
         entry='scripts/'+script.removeprefix('scripts/') if script else ''
@@ -154,6 +235,10 @@ def scan(home, observations=None, aggregate=True):
         dest=str(j.get('deliver','')).lower()
         dest=next((v for v in ['local','discord','telegram','imessage','photon','bluebubbles'] if re.match('^'+v+r'($|:)',dest)),'unknown')
         if dest in ('imessage','photon','bluebubbles'):tags.add('legacy-route')
+        if j.get('origin'):tags.add('originRoute')
+        if dest in ('local','unknown') and tags.intersection({'deliveryCall','outbound','legacySendCall'}):tags.add('hiddenDelivery')
+        if j.get('enabled_toolsets') or j.get('disabled_toolsets'):tags.add('toolset')
+        if j.get('model'):tags.add('modelPin')
         fan.update(seen);active.update(tags)
         id_=fingerprint(['job',j.get('id')])
         contracts.append({'id':id_,'revision':fingerprint([j,[(k,index[k]['digest']) for k in sorted(seen)]]),
@@ -167,15 +252,18 @@ def scan(home, observations=None, aggregate=True):
     if safe(jobfile)!=raw or any(fingerprint(safe(home/k))!=v['digest'] for k,v in index.items()):raise ValueError('source changed')
     summary={'counts':dict(counts),'registrations':dict(calls),'jobs':len(contracts),'dependencies':dict(active),'reachable':sum(v>0 for v in fan.values()),'maxFanout':max(fan.values(),default=0),'omissions':dict(omissions)}
     if aggregate:return summary
-    return {'privatePreservation':True,'fingerprint':fingerprint([contracts,index]),'summary':summary,'jobs':contracts,'files':index}
+    return {'privatePreservation':True,'fingerprint':fingerprint([contracts,index,inactive]),'inactive':inactive,'summary':summary,'jobs':contracts,'files':index}
 
 if __name__=='__main__':
     try:
         import platform
         if sys.argv[1]=='aggregate':print(json.dumps(scan(sys.argv[2])))
-        elif sys.argv[1]=='review':
+        elif sys.argv[1] in ('review','services'):
             os.umask(0o077)
-            data=scan(sys.argv[2],json.loads(safe(Path(sys.argv[4]))) if len(sys.argv)>4 else None,False)
+            if sys.argv[1]=='services':
+                data=attach_services(scan(sys.argv[2],None,False),Path(sys.argv[4]),json.loads(safe(Path(sys.argv[5]))) if len(sys.argv)>5 else {})
+            else:
+                data=scan(sys.argv[2],json.loads(safe(Path(sys.argv[4]))) if len(sys.argv)>4 else None,False)
             with open(sys.argv[3],'x',encoding='utf8') as fp:json.dump(data,fp,ensure_ascii=False)
             print(json.dumps(data['summary']))
         else:raise ValueError()

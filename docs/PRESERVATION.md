@@ -2,6 +2,33 @@
 
 Use the Node 24+ source distribution on a trusted operator machine. The regular Move in wizard remains available for routine imports. This separate command-line workflow is for reviewing custom stores before registering another companion. There is no automatic upload. Never place the input, keys, reports, or working directories in a checkout, public share or demo. Use an encrypted private volume with restricted access. Reports, plans, restored files and shadows contain plaintext personal data.
 
+## Review evidence and compare effects in 7.6
+
+Use the commands below with `node scripts/preserve.ts`. Keep evidence on an encrypted volume. Use a private terminal with recording off. Feed secrets via standard input from a trusted secret manager. Pass SHA-256 of the exact reviewed file wherever SHA appears. Use the same agent and queue key throughout review. Never feed a live profile to the offline tools.
+
+### Compare sources
+
+1. Create a new queue as described below. Use a fresh destination. Match the author, audience, platform, session and workspace before considering text. Quoted speech, guesses and contradictory numbers require review. Clause matching is heuristic and language dependent. Inspect the original even for an exact match. The optional archive map in the snapshot must match the frozen database and source revisions. See ArchiveMap in src/preservation/recovery.ts.
+2. Run `reconcile-queues AGENT OLD NEW OUT` to seal an inventory of additions, changes, removals and unchanged entries. Regenerate older queues from their original frozen input if the format changed. Never reuse decisions from a changed queue.
+3. Run `review-center AGENT QUEUE JOURNAL` with a single operator and an interactive terminal for output. Open the temporary loopback address locally. Enter the session code displayed in the terminal. Keep the code out of links and history. Work by reason or batch. Check the scope, missing sources, contradictory clauses and original passage before deciding. Priority affects order only. Defer uncertain items. A correction records a new report. Undo before replacing a decision. Hide the tab to lock it. The service exits after 30 minutes. Relaunch with the same files to resume. Use a trusted browser without extensions or cloud sync.
+4. In the resolve plan use journal and journalHash instead of decisions. A changed snapshot, journal or agent invalidates the operation. Review results are separate protected records. Restricted evidence stays held or uses the dedicated health workflow.
+
+### Review services and effects
+
+Use `python3 -I -B scripts/discover-workflows.py services FROZEN_ROOT REPORT PLIST_DIRECTORY [STATUS_FILE]`. Supply only explicitly selected service manifests. Optional status JSON maps hashed service labels to objects with status. Unknown status requires inspection. Check alternate profiles and shared dependencies separately. A static call is a lead. Compare actual effects before approving a replacement.
+
+- Include an approved effects array for indirect deliveries and legacy routes. Re-pair each intended recipient. Every live notification requires route.account (numeric sender ID as a string) and route.recipient. A live local draft requires model.endpoint, the lowercase SHA-256 of UTF-8 JSON.stringify([agent, provider.id, provider.kind, provider.baseUrl, model.name]) with a loopback openai-compatible provider. Use work=true for work context. Existing jobs without these pins cannot run live. Suspend and replace with a new reviewed version. No credentials belong in a plan.
+- Optional steps run in order. Use integrity to check the store, inspect for a reviewed revision, consolidate after inspect for a pending maintenance record, and checkpoint last. Declare permissions and writes. A maintenance request only confirms queueing. Inspect the effects operation for the encrypted results. Use `/workflow stop ID` in an ordinary one-to-one owner web conversation. It suspends ready work or interrupts the active attempt. Already dispatched calls can still complete. Inspect uncertain outcomes before taking any further action.
+- Before a backup or rollback, use the program operation save-floor with output and a separate secret on standard input. Keep the latest sealed withdrawal and delivery marks independently. On an isolated restored installation use restore-floor with file and receipt (its reviewed SHA-256) before activation. Compare against the latest independent copy. A backup alone cannot establish freshness. Missing or stale records require manual reconciliation. Never resume from an unverified copy.
+
+### Separate the release from private qualification
+
+Use scenario fields, scripted model replies, adapter results and faults with replay. Compare the trace, task and project state, pending drafts, attempts and receipts. This tests local logic. Providers, host responses and messages are simulated. Keep the original as the only live writer. No comparison authorizes live traffic.
+
+Use qualify for preliminary checks. See Observation and Packet in src/preservation/certification.ts and the synthetic example in test/readiness76.test.ts. After separate approval collect at least seven consecutive completed UTC days on each side. Start previous with 64 zeroes and chain the returned previous value into the next observation. Include silent outcomes. Use independent, dedicated Ed25519 private PEM keys on standard input with `attest-day RECORD OUT SHA --offline-approved`. Sign decisions with the source key via `attest-capability REVIEW ID OUT SHA --offline-approved`. Verify the underlying records separately. Signatures authenticate statements and cannot establish their truth.
+
+Run `handoff-trial PLAN` to check a simulated drain, verification and return to the original writer. Run `certify PACKET QUEUE SOURCE_PUBLIC_KEY CANDIDATE_PUBLIC_KEY` with the queue secret on standard input. Review blockers, accepted exclusions, independently verified backups and untested custom services. Even a complete report requires a separate owner decision. These commands never enable a replacement.
+
 ## Evidence and workflows in 7.5
 
 Use Node 24 or later. These are local operator commands. A release never imports an account. Keep every source, report, plan and passphrase on private storage outside the checkout, backups of public releases and cloud sync. Use a different private directory, key and approval for each agent. Restrict the directory to its operator. Supply the passphrase on standard input, at least 24 characters. Use an unused output path. Keep terminal output private, especially review pages, logs and record lookups.

@@ -5,6 +5,14 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.6.0 (2026-12-17)
+
+- New: Compare memories with the original conversation.
+- New: Check workflow results before a move.
+- Review source passages on a locked local screen. Resume encrypted decisions and keep disputed claims on hold.
+- Inspect hidden sends and system services without running their code. Pause a reviewed workflow from owner chat.
+- Compare signed observations, rehearsed effects and recovery results independently for each companion. A report cannot move a companion.
+
 ## 7.5.0 (2026-12-17)
 
 - New: Review missing sources for past memories.

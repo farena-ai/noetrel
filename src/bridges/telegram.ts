@@ -237,6 +237,11 @@ export class TelegramBridge {
     return this.#app.vault.get(botVaultOf(this.#app, 'telegram'));
   }
 
+  workflowAccount(): string | undefined {
+    const id = this.#bot?.id;
+    return id ? String(id) : undefined;
+  }
+
   status(): { running: boolean; bot: string | null; linked: boolean; error: string | null; menu: { at: string | null; error: string | null } | null } {
     const m = this.#app.store.bridgeMenu('telegram');
     return { running: Boolean(this.#abort), bot: this.#bot?.username ?? null, linked: Boolean(telegramSettings(this.#app).ownerChatId), error: this.#error ?? null, menu: m ? { at: m.at, error: m.error } : null };

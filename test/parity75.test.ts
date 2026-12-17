@@ -23,6 +23,8 @@ function fixture(t: test.TestContext) {
   db.exec(`create table persons(person_id);insert into persons values('a'),('b');
  create table raw_events(event_id,person_id,privacy_scope,content,created_at);
  insert into raw_events values('one','a','owner_relationship','orange boat in the morning',${now}),('two','b','owner_relationship','orange boat in the morning',${now}),('three','a','server_context','orange boat',${now});
+ alter table raw_events add column metadata_json text default '{"role":"user"}';
+ update raw_events set metadata_json='{"role":"user","author_id":"local","room_id":"island"}' where event_id='three';
  create table memories(memory_id,content);insert into memories values('start','first stone'),('end','last stone');
  create table migration_imports(memory_id,source_key,source_metadata_json);
  insert into migration_imports values('start','v:page:0','{"source_path":"old"}'),('mid','v:page:1','{"source_path":"old"}'),('end','v:page:2','{"source_path":"old"}');
@@ -189,6 +191,10 @@ test('identity split requires preview and never rewrites old testimony', (t) => 
 });
 test('historical task and room contexts never become unscoped owner memory', (t) => {
   const { db } = fixture(t);
+  db.exec('alter table person_facts add column metadata_json text');
+  const meta = JSON.stringify({ role: 'user', session_id: 's', room_id: 'island', author_id: 'local', workspace: 'island' });
+  db.prepare("update person_facts set metadata_json=? where fact_id='g'").run(meta);
+  db.prepare("update raw_events set metadata_json=? where event_id='one'").run(meta);
   for (const scope of ['task_private', 'server_context']) {
     db.prepare('update person_facts set privacy_scope=? where fact_id=?').run(scope, 'g');
     db.prepare('update raw_events set privacy_scope=? where event_id=?').run(scope, 'one');
@@ -499,7 +505,7 @@ test('no self-corroboration, control text, future testimony, duplicate evidence 
   db.exec("update raw_events set role='user', created_at=created_at+1000 where event_id='one'");
   assert.equal(item().reason, 'chronology');
   db.exec(
-    "update raw_events set role='user',created_at=created_at-1000 where event_id='one'; insert into raw_events select 'again',person_id,privacy_scope,content,created_at,role from raw_events where event_id='one'",
+    "update raw_events set role='user',created_at=created_at-1000 where event_id='one'; insert into raw_events select 'again',person_id,privacy_scope,content,created_at,metadata_json,role from raw_events where event_id='one'",
   );
   db.prepare("update person_facts set evidence_event_ids_json=? where fact_id='g'").run('["one","again"]');
   assert.equal(item().reason, 'unavailable');

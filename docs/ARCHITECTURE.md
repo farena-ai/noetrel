@@ -1,5 +1,9 @@
 # Architecture
 
+## Source review and effect verification
+
+[Preservation](PRESERVATION.md) describes the offline tools. Recovery restricts origin before scoring. The operator screen reads a sealed queue over loopback. A separate journal binds approvals to its agent and revision. Native actions and rehearsals share local handlers. Only the live dispatcher can use current approved routes. Certification checks two independently signed observation chains and runs synthetic comparisons. None of these commands transfers control.
+
 ## Reviewed workflows and evidence
 
 The 7.5 operator interface lives in [Preservation](PRESERVATION.md). Recovery reads a frozen source and seals a separate queue. Only explicit decisions yield protected records. The dispatcher binds versioned work, fields, local model drafts and receipts to the agent database and its private vault. A database claim and separate vault watermark precede each effect. Lost outcomes require reconciliation. Rehearsal supplies temporary databases and fake effects. The qualification report has no deployment path.

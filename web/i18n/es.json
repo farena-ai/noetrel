@@ -1,7 +1,4 @@
 {
-  "Trace shared memories to the original speakers and correct personal reports.": "Consulta quién dijo qué en los recuerdos compartidos y corrige tus relatos.",
-  "Choose which conversations your companion can use for event recall.": "Elige qué chats puede usar tu compañero para recordar eventos.",
-  "Compare response times, coding checks and your own reply ratings by model.": "Compara tiempos de respuesta, pruebas de código y valoraciones por modelo.",
   "Event recall": "Recuerdo de eventos",
   "Eligible chats and shared events": "Chats permitidos y eventos compartidos",
   "Current chat only": "Solo el chat actual",
@@ -30061,5 +30058,7 @@
   "Corrections now follow linked memories.": "Las correcciones se aplican a los recuerdos vinculados.",
   "Review uncertain deliveries before sending again.": "Revisa las entregas dudosas antes de volver a enviar.",
   "Review missing sources for past memories.": "Revisa las fuentes que faltan en los recuerdos.",
-  "Rehearse scheduled jobs without sending messages.": "Simula tareas programadas sin enviar mensajes."
+  "Rehearse scheduled jobs without sending messages.": "Simula tareas programadas sin enviar mensajes.",
+  "Compare memories with the original conversation.": "Compara los recuerdos con la conversación original.",
+  "Check workflow results before a move.": "Comprueba los resultados de las tareas antes de migrar."
 }

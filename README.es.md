@@ -24,7 +24,7 @@
 
 **Actualizar:** en un servidor Linux, `sudo noetrel update` (antes hace una copia de seguridad y vuelve atrás si el servidor no responde) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows y Mac: Ajustes → Datos y salud → Actualizaciones · Android: Google Play. [Cómo actualizar](docs/INSTALL.md#upgrading).
 
-> **Estado:** 7.5.0 — **Fuentes y tareas** · Revisa las fuentes que faltan en los recuerdos. [Ver qué cambió](#novedades)
+> **Estado:** 7.6.0 — **Recuerdos y tareas** · Compara los recuerdos con la conversación original. [Ver qué cambió](#novedades)
 >
 > Consulta los instaladores y sus firmas en la [última versión](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,7 +161,7 @@ Guías de un minuto, grabadas en un servidor de prueba con un modelo local (en i
 
 ## Novedades
 
-- **7.5.0** · Simula tareas programadas sin enviar mensajes.
+- **7.6.0** · Comprueba los resultados de las tareas antes de migrar.
 - **7.3.0** · Revisa qué resúmenes puede usar cada compañero en cada chat.
 - **6.12.2** · Los compañeros descartan los mensajes de seguimiento interrumpidos antes de enviarlos.
 
@@ -171,6 +171,7 @@ Versiones recientes · 17 de diciembre de 2026. [Historial completo](CHANGELOG.m
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[7.6.0](https://github.com/farena-ai/noetrel/releases/tag/v7.6.0)** | Compara los recuerdos con la conversación original. Comprueba los resultados de las tareas antes de migrar. |
 | **[7.5.0](https://github.com/farena-ai/noetrel/releases/tag/v7.5.0)** | Revisa las fuentes que faltan en los recuerdos. Simula tareas programadas sin enviar mensajes. |
 | **[7.4.0](https://github.com/farena-ai/noetrel/releases/tag/v7.4.0)** | Las correcciones se aplican a los recuerdos vinculados. Revisa las entregas dudosas antes de volver a enviar. |
 | **[7.3.1](https://github.com/farena-ai/noetrel/releases/tag/v7.3.1)** | Las llamadas de voz permiten buscar y leer los PDF de tu biblioteca. Busca texto en PDF mientras las páginas escaneadas esperan aprobación. |
