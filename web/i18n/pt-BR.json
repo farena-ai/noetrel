@@ -20,10 +20,6 @@
   "Check the correction.": "Confira a correção.",
   "Invalid change.": "Alteração inválida.",
   "Invalid history scope.": "Escopo do histórico inválido.",
-  "Recall shared group decisions from the original speakers without pasting a chat ID.": "Relembre decisões do grupo pelas mensagens originais sem colar um ID de chat.",
-  "Paste a chat ID before your question to reference a shared group conversation.": "Cole o ID de um chat antes da pergunta para consultar uma conversa em grupo compartilhada.",
-  "Companions discard interrupted check-ins before sending them.": "Os companheiros descartam mensagens de acompanhamento interrompidas antes do envio.",
-  "A stale message cursor restarts at the newest page of the requested chat.": "Se o cursor estiver desatualizado, a leitura recomeça na página mais recente do chat solicitado.",
 "Open a local web project in a coding chat.": "Abra um projeto web local em um chat de programação.",
 "Compare the same page at phone, tablet and desktop widths.": "Compare a mesma página nas larguras de celular, tablet e computador.",
 "The report separates results for 390, 768 and 1280 pixels.": "O relatório separa os resultados para 390, 768 e 1280 pixels.",
@@ -30063,5 +30059,7 @@
   "Voice calls can find and read your library PDFs.": "Nas chamadas de voz, é possível localizar e ler PDFs da sua biblioteca.",
   "Search PDF text while scanned pages wait for approval.": "Pesquise o texto do PDF enquanto as páginas digitalizadas aguardam aprovação.",
   "Corrections now follow linked memories.": "As correções se aplicam às memórias vinculadas.",
-  "Review uncertain deliveries before sending again.": "Confira as entregas incertas antes de enviar novamente."
+  "Review uncertain deliveries before sending again.": "Confira as entregas incertas antes de enviar novamente.",
+  "Review missing sources for past memories.": "Revise as fontes ausentes das memórias.",
+  "Rehearse scheduled jobs without sending messages.": "Simule tarefas agendadas sem enviar mensagens."
 }

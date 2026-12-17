@@ -1,3 +1,4 @@
+import { ancestry, withdrawn } from './reasoning.ts';
 import { deadlines, bindReviewStore, sensitiveQuestion } from './reasoning.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { createHmac, randomBytes } from 'node:crypto';
@@ -26,6 +27,7 @@ export function mountRecords(db: DatabaseSync, root: string, agent: string, rows
   const vault = new Vault(dir);
   const secret = vault.get('index') ?? randomBytes(32).toString('hex');
   if (!vault.has('index')) vault.set('index', secret);
+  const refsFor = ancestry(rows);
   const old = deadlines(rows);
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -37,12 +39,22 @@ export function mountRecords(db: DatabaseSync, root: string, agent: string, rows
     const index = db.prepare('INSERT INTO protected_terms VALUES(?,?)');
     for (const row of rows) {
       const limit = old.get(row.id) ?? 0;
-      if (!(limit > Date.now()) || row.interpretation || row.counterevidence || (row.confidence ?? 1) < 0.75) continue;
+      if (
+        !(limit > Date.now()) ||
+        (row.interpretation && !(row.scope === 'task' && row.interpretation === 'reported')) ||
+        row.counterevidence ||
+        (row.confidence ?? 1) < 0.75
+      )
+        continue;
       const id = randomBytes(16).toString('hex');
       save.run(
         id,
         vault.seal(
-          JSON.stringify(limit < Number.MAX_SAFE_INTEGER ? { ...row, expires: new Date(limit).toISOString() } : row),
+          JSON.stringify({
+            ...row,
+            refs: refsFor(row),
+            ...(limit < Number.MAX_SAFE_INTEGER ? { expires: new Date(limit).toISOString() } : {}),
+          }),
           binding(agent, id),
         ),
       );
@@ -119,7 +131,8 @@ export function privateRecall(db: DatabaseSync, root: string, agent: string, con
       .all(...tokens);
     const out = [];
     for (const hit of hits) {
-      const r: PrivateRecord = JSON.parse(vault.unseal(String(hit.payload), binding(agent, String(hit.id))));
+      const r: PrivateRecord & { refs?: string[] } = JSON.parse(vault.unseal(String(hit.payload), binding(agent, String(hit.id))));
+      if (withdrawn(vault, agent, r.refs ?? [r.id, ...(r.evidence ?? [])])) continue;
       if (scopes.includes(r.scope) && (r.context ?? '') === context && (!r.expires || Date.parse(r.expires) > Date.now()))
         out.push(
           JSON.stringify({ date: r.when, category: r.category, subject: r.subject, speaker: r.speaker, report: excerpt(r.text, cue) }),

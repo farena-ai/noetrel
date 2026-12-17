@@ -20,10 +20,6 @@
   "Check the correction.": "Korrektur prüfen.",
   "Invalid change.": "Ungültige Änderung.",
   "Invalid history scope.": "Ungültiger Verlaufsbereich.",
-  "Recall shared group decisions from the original speakers without pasting a chat ID.": "Erinnere dich ohne Chat-ID an Gruppenentscheidungen anhand der Originalbeiträge.",
-  "Paste a chat ID before your question to reference a shared group conversation.": "Füge vor deiner Frage eine Chat-ID ein, um auf einen gemeinsamen Gruppenchat zu verweisen.",
-  "Companions discard interrupted check-ins before sending them.": "Begleiter verwerfen abgebrochene Nachfragen vor dem Versand.",
-  "A stale message cursor restarts at the newest page of the requested chat.": "Bei einer veralteten Nachrichtenposition beginnt das Lesen auf der neuesten Seite des gewünschten Chats.",
 "Open a local web project in a coding chat.": "Öffne ein lokales Webprojekt in einem Programmierchat.",
 "Compare the same page at phone, tablet and desktop widths.": "Vergleiche dieselbe Seite in Smartphone-, Tablet- und Desktopbreite.",
 "The report separates results for 390, 768 and 1280 pixels.": "Der Bericht zeigt getrennte Ergebnisse für 390, 768 und 1280 Pixel.",
@@ -30063,5 +30059,7 @@
   "Voice calls can find and read your library PDFs.": "Bei Sprachanrufen lassen sich PDFs in deiner Bibliothek finden und lesen.",
   "Search PDF text while scanned pages wait for approval.": "Durchsuche PDF-Text, während gescannte Seiten auf Freigabe warten.",
   "Corrections now follow linked memories.": "Korrekturen gelten auch für verknüpfte Erinnerungen.",
-  "Review uncertain deliveries before sending again.": "Prüfe unklare Zustellungen vor dem erneuten Senden."
+  "Review uncertain deliveries before sending again.": "Prüfe unklare Zustellungen vor dem erneuten Senden.",
+  "Review missing sources for past memories.": "Prüfe fehlende Quellen für Erinnerungen.",
+  "Rehearse scheduled jobs without sending messages.": "Teste geplante Aufgaben, ohne Nachrichten zu senden."
 }

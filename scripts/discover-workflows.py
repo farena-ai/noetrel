@@ -1,0 +1,183 @@
+"""Read-only extension and workflow discovery. Never imports or executes inspected code."""
+import ast
+import hashlib
+import json
+import os
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+OMIT = re.compile(r'^\.|^(__pycache__|node_modules|venv|vendor|build|dist|tests?|logs|backups?|profiles)$|secret|password|credential|cookie|token',re.I)
+EXT = {'.py','.js','.mjs','.ts','.sh','.scpt'}
+MANIFEST = {'skill.md','plugin.yaml','plugin.yml','plugin.json','hook.md','hook.yaml','hook.json','hook.yml'}
+FEATURES = {
+    'state':r'\.hermes\b|HERMES_HOME|\.db\b|sqlite3|\.jsonl?\b',
+    'sql':r'sqlite3|\.sqlite\b',
+    'write':r'write_text|write_bytes|\.unlink\(|insert into|update \w+ set|delete from|\.commit\(|open\([^\n]{1,100},\s*["\x27][aw]',
+    'command':r'subprocess\.|os\.system|popen\(|child_process',
+    'osService':r'launchctl|launchd|LaunchAgents',
+    'apple':r'\bosascript\b|AppleScript|(?:from|import)\s+(Foundation|AppKit|Quartz|Cocoa|EventKit)\b',
+    'keychain':r'find-(generic|internet)-password|keychain|keyring\.',
+    'hostPath':r'/Users/|/Applications/|/opt/homebrew/',
+    'localService':r'localhost|127\.0\.0\.1|\[::1\]',
+    'credential':r'process\.env|os\.environ|getenv\(|dotenv',
+    'network':r'https?://|requests\.|urllib\.request|httpx|aiohttp',
+    'outbound':r'sendMessage|send_message|webhook|\.post\(|smtplib',
+    'legacy':r'imessage|bluebubbles|photon',
+    'telegram':r'telegram|sendMessage',
+    'discord':r'discord',
+    'model':r'\bollama\b|/v1/chat/|/v1/responses|anthropic|openai|\bllm\b',
+    'dynamic':r'__import__|importlib|exec\(|eval\(|require\(\s*[^"\x27]|import\(',
+}
+def fingerprint(value):
+    return hashlib.sha256(value if isinstance(value,bytes) else json.dumps(value,sort_keys=True).encode()).hexdigest()
+
+def safe(path):
+    st=path.lstat()
+    if path.is_symlink() or not path.is_file() or st.st_nlink!=1 or st.st_size>4194304:
+        raise ValueError('unsafe source')
+    return path.read_bytes()
+
+def scan(home, observations=None, aggregate=True):
+    home=Path(home)
+    if home.is_symlink() or not home.is_dir() or (home/'cron').is_symlink():
+        raise ValueError('invalid root')
+    if not aggregate and any((home/k).exists() for k in ('profiles','.profiles')):
+        raise ValueError('select an isolated profile')
+    jobfile=home/'cron'/'jobs.json'
+    raw=safe(jobfile)
+    data=json.loads(raw)
+    jobs=data if isinstance(data,list) else data['jobs']
+    index={}; omissions=Counter(); counts=Counter(); calls=Counter(); labels=defaultdict(list)
+    for folder in ['skills','plugins','hooks','scripts']:
+        root=home/folder
+        if root.is_symlink():
+            omissions['linkedRoot']+=1
+            continue
+        for base,dirs,names in os.walk(root,followlinks=False):
+            p=Path(base)
+            dirs.sort()
+            for d in dirs[:]:
+                if OMIT.search(d) or (p/d).is_symlink() or len(p.relative_to(root).parts)>=8:
+                    dirs.remove(d)
+                    omissions['excludedDirectory']+=1
+            for f in sorted(names):
+                file=p/f
+                if OMIT.search(f) or (file.suffix not in EXT and f.lower() not in MANIFEST):continue
+                name=file.relative_to(home).as_posix()
+                try:
+                    b=safe(file)
+                    text=b.decode('utf-8-sig')
+                except (UnicodeError,ValueError,OSError):
+                    omissions['unread']+=1
+                    continue
+                imports=set(); regs=[]; flags=set(); original=text
+                if file.suffix=='.py':
+                    try:
+                        tree=ast.parse(text)
+                        for node in ast.walk(tree):
+                            if isinstance(node,(ast.Module,ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef)) and node.body and ast.get_docstring(node) is not None:
+                                node.body=node.body[1:]
+                            if isinstance(node,ast.Import):imports.update(a.name for a in node.names)
+                            if isinstance(node,ast.ImportFrom):
+                                if node.module: imports.add(node.module)
+                                else:imports.update(a.name for a in node.names)
+                            if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute):
+                                method=node.func.attr
+                                if method in ('register_tool','register_command','register_hook','register_service','register_provider','register_platform'):
+                                    calls[method]+=1
+                                    key=node.args[0] if node.args else None
+                                    regs.append([method,key.value if isinstance(key,ast.Constant) and isinstance(key.value,str) else None])
+                        text=ast.unparse(tree)
+                    except (SyntaxError,RecursionError,ValueError):
+                        flags.add('unparsed')
+                elif file.suffix in EXT:
+                    text='\n'.join(line for line in text.splitlines() if not line.lstrip().startswith(('#','//')))
+                    flags.add('lexical')
+                else:
+                    counts[folder+'Manifests']+=1
+                if folder=='scripts' and file.parent==root:counts['entryFiles']+=1
+                if f.lower()=='skill.md':
+                    for name_ in re.findall(r'(?im)^\s*(?:requires|dependencies|tools|bins|env)\s*:\s*(.+)$',text):
+                        imports.add('declared-'+fingerprint(name_))
+                if re.search(r'/Users/|osascript|launchctl|/Applications/|/opt/homebrew/|Foundation\b|AppleScript',original,re.I):
+                    flags.add('originalMarker')
+                flags.update(k for k,v in FEATURES.items() if re.search(v,text,re.I))
+                if 'legacy' in flags:
+                    tags=[k for k,v in [('send',r'send|deliver|notify'),('receive',r'inbox|receive|listen'),('archive',r'archive|history|import'),('health',r'health|probe|status')] if re.search(v,text,re.I)]
+                    flags.add('legacy-'+(tags[0] if len(tags)==1 else 'unknown'))
+                refs=set(re.findall(r'(?<![\w.-])([\w.-]+\.(?:py|sh|js|mjs|scpt|ts))\b',text))
+                literal=set(refs)
+                refs.update(x.split('.')[-1]+'.py' for x in imports)
+                labels[f].append(name)
+                index[name]={'digest':fingerprint(b),'flags':sorted(flags),'register':regs,'refs':refs,'literal':literal,'imports':sorted(imports)}
+    for name,entry in index.items():
+        refs=entry.pop('refs');literal=entry.pop('literal')
+        edges=set()
+        for f in refs:
+            choices=labels.get(f,[])
+            sibling=str(Path(name).with_name(f).as_posix())
+            if sibling in choices:edges.add(sibling)
+            elif len(choices)==1:edges.add(choices[0])
+            elif len(choices)>1:entry['flags'].append('ambiguous')
+            elif not choices and f in literal:entry['flags'].append('missing')
+        entry['helpers']=sorted(edges-{name})
+    fan=Counter(); contracts=[]; active=Counter(); usage=observations or {}
+    if len({str(j.get('id')) for j in jobs})!=len(jobs):raise ValueError('duplicate jobs')
+    for j in jobs:
+        if not j.get('enabled',True) or j.get('state') in ('paused','completed'):
+            counts['inactiveJobs']+=1
+            continue
+        script=j.get('script') or ''
+        entry='scripts/'+script.removeprefix('scripts/') if script else ''
+        todo=[entry] if entry in index else []
+        seen=set(); tags=set()
+        while todo:
+            name=todo.pop()
+            if name in seen:continue
+            seen.add(name)
+            tags.update(index[name]['flags'])
+            todo.extend(index[name]['helpers'])
+        if entry and not seen:tags.add('missing')
+        if script and (Path(script).is_absolute() or '..' in Path(script).parts):tags.add('missing')
+        if len(seen)>1:tags.add('helper')
+        if entry and 'originalMarker' in index.get(entry,{}).get('flags',[]):tags.add('primaryMarker')
+        if not entry:tags.add('promptOnly')
+        if re.search(FEATURES['legacy'],str(j.get('prompt','')),re.I):tags.add('legacy-unknown')
+        if j.get('skills'):tags.add('skillReview')
+        if not j.get('no_agent'):tags.add('modelAssisted')
+        if j.get('failure_deliver'):tags.add('failureRoute')
+        sch=j.get('schedule',{})
+        if sch.get('expr') and not (sch.get('tz') or sch.get('timezone')):tags.add('zoneReview')
+        if 0<int(sch.get('minutes') or 0)<15:tags.add('frequent')
+        dest=str(j.get('deliver','')).lower()
+        dest=next((v for v in ['local','discord','telegram','imessage','photon','bluebubbles'] if re.match('^'+v+r'($|:)',dest)),'unknown')
+        if dest in ('imessage','photon','bluebubbles'):tags.add('legacy-route')
+        fan.update(seen);active.update(tags)
+        id_=fingerprint(['job',j.get('id')])
+        contracts.append({'id':id_,'revision':fingerprint([j,[(k,index[k]['digest']) for k in sorted(seen)]]),
+            'entry':entry,'closure':sorted(seen),'flags':sorted(tags),'destination':dest,'schedule':{k:sch[k] for k in ('expr','tz','minutes','kind','timezone') if k in sch},
+            'lastOk':j.get('last_status')=='ok','sourceSuccesses':usage.get(id_,0),'disposition':'suspended'})
+    for k,v in index.items():
+        v['id']=fingerprint(['file',k])
+        v['jobs']=fan[k]
+        v['uses']=usage.get(v['id'],0)
+        v['activity']='observed' if v['uses'] else 'scheduled' if v['jobs'] else 'unknown'
+    if safe(jobfile)!=raw or any(fingerprint(safe(home/k))!=v['digest'] for k,v in index.items()):raise ValueError('source changed')
+    summary={'counts':dict(counts),'registrations':dict(calls),'jobs':len(contracts),'dependencies':dict(active),'reachable':sum(v>0 for v in fan.values()),'maxFanout':max(fan.values(),default=0),'omissions':dict(omissions)}
+    if aggregate:return summary
+    return {'privatePreservation':True,'fingerprint':fingerprint([contracts,index]),'summary':summary,'jobs':contracts,'files':index}
+
+if __name__=='__main__':
+    try:
+        import platform
+        if sys.argv[1]=='aggregate':print(json.dumps(scan(sys.argv[2])))
+        elif sys.argv[1]=='review':
+            os.umask(0o077)
+            data=scan(sys.argv[2],json.loads(safe(Path(sys.argv[4]))) if len(sys.argv)>4 else None,False)
+            with open(sys.argv[3],'x',encoding='utf8') as fp:json.dump(data,fp,ensure_ascii=False)
+            print(json.dumps(data['summary']))
+        else:raise ValueError()
+    except Exception:
+        sys.exit('Discovery failed. Check frozen inputs, profile isolation and unused private output.')

@@ -227,6 +227,7 @@ export function historyAudit(db: DatabaseSync, now = Date.now()) {
     for (const [topic, rule] of rules) if (text.includes(' ' + topic + ' ') && (rule.owner !== id || rule.exclude.has(id))) return false;
     return true;
   };
+  const gaps = new Set<string>();
   const active = new Set<string>();
   const parents = new Map<string, Set<string>>(),
     blocked = new Set<string>(),
@@ -315,7 +316,7 @@ export function historyAudit(db: DatabaseSync, now = Date.now()) {
       else report.facts.missing++;
       const candidates = links.get(k);
       if (!blocked.has(k) && candidates?.size === 1 && candidates.has(binding(r))) recovered.add(k);
-      else blocked.add(k);
+      else gaps.add(k);
     }
   }
 
@@ -499,6 +500,7 @@ export function historyAudit(db: DatabaseSync, now = Date.now()) {
     consistent,
     expired: (r: Data) => [r.expires_at, r.retention_until].some((v) => !!val(v) && !(Number(instant(v)) > now)),
     active,
+    gaps,
     parents,
     blocked,
     recovered,

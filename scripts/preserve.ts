@@ -22,6 +22,21 @@ function approvedBytes(file: string, digest: string, flag: string) {
 }
 import { relay, verifyResponse } from '../src/preservation/relay.ts';
 
+import { sealQueue, openQueue } from '../src/preservation/records.ts';
+import { decide, readSnapshot, resolveIdentity } from '../src/preservation/recovery.ts';
+import { withdraw, deadlines } from '../src/preservation/reasoning.ts';
+import { digest, readonlyDB } from '../src/preservation/vault.ts';
+import { assess, simulate, clinicalCheck, matrix, activity, replay, compileWork } from '../src/preservation/qualification.ts';
+import {
+  putField,
+  readField,
+  controlVault,
+  enroll,
+  rollbackProgram,
+  reviewState,
+  workLog,
+  changeProgram,
+} from '../src/preservation/programs.ts';
 const [command, a, b, c, d, flag] = process.argv.slice(2);
 const secret = () => readFileSync(0, 'utf8').trimEnd();
 const json = (f: string) => JSON.parse(readFileSync(f, 'utf8'));
@@ -101,6 +116,88 @@ function dashboard() {
 try {
   process.umask(0o077);
   switch (command) {
+    case 'queue': {
+      const q = readSnapshot(a, json(b));
+      writeFileSync(c, sealQueue(q.agent, secret(), q), { flag: 'wx', mode: 0o600 });
+      emit({ counts: q.counts, fingerprint: q.fingerprint, manifest: q.manifest });
+      break;
+    }
+    case 'review': {
+      const q = openQueue(a, secret(), readFileSync(b));
+      const offset = Number(c ?? 0);
+      if (q.agent !== a || !Number.isSafeInteger(offset) || offset < 0) throw Error();
+      emit({
+        agent: q.agent,
+        fingerprint: q.fingerprint,
+        counts: q.counts,
+        directory: q.directory,
+        items: q.items.slice(offset, offset + 20),
+      });
+      break;
+    }
+    case 'impact': {
+      const q = openQueue(a, secret(), readFileSync(b));
+      const impact = resolveIdentity(q, c, d);
+      emit({ ...impact, ownershipReview: digest(JSON.stringify(impact)) });
+      break;
+    }
+    case 'resolve': {
+      const plan = JSON.parse(approvedBytes(b, d, flag).toString('utf8'));
+      const q = readSnapshot(a, plan.snapshot);
+      if (q.fingerprint !== plan.fingerprint) throw Error('Changed source');
+      const decision = decide(q, plan.decisions);
+      writeProtected(c, q.agent, secret(), decision.records);
+      emit({ counts: q.counts, accepted: decision.records.length, pending: decision.pending, decisions: decision.decisions });
+      break;
+    }
+    case 'clinical-check':
+    case 'restore-selection': {
+      const plan = JSON.parse(approvedBytes(b, d, flag).toString('utf8')),
+        key = secret();
+      if (plan.agent !== a) throw Error('Wrong agent');
+      const rows = openRecords(a, key, approvedBytes(plan.bundle, plan.bundleHash, flag));
+      if (command === 'clinical-check') {
+        const actual = openRecords(a, key, approvedBytes(plan.actual, plan.actualHash, flag));
+        write(c, clinicalCheck(rows, actual, plan.links));
+        break;
+      }
+      const until = deadlines(rows);
+      const selection = rows.filter((r) => plan.ids.includes(r.id) && (until.get(r.id) ?? 0) > Date.now());
+      if (
+        !selection.length ||
+        selection.length !== plan.ids.length ||
+        selection.some(
+          (r) => r.supersedes || r.evidence?.some((x) => rows.some((y) => y.id === x || y.recordKey === x) && !plan.ids.includes(x)),
+        )
+      )
+        throw Error('Incomplete selection');
+      writeProtected(c, a, key, selection);
+      break;
+    }
+    case 'forecast':
+    case 'replay': {
+      const x = json(a);
+      write(b, {
+        report: command === 'forecast' ? simulate(x.programs, x.start, x.days) : await replay(x.programs, x.start, x.days, x.events),
+      });
+      break;
+    }
+    case 'coverage': {
+      const inv = json(a);
+      const db = d ? readonlyDB(d) : null;
+      try {
+        write(b, { items: matrix(inv, c && c !== '-' ? json(c) : [], db ? activity(db) : {}) });
+      } finally {
+        db?.close();
+      }
+      break;
+    }
+    case 'compile-work':
+      write(c, { agent: json(b).agent, operation: 'enroll', program: compileWork(json(a), json(b)) });
+      break;
+    case 'qualify':
+      emit(assess(json(a)));
+      break;
     case 'recipe':
       write(c, compileRecipe(a, json(b), Date.now()));
       break;
@@ -138,6 +235,7 @@ try {
     }
     case 'restore-health':
     case 'continuity':
+    case 'program':
     case 'reconcile':
     case 'cancel':
     case 'mount':
@@ -149,6 +247,48 @@ try {
         throw Error('Wrong agent');
       const db = new DatabaseSync(join(a, 'sara.db'), { readOnly: command === 'receipts' });
       try {
+        if (command === 'program') {
+          const op = JSON.parse(approvedBytes(c, d, flag).toString('utf8'));
+          if (op.agent !== id) throw Error('Wrong agent');
+          const h = { db, agent: id, dir: a };
+          switch (op.operation) {
+            case 'field':
+              putField(h, op.field);
+              break;
+            case 'read-field':
+              emit(readField(h, op.id));
+              break;
+            case 'enroll':
+              enroll(h, op.program);
+              break;
+            case 'rollback':
+              rollbackProgram(h, op.id, op.version, op.due, op.until);
+              break;
+            case 'log':
+              emit(workLog(h, op.id));
+              break;
+            case 'state':
+              break;
+            case 'withdraw':
+              withdraw(controlVault(h), id, op.ref);
+              break;
+            case 'availability': {
+              const req = op.request;
+              if (req.companion !== id || req.capability !== 'availability') throw Error();
+              const packet = verifyResponse(req, json(op.response), secret()),
+                v = controlVault(h);
+              const k = 'used-' + packet.nonce;
+              if (v.has(k)) throw Error('Repeated receipt');
+              v.set(k, 'consumed');
+              v.set('host-availability', JSON.stringify({ agent: id, at: Date.now(), hash: packet.hash }));
+              break;
+            }
+            default:
+              changeProgram(h, op.id, op.operation, Date.now(), op.occurrence);
+          }
+          emit(reviewState(h));
+          break;
+        }
         if (command === 'reconcile') {
           const decision = JSON.parse(approvedBytes(c, d, flag).toString('utf8'));
           if (decision.agent !== id) throw Error('Wrong agent');

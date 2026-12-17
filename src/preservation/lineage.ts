@@ -84,7 +84,7 @@ export function disputedRow(r: Row) {
     !['', 'none', 'clear'].includes(id(r.contradiction_state).toLowerCase())
   );
 }
-export function lineage(db: DatabaseSync) {
+export function lineage(db: DatabaseSync, now = Date.now()) {
   const revoked = new Set<string>(),
     edges = new Map<string, string[]>(),
     successors = new Map<string, string>();
@@ -111,7 +111,7 @@ export function lineage(db: DatabaseSync) {
     stmt.setReadBigInts(true);
     return stmt.iterate();
   };
-  const history = historyAudit(db);
+  const history = historyAudit(db, now);
   let unresolved = history.report.ownership.invalid + history.report.unresolved;
   for (const k of history.blocked) revoked.add(k);
   for (const [child, parents] of history.parents)
@@ -239,10 +239,15 @@ export function lineage(db: DatabaseSync) {
     }
   }
   for (const key of revoked) for (const child of edges.get(key) ?? []) revoked.add(child);
+  // Separate an absent source from a withdrawal. A review can never override a withdrawal.
+  const denied = new Set(revoked);
+  for (const key of history.gaps) revoked.add(key);
+  for (const key of revoked) for (const child of edges.get(key) ?? []) revoked.add(child);
   history.report.reconciled = [...history.recovered].filter((k) => history.active.has(k) && !revoked.has(k)).length;
   history.report.facts.recovered = [...history.recovered].filter((k) => !revoked.has(k)).length;
   return {
     history,
+    denied,
     unresolved,
     successors,
     revoked,

@@ -1,5 +1,9 @@
 # Architecture
 
+## Reviewed workflows and evidence
+
+The 7.5 operator interface lives in [Preservation](PRESERVATION.md). Recovery reads a frozen source and seals a separate queue. Only explicit decisions yield protected records. The dispatcher binds versioned work, fields, local model drafts and receipts to the agent database and its private vault. A database claim and separate vault watermark precede each effect. Lost outcomes require reconciliation. Rehearsal supplies temporary databases and fake effects. The qualification report has no deployment path.
+
 ## 7.4.0 — Memory and evidence
 
 The offline reader builds a dependency graph per source. It checks identity, assertions, revision, scope, expiration and media membership before offering a restricted record. The operator must select each one. Audit and capability tables produce counts without enabling actions. Reviewed recall binds the database to its companion vault and indexes by verified audience. Evidence deadlines propagate before encryption. Turn-time ranking uses live traits, relevance, confidence and observation time. The native action trace distinguishes tool success from today's permission. Portable jobs use agent and occurrence checks across stops and restarts. See [Preservation](PRESERVATION.md).

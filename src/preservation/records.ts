@@ -87,3 +87,19 @@ export function searchRecords(rows: PrivateRecord[], scope: Scope, context: stri
     .sort((a, b) => b.when.localeCompare(a.when))
     .slice(0, 20);
 }
+
+const queueMagic = Buffer.from('NTRQUEUE1');
+export function sealQueue(id: string, passphrase: string, rows: object) {
+  const salt = randomBytes(16),
+    iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', derive(id, passphrase, salt), iv);
+  cipher.setAAD(queueMagic);
+  return Buffer.concat([queueMagic, salt, iv, cipher.update(JSON.stringify(rows)), cipher.final(), cipher.getAuthTag()]);
+}
+export function openQueue(id: string, passphrase: string, blob: Buffer) {
+  if (blob.length < 55 || !blob.subarray(0, 9).equals(queueMagic)) throw Error('Invalid protected file');
+  const decipher = createDecipheriv('aes-256-gcm', derive(id, passphrase, blob.subarray(9, 25)), blob.subarray(25, 37));
+  decipher.setAAD(queueMagic);
+  decipher.setAuthTag(blob.subarray(-16));
+  return JSON.parse(Buffer.concat([decipher.update(blob.subarray(37, -16)), decipher.final()]).toString('utf8'));
+}

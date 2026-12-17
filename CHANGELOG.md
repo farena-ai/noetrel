@@ -5,6 +5,14 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.5.0 (2026-12-17)
+
+- New: Review missing sources for past memories.
+- New: Rehearse scheduled jobs without sending messages.
+- Local operators can inspect a private review queue, compare evidence and approve corrections while keeping the original account intact.
+- Inspect scripts and extensions without running them. Reviewed workflows start suspended and keep separate histories for each companion.
+- Compare behavior and restore results before a move. A rehearsal never switches agents or accounts.
+
 ## 7.4.0 (2026-12-17)
 
 - Fixed: Corrections now follow linked memories.

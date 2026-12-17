@@ -24,7 +24,7 @@
 
 **Mettre à jour :** sur un serveur Linux, `sudo noetrel update` (sauvegarde d’abord, revient en arrière s’il ne répond pas) · Docker : `sudo git pull && sudo docker compose up -d --build` · apps Windows et Mac : Réglages → Données et santé → Mises à jour · Android : Google Play. [Mettre à niveau](docs/INSTALL.md#upgrading).
 
-> **État :** 7.4.0 — **Mémoire et preuves** · Les corrections s’appliquent aussi aux souvenirs associés. [Voir les nouveautés](#quoi-de-neuf)
+> **État :** 7.5.0 — **Sources et tâches** · Vérifiez les sources manquantes des souvenirs. [Voir les nouveautés](#quoi-de-neuf)
 >
 > Consultez les programmes d’installation et leurs signatures dans la [dernière version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,7 +161,7 @@ Des tutoriels d'une minute, enregistrés sur un serveur de test avec un modèle 
 
 ## Quoi de neuf
 
-- **7.4.0** · Vérifiez les envois incertains avant de renvoyer un message.
+- **7.5.0** · Simulez les tâches planifiées sans envoyer de messages.
 - **7.3.0** · Vérifiez quels résumés un compagnon peut utiliser dans chaque discussion.
 - **6.12.2** · Les compagnons écartent les messages de suivi interrompus avant leur envoi.
 
@@ -171,6 +171,7 @@ Versions récentes · 17 décembre 2026. [Journal complet](CHANGELOG.md) · [Tou
 
 | Version | Ce qui change pour vous |
 |---|---|
+| **[7.5.0](https://github.com/farena-ai/noetrel/releases/tag/v7.5.0)** | Vérifiez les sources manquantes des souvenirs. Simulez les tâches planifiées sans envoyer de messages. |
 | **[7.4.0](https://github.com/farena-ai/noetrel/releases/tag/v7.4.0)** | Les corrections s’appliquent aussi aux souvenirs associés. Vérifiez les envois incertains avant de renvoyer un message. |
 | **[7.3.1](https://github.com/farena-ai/noetrel/releases/tag/v7.3.1)** | Les appels vocaux permettent de trouver et de lire les PDF de votre bibliothèque. Recherchez du texte dans un PDF pendant que les pages numérisées attendent votre accord. |
 | **[7.3.0](https://github.com/farena-ai/noetrel/releases/tag/v7.3.0)** | Les faits mis en quarantaine sont exclus des souvenirs importés. Vérifiez quels résumés un compagnon peut utiliser dans chaque discussion. |

@@ -57,6 +57,11 @@ export function schedule(db: DatabaseSync, agent: string, job: PortableJob) {
  CREATE TABLE IF NOT EXISTS portable_receipts(agent TEXT,id TEXT,due INTEGER,finished INTEGER,status TEXT,PRIMARY KEY(agent,id,due));`);
   db.exec('SAVEPOINT add_portable');
   try {
+    if (
+      db.prepare("select 1 from sqlite_master where type='table' and name='native_work'").get() &&
+      db.prepare('select 1 from native_work where source=?').get(job.source)
+    )
+      throw Error('Source already scheduled');
     if (/^[a-f0-9]{64}$/.test(job.source) && db.prepare('SELECT 1 FROM portable_jobs WHERE agent=? AND source=?').get(agent, job.source))
       throw Error('Source already scheduled');
     db.prepare('INSERT INTO portable_jobs VALUES(?,?,?,?,?,?,?,?,?,0,?)').run(

@@ -339,6 +339,7 @@ import { createCodeTools } from './codemap/tools.ts';
 import { RecipeStore } from './recipes.ts';
 import { SkillStore } from './skill-store.ts';
 import { SkillLearner } from './skill-learning.ts';
+import { registerWork } from './preservation/runtime.ts';
 import { PluginManager } from './plugins/manager.ts';
 import { A2AServer } from './a2a.ts';
 import { A2AClient } from './a2a-client.ts';
@@ -2313,6 +2314,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
       }
       if (!main) app.codemap?.start();
       memoryWorker.start();
+      try { registerWork(app); } catch { console.warn('Reviewed workflows unavailable. Check this companion’s private store.'); }
       libraryWorker?.start();
       vectorTimer = everyJob('embeddings', 60_000, indexVectors);
       if (!isDemo) issueWatcher?.start();

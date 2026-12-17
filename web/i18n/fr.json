@@ -20,10 +20,6 @@
   "Check the correction.": "Vérifiez la correction.",
   "Invalid change.": "Modification non valide.",
   "Invalid history scope.": "Portée de l’historique non valide.",
-  "Recall shared group decisions from the original speakers without pasting a chat ID.": "Retrouvez les décisions de groupe dans les propos d’origine sans coller un identifiant de chat.",
-  "Paste a chat ID before your question to reference a shared group conversation.": "Collez un identifiant de chat avant votre question pour consulter une discussion de groupe partagée.",
-  "Companions discard interrupted check-ins before sending them.": "Les compagnons écartent les messages de suivi interrompus avant leur envoi.",
-  "A stale message cursor restarts at the newest page of the requested chat.": "Si le curseur est périmé, la lecture reprend à la page la plus récente de la discussion demandée.",
 "Open a local web project in a coding chat.": "Ouvrez un projet web local dans une discussion de programmation.",
 "Compare the same page at phone, tablet and desktop widths.": "Comparez la même page aux largeurs de téléphone, tablette et ordinateur.",
 "The report separates results for 390, 768 and 1280 pixels.": "Le rapport distingue les résultats pour 390, 768 et 1280 pixels.",
@@ -30063,5 +30059,7 @@
   "Voice calls can find and read your library PDFs.": "Les appels vocaux permettent de trouver et de lire les PDF de votre bibliothèque.",
   "Search PDF text while scanned pages wait for approval.": "Recherchez du texte dans un PDF pendant que les pages numérisées attendent votre accord.",
   "Corrections now follow linked memories.": "Les corrections s’appliquent aussi aux souvenirs associés.",
-  "Review uncertain deliveries before sending again.": "Vérifiez les envois incertains avant de renvoyer un message."
+  "Review uncertain deliveries before sending again.": "Vérifiez les envois incertains avant de renvoyer un message.",
+  "Review missing sources for past memories.": "Vérifiez les sources manquantes des souvenirs.",
+  "Rehearse scheduled jobs without sending messages.": "Simulez les tâches planifiées sans envoyer de messages."
 }

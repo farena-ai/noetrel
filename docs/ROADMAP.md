@@ -1,5 +1,90 @@
 # Roadmap
 
+## 7.5.0 — Evidence and workflows
+
+The 80 items below describe product scope. The offline review and qualification commands in [Preservation](PRESERVATION.md) track source-specific acceptance independently. Each installation still needs its own evidence, approved service replacements, private rehearsal and decision before a transfer.
+
+1. Read-only inventory for one frozen profile, with a separate live aggregate mode.
+2. Source manifest with version, clock, time zone, schema and change fingerprints.
+3. Reconciliation report with one primary reason per row and overlapping warnings.
+4. Check corrections, deletion, explicit forgetting, retention and original audience before searching.
+5. Agent-scoped, encrypted review queue ranked by prior use, consequence and uncertainty.
+6. Group missing references by original source key and document fingerprint.
+7. Reconstruct logical Markdown records and the historical indexing convention.
+8. Locate surviving records on both sides of a proposed passage.
+9. Compare original and normalized passages within that window.
+10. Seal approved evidence links with source digest, span, actor, visibility and review decision.
+11. Recognize consolidation, manual-entry and other placeholder values.
+12. Rebuild missing dependency edges from explicit event lists.
+13. Separate incompatible audiences.
+14. Group unlinked claims by original subject, scope and creation batch.
+15. Find original evidence using dated windows and source references, starting with previously used claims.
+16. Compare candidate passages for disagreement, changed circumstances, dates and provenance.
+17. Permit a fresh, attributed owner correction or confirmation.
+18. Make new consolidation runs emit durable claim-to-event links.
+19. Review historical identities with scoped IDs, approved account links and explicit owner decisions.
+20. Preview the effect of resolving, splitting or revoking a person mapping.
+21. Keep durable identity separate from mutable mood, role, inferred beliefs and preferences.
+22. Keep clinical information in a separate encrypted store with independent reconciliation.
+23. Test identical names, recipients, channels and record IDs across three agents.
+24. Parse source code statically and separate comments, docstrings, literals and actual calls.
+25. Follow local imports, helper files, command invocations, shared modules and prompt-only jobs.
+26. Create a per-job contract covering purpose, agent, inputs, state, writes, permissions, model, schedule, destinations and failure behavior.
+27. Inventory service managers, local endpoints, keychains, OS commands, storage and account dependencies.
+28. Rank shared helpers and define native replacements by behavior.
+29. Provide per-agent adapters for files, structured state, cursors, locks, receipts and approved query types.
+30. Add native job handlers for memory maintenance, review, scheduled summaries, monitoring and controlled notifications.
+31. Replace OS-specific credential and service calls with per-agent vault bindings and bounded health checks.
+32. Add an optional narrowly scoped Mac connector only for indispensable, proven host dependencies.
+33. Support reviewed model-assisted jobs with agent-specific tools, limits, budgets and cancellation.
+34. Preserve calendar time zone, original interval phase, missed-run behavior and daylight-saving rules.
+35. Add bounded short-interval handlers for real work, with overlap prevention, rate limits, backoff and a stop control.
+36. Classify each historical messaging reference as send, receive, archive, health check or unknown.
+37. Track one occurrence per agent, job, schedule version and due time. Include internal and scheduler-level delivery in one review.
+38. Rehearse all job contracts in an isolated simulator with a virtual clock, fake credentials and blocked outbound traffic.
+39. Compare behavior across web, voice, Discord, Telegram and supported private bridges using paired prompts and multiple model configurations.
+40. Produce the readiness report, backup verification and rollback rehearsal. Audit source and packaged downloads for private content.
+41. Complete custom script inventory
+42. Active versus obsolete functionality detection
+43. Skill dependency and usage analysis
+44. Plugin and extension compatibility analysis
+45. Custom tool and command discovery
+46. Background service and event-trigger discovery
+47. Historical tool execution and usage analysis
+48. Hermes-to-Noetrel capability comparison matrix
+49. Per-agent extension management
+50. Native custom tool registration
+51. Custom conversational command registration
+52. Event-driven lifecycle hooks
+53. Isolated extension dependencies and environments
+54. Agent-specific credential and permission management
+55. Extension health, diagnostics and recovery
+56. Extension versioning, upgrades and rollback
+57. Independent background cognitive processing
+58. Continuous memory consolidation with preserved evidence
+59. Experience reflection and lesson formation
+60. Independent interests and curiosity development
+61. Long-term goals and personal project continuity
+62. Emotional development and relationship continuity
+63. Autonomous maintenance and unresolved-work detection
+64. Resource-aware background processing and scheduling
+65. Independent structured personal knowledge stores
+66. Historical records and chronological relationship management
+67. Private document and record association
+68. Structured health history and source reconciliation
+69. Medication, appointment and measurement history preservation
+70. Personal information correction and verification
+71. Sensitive information disclosure controls
+72. Encrypted recovery and selective restoration
+73. Historical personality baseline comparison
+74. Cross-model behavioral consistency testing
+75. Historical memory and relationship accuracy testing
+76. Custom tool and workflow equivalence testing
+77. Simulated continuous operation and background processing
+78. Multi-agent interference and information leakage testing
+79. Complete isolated migration rehearsal
+80. Final migration readiness certification and rollback verification
+
 ## 7.4.0 — Memory and evidence
 
 - [x] 1. Historical schema discovery

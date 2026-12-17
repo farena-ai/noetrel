@@ -1,3 +1,4 @@
+import {nativeTick} from './preservation/runtime.ts';
 import {portableTick} from './preservation/automation.ts';
 // Delivers due reminders into chat. Runs every 15 s; late reminders (server was down) are still
 // delivered, marked late. A conversation in the middle of a turn is skipped until the turn ends, so
@@ -86,6 +87,7 @@ export class ReminderScheduler {
   /** Everything else that rides this tick. One job failing never stops the next (src/tick-jobs.ts). */
   #jobs(now: Date): void {
     // W1.2 (docs/NUDGES.md): the day's one roundup of smaller nudges, after quiet hours.
+    tickJob('native work', () => nativeTick(this.#app,now));
     tickJob('portable', () => portableTick(this.#app, now));
     tickJob('nudges', () => nudgeTick(this.#app, now));
     tickJob('herweek', () => herWeekTick(this.#app, now)); // W1.5: the weekly check-in

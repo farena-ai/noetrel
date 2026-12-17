@@ -149,6 +149,7 @@ import { COMPANION_TOOLS, companionOffIn } from './companion-switch.ts';
 import { driftMode } from './drift.ts';
 import { STOP_NOTE, usedStopWord } from './bond.ts';
 import { wearingLine } from './wardrobe.ts';
+import { nativeOwnerTurn } from './preservation/runtime.ts';
 import { isForgotten, localDate, memorySettings } from './memory-worker.ts';
 import { memoryMark } from './memory-saved.ts';
 import { decayPolicy } from './memory-rank.ts';
@@ -2125,6 +2126,9 @@ export async function* runTurn(app: AppContext, conversationId: string, userText
         jobDone('plans', t0, true);
         console.warn(`her plans: ${(err as Error).message}`);
       }
+    }
+    if (status === 'ok' && !signal.aborted) {
+      try { nativeOwnerTurn(app, conversationId, userText, opts); } catch { /* Optional local workflow unavailable. */ }
     }
     // T208 A (src/intent/turn.ts): her cards (restate, the one-page brief), the questions she queued,
     // a decision she didn't record and new glossary words, as notices after her reply.

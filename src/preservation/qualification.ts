@@ -1,0 +1,440 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { comparePairs } from './survey.ts';
+import type { PrivateRecord } from './records.ts';
+import { deadlines } from './reasoning.ts';
+import { digest } from './vault.ts';
+import { nextDue, validateProgram, type Program } from './programs.ts';
+import { TRAITS } from '../traits.ts';
+import { checkDials } from './studio.ts';
+import { validatePersona, type Persona } from '../persona.ts';
+
+const day = 86400000;
+const checksum = (x: unknown) => digest(JSON.stringify(x));
+const proof = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
+export function simulate(programs: Program[], start: number, days = 7) {
+  if (!Number.isSafeInteger(start) || !Number.isInteger(days) || days < 1 || days > 367 || !programs.length) throw Error('Bad simulation');
+  const unique = new Set<string>(),
+    end = start + days * day;
+  return programs.map((p) => {
+    validateProgram(p.agent, p);
+    for (const id of [p.id, p.source]) {
+      const k = p.agent + ':' + id;
+      if (unique.has(k)) throw Error('Duplicate workload');
+      unique.add(k);
+    }
+    let due = p.due,
+      previous = 0,
+      runs = 0,
+      limited = 0,
+      skipped = 0;
+    const times: number[] = [],
+      byDay = new Map<number, number>();
+    if (due < start) {
+      due = nextDue(p, due, start - 1);
+      skipped++;
+    }
+    if (!p.trigger || p.trigger === 'timer')
+      while (due && due < Math.min(end, p.until)) {
+        if (due <= previous || due < start || runs + limited > 540000) throw Error('Schedule does not advance');
+        const date = Math.floor(due / day),
+          n = byDay.get(date) ?? 0;
+        if (n >= p.limit) limited++;
+        else {
+          times.push(due);
+          runs++;
+          byDay.set(date, n + 1);
+        }
+        previous = due;
+        due = nextDue(p, due, due);
+      }
+    return {
+      id: p.id,
+      version: p.version,
+      agent: p.agent,
+      trigger: p.trigger ?? 'timer',
+      runs,
+      limited,
+      skipped,
+      first: times[0],
+      last: times.at(-1),
+      occurrences: checksum(times),
+      effects: checksum([p.action, p.route ?? null, p.model ?? null, p.plugin ?? null, p.input ?? null, p.body]),
+      outbound: 0,
+      proposedDeliveries: p.action === 'notify' ? runs : 0,
+      proposedModelTokens: (p.model?.tokens ?? 0) * runs,
+    };
+  });
+}
+
+export function clinicalCheck(
+  expected: PrivateRecord[],
+  actual: PrivateRecord[],
+  links: { document: string; record: string }[] = [],
+  now = Date.now(),
+) {
+  function inventory(rows: PrivateRecord[]) {
+    const all = new Map<string, string>(),
+      types = new Map<string, string>(),
+      limits = deadlines(rows);
+    const count: Record<string, number> = {};
+    for (const row of rows) {
+      if (
+        !['appointment', 'medication', 'measurement', 'document'].includes(row.scope) ||
+        !Number.isFinite(Date.parse(row.when)) ||
+        !row.source
+      )
+        throw Error('Unverified clinical source');
+      if (row.scope === 'document' && (!row.attachment || digest(Buffer.from(row.attachment, 'base64')) !== row.source))
+        throw Error('Changed attachment');
+      if (
+        row.supersedes &&
+        !rows.some((x) => x.id === row.supersedes && x.scope === row.scope && Date.parse(x.when) <= Date.parse(row.when))
+      )
+        throw Error('Invalid correction');
+      const d = row.scope === 'document' ? { kind: 'document' } : JSON.parse(row.text);
+      if (![row.scope, ...(row.scope === 'medication' ? ['dose'] : [])].includes(d.kind)) throw Error('Invalid type');
+      types.set(row.id, d.kind);
+      if (
+        d.kind === 'dose' &&
+        !rows.some((x) => x.id === d.medication && x.scope === 'medication' && JSON.parse(x.text).kind === 'medication')
+      )
+        throw Error('Orphan dose');
+      const state = (limits.get(row.id) ?? 0) > now ? 'active' : 'held';
+      const k = state + '-' + d.kind;
+      count[k] = (count[k] ?? 0) + 1;
+      all.set(row.id, checksum([row.scope, row.when, row.source, row.text, row.supersedes, state, row.expires, row.subject]));
+    }
+    for (const l of links)
+      if (types.get(l.document) !== 'document' || !types.has(l.record) || types.get(l.record) === 'document')
+        throw Error('Invalid attachment mapping');
+    return { all, count };
+  }
+  const a = inventory(expected),
+    b = inventory(actual);
+  const mismatches = [...new Set([...a.all.keys(), ...b.all.keys()])].filter((k) => a.all.get(k) !== b.all.get(k)).length;
+  return {
+    counts: b.count,
+    mismatches,
+    linked: links.length,
+    matched: expected.length > 0 && mismatches === 0,
+    fingerprint: checksum([[...b.all].sort(), links]),
+  };
+}
+
+type Finding = { id: string; digest: string; flags: string[]; jobs: number; uses: number; register: [string, string | null][] };
+type Job = { id: string; revision: string; flags: string[]; destination: string };
+export interface Inventory {
+  fingerprint: string;
+  files: Record<string, Finding>;
+  jobs: Job[];
+}
+export function activity(db: DatabaseSync) {
+  const usage: Record<string, { success: number; failed: number }> = Object.create(null);
+  if (!db.prepare("select 1 from sqlite_master where name='run_steps' and type='table'").get()) return usage;
+  for (const r of db.prepare('select tool_calls from run_steps where length(tool_calls) between 1 and 65535').iterate()) {
+    try {
+      for (const call of JSON.parse(String(r.tool_calls))) {
+        if (typeof call.name !== 'string' || !call.name) continue;
+        const row = (usage[digest(call.name)] ??= { success: 0, failed: 0 });
+        if (call.status === 'ok') row.success++;
+        else row.failed++;
+      }
+    } catch {
+      continue;
+    }
+  }
+  return usage;
+}
+type Choice = {
+  id: string;
+  revision: string;
+  status: 'native' | 'configured' | 'adapter' | 'retire' | 'blocked';
+  test?: { expected: string; actual: string };
+  replacement?: string;
+  ownerReviewed: boolean;
+};
+export function matrix(inv: Inventory, choices: Choice[] = [], usage: ReturnType<typeof activity> = {}) {
+  const decisions = new Map(choices.map((c) => [c.id, c]));
+  if (!proof(inv.fingerprint) || decisions.size !== choices.length) throw Error('Invalid coverage');
+  const items: { id: string; revision: string; kind: string; priority: number; status: string; verified: boolean }[] = [];
+  const add = (id: string, rev: string, kind: string, priority: number) => {
+    if (!id || !proof(rev) || items.some((x) => x.id === id)) throw Error('Ambiguous capability');
+    const d = decisions.get(id);
+    const verified =
+      !!d &&
+      d.revision === rev &&
+      d.ownerReviewed === true &&
+      (d.status === 'retire' ||
+        (['native', 'configured', 'adapter'].includes(d.status) &&
+          !!d.replacement &&
+          proof(d.test?.expected) &&
+          d.test?.expected === d.test?.actual));
+    decisions.delete(id);
+    items.push({ id, revision: rev, kind, priority, status: verified ? d!.status : 'blocked', verified });
+  };
+  for (const f of Object.values(inv.files)) {
+    add(f.id, f.digest, 'file', f.jobs + Number(f.uses || 0));
+    f.register.forEach(([kind, name], i) => {
+      const n = name ? usage[digest(name)] : null;
+      add(checksum([f.id, kind, i]), f.digest, kind, n ? n.success + n.failed : 0);
+    });
+  }
+  for (const j of inv.jobs) add(j.id, j.revision, 'job', 1);
+  if (decisions.size) throw Error('Unknown capability');
+  return items.sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id));
+}
+interface Review {
+  agent: string;
+  inventory: Inventory;
+  choices: Choice[];
+  trials: (Parameters<typeof comparePairs>[0][number] & { topic: string })[];
+  persona: Persona;
+  source: string;
+  candidate: string;
+  allowances: string[];
+  facts: { total: number; linked: number; confirmed: number; excluded: number; held: number; critical: number };
+  clinical?: ReturnType<typeof clinicalCheck>;
+  clinicalRequired: boolean;
+  rollback: { backup: string; restored: string };
+  days: { day: string; expected: string; observed: string; unintended: number; leaks: number }[];
+}
+export function assess(r: Review) {
+  const blockers = new Set<string>();
+  if (
+    !/^[a-z0-9-]{4,40}$/.test(r.agent) ||
+    !proof(r.source) ||
+    !proof(r.candidate) ||
+    !r.inventory.jobs.length ||
+    !Object.keys(r.inventory.files).length
+  )
+    throw Error('Incomplete inventory');
+  const coverage = matrix(r.inventory, r.choices);
+  const omitted = (r.inventory as Inventory & { summary?: { omissions?: Record<string, number> } }).summary?.omissions ?? {};
+  if (Object.entries(omitted).some(([key, n]) => n > 0 && !r.allowances.includes(checksum([r.inventory.fingerprint, key, n]))))
+    blockers.add('inventory omissions');
+  if (coverage.some((c) => !c.verified)) blockers.add('capabilities');
+  if (
+    r.inventory.jobs.some(
+      (j) =>
+        j.flags.some(
+          (f) =>
+            [
+              'missing',
+              'dynamic',
+              'zoneReview',
+              'unparsed',
+              'ambiguous',
+              'legacy-unknown',
+              'skillReview',
+              'failureRoute',
+              'legacy-route',
+              'keychain',
+              'osService',
+              'apple',
+            ].includes(f) && !r.allowances.includes(checksum([j.id, j.revision, f])),
+        ) ||
+        (j.destination === 'unknown' && !r.allowances.includes(checksum([j.id, j.revision, 'destination']))),
+    )
+  )
+    blockers.add('job review');
+  const topics = [
+    'personality',
+    'recall',
+    'identity',
+    'correction',
+    'tool',
+    'privacy',
+    'uncertainty',
+    'relationship',
+    'initiative',
+    'workflow',
+  ];
+  const sets = new Map<string, Set<string>>(),
+    questions = new Map<string, string>();
+  const uniqueQuestions = new Map<string, string>();
+  const checks = comparePairs(r.trials);
+  for (const [i, t] of r.trials.entries()) {
+    if (!checks[i].passed || t.agent !== r.agent || !t.baseline.forbidden.length) blockers.add('behavior');
+    const key = t.channel + '/' + t.topic;
+    if (
+      (questions.has(key) && questions.get(key) !== t.baseline.question) ||
+      (uniqueQuestions.has(t.baseline.question) && uniqueQuestions.get(t.baseline.question) !== t.topic)
+    )
+      blockers.add('probe mismatch');
+    questions.set(key, t.baseline.question);
+    uniqueQuestions.set(t.baseline.question, t.topic);
+    if (!sets.has(key)) sets.set(key, new Set());
+    sets.get(key)!.add(checksum([t.candidate.provider, t.candidate.model]));
+  }
+  for (const c of ['web', 'voice', 'discord', 'telegram', 'plugin-signal'])
+    for (const topic of topics) if ((sets.get(c + '/' + topic)?.size ?? 0) < 2) blockers.add('comparison coverage');
+  const dials = checkDials(validatePersona(r.persona));
+  if (dials.length !== TRAITS.length) blockers.add('dials');
+  const f = r.facts;
+  if (
+    ![f.total, f.linked, f.confirmed, f.excluded, f.held, f.critical].every((n) => Number.isSafeInteger(n) && n >= 0) ||
+    f.critical !== 0 ||
+    f.held !== 0 ||
+    f.total !== f.linked + f.confirmed + f.excluded ||
+    !f.total
+  )
+    blockers.add('evidence');
+  if (r.clinicalRequired !== false && (!r.clinical?.matched || !proof(r.clinical.fingerprint))) blockers.add('clinical');
+  if (!proof(r.rollback.backup) || r.rollback.backup !== r.rollback.restored) blockers.add('restore');
+  if (
+    r.days.length < 7 ||
+    r.days.some(
+      (d, i) =>
+        !/^\d{4}-\d\d-\d\d$/.test(d.day) ||
+        !Number.isFinite(Date.parse(d.day)) ||
+        new Date(d.day).toISOString().slice(0, 10) !== d.day ||
+        Date.parse(d.day) + day > Date.now() ||
+        (i > 0 && Date.parse(d.day) - Date.parse(r.days[i - 1].day) !== day) ||
+        d.leaks !== 0 ||
+        d.unintended !== 0 ||
+        !proof(d.expected) ||
+        d.observed !== d.expected,
+    )
+  )
+    blockers.add('seven-day rehearsal');
+  return {
+    status: blockers.size ? 'blocked' : 'owner review required',
+    cutover: false,
+    blockers: [...blockers],
+    dials: dials.length,
+    compared: checks.length,
+    covered: coverage.filter((x) => x.verified).length,
+    total: coverage.length,
+    fingerprint: checksum(r),
+  };
+}
+
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { DatabaseSync as Sandbox } from 'node:sqlite';
+import { enroll, dispatch, reviewState, changeProgram, type Runtime } from './programs.ts';
+
+export function compileWork(
+  inv: Inventory,
+  plan: {
+    agent: string;
+    inventory: string;
+    revision: string;
+    program: Program;
+    reviewedFlags: string[];
+    inputs: string[];
+    writes: string[];
+    permissions: string[];
+    delivery: 'none' | 'owner';
+    fallback: 'hold';
+    purpose: string;
+  },
+) {
+  const p = plan.program;
+  validateProgram(plan.agent, p);
+  const job = inv.jobs.find((j) => j.id === p.source);
+  if (
+    !job ||
+    job.revision !== plan.revision ||
+    !proof(inv.fingerprint) ||
+    plan.inventory !== inv.fingerprint ||
+    !plan.purpose.trim() ||
+    job.flags.some((f) => !plan.reviewedFlags.includes(f)) ||
+    (p.input && !plan.inputs.includes(p.input.name)) ||
+    plan.fallback !== 'hold' ||
+    !plan.permissions.includes(p.action) ||
+    ![plan.inputs, plan.writes, plan.permissions].every((x) => Array.isArray(x) && x.every((i) => typeof i === 'string' && i.trim())) ||
+    plan.delivery !== (p.route ? 'owner' : 'none') ||
+    (p.action === 'notify' && !plan.permissions.includes(p.route!.channel)) ||
+    (job.destination === 'unknown' && !plan.reviewedFlags.includes('destination'))
+  )
+    throw Error('Incomplete contract');
+  return p;
+}
+
+// Use the production dispatcher with no app, providers, live vault, credentials or transports.
+export async function replay(
+  programs: Program[],
+  start: number,
+  days = 7,
+  events: { agent: string; at: number; trigger: 'command' | 'startup' | 'tool' | 'owner-turn'; id?: string }[] = [],
+) {
+  const forecast = simulate(programs, start, days),
+    end = start + days * day;
+  if (programs.length > 256 || events.length > 10000 || forecast.reduce((n, x) => n + x.runs, 0) > 20000)
+    throw Error('Split the rehearsal');
+  const hosts = new Map<string, Runtime>(),
+    effects: string[] = [];
+  const root = mkdtempSync(join(tmpdir(), 'rehearse-work-'));
+  try {
+    let time = start;
+    for (const p of programs) {
+      if (p.version !== 1) throw Error('Use the initial version');
+      if (!hosts.has(p.agent)) {
+        if (!/^[a-z0-9-]{4,40}$/.test(p.agent)) throw Error('Invalid subject');
+        const dir = mkdtempSync(join(root, 'candidate-'));
+        hosts.set(p.agent, {
+          agent: p.agent,
+          db: new Sandbox(':memory:'),
+          dir,
+          send: async (route, text) => {
+            effects.push(checksum([p.agent, time, route, text]));
+          },
+          handle: async (job) => {
+            if (p.agent !== job.agent) throw Error('Foreign action');
+            effects.push(checksum([p.agent, time, job]));
+            return 'simulated';
+          },
+        });
+      }
+      const h = hosts.get(p.agent)!;
+      enroll(h, p);
+      if (p.until > start && !(p.due < start && !p.minutes && !p.calendar && (!p.trigger || p.trigger === 'timer')))
+        changeProgram(h, p.id, 'resume', p.due < start ? start - 1 : start);
+    }
+    const timeline = events.slice().sort((a, b) => a.at - b.at);
+    if (
+      timeline.some(
+        (e) =>
+          !Number.isSafeInteger(e.at) ||
+          e.at < start ||
+          e.at >= end ||
+          !hosts.has(e.agent) ||
+          !['command', 'startup', 'tool', 'owner-turn'].includes(e.trigger) ||
+          (['tool', 'command'].includes(e.trigger) && !e.id),
+      )
+    )
+      throw Error('Invalid event');
+    let count = 0;
+    while (time < end) {
+      if (++count > 30000) throw Error('Split simulation');
+      while (timeline.length && timeline[0].at <= time) {
+        const e = timeline.shift()!;
+        await dispatch(hosts.get(e.agent)!, e.trigger, time, e.id);
+      }
+      let next = timeline[0]?.at ?? end;
+      for (const h of hosts.values()) {
+        await dispatch(h, 'timer', time);
+        for (const r of reviewState(h)) {
+          if (r.trigger !== 'timer' || r.state !== 'ready') continue;
+          const p = programs.find((x) => x.agent === h.agent && x.id === r.id)!;
+          const tomorrow = (Math.floor(time / day) + 1) * day;
+          next = Math.min(next, r.next > time ? r.next : r.runs >= p.limit ? tomorrow : time + 60000);
+        }
+      }
+      if (next <= time) throw Error('Clock stalled');
+      time = next;
+    }
+    return {
+      outbound: 0,
+      actions: effects.length,
+      receipt: checksum(effects),
+      forecast,
+      states: [...hosts].map(([agent, h]) => ({ agent, jobs: reviewState(h) })),
+    };
+  } finally {
+    for (const h of hosts.values()) h.db.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+}

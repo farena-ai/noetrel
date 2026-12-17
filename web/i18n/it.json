@@ -20,10 +20,6 @@
   "Check the correction.": "Verifica la correzione.",
   "Invalid change.": "Modifica non valida.",
   "Invalid history scope.": "Ambito della cronologia non valido.",
-  "Recall shared group decisions from the original speakers without pasting a chat ID.": "Ricorda le decisioni del gruppo dai messaggi originali senza incollare un ID chat.",
-  "Paste a chat ID before your question to reference a shared group conversation.": "Incolla un ID chat prima della domanda per consultare una conversazione di gruppo condivisa.",
-  "Companions discard interrupted check-ins before sending them.": "Gli assistenti scartano i messaggi di aggiornamento interrotti prima di inviarli.",
-  "A stale message cursor restarts at the newest page of the requested chat.": "Se il cursore non è valido, la lettura riparte dalla pagina più recente della chat richiesta.",
 "Open a local web project in a coding chat.": "Apri un progetto web locale in una chat di programmazione.",
 "Compare the same page at phone, tablet and desktop widths.": "Confronta la stessa pagina alle larghezze di telefono, tablet e computer.",
 "The report separates results for 390, 768 and 1280 pixels.": "Il rapporto separa i risultati per 390, 768 e 1280 pixel.",
@@ -30063,5 +30059,7 @@
   "Voice calls can find and read your library PDFs.": "Durante le chiamate vocali puoi trovare e leggere i PDF della tua biblioteca.",
   "Search PDF text while scanned pages wait for approval.": "Cerca nel testo dei PDF mentre le pagine scansionate attendono l’approvazione.",
   "Corrections now follow linked memories.": "Le correzioni si applicano anche ai ricordi collegati.",
-  "Review uncertain deliveries before sending again.": "Verifica le consegne incerte prima di ripetere l’invio."
+  "Review uncertain deliveries before sending again.": "Verifica le consegne incerte prima di ripetere l’invio.",
+  "Review missing sources for past memories.": "Verifica le fonti mancanti dei ricordi.",
+  "Rehearse scheduled jobs without sending messages.": "Simula le attività pianificate senza inviare messaggi."
 }

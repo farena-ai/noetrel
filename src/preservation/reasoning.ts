@@ -63,9 +63,9 @@ export function deadlines(rows: PrivateRecord[]) {
   for (let i = 0; i < work.length; i++) {
     const id = work[i],
       key = byId.get(id)?.recordKey;
-    if (!key) continue;
+
     const bound = until.get(id)!;
-    for (const child of children.get(key) ?? [])
+    for (const child of [...(children.get(id) ?? []), ...(key ? (children.get(key) ?? []) : [])])
       if (bound < until.get(child)!) {
         until.set(child, bound);
         work.push(child);
@@ -135,4 +135,35 @@ export function selectHistory(items: Item[], cue: string, now: number, controls:
   const chosen = scored.sort((a, b) => b.score - a.score || b.time - a.time).slice(0, 5);
   if (timeline) chosen.sort((a, b) => a.time - b.time);
   return chosen.map((r) => r.value);
+}
+
+import { createHash } from 'node:crypto';
+const withdrawalKey = (agent: string, ref: string) =>
+  'withdraw-' +
+  createHash('sha256')
+    .update(JSON.stringify([agent, ref]))
+    .digest('hex');
+export function withdraw(v: Vault, agent: string, ref: string) {
+  if (typeof ref !== 'string' || !ref || ref.length > 1024) throw Error('Invalid reference');
+  v.set(withdrawalKey(agent, ref), 'withdrawn');
+}
+export function withdrawn(v: Vault, agent: string, refs: string[]) {
+  return refs.some((ref) => v.has(withdrawalKey(agent, ref)));
+}
+export function ancestry(rows: PrivateRecord[]) {
+  const byKey = new Map<string, PrivateRecord>();
+  for (const row of rows) {
+    byKey.set(row.id, row);
+    if (row.recordKey) byKey.set(row.recordKey, row);
+  }
+  return (row: PrivateRecord) => {
+    const keys = new Set<string>([row.id]);
+    for (const k of keys) {
+      if (keys.size > 4096) throw Error('Split the evidence batch');
+      const r = byKey.get(k);
+      if (r?.recordKey) keys.add(r.recordKey);
+      for (const parent of r?.evidence ?? []) keys.add(parent);
+    }
+    return [...keys];
+  };
 }

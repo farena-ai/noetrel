@@ -347,8 +347,11 @@ test("a Discord turn's timings: the model's time is the turn; the bridge adds li
   stacy.app.providerFactory = () => slow(text('Took a moment, ', 'here I am.'));
   try {
     const dc = stacy.app.bridges!.discord!;
+    const previous = dc.lastTimings;
     gwStacy.deliver('MESSAGE_CREATE', dm('7800', 'how long does this take?'));
     await until(() => dcStacy.texts('dm-stacy').includes('Took a moment, here I am.'));
+    // The mock sees the message before the HTTP acknowledgement completes the bridge timer.
+    await until(() => !!dc.lastTimings && dc.lastTimings !== previous);
     const t = dc.lastTimings!;
     assert.ok(t, 'timings are kept');
     assert.ok(t.firstTextMs >= 350, `the model's wait is counted as model time (${t.firstTextMs} ms)`);

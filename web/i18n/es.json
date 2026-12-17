@@ -20,10 +20,6 @@
   "Check the correction.": "Revisa la corrección.",
   "Invalid change.": "Cambio no válido.",
   "Invalid history scope.": "Alcance del historial no válido.",
-  "Recall shared group decisions from the original speakers without pasting a chat ID.": "Recuerda decisiones del grupo a partir de los mensajes originales sin pegar un ID de chat.",
-  "Paste a chat ID before your question to reference a shared group conversation.": "Pega el ID de un chat antes de tu pregunta para consultar una conversación grupal compartida.",
-  "Companions discard interrupted check-ins before sending them.": "Los compañeros descartan los mensajes de seguimiento interrumpidos antes de enviarlos.",
-  "A stale message cursor restarts at the newest page of the requested chat.": "Si el cursor caducó, la lectura se reinicia en la página más reciente del chat solicitado.",
 "Open a local web project in a coding chat.": "Abre un proyecto web local en un chat de programación.",
 "Compare the same page at phone, tablet and desktop widths.": "Compara la misma página en anchos de móvil, tableta y escritorio.",
 "The report separates results for 390, 768 and 1280 pixels.": "El informe separa los resultados para 390, 768 y 1280 píxeles.",
@@ -30063,5 +30059,7 @@
   "Voice calls can find and read your library PDFs.": "Las llamadas de voz permiten buscar y leer los PDF de tu biblioteca.",
   "Search PDF text while scanned pages wait for approval.": "Busca texto en PDF mientras las páginas escaneadas esperan aprobación.",
   "Corrections now follow linked memories.": "Las correcciones se aplican a los recuerdos vinculados.",
-  "Review uncertain deliveries before sending again.": "Revisa las entregas dudosas antes de volver a enviar."
+  "Review uncertain deliveries before sending again.": "Revisa las entregas dudosas antes de volver a enviar.",
+  "Review missing sources for past memories.": "Revisa las fuentes que faltan en los recuerdos.",
+  "Rehearse scheduled jobs without sending messages.": "Simula tareas programadas sin enviar mensajes."
 }

@@ -1,3 +1,4 @@
+import { ancestry, withdrawn } from './reasoning.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { mkdirSync, existsSync } from 'node:fs';
@@ -89,6 +90,7 @@ export function installContinuity(db: DatabaseSync, dir: string, agent: string, 
       throw Error('Ambiguous route');
     links.add(key(e));
   }
+  const refsFor = ancestry(rows);
   const output = [];
   for (const card of p.cards) {
     const r = sources.get(card.source);
@@ -141,6 +143,7 @@ export function installContinuity(db: DatabaseSync, dir: string, agent: string, 
         expiry: bound,
         when: r.when,
         proof: {
+          refs: refsFor(r),
           confidence: r.confidence,
           counterevidence: r.counterevidence,
           evidenceCount: r.evidence?.length,
@@ -245,7 +248,7 @@ export function continuityContext(
     const matches = [];
     for (const row of db.prepare('SELECT id,payload FROM reviewed_context WHERE aud=? ORDER BY rowid DESC LIMIT 2000').iterate(audience)) {
       const v = JSON.parse(vault.unseal(String(row.payload), meta(agent) + audience + String(row.id)));
-      matches.push(v);
+      if (!withdrawn(vault, agent, v.refs ?? [v.source])) matches.push(v);
     }
     const chosen = selectHistory(matches, text, now, traits);
     if (!chosen.length) return '';

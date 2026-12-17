@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.4.0 — **Memória e evidências** · As correções se aplicam às memórias vinculadas. [Veja o que mudou](#novidades)
+> **Status:** 7.5.0 — **Fontes e tarefas** · Revise as fontes ausentes das memórias. [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,7 +161,7 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
-- **7.4.0** · Confira as entregas incertas antes de enviar novamente.
+- **7.5.0** · Simule tarefas agendadas sem enviar mensagens.
 - **7.3.0** · Confira quais resumos um companheiro pode usar em cada conversa.
 - **6.12.2** · Os companheiros descartam mensagens de acompanhamento interrompidas antes do envio.
 
@@ -171,6 +171,7 @@ Versões recentes · 17 de dezembro de 2026. [Histórico completo](CHANGELOG.md)
 
 | Versão | O que muda para você |
 |---|---|
+| **[7.5.0](https://github.com/farena-ai/noetrel/releases/tag/v7.5.0)** | Revise as fontes ausentes das memórias. Simule tarefas agendadas sem enviar mensagens. |
 | **[7.4.0](https://github.com/farena-ai/noetrel/releases/tag/v7.4.0)** | As correções se aplicam às memórias vinculadas. Confira as entregas incertas antes de enviar novamente. |
 | **[7.3.1](https://github.com/farena-ai/noetrel/releases/tag/v7.3.1)** | Nas chamadas de voz, é possível localizar e ler PDFs da sua biblioteca. Pesquise o texto do PDF enquanto as páginas digitalizadas aguardam aprovação. |
 | **[7.3.0](https://github.com/farena-ai/noetrel/releases/tag/v7.3.0)** | Fatos em quarentena ficam de fora das memórias importadas. Confira quais resumos um companheiro pode usar em cada conversa. |

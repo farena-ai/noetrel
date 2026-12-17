@@ -2,6 +2,25 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.5.0",
+   "date": "2026-12-17",
+   "title": "",
+   "items": [
+    {
+     "id": "7-5-0-review-missing-sources-for-past",
+     "kind": "new",
+     "text": "Review missing sources for past memories."
+    },
+    {
+     "id": "7-5-0-rehearse-scheduled-jobs-without-sending",
+     "kind": "new",
+     "text": "Rehearse scheduled jobs without sending messages.",
+     "link": "#view=msgs",
+     "owner": true
+    }
+   ]
+  },
+  {
    "version": "7.4.0",
    "date": "2026-12-17",
    "title": "",
@@ -129,34 +148,6 @@
      "id": "7-0-0-compare-response-times-coding-checks",
      "kind": "new",
      "text": "Compare response times, coding checks and your own reply ratings by model."
-    }
-   ]
-  },
-  {
-   "version": "6.12.2",
-   "date": "2026-12-16",
-   "title": "",
-   "items": [
-    {
-     "id": "6-12-2-recall-shared-group-decisions-from",
-     "kind": "new",
-     "text": "Recall shared group decisions from the original speakers without pasting a chat ID.",
-     "link": "#view=meetings"
-    },
-    {
-     "id": "6-12-2-paste-a-chat-id-before",
-     "kind": "fixed",
-     "text": "Paste a chat ID before your question to reference a shared group conversation."
-    },
-    {
-     "id": "6-12-2-companions-discard-interrupted-check-ins",
-     "kind": "fixed",
-     "text": "Companions discard interrupted check-ins before sending them."
-    },
-    {
-     "id": "6-12-2-a-stale-message-cursor-restarts",
-     "kind": "fixed",
-     "text": "A stale message cursor restarts at the newest page of the requested chat."
     }
    ]
   }
