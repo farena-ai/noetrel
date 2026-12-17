@@ -45,7 +45,7 @@
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 7.8.0 — **Verified memory and workflow rehearsal** · Check which memories reach each agent. [See what changed](#whats-new)
+> **Status:** 7.9.0 — **Personality and private recall** · Keep selected memories in private chats. [See what changed](#whats-new)
 >
 > See the [latest release](https://github.com/farena-ai/noetrel/releases/latest) for available installers and signing details. [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -266,7 +266,7 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ## What's New
 
-- **7.8.0** · Test scheduled work without sending messages.
+- **7.9.0** · Check each agent’s style and scheduled work offline.
 - **7.3.0** · Review which summaries a companion can use in each chat.
 - **6.12.2** · Companions discard interrupted check-ins before sending them.
 
@@ -276,6 +276,7 @@ Recent releases · 17 December 2026. [Full changelog](CHANGELOG.md) · [All down
 
 | Release | What changed for you |
 |---|---|
+| **[7.9.0](https://github.com/farena-ai/noetrel/releases/tag/v7.9.0)** | Keep selected memories in private chats. Check each agent’s style and scheduled work offline. |
 | **[7.8.0](https://github.com/farena-ai/noetrel/releases/tag/v7.8.0)** | Check which memories reach each agent. Test scheduled work without sending messages. |
 | **[7.7.0](https://github.com/farena-ai/noetrel/releases/tag/v7.7.0)** | See why a memory is on hold. Check for missed or duplicate jobs. |
 | **[7.6.0](https://github.com/farena-ai/noetrel/releases/tag/v7.6.0)** | Compare memories with the original conversation. Check workflow results before a move. |

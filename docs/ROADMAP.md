@@ -1,5 +1,24 @@
 # Roadmap
 
+## 7.9.0 — Personality and private recall
+
+All twelve capabilities apply separately to each agent. Operators must review the evidence for each installation before activating anything.
+
+1. Preserve and restore approved UTF-8 identity documents byte for byte in the agent vault.
+2. Locate safety holds by line, paragraph and whole document. A document hold blocks every style selection.
+3. Keep reviewed historical assertions visibly reported and separate from verified facts.
+4. Recover missing project context from an exact session and workspace match.
+5. Require independent, time-bounded actor evidence. Conflicting evidence stays sealed.
+6. Prefer exact matches among eligible memories without lifting expiry or withdrawal.
+7. Calibrate explicit confidence scales and preserve unknown confidence.
+8. Restrict selected reports to private one-to-one web chat and verify negative lookups.
+9. Check local store integrity, read pinned fields and compare cursor effects transactionally.
+10. Allow recurring intervals measured from completion while preserving phase-based timers by default.
+11. Validate unique service ownership against reviewed account, root, revision, agent and profile evidence.
+12. Compare paired offline behavior by scenario and channel, checking required and forbidden markers.
+
+These checks do not authorize a transfer, enable a service or send a message.
+
 ## 7.8.0 — Destination recall and workflow rehearsal
 
 These product capabilities are available for each agent. Live observation, individual approvals and any transfer require separate operator action. Source-specific code stays outside the product.

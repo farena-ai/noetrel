@@ -95,6 +95,7 @@ export function installContinuity(db: DatabaseSync, dir: string, agent: string, 
   for (const [name, e] of Object.entries(p.links)) {
     if (
       !valid(name) ||
+      name === 'private-web' ||
       name === 'web' ||
       name === 'voice' ||
       !valid(e.account) ||
@@ -138,8 +139,11 @@ export function installContinuity(db: DatabaseSync, dir: string, agent: string, 
       replaced.add(old.id);
     }
     seen.set(card.id, card);
+    if (r.category === 'historical-report' && (card.audience.length !== 1 || card.audience[0] !== 'private-web'))
+      throw Error('Private history only');
+    if (card.audience.includes('private-web') && card.audience.length !== 1) throw Error('Mixed private audience');
     for (const a of new Set(card.audience)) {
-      const e = a === 'web' || a === 'voice' ? undefined : Object.hasOwn(p.links, a) ? p.links[a] : null;
+      const e = a === 'private-web' || a === 'web' || a === 'voice' ? undefined : Object.hasOwn(p.links, a) ? p.links[a] : null;
       if (
         e === null ||
         (r.scope === 'room' && (!e?.room || e.room !== r.context)) ||
@@ -262,23 +266,26 @@ export function continuityContext(
   if (!dir || !existsSync(join(dir, 'private-records', 'master.key'))) return '';
   try {
     checkAgentRoot(dir);
-    const audience = hash(meta(agent) + (e ? key(e) : o.talk ? 'voice' : 'web'));
+    const channels = e ? [key(e)] : o.talk ? ['voice'] : c.private === true ? ['private-web', 'web'] : ['web'];
     if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='reviewed_context'").get()) return '';
     const vault = new Vault(join(dir, 'private-records'));
     const matches = [];
     const secret = vault.get('reviewed-index78');
     const indexed = secret && db.prepare("select 1 from sqlite_master where name='reviewed_terms'").get();
-    const tokens = indexed ? terms(secret!, audience, text.slice(0, 16000), true).slice(-160) : [];
-    const data = indexed
-      ? db
-          .prepare(
-            `select c.id,c.payload from reviewed_context c join reviewed_terms t on t.id=c.id where c.aud=? and t.term in (${tokens.map(() => '?').join(',')}) group by c.id order by count(*) desc,c.rowid desc limit 2000`,
-          )
-          .iterate(audience, ...tokens)
-      : db.prepare('SELECT id,payload FROM reviewed_context WHERE aud=? ORDER BY rowid DESC LIMIT 2000').iterate(audience);
-    for (const row of data) {
-      const v = JSON.parse(vault.unseal(String(row.payload), meta(agent) + audience + String(row.id)));
-      if (!withdrawn(vault, agent, v.refs ?? [v.source])) matches.push(v);
+    for (const channel of channels) {
+      const audience = hash(meta(agent) + channel);
+      const tokens = indexed ? terms(secret!, audience, text.slice(0, 16000), true).slice(-160) : [];
+      const data = indexed
+        ? db
+            .prepare(
+              `select c.id,c.payload from reviewed_context c join reviewed_terms t on t.id=c.id where c.aud=? and t.term in (${tokens.map(() => '?').join(',')}) group by c.id order by count(*) desc,c.rowid desc limit 2000`,
+            )
+            .iterate(audience, ...tokens)
+        : db.prepare('SELECT id,payload FROM reviewed_context WHERE aud=? ORDER BY rowid DESC LIMIT 2000').iterate(audience);
+      for (const row of data) {
+        const v = JSON.parse(vault.unseal(String(row.payload), meta(agent) + audience + String(row.id)));
+        if (!withdrawn(vault, agent, v.refs ?? [v.source])) matches.push(v);
+      }
     }
     const chosen = selectHistory(matches, text, now, traits);
     if (!chosen.length) return '';

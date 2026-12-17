@@ -1,3 +1,4 @@
+import {styleNotes} from './preservation/identity79.ts';
 import {continuityContext} from './preservation/continuity.ts';
 import {privateRecall} from './preservation/recall.ts';
 import {privateLocalOn as localRecallOnly} from './net-guard.ts';
@@ -183,7 +184,12 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
   }
   if(app.companionId && app.dataDir && app.memory && memCfg.enabled && !app.demo && !app.member && !external && !workNow && userMsg?.role==='user' && (!conv.partner||opts.alwaysRespondMemory)){
     const reviewed=continuityContext(store.db,app.dataDir,app.companionId,conv,opts,text,now.getTime(),app.persona?.traits);
-    if(reviewed) peopleText=[peopleText,reviewed].filter(Boolean).join('\n');
+    const style=conv.channel==='web' && conv.private===true && conv.mode==='chat' && !conv.partner &&
+      !opts.outside && !opts.externalApp && !opts.partnerAuthor && !opts.verifiedAudience && opts.roomId===undefined &&
+      !opts.group && !opts.replay && !opts.resume && !opts.clientHistory && !opts.readOnce && !opts.outsideContent &&
+      !opts.kidSafe && !opts.talk && !opts.persist && !opts.recorder && localRecallOnly()
+      ? styleNotes({db:store.db,dir:app.dataDir,agent:app.companionId},text) : '';
+    if(reviewed||style) peopleText=[peopleText,reviewed,style].filter(Boolean).join('\n');
   }
   return { injection, usedMarked, lastTime, recalled, revokedHistory, peopleText, peopleFound, relatedNotes, appSafe, peopleGate };
 }

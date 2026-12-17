@@ -30039,8 +30039,6 @@
 "Hands-free": "Freihändig",
 "Local model ran short of memory; compressing context and retrying with a smaller window.": "Dem lokalen Modell ging der Speicher aus; der Kontext wird komprimiert und der Schritt mit einem kleineren Fenster wiederholt.",
 "Context exceeded the model window; compressing earlier steps and retrying.": "Der Kontext hat das Modellfenster überschritten; frühere Schritte werden komprimiert und der Schritt wird wiederholt.",
-  "Each companion now has a separate health log, journal and memory timeline.": "Jeder Begleiter hat ein eigenes Gesundheitsprotokoll, Tagebuch und eine eigene Erinnerungszeitleiste.",
-  "All 11 positions on each personality slider now give distinct instructions.": "Jede der 11 Stufen der Persönlichkeitsregler gibt jetzt eine eigene Anweisung.",
   "Agent isolation forbids account sharing.": "Die Agententrennung verhindert die gemeinsame Nutzung von Konten.",
   "I stopped a repeated document request. Check the files already created before asking for more.": "Ich habe eine wiederholte Dokumentanfrage gestoppt. Prüfe die bereits erstellten Dateien, bevor du weitere anforderst.",
   "Agent isolation forbids sharing.": "Die Agententrennung verhindert die Datenfreigabe.",
@@ -30060,5 +30058,7 @@
   "See why a memory is on hold.": "Sieh nach, warum eine Erinnerung zurückgehalten wird.",
   "Check for missed or duplicate jobs.": "Prüfe, ob Aufgaben fehlen oder doppelt liefen.",
   "Check which memories reach each agent.": "Prüfe, welche Erinnerungen jeden Agenten erreichen.",
-  "Test scheduled work without sending messages.": "Teste geplante Aufgaben, ohne Nachrichten zu senden."
+  "Test scheduled work without sending messages.": "Teste geplante Aufgaben, ohne Nachrichten zu senden.",
+  "Keep selected memories in private chats.": "Beschränke ausgewählte Erinnerungen auf private Chats.",
+  "Check each agent’s style and scheduled work offline.": "Prüfe den Stil und die geplanten Aufgaben jedes Agenten offline."
 }

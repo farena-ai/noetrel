@@ -42,6 +42,7 @@ export interface Program {
   limit: number;
   trigger?: Trigger;
   minutes?: number;
+  intervalFrom?: 'phase' | 'completion';
   calendar?: { expr: string; zone: string };
   route?: { channel: 'discord' | 'telegram'; account?: string; recipient: string };
   model?: { provider: string; name: string; tokens: number; endpoint?: string };
@@ -53,6 +54,7 @@ export interface Host {
   agent: string;
 }
 export interface Runtime extends Host {
+  finishedAt?: () => number;
   send?: (route: NonNullable<Program['route']>, text: string) => Promise<void>;
   handle?: (p: Program, signal: AbortSignal) => Promise<string>;
   allow?: (p: Program) => boolean;
@@ -107,6 +109,8 @@ export function validateProgram(agent: string, p: Program) {
   )
     throw Error('Invalid input');
   if (p.work !== undefined && typeof p.work !== 'boolean') throw Error('Invalid work context');
+  if (p.intervalFrom !== undefined && (!['completion', 'phase'].includes(p.intervalFrom) || !p.minutes || !recurring(p)))
+    throw Error('Interval anchor requires a timer');
   validateSteps(p);
   if (
     p.contract &&
@@ -268,6 +272,7 @@ export function nextDue(p: Program, due: number, now: number) {
   if (p.calendar) return calendarNext(p.calendar, now);
   if (!p.minutes) return 0;
   const step = p.minutes * 60000;
+  if (p.intervalFrom === 'completion') return now + step;
   return due + (Math.floor((now - due) / step) + 1) * step;
 }
 export function changeProgram(
@@ -499,10 +504,18 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
       }
       running.delete(id);
       if (signal.aborted) status = 'uncertain';
-      let next = 0;
+      let next = 0,
+        finished = now;
       if (status !== 'uncertain')
         try {
-          next = nextDue(p, due, now);
+          if (p.intervalFrom === 'completion') {
+            finished = h.finishedAt?.() ?? now;
+            if (!stamp(finished) || finished < now) {
+              finished = now;
+              throw Error('Invalid completion time');
+            }
+          }
+          next = nextDue(p, due, finished);
         } catch {
           status = 'uncertain';
         }
@@ -527,7 +540,7 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
         persist?.(status, receipt);
         db.prepare('update native_runs set status=?,finished=?,result=? where id=? and version=? and due=?').run(
           status,
-          now,
+          finished,
           sealed,
           id,
           version,

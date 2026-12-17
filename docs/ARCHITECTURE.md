@@ -1,5 +1,9 @@
 # Architecture
 
+## Agent-specific identity and report review
+
+The identity archive authenticates the complete approved document against an agent and source profile. A local private turn can use selected quoted examples. History review binds each decision to its queue and produces separate audience keys for private chat. Workflow receipts use the same destination profile binding and isolate each job occurrence. See [operator checks](PRESERVATION.md).
+
 ## Destination checks and workflow evidence
 
 [Preservation](PRESERVATION.md) covers offline operation. A sealed queue keeps assertions separate from admissible records. The destination transaction replaces reviewed indexes only after agent, profile, audience, recall and negative checks. Candidate signatures bind the resulting ledger. Reviewed terms use keyed hashes. Bounded workflow effects use one reservation and cursor transaction. External jobs carry their own schedule and observation contracts. Neither signed evidence nor a synthetic lease changes a live writer.

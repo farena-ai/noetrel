@@ -138,6 +138,53 @@ try {
       emit(inventory(q));
       break;
     }
+    case 'identity-screen': {
+      const source = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(approvedBytes(a, b, c));
+      emit((await import('../src/preservation/identity79.ts')).screenIdentity(source));
+      break;
+    }
+    case 'compare-behavior': {
+      const plan = JSON.parse(approvedBytes(b, c, d).toString('utf8'));
+      if (plan.agent !== a) throw Error('Wrong agent');
+      const result = (await import('../src/preservation/behavior79.ts')).compareBehavior(a, plan.profile, plan.items);
+      emit(result);
+      if (!result.passed) process.exitCode = 1;
+      break;
+    }
+    case 'reconstruct':
+    case 'reports': {
+      const key = secret(),
+        q = openQueue(a, key, readFileSync(b)),
+        plan = JSON.parse(approvedBytes(c, flag, process.argv[8]).toString('utf8'));
+      if (q.agent !== a || plan.agent !== a || q.profileKey !== plan.profile || plan.fingerprint !== q.fingerprint)
+        throw Error('Stale plan');
+      const api = await import('../src/preservation/history79.ts');
+      if (command === 'reconstruct') {
+        const { queue, choices } = api.reconstruct(q, plan);
+        writeFileSync(d, sealQueue(a, key, queue), { flag: 'wx', mode: 0o600 });
+        emit({ reconstructed: choices.length, fingerprint: queue.fingerprint });
+      } else {
+        const decisions = plan.journal
+          ? (await import('../src/preservation/review-center.ts')).resumeReview(
+              q,
+              key,
+              approvedBytes(plan.journal, plan.journalHash, process.argv[8]),
+            )
+          : [];
+        const seen = new Set(decisions.map((x) => x.ref));
+        if (!Array.isArray(plan.rows) || !plan.rows.length || plan.rows.length > q.items.length) throw Error('Invalid selection');
+        const at = Date.now();
+        for (const row of plan.rows) {
+          if (seen.has(row.ref)) throw Error('Previously reviewed');
+          seen.add(row.ref);
+          decisions.push(api.reportDecision(q, row.ref, at, row.scale));
+        }
+        decide(q, decisions);
+        writeFileSync(d, sealQueue(a, key, { agent: a, fingerprint: q.fingerprint, decisions }), { flag: 'wx', mode: 0o600 });
+        emit({ added: plan.rows.length });
+      }
+      break;
+    }
     case 'outcomes': {
       const key = secret(),
         q = openQueue(a, key, readFileSync(b)),
@@ -364,6 +411,24 @@ try {
           if (op.agent !== id) throw Error('Wrong agent');
           const h = { db, agent: id, dir: a };
           switch (op.operation) {
+            case 'install-identity': {
+              const source = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(approvedBytes(op.file, op.revision, flag));
+              emit((await import('../src/preservation/identity79.ts')).saveIdentity(h, source, op));
+              break;
+            }
+            case 'restore-identity': {
+              const source = (await import('../src/preservation/identity79.ts')).restoreIdentity(h, op.profile);
+              if (digest(source) !== op.revision) throw Error('Stale identity');
+              writeFileSync(op.output, source, { flag: 'wx', mode: 0o600 });
+              emit({ revision: op.revision });
+              break;
+            }
+            case 'native-adapter': {
+              const registry = JSON.parse(approvedBytes(op.registry, op.registryHash, flag).toString('utf8'));
+              if (op.request.root !== digest((await import('node:fs')).realpathSync(h.dir))) throw Error('Wrong service root');
+              emit(await (await import('../src/preservation/adapters79.ts')).runAdapter(h, op.request, registry));
+              break;
+            }
             case 'execute-host': {
               const msg = json(op.requestFile).message;
               write(op.output, { result: (await import('../src/preservation/host-adapter.ts')).executeHost(h, op.grant, msg, secret()) });

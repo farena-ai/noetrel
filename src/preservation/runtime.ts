@@ -149,6 +149,7 @@ export function runtime(app: AppContext): Runtime {
     agent,
     db,
     dir: app.dataDir,
+    finishedAt: () => app.now().getTime(),
     allow: (p) => allowed(app, p),
     send: async (route, text) => {
       if (!boundAccount(route, app.bridges?.[route.channel]?.workflowAccount?.())) throw Error('Sender changed');

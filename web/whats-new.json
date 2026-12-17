@@ -2,6 +2,23 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.9.0",
+   "date": "2026-12-17",
+   "title": "",
+   "items": [
+    {
+     "id": "7-9-0-keep-selected-memories-in-private",
+     "kind": "new",
+     "text": "Keep selected memories in private chats."
+    },
+    {
+     "id": "7-9-0-check-each-agents-style-and",
+     "kind": "new",
+     "text": "Check each agent’s style and scheduled work offline."
+    }
+   ]
+  },
+  {
    "version": "7.8.0",
    "date": "2026-12-17",
    "title": "",
@@ -124,24 +141,6 @@
      "id": "7-3-0-quarantined-facts-stay-out-of",
      "kind": "fixed",
      "text": "Quarantined facts stay out of imported memories."
-    }
-   ]
-  },
-  {
-   "version": "7.2.0",
-   "date": "2026-12-16",
-   "title": "",
-   "items": [
-    {
-     "id": "7-2-0-each-companion-now-has-a",
-     "kind": "fixed",
-     "text": "Each companion now has a separate health log, journal and memory timeline.",
-     "link": "#view=health"
-    },
-    {
-     "id": "7-2-0-all-11-positions-on-each",
-     "kind": "fixed",
-     "text": "All 11 positions on each personality slider now give distinct instructions."
     }
    ]
   }

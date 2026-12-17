@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 7.8.0 — **Ricordi e attività** · Verifica quali ricordi riceve ogni agente. [Vedi cosa è cambiato](#novità)
+> **Stato:** 7.9.0 — **Personalità e ricordi privati** · Riserva alcuni ricordi alle chat private. [Vedi cosa è cambiato](#novità)
 >
 > Consulta i programmi di installazione disponibili e le firme nella [versione più recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,7 +161,7 @@ Guide di un minuto, registrate su un server di prova con un modello locale (in i
 
 ## Novità
 
-- **7.8.0** · Prova le attività programmate senza inviare messaggi.
+- **7.9.0** · Verifica offline lo stile e le attività programmate di ogni agente.
 - **7.3.0** · Controlla quali riepiloghi può usare un compagno in ogni chat.
 - **6.12.2** · Gli assistenti scartano i messaggi di aggiornamento interrotti prima di inviarli.
 
@@ -171,6 +171,7 @@ Versioni recenti · 17 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutt
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[7.9.0](https://github.com/farena-ai/noetrel/releases/tag/v7.9.0)** | Riserva alcuni ricordi alle chat private. Verifica offline lo stile e le attività programmate di ogni agente. |
 | **[7.8.0](https://github.com/farena-ai/noetrel/releases/tag/v7.8.0)** | Verifica quali ricordi riceve ogni agente. Prova le attività programmate senza inviare messaggi. |
 | **[7.7.0](https://github.com/farena-ai/noetrel/releases/tag/v7.7.0)** | Scopri perché un ricordo è in sospeso. Verifica se ci sono attività saltate o duplicate. |
 | **[7.6.0](https://github.com/farena-ai/noetrel/releases/tag/v7.6.0)** | Confronta i ricordi con la conversazione originale. Controlla i risultati delle attività prima del trasferimento. |

@@ -100,6 +100,7 @@ export const sensitiveQuestion = (s: string) =>
   );
 export function selectHistory(items: Item[], cue: string, now: number, controls: Controls = {}) {
   if (sensitiveQuestion(cue)) return [];
+  const exact = (s: string) => s.normalize('NFKC').trim().toLowerCase();
   const query = words(cue),
     timeline = /\b(?:timeline|history|when|before|after|changed|sequence|first|then)\b/i.test(cue);
   const scored = [];
@@ -124,7 +125,13 @@ export function selectHistory(items: Item[], cue: string, now: number, controls:
     const limit = counterevidence ? 0.25 : ['prediction', 'hypothesis', 'belief', 'trust', 'opinion'].includes(kind) ? 0.65 : 1;
     const certainty = confidence === undefined && !counterevidence ? undefined : Math.max(0, Math.min(limit, confidence ?? limit));
     const influence = kind === 'mood' ? Math.round(100 * 2 ** (-age * 4)) / 100 : undefined;
-    const score = base + overlap + Math.max(-0.25, Math.min(0.25, ((dial ?? 5) - 5) / 20)) + (certainty ?? 0.5) / 4 + (influence ?? 0) / 4;
+    const score =
+      base +
+      overlap +
+      (overlap && exact(summary) === exact(cue) ? 1 : 0) +
+      Math.max(-0.25, Math.min(0.25, ((dial ?? 5) - 5) / 20)) +
+      (certainty ?? 0.5) / 4 +
+      (influence ?? 0) / 4;
     const role = item.role ?? (speaker ? 'reported' : ['observation', 'observed'].includes(kind) ? 'observed' : 'historical');
     scored.push({
       score,
@@ -148,7 +155,7 @@ export function withdraw(v: Vault, agent: string, ref: string) {
   v.set(withdrawalKey(agent, ref), 'withdrawn');
 }
 export function withdrawn(v: Vault, agent: string, refs: string[]) {
-  return v.get('restore-pending')==='true'||refs.some((ref) => v.has(withdrawalKey(agent, ref)));
+  return v.get('restore-pending') === 'true' || refs.some((ref) => v.has(withdrawalKey(agent, ref)));
 }
 export function ancestry(rows: PrivateRecord[]) {
   const byKey = new Map<string, PrivateRecord>();

@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.8.0 — **Memórias e tarefas** · Confira quais memórias cada agente recebe. [Veja o que mudou](#novidades)
+> **Status:** 7.9.0 — **Personalidade e memórias privadas** · Reserve certas memórias para conversas privadas. [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,7 +161,7 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
-- **7.8.0** · Teste tarefas agendadas sem enviar mensagens.
+- **7.9.0** · Confira offline o estilo e as tarefas agendadas de cada agente.
 - **7.3.0** · Confira quais resumos um companheiro pode usar em cada conversa.
 - **6.12.2** · Os companheiros descartam mensagens de acompanhamento interrompidas antes do envio.
 
@@ -171,6 +171,7 @@ Versões recentes · 17 de dezembro de 2026. [Histórico completo](CHANGELOG.md)
 
 | Versão | O que muda para você |
 |---|---|
+| **[7.9.0](https://github.com/farena-ai/noetrel/releases/tag/v7.9.0)** | Reserve certas memórias para conversas privadas. Confira offline o estilo e as tarefas agendadas de cada agente. |
 | **[7.8.0](https://github.com/farena-ai/noetrel/releases/tag/v7.8.0)** | Confira quais memórias cada agente recebe. Teste tarefas agendadas sem enviar mensagens. |
 | **[7.7.0](https://github.com/farena-ai/noetrel/releases/tag/v7.7.0)** | Veja por que uma memória está pendente. Confira se há tarefas ignoradas ou duplicadas. |
 | **[7.6.0](https://github.com/farena-ai/noetrel/releases/tag/v7.6.0)** | Compare as memórias com a conversa original. Confira os resultados das tarefas antes da migração. |

@@ -147,7 +147,7 @@ export function outcomesFor(q: Queue, log: Decision[], reviewer: string) {
   return q.items.map((x) => {
     const action = decisions.get(x.ref);
     const outcome: 'linked' | 'confirmed' | 'held' | 'excluded' =
-      (x.reason === 'linked' && !action) || action === 'admit' || action === 'accept'
+      (x.reason === 'linked' && !action) || action === 'report' || action === 'admit' || action === 'accept'
         ? 'linked'
         : action === 'confirm'
           ? 'confirmed'

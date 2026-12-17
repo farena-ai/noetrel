@@ -1,5 +1,24 @@
 # Rehearse a companion migration offline
 
+## 7.9.0 operator checks
+
+Use a disposable offline agent root on an encrypted volume. Keep every document, key, observation, receipt and plan outside the repository. Hash the exact input bytes with SHA-256 after review. A hash detects change. Independently verify the author, service and evidence before approving the file.
+
+```text
+node scripts/preserve.ts identity-screen FILE SHA --offline-approved
+node scripts/preserve.ts reconstruct AGENT SEALED_QUEUE PLAN NEW_QUEUE PLAN_SHA --offline-approved
+node scripts/preserve.ts reports AGENT SEALED_QUEUE PLAN NEW_JOURNAL PLAN_SHA --offline-approved
+node scripts/preserve.ts compare-behavior AGENT PLAN PLAN_SHA --offline-approved
+node scripts/preserve.ts program ROOT AGENT OP OP_SHA --offline-approved
+```
+
+- Identity screening reports zero-based line numbers, paragraph ranges, policy-language hints and whole-document holds. Inspect the original privately. Never split a blocked document into parts to evade review. The program operation `install-identity` takes agent, profile digest, file, revision (file hash), approved true, selected sections (an array of line numbers) and previous revision when replacing. Use `restore-identity` with agent, profile, revision and a new output path. The archive preserves formatting. Only selected quoted examples enter local-only private web chat. Live personality controls take precedence. Withdrawing the revision disables restoration and recall.
+- Queue commands read the queue secret on stdin. Bind plans to agent, profile and queue fingerprint. For reconstruction provide events, sessions and bindings as defined by `Bundle` in `src/preservation/history79.ts`. Each source needs its own evidence digest. Events must match the recorded text and revision exactly. Reopen the new queue to review and admit each eligible record. A changed fingerprint invalidates older decisions.
+- For reports use rows of ref and scale (fraction, percent or unknown). To append, supply journal and journalHash. Missing authors, unresolved projects, expired entries, safety holds, disputes and critical records cannot take this path. Materialize with the sole audience `private-web`. Verify using both private and ordinary chat. This audience requires a reviewed provider and does not grant voice or group access.
+- For `native-adapter` supply agent, registry, registryHash and request as defined in `src/preservation/adapters79.ts`. Use a reviewed snapshot with one enabled service per ID. Root is SHA-256 of the canonical agent directory. Bind every request to the service, account, revision, job, agent and profile. Use milliseconds for at and expires. The adapters are check-store, inspect-field and advance-cursor. Pin field input to the SHA-256 of its JSON serialization. Cursor updates require previous position and ordered expected effects. Hash the JSON array [binding, job, field name] for the stream, where binding hashes [agent, profile]. Cursor value hashes [stream, previous, field revision, input hash]. Duplicate occurrences and failed comparisons cannot advance progress. These operations run locally and cannot execute external programs.
+- For recurring minute timers set intervalFrom to completion to count from the recorded finish. Omission retains the existing cadence. A forecast cannot prove actual execution.
+- For paired behavior supply agent, profile and items. Every item repeats agent and profile and has a unique scenario and channel pair, common input, source and candidate answers, required phrases and forbidden markers. Review coverage independently. The comparison checks normalized phrases in both answers, prints totals and fails on a missing requirement or a forbidden marker. It makes no model call and cannot attest to the origin of the answers or the quality of an untested interaction.
+
 Use the Node 24+ source distribution on a trusted operator machine. The regular Move in wizard remains available for routine imports. This separate command-line workflow is for reviewing custom stores before registering another companion. There is no automatic upload. Never place the input, keys, reports, or working directories in a checkout, public share or demo. Use an encrypted private volume with restricted access. Reports, plans, restored files and shadows contain plaintext personal data.
 
 ## Verify the destination in 7.8

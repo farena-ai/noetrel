@@ -5,6 +5,14 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.9.0 (2026-12-17)
+
+- New: Keep selected memories in private chats.
+- New: Check each agent’s style and scheduled work offline.
+- Preserve reviewed personality documents in an encrypted archive. Selected examples respect current personality settings. Review cross-line safety holds before activating a profile.
+- Review historical reports with explicit confidence scales, verify author and workspace evidence and prioritize exact matches. Ordinary chat, voice and group conversations cannot use private-only reports.
+- Check service ownership, compare local reads and cursor updates, and optionally schedule an interval from the previous completion. Offline comparisons never authorize a transfer.
+
 ## 7.8.0 (2026-12-17)
 
 - New: Check which memories reach each agent.

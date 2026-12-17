@@ -1,3 +1,4 @@
+import { calibrated, reportDecision } from './history79.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { readFileSync, lstatSync, existsSync } from 'node:fs';
@@ -38,6 +39,7 @@ type Proof = {
 };
 type Item = {
   aggregate?: boolean;
+  reconstruction?: string;
   assertion?: {
     text: string;
     source: string;
@@ -862,7 +864,8 @@ export interface Decision {
   fingerprint: string;
   ref: string;
   at?: number;
-  action: 'admit' | 'replace-task' | 'statement' | 'retain' | 'retire' | 'accept' | 'confirm' | 'defer' | 'reject' | 'undo';
+  scale?: 'fraction' | 'percent' | 'unknown';
+  action: 'report' | 'admit' | 'replace-task' | 'statement' | 'retain' | 'retire' | 'accept' | 'confirm' | 'defer' | 'reject' | 'undo';
   proof?: string;
   correction?: string;
   target?: string;
@@ -884,6 +887,36 @@ export function decide(q: Queue, decisions: Decision[], now = Date.now()) {
       continue;
     }
     if (state.has(d.ref)) throw Error('Undo earlier decision first');
+    if (d.action === 'report') {
+      if (
+        !d.scale ||
+        !d.at ||
+        d.proof !== reportDecision(q, d.ref, d.at, d.scale).proof ||
+        d.context ||
+        d.speaker ||
+        d.target ||
+        d.correction ||
+        now >= (x.until ?? Infinity)
+      )
+        throw Error('Invalid report decision');
+      const score = calibrated(x, d.scale);
+      accepted.set(x.ref, {
+        id: hash(q.agent, q.fingerprint, x.ref, d.proof),
+        recordKey: x.ref,
+        source: q.fingerprint,
+        subject: x.subject,
+        scope: x.scope === 'owner_relationship' ? 'relationship' : 'owner',
+        when: new Date(x.when).toISOString(),
+        text: x.assertion!.text,
+        category: 'historical-report',
+        interpretation: 'reported',
+        ...(score !== undefined ? { confidence: score } : {}),
+        ...(x.until ? { expires: new Date(x.until).toISOString() } : {}),
+        evidence: [x.ref, x.assertion!.source, ...x.assertion!.eventKeys, ...(x.reconstruction ? [x.reconstruction] : [])],
+      });
+      state.set(d.ref, d.action);
+      continue;
+    }
     if (d.action === 'replace-task' || d.action === 'admit') {
       const task = x.scope === 'task_private',
         room = x.scope === 'server_context',
@@ -923,7 +956,9 @@ export function decide(q: Queue, decisions: Decision[], now = Date.now()) {
         ...(room ? { speaker: d.speaker } : {}),
         ...(x.until ? { expires: new Date(x.until).toISOString() } : {}),
         ...(!replacement && x.assertion?.confidence !== undefined ? { confidence: x.assertion.confidence } : {}),
-        evidence: replacement ? [hash(q.agent, 'owner', d.at, id)] : [x.ref, ...(x.assertion?.eventKeys ?? [])],
+        evidence: replacement
+          ? [hash(q.agent, 'owner', d.at, id)]
+          : [x.ref, ...(x.assertion?.eventKeys ?? []), ...(x.reconstruction ? [x.reconstruction] : [])],
       });
       state.set(d.ref, d.action);
       continue;

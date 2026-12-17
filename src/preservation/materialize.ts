@@ -95,6 +95,8 @@ function prepare(h: Host, q: Queue, journal: Decision[], p: Plan) {
     if (!record || !r.cue.trim() || !Array.isArray(r.audience) || !r.audience.length || new Set(r.audience).size !== r.audience.length)
       throw Error('Unapproved record');
     byId.delete(r.ref);
+    if (record.category === 'historical-report' && (r.audience.length !== 1 || r.audience[0] !== 'private-web'))
+      throw Error('Private history only');
     const task = record.scope === 'task',
       summary = r.excerpt ?? record.text;
     if (
@@ -135,14 +137,14 @@ export function checkDestination(h: Host, q: Queue, journal: Decision[], p: Plan
             ...(endpoint.room ? { partnerAuthor: { platform: 'discord', id: endpoint.account, name: 'review' } } : {}),
           }
         : { talk: audience === 'voice' };
-      const query = (agent: string) =>
+      const query = (agent: string, privateMode = true) =>
         task
           ? privateRecall(h.db, h.dir, agent, c, {}, r.cue, true)
           : continuityContext(
               h.db,
               h.dir,
               agent,
-              { ...c, partner: endpoint?.room ? true : null },
+              { ...c, private: privateMode, partner: endpoint?.room ? true : null },
               opts as Parameters<typeof continuityContext>[4],
               r.cue,
               Date.now(),
@@ -157,7 +159,12 @@ export function checkDestination(h: Host, q: Queue, journal: Decision[], p: Plan
               return t.subject === record.subject && t.date === record.when && t.report && summary.includes(t.report);
             })
         : output.includes(JSON.stringify(summary));
-      if (!hit || query(h.agent === 'canary' ? 'second' : 'canary')) throw Error('Destination recall or separation failed');
+      if (
+        (audience === 'private-web' && query(h.agent, false).includes(JSON.stringify(summary))) ||
+        !hit ||
+        query(h.agent === 'canary' ? 'second' : 'canary')
+      )
+        throw Error('Destination recall or separation failed');
       checks.push(hash([h.agent, p.profileKey, p.candidate, record.id, audience, endpoint, r.cue, summary, output]));
     }
     receipts.push({ ref: r.ref, destination: record.id, checks });
@@ -170,6 +177,11 @@ export function materializeReviewed(h: Host, q: Queue, journal: Decision[], p: P
   h.db.exec('begin immediate');
   try {
     h.db.exec('create table if not exists destination_profile(slot integer primary key check(slot=1),binding text not null)');
+    if (
+      h.db.prepare("select 1 from sqlite_master where type='table' and name='identity_archive'").get() &&
+      h.db.prepare('select profile from identity_archive where slot=1').get()?.profile !== q.profileKey
+    )
+      throw Error('Wrong identity profile');
     const binding = hash([q.agent, q.profileKey]);
     h.db.prepare('insert or ignore into destination_profile values(1,?)').run(binding);
     if (h.db.prepare('select binding from destination_profile where slot=1').get()?.binding !== binding) throw Error('Foreign profile');
