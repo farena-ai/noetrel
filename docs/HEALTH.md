@@ -135,3 +135,7 @@ non-English Google Takeout column names, blood pressure/glucose imports, a Today
 in the page (the store supports `days`), quick add of temperatures in °C without the unit (read as °F).
 Earlier chat messages that logged health stay in that chat's history: use a private chat (local models
 only) for health talk if you also use cloud models.
+
+## Restoring historical data
+
+[Offline clinical import](PRESERVATION.md) requires an empty companion health log, source mappings and a verified encrypted bundle. Medication entries start inactive, reminders start disabled and documents stay in the protected archive. Review dose links, units and appointment dates before enabling anything.

@@ -218,7 +218,15 @@ test('same-name subjects, private facts, retrospective feelings, projects and ro
   db.close();
   const shadow = join(dir, 'try'),
     p = plan(home);
-  assert.throws(() => rehearse(home, shadow, p), /held/);
+  const blocked: string[] = [];
+  inspectHome(home, (e) => {
+    if (e.status.endsWith('#1')) {
+      assert.equal(e.hold, 'disputed');
+      blocked.push(e.ref);
+    }
+  });
+  assert.ok(blocked.length);
+  assert.throws(() => rehearse(home, shadow, { ...p, accepted: [...p.accepted, ...blocked] }), /held/);
   inspectHome(home, (e) => {
     if (e.status.endsWith('#1')) p.accepted = p.accepted.filter((x) => x !== e.ref);
   });

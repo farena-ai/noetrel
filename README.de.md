@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.2.0 — **Eigenständige Begleiter** · Jeder Begleiter hat ein eigenes Gesundheitsprotokoll, Tagebuch und eine eigene Erinnerungszeitleiste. [Was sich geändert hat](#was-ist-neu)
+> **Status:** 7.3.0 — **Identität und Erinnerungen** · Gesperrte Fakten bleiben beim Import von Erinnerungen ausgeschlossen. [Was sich geändert hat](#was-ist-neu)
 >
 > Verfügbare Installationsprogramme und Angaben zur Signatur findest du in der [aktuellen Version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,7 +161,7 @@ Einminütige Anleitungen, aufgenommen auf einem Testserver mit einem lokalen Mod
 
 ## Was ist neu
 
-- **7.2.0** · Jede der 11 Stufen der Persönlichkeitsregler gibt jetzt eine eigene Anweisung.
+- **7.3.0** · Prüfe, welche Zusammenfassungen ein Begleiter in jedem Chat verwenden darf.
 - **6.12.2** · Begleiter verwerfen abgebrochene Nachfragen vor dem Versand.
 - **6.12.0** · Bei aktivierten proaktiven Nachrichten kann dein Begleiter bei Plänen für morgen nachfragen.
 
@@ -171,7 +171,7 @@ Aktuelle Releases · 16. Dezember 2026. [Vollständiges Änderungsprotokoll](CHA
 
 | Version | Was sich für dich ändert |
 |---|---|
-| **[7.2.0](https://github.com/farena-ai/noetrel/releases/tag/v7.2.0)** | Jeder Begleiter hat ein eigenes Gesundheitsprotokoll, Tagebuch und eine eigene Erinnerungszeitleiste. Jede der 11 Stufen der Persönlichkeitsregler gibt jetzt eine eigene Anweisung. |
+| **[7.3.0](https://github.com/farena-ai/noetrel/releases/tag/v7.3.0)** | Gesperrte Fakten bleiben beim Import von Erinnerungen ausgeschlossen. Prüfe, welche Zusammenfassungen ein Begleiter in jedem Chat verwenden darf. |
 | **[7.1.1](https://github.com/farena-ai/noetrel/releases/tag/v7.1.1)** | GIFs und Bilder beim Antworten auf Discord-Beiträge sehen. Frage nach einem GIF, indem du darauf antwortest oder einen aktuellen Beitrag erwähnst. |
 | **[7.1.0](https://github.com/farena-ai/noetrel/releases/tag/v7.1.0)** | Teste die Migration eines Begleiters offline und prüfe, was im Archiv bleibt. Verhindere, dass Nachrichten für fehlende Begleiter einen anderen Agenten erreichen. |
 | **[6.12.2](https://github.com/farena-ai/noetrel/releases/tag/v6.12.2)** | Füge vor deiner Frage eine Chat-ID ein, um auf einen gemeinsamen Gruppenchat zu verweisen. Bei einer veralteten Nachrichtenposition beginnt das Lesen auf der neuesten Seite des gewünschten Chats. |

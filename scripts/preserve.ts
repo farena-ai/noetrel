@@ -7,8 +7,12 @@ import { translate, writeProtected, baseline } from '../src/preservation/operato
 import { openRecords, searchRecords } from '../src/preservation/records.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { mountRecords } from '../src/preservation/recall.ts';
-import { schedule, receipts, convertLegacy, cancelJob } from '../src/preservation/automation.ts';
+import { schedule, receipts, convertLegacy, cancelJob, compileRecipe } from '../src/preservation/automation.ts';
 import { checkAgentRoot } from '../src/agent-boundary.ts';
+import { comparePairs, survey } from '../src/preservation/survey.ts';
+import { clinicalRecords, disclosure } from '../src/preservation/clinical.ts';
+import { HealthLog } from '../src/health-log.ts';
+import { installContinuity } from '../src/preservation/continuity.ts';
 import { createHash } from 'node:crypto';
 function approvedBytes(file: string, digest: string, flag: string) {
   if (flag !== '--offline-approved') throw Error('Approval missing');
@@ -78,15 +82,62 @@ function dashboard() {
     ...r.created,
   };
   console.table(rows);
+  if (r.reconciliation) {
+    const x = r.reconciliation;
+    console.table(
+      Object.entries(x.sourceCounts).map(([table, count]) => ({
+        table,
+        count,
+        decision: x.dispositions?.[table] ?? (x.unmapped.includes(table) ? 'unresolved' : 'mapped'),
+        ...x.eligibility?.[table],
+      })),
+    );
+    console.table(x.lineage ?? {});
+    console.table(x.identityFields ?? {});
+  }
   console.log(r.blockers.length ? 'Blocked' : 'Ready for offline review');
   for (const reason of r.blockers) console.log(' - ' + reason);
 }
 try {
   process.umask(0o077);
   switch (command) {
+    case 'recipe':
+      write(c, compileRecipe(a, json(b), Date.now()));
+      break;
     case 'convert':
       write(c, convertLegacy(a, json(b)));
       break;
+    case 'survey':
+      emit(survey(a));
+      break;
+    case 'compare-pairs': {
+      const results = comparePairs(json(a).pairs);
+      emit(results);
+      if (results.some((x) => !x.passed)) process.exitCode = 2;
+      break;
+    }
+    case 'clinical': {
+      const plan = json(b);
+      if (plan.agent !== c) throw Error('Wrong agent');
+      const records = clinicalRecords(a, plan.maps);
+      writeProtected(d, c, secret(), records);
+      emit({ records: records.length });
+      break;
+    }
+    case 'disclose': {
+      const grant = JSON.parse(approvedBytes(b, d, flag).toString('utf8'));
+      if (grant.agent !== a) throw Error('Wrong agent');
+      const data = approvedBytes(grant.bundle, grant.bundleHash, flag);
+      const keys = JSON.parse(secret());
+      if (typeof keys.source !== 'string' || typeof keys.recipient !== 'string' || keys.source === keys.recipient)
+        throw Error('Use separate secrets');
+      const rows = disclosure(openRecords(a, keys.source, data), grant, c);
+      writeProtected(grant.output, c, keys.recipient, rows);
+      emit({ records: rows.length });
+      break;
+    }
+    case 'restore-health':
+    case 'continuity':
     case 'cancel':
     case 'mount':
     case 'schedule':
@@ -99,6 +150,22 @@ try {
         if (command === 'cancel') {
           if (d !== '--offline-approved') throw Error('Requires offline approval');
           cancelJob(db, id, c);
+        }
+        if (command === 'restore-health') {
+          const bytes = approvedBytes(c, d, flag);
+          const records = openRecords(id, secret(), bytes);
+          try {
+            emit(HealthLog.open(a).restoreHistory(records));
+          } finally {
+            HealthLog.closeFor(a);
+          }
+          break;
+        }
+        if (command === 'continuity') {
+          const plan = JSON.parse(approvedBytes(c, d, flag).toString('utf8'));
+          const bytes = approvedBytes(plan.bundle, plan.bundleHash, flag);
+          emit(installContinuity(db, a, id, plan, openRecords(id, secret(), bytes)));
+          break;
         }
         if (command === 'mount') {
           const data = approvedBytes(c, d, flag);
@@ -121,7 +188,7 @@ try {
       break;
     }
     case 'baseline':
-      if (b === 'restore' && d !== '--offline-approved') throw Error('Requires offline approval');
+      if (['restore', 'repair'].includes(b) && d !== '--offline-approved') throw Error('Requires offline approval');
       emit(baseline(a, b, c));
       break;
     case 'translate':

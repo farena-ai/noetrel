@@ -1,3 +1,4 @@
+import {verifiedEndpoint} from '../preservation/continuity.ts';
 import { sendDelivery, formReview, DeliveryRejected, DeliveryUncertain } from './delivery.ts';
 import { answerFromChat, fill as fillSaid } from '../device-approval.ts';
 import { notMeFromChat } from '../recovery.ts';
@@ -2468,7 +2469,7 @@ export class DiscordBridge {
       const note = now.roomNow ? undefined : roomNote(app, room);
       timer.roomReady();
       roomCrisis = !!now.roomCrisis;
-      const opts = { ...extra, ...(docs.length ? { docs } : {}), ...(note ? { roomNote: note } : {}), ...(now.roomNow ? { roomNow: now.roomNow } : {}), ...(now.roomId !== undefined ? { roomId: now.roomId } : {}), ...(now.roomCrisis ? { roomCrisis: true } : {}) };
+      const opts = { ...extra, verifiedAudience:isOwner&&where?.place==='owner-dm'&&isDiscordOwner(discordSettings(app),where.userId)?verifiedEndpoint('discord',where.userId):where?.place==='room'&&!isOwner?verifiedEndpoint('discord',where.userId,channelId):undefined, ...(docs.length ? { docs } : {}), ...(note ? { roomNote: note } : {}), ...(now.roomNow ? { roomNow: now.roomNow } : {}), ...(now.roomId !== undefined ? { roomId: now.roomId } : {}), ...(now.roomCrisis ? { roomCrisis: true } : {}) };
       const runOnce = async (turnOpts: typeof opts) => {
         if (app.runTracked) await app.runTracked(conv.id, content, onEvent, turnOpts);
         else {

@@ -1426,6 +1426,8 @@ export const historySize = (messages: ChatMessage[]): number => messages.reduce(
 export const fillPercent = (used: number, budget: number): number => (budget > 0 && Number.isFinite(budget) ? Math.min(100, Math.round((used / budget) * 100)) : 0);
 
 export interface TurnOptions {
+  /** In-process proof issued by a paired bridge, never trusted from a request body. */
+  verifiedAudience?: ReturnType<typeof import('./preservation/continuity.ts').verifiedEndpoint>;
   /** G3: Plan first (read and plan only, src/work-plan.ts), or Go on that plan. Coding chats only. */
   planFirst?: boolean;
   planGo?: boolean;

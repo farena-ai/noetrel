@@ -996,3 +996,7 @@ the first judge that passes one; the others move over one at a time, each with a
 The selected companion owns its database, health log, journal, timeline, mini apps, finance, business, booking, browser session, code index and protected recall. Existing records stay in place. No history is copied from a previously shared primary store. Account vaults bind new writes to their companion identity. Retain pre-upgrade backups for downgrade recovery.
 
 Set `NOETREL_STRICT_AGENTS=1` in the service environment before starting to suppress sharing grants, shared memory, planner and library access, and inherited tool servers for secondary companions. Previously saved grants can take effect again if the operator removes the setting. This is application isolation within a trusted host. The administrator, infrastructure providers, explicit group conversations, household workflows and resources intentionally connected to identical external accounts remain common trust boundaries. See [offline review](PRESERVATION.md).
+
+## Reviewed continuity (7.3)
+
+An offline operator creates encrypted per-agent indexes. The importer processes corrections before classification and separates speakers, subjects, history and credentials. Runtime bridge adapters supply in-process evidence of an authenticated conversation. Only reviewed excerpts matching that audience can enter chat context. Existing character and work controls still govern style. See [operator procedure](PRESERVATION.md) and test/continuity73.test.ts. No external account or scheduler is enabled by a rehearsal.

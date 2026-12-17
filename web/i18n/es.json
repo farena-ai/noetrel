@@ -33,9 +33,7 @@
 "Open a local web project in a coding chat.": "Abre un proyecto web local en un chat de programación.",
 "Compare the same page at phone, tablet and desktop widths.": "Compara la misma página en anchos de móvil, tableta y escritorio.",
 "The report separates results for 390, 768 and 1280 pixels.": "El informe separa los resultados para 390, 768 y 1280 píxeles.",
-"Find related tests as you edit and follow unfinished work after an interruption.": "Encuentra pruebas relacionadas al editar y retoma las tareas pendientes tras una interrupción.",
 "See layout warnings with browser screenshots.": "Consulta las alertas de diseño junto a las capturas del navegador.",
-"Coding model rankings now consider recorded test results.": "La clasificación de modelos de programación ahora incluye los resultados de las pruebas registradas.",
 "Last saved": "Último guardado",
 "Chat unavailable for reference": "Chat no disponible como referencia",
 "Reference in current chat": "Usar como referencia en el chat actual",
@@ -30062,5 +30060,10 @@
   "All 11 positions on each personality slider now give distinct instructions.": "Las 11 posiciones de cada control de personalidad ahora dan instrucciones distintas.",
   "Agent isolation forbids account sharing.": "El aislamiento de agentes impide compartir cuentas.",
   "I stopped a repeated document request. Check the files already created before asking for more.": "Detuve una solicitud repetida de documentos. Revisa los archivos ya creados antes de pedir más.",
-  "Agent isolation forbids sharing.": "El aislamiento de agentes impide compartir datos."
+  "Agent isolation forbids sharing.": "El aislamiento de agentes impide compartir datos.",
+  "Quarantined facts stay out of imported memories.": "Los datos en cuarentena se excluyen de los recuerdos importados.",
+  "Review which summaries a companion can use in each chat.": "Revisa qué resúmenes puede usar cada compañero en cada chat.",
+  "Use a fictional topic with a summary approved for one chat only.": "Usa un tema ficticio con un resumen aprobado para un solo chat.",
+  "Ask about the same topic in that chat and a different channel.": "Pregunta por el mismo tema en ese chat y en otro canal.",
+  "Only the approved chat should recall the test detail.": "Solo el chat autorizado debería recordar el detalle de prueba."
 }

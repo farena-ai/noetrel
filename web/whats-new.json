@@ -2,6 +2,26 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.3.0",
+   "date": "2026-12-16",
+   "title": "",
+   "items": [
+    {
+     "id": "7-3-0-review-which-summaries-a-companion",
+     "kind": "new",
+     "text": "Review which summaries a companion can use in each chat.",
+     "try": [
+      "reviewed-summaries"
+     ]
+    },
+    {
+     "id": "7-3-0-quarantined-facts-stay-out-of",
+     "kind": "fixed",
+     "text": "Quarantined facts stay out of imported memories."
+    }
+   ]
+  },
+  {
    "version": "7.2.0",
    "date": "2026-12-16",
    "title": "",
@@ -149,31 +169,6 @@
      "id": "6-11-0-companions-vary-repeated-openings-and",
      "kind": "new",
      "text": "Companions vary repeated openings and give conversations room to breathe."
-    }
-   ]
-  },
-  {
-   "version": "6.10.0",
-   "date": "2026-12-15",
-   "title": "",
-   "items": [
-    {
-     "id": "6-10-0-find-related-tests-as-you",
-     "kind": "new",
-     "text": "Find related tests as you edit and follow unfinished work after an interruption."
-    },
-    {
-     "id": "6-10-0-see-layout-warnings-with-browser",
-     "kind": "new",
-     "text": "See layout warnings with browser screenshots.",
-     "try": [
-      "responsive-layout"
-     ]
-    },
-    {
-     "id": "6-10-0-coding-model-rankings-now-consider",
-     "kind": "new",
-     "text": "Coding model rankings now consider recorded test results."
     }
    ]
   }

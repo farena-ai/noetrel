@@ -1,5 +1,63 @@
 # Roadmap
 
+## 7.3.0 — Identity and memory continuity
+
+- [x] 1. Attribution quarantine enforcement
+- [x] 2. Unified correction and retraction handling
+- [x] 3. Superseded memory lineage
+- [x] 4. Structured database field interpretation
+- [x] 5. Historical event reconstruction
+- [x] 6. Source and evidence relationships
+- [x] 7. Duplicate and overlapping history reconciliation
+- [x] 8. Memory eligibility and exclusion reports
+- [x] 9. Protected foundational identity
+- [x] 10. Structured self-perception
+- [x] 11. Personality slider integration with identity
+- [x] 12. Persistent emotional context
+- [x] 13. Personal values and belief development
+- [x] 14. Learned preferences and behavior
+- [x] 15. Independent interests and projects
+- [x] 16. Personality drift detection and restoration
+- [x] 17. Individual relationship histories
+- [x] 18. Trust and reconciliation records
+- [x] 19. Person-specific factual memory
+- [x] 20. Identity alias verification
+- [x] 21. Speaker and subject differentiation
+- [x] 22. Relationship correction propagation
+- [x] 23. Private relationship boundaries
+- [x] 24. Cross-agent relationship isolation
+- [x] 25. Authenticated cross-platform identity linking
+- [x] 26. Permission-aware private recall
+- [x] 27. Discord room and participant memory
+- [x] 28. Telegram continuity
+- [x] 29. Signal and other bridge continuity
+- [x] 30. Conversation archive reconciliation
+- [x] 31. Original message attribution preservation
+- [x] 32. Consistent personality across communication platforms
+- [x] 33. Custom automation dependency discovery
+- [x] 34. Portable script conversion framework
+- [x] 35. Controlled execution environments
+- [x] 36. Independent agent background services
+- [x] 37. Mac-specific dependency replacement
+- [x] 38. Messaging conversion validation
+- [x] 39. Scheduled job compatibility and reconciliation
+- [x] 40. Execution receipts, recovery and duplicate prevention
+- [x] 41. Structured medical database adapters
+- [x] 42. Medical document preservation
+- [x] 43. Medication and appointment reconciliation
+- [x] 44. Independent sensitive-data encryption
+- [x] 45. Recipient-specific disclosure permissions
+- [x] 46. Cross-agent sensitive information regression testing
+- [x] 47. Alternate profile and source ownership verification
+- [x] 48. Complete database mapping and disposition dashboard
+- [x] 49. Full-scale synthetic migration testing
+- [x] 50. Behavioral comparison and personality fidelity testing
+- [x] 51. Independent rollback and recovery drills
+- [x] 52. Public distribution privacy verification
+
+
+These are generic software capabilities. Source-specific reconciliation, review of custom code and identity acceptance remain separate operator decisions. See [preservation](PRESERVATION.md).
+
 ## 7.2.0 — Independent companions
 
 - [x] 1. Agent resource ownership registry

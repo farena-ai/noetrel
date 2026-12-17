@@ -96,3 +96,49 @@ Create saves the current persona once. Check reports drift and the baseline file
 A job has agent, id, kind (task or telegram), source, text (up to 200 characters), due (epoch milliseconds), optional everyMinutes (15 minimum) and a positive paired owner chat ID in owner for Telegram. To convert a previously reviewed legacy operation, supply agent, fingerprint, source operation reference, route reference, origin identifier, owner, due, text and optional everyMinutes. Conversion only writes a proposed replacement. Check its contents and compute the SHA-256 over the exact bytes before scheduling. No imported program runs. Disable the previous sender first.
 
 The reminder loop runs admitted jobs after startup. A missing bridge retries up to five attempts. A changed recipient blocks delivery. An ambiguous send or stale claim becomes uncertain and requires human reconciliation before creating any replacement. Missed periods are skipped. Acknowledgement does not prove the recipient read a message. Demo and household member runtimes skip portable jobs.
+
+## 7.3 review procedure
+
+Use synthetic data first. Use only frozen, standalone source databases for imports. A source survey is a local operator report. Run `node scripts/preserve.ts survey HOME` before sealing. Review the profile slots, matching identity hashes, excluded directories, linked profiles and SQLite sidecars. Select one source with its owner. Never combine profiles because a name matches. The sealed inventory deliberately excludes custom folders, credentials and symlinks. Keep a separate complete backup.
+
+Inspect reports per-table decisions, eligibility counts, quarantines and hashed replacement links. The importer reads both attribution ledgers before offering records, follows supported source edges and blocks unknown correction targets and incomplete invalidations. Unverified aliases grant no access. Structured fields are selected conservatively. Omitted JSON fields, unsupported tables, ambiguous subjects, unrecognized labels and unsupported attachments require review. Keep the original encrypted backup. Rebuild older projections from the reviewed source to apply new exclusions. No existing installation is rewritten in place.
+
+The rehearsal dashboard lists every discovered table with counts and dispositions. A manual archive decision does not establish behavioral parity. Check the restricted map against original person and context IDs. Decline unknown links. A source memory and a speaker are different from the person a fact concerns. Messages sharing a platform ID within a channel are reconciled, with competing versions blocking rehearsal. Verify multiple archives against the original before accepting any overlap.
+
+### Identity and channel summaries
+
+```sh
+node scripts/preserve.ts baseline DIR repair BASELINE_SHA256 --offline-approved
+node scripts/preserve.ts continuity DIR AGENT PLAN.json SHA256 --offline-approved
+node scripts/preserve.ts compare-pairs PAIRS.json
+```
+
+Repair restores the reviewed foundation and keeps current traits. Restore also resets traits. Preserve your original identity files separately. Compare-pairs accepts a pairs array with agent, channel, baseline and candidate. Both trials need the same question, required and forbidden phrases, plus their own provider, model and response. This measures supplied answers only. It cannot establish personality equivalence.
+
+Continuity takes the bundle key on stdin. The private plan must include agent, bundle (path), bundleHash, providerApproved set to true, links and cards. Use a fresh private file with privatePreservation set to true. SHA256 covers the exact plan bytes. Each link maps a local nickname to channel and account, optionally a Discord room. Use the authenticated account identifier, or the paired chat identifier for Telegram and plugin bridges. The built-in audience web is the owner's web chat. A link never pairs a bot.
+
+Cards are reviewed excerpts with id, source (record ID), kind, summary (up to 480 characters) and audience (link names). Include the exact subject digest for a subject-bound record. Optional expires and replaces fields retire stale context. Kinds include foundation, self, feeling, value, lesson, interest, project, relationship, trust, repair, fact, experience and decision. Use only wording safe for the approved channels, model providers and downstream chat history. Never put secrets or clinical information in a summary. Raw offline bundles are never directly opened by the bridges.
+
+Each install transaction replaces the full reviewed set for that agent, up to 2,000 summaries per audience. Install an empty cards list to revoke the set. Revocation does not delete earlier messages. Owner DMs require a matching authenticated endpoint. Room excerpts require a matching speaker and room, the experience category and enabled room recall. Only Discord room excerpts are supported. Work, outside apps and group handoffs have no access to this index. Explicitly exposed information may be repeated in answers. Test the intended model before enabling live conversations.
+
+### Portable work
+
+```sh
+node scripts/preserve.ts recipe RESTORED REQUEST.json NEW-JOB.json
+```
+
+The request takes the inspection fingerprint, agent, source operation reference, scriptRef if any, the exact dependencies list, action, reviewed text and a zone for calendars without a zone. Allowed actions are task, probe (a local job store availability check), check (local SQLite consistency) and telegram (paired owner only). Legacy Telegram replacements additionally need the reviewed route, origin and owner. Only the schedule and explicitly reviewed replacement action carry over. Intervals under 15 minutes are restricted to local probes. Numeric minute schedules retain the source phase when an absolute next run is known. Supported step schedules include 15, 20 or 30 minute boundaries and day-of-month steps. Fixed-time daily, weekday, weekly and monthly expressions use the reviewed time zone. Review due and cadence before using schedule. Unknown code, prompts, OS services and delivery routes need independent rebuilding. Static scanning cannot resolve all runtime dependencies. No original script or script argument is executed.
+
+### Clinical records
+
+```sh
+node scripts/preserve.ts clinical FROZEN_ROOT MAP.json AGENT NEW.encrypted
+node scripts/preserve.ts restore-health DIR AGENT NEW.encrypted SHA256 --offline-approved
+node scripts/preserve.ts disclose AGENT GRANT.json RECIPIENT SHA256 --offline-approved
+```
+
+The map has agent and maps. Each entry needs path under the frozen root, hash (SHA-256), expected row count, namespace, kind and a columns object mapping destination keys to source columns. Select a SQLite table or a JSON list (omit list for a top-level array). All rows need stable id and when with explicit timezone. Map medication name and dose, dose medication ID with due and taken or skipped status, appointment title, or measurement name, numeric value and unit. Related doses and medications share the same namespace. Optional notes, where and value2 preserve details. A document instead needs date, expected set to 1 and a file up to 32 MiB. Document bytes stay in the encrypted bundle.
+
+Clinical and restore-health read the per-agent passphrase on stdin. Restore only into an empty log. It preserves historical measurements without unit conversion, starts medications inactive and disables reminders. Check every count and timestamp before use. Never infer a replacement medication schedule from historical records.
+
+Disclose produces a new encrypted file and sends nothing. Its approved grant contains agent, recipient (a separate recovery ID), expires, explicit record ids in ids, bundle, bundleHash and output. Documents require allowDocuments. Supply JSON with separate source and recipient passphrases on stdin. Approval is checked at creation. Once copied, the exported file cannot be recalled. Keep private exports off shared disks and out of repositories.

@@ -33,9 +33,7 @@
 "Open a local web project in a coding chat.": "Öffne ein lokales Webprojekt in einem Programmierchat.",
 "Compare the same page at phone, tablet and desktop widths.": "Vergleiche dieselbe Seite in Smartphone-, Tablet- und Desktopbreite.",
 "The report separates results for 390, 768 and 1280 pixels.": "Der Bericht zeigt getrennte Ergebnisse für 390, 768 und 1280 Pixel.",
-"Find related tests as you edit and follow unfinished work after an interruption.": "Finde beim Bearbeiten passende Tests und verfolge offene Aufgaben nach einer Unterbrechung.",
 "See layout warnings with browser screenshots.": "Sieh dir Layoutwarnungen mit Browser-Screenshots an.",
-"Coding model rankings now consider recorded test results.": "Die Rangliste der Programmiermodelle berücksichtigt jetzt erfasste Testergebnisse.",
 "Last saved": "Zuletzt gespeichert",
 "Chat unavailable for reference": "Chat als Verweis nicht verfügbar",
 "Reference in current chat": "Im aktuellen Chat darauf verweisen",
@@ -30062,5 +30060,10 @@
   "All 11 positions on each personality slider now give distinct instructions.": "Jede der 11 Stufen der Persönlichkeitsregler gibt jetzt eine eigene Anweisung.",
   "Agent isolation forbids account sharing.": "Die Agententrennung verhindert die gemeinsame Nutzung von Konten.",
   "I stopped a repeated document request. Check the files already created before asking for more.": "Ich habe eine wiederholte Dokumentanfrage gestoppt. Prüfe die bereits erstellten Dateien, bevor du weitere anforderst.",
-  "Agent isolation forbids sharing.": "Die Agententrennung verhindert die Datenfreigabe."
+  "Agent isolation forbids sharing.": "Die Agententrennung verhindert die Datenfreigabe.",
+  "Quarantined facts stay out of imported memories.": "Gesperrte Fakten bleiben beim Import von Erinnerungen ausgeschlossen.",
+  "Review which summaries a companion can use in each chat.": "Prüfe, welche Zusammenfassungen ein Begleiter in jedem Chat verwenden darf.",
+  "Use a fictional topic with a summary approved for one chat only.": "Nutze ein erfundenes Thema mit einer Zusammenfassung, die nur für einen Chat freigegeben ist.",
+  "Ask about the same topic in that chat and a different channel.": "Frage in diesem Chat und in einem anderen Kanal nach dem gleichen Thema.",
+  "Only the approved chat should recall the test detail.": "Nur der freigegebene Chat sollte sich an das Testdetail erinnern."
 }

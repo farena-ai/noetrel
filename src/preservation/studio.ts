@@ -166,6 +166,10 @@ export function rehearse(home: string, shadow: string, p: Plan) {
     Object.keys(p.unmapped ?? {}).some((table) => !report.unmapped.includes(table))
   )
     blockers.push('review each unmapped table');
+  if (report.identityFields.invalid || report.identityFields.fields !== report.identityFields.readable)
+    blockers.push('review unsupported identity fields');
+  if (report.invalidCorrections.length) blockers.push('resolve correction targets');
+  if (report.omitted.some((n) => /^(?:profiles|\.profiles)$/i.test(n))) blockers.push('select a single frozen profile');
   if (report.duplicates.length) blockers.push('duplicate databases');
   if (new Set(p.accepted).size !== p.accepted.length) blockers.push('duplicate record approvals');
   if (p.archiveReviewed !== true) blockers.push('review omissions and archived records');
@@ -192,6 +196,7 @@ export function rehearse(home: string, shadow: string, p: Plan) {
       proactive: { enabled: false, ...(q ? { quietStart: q.start, quietEnd: q.end, maxPerDay: q.maxPerDay } : {}) },
     });
     const store = new Store(join(dir, 'sara.db'));
+    const messageKeys = new Map<string, string>();
     const seen = new Set<string>(),
       rooms = new Map<string, string>();
     const created: Record<string, number> = {};
@@ -270,18 +275,32 @@ export function rehearse(home: string, shadow: string, p: Plan) {
           continue;
         }
         if (e.family === 'dialogue') {
+          if (e.messageKey) {
+            const hash = digest(JSON.stringify([e.speaker, e.authorRole, e.text]));
+            if (messageKeys.has(e.messageKey)) {
+              if (messageKeys.get(e.messageKey) !== hash) blockers.push('conflicting platform message');
+              duplicates++;
+              continue;
+            }
+            messageKeys.set(e.messageKey, hash);
+          }
           const room = digest(e.source + '\0' + e.room);
           let id = rooms.get(room);
           if (!id) {
             id = store.createConversation({ title: 'Archived dialogue ' + (rooms.size + 1), channel: 'import-hermes', channelKey: room }).id;
             rooms.set(room, id);
           }
-          const msg = store.addMessage(id, e.speaker === 'assistant' ? 'assistant' : 'user', 'Quoted history — ' + e.speaker + ': ' + e.text, {
-            imported: true,
-            importedFrom: 'hermes',
-            speakerExcluded: true,
-            source: e.ref,
-          });
+          const msg = store.addMessage(
+            id,
+            (e.authorRole || e.speaker) === 'assistant' ? 'assistant' : 'user',
+            'Quoted history — ' + e.speaker + ': ' + e.text,
+            {
+              imported: true,
+              importedFrom: 'hermes',
+              speakerExcluded: true,
+              source: e.ref,
+            },
+          );
           if (day) store.db.prepare('UPDATE messages SET created_at=? WHERE id=?').run(timestamp(e.when), msg.id);
           bump('dialogue');
           continue;
@@ -346,6 +365,9 @@ export function rehearse(home: string, shadow: string, p: Plan) {
       reconciliation: {
         selected: Array.from(new Set(p.accepted)),
         sourceCounts: report.counts,
+        identityFields: report.identityFields,
+        eligibility: report.eligibility,
+        lineage: report.lineageSummary,
         unmapped: report.unmapped,
         dispositions: p.unmapped ?? {},
         held: report.held,

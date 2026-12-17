@@ -142,7 +142,8 @@ export function rejectPrivateStore(path: string, head: Buffer): void {
   if (/(?:^|\/)(?:private-records\/|(?:master|health|journal|lane|responses-compact)\.key$|secrets\.enc$)/i.test(path)
       || /(?:^|\/)(?:SOUL|CONSTITUTION|IDENTITY|USER|MEMORY)\.md$|(?:^|\/)(?:baseline\.json|preservation[-.](?:review|catalog|plan)\.[\w.]+|[^/]+\.(?:sqlite3?|db)(?:-wal|-shm)?)$/i.test(path)
       || ['PRESERVE1','NTRAGENT1','NTRVAULT1'].includes(head.subarray(0,9).toString()) || head.subarray(0,16).toString() === 'SQLite format 3\0'
-      || /^\s*\{\s*"privatePreservation"\s*:\s*true/.test(head.toString('utf8'))) {
+      || /^\s*\{/.test(head.toString('utf8'))&&(/"privatePreservation"\s*:\s*true/.test(head.toString('utf8')) || /"(?:providerApproved|bundleHash|clinicalMaps)"\s*:/.test(head.toString('utf8')))
+      || /(?:^|\/)(?:clinical-plan|continuity-plan|disclosure-grant|persona-before-[a-f0-9]+)\.json$/i.test(path)) {
     throw new Error('Private migration data cannot be published.');
   }
 }

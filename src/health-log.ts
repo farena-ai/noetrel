@@ -219,6 +219,38 @@ export class HealthLog {
   }
 
   // ---------------------------------------------------------------- medicines
+  /** Offline history only. Never enable a reminder or overwrite an existing log. */
+  restoreHistory(rows:import('./preservation/records.ts').PrivateRecord[]){
+    const retired=new Set(rows.map(r=>r.supersedes));
+    const current=rows.filter(r=>!retired.has(r.id)&&r.scope!=='document');
+    const mapped=new Map<string,number>();
+    const counts={medications:0,doses:0,appointments:0,measurements:0,documents:rows.filter(r=>r.scope==='document').length};
+    const seen=new Set<string>();
+    this.#db.exec('BEGIN IMMEDIATE');
+    try{
+      if(this.#db.prepare('SELECT 1 FROM items LIMIT 1').get())throw Error('Requires empty log');
+      for(const r of current.sort((a,b)=>Number(JSON.parse(a.text).kind==='dose')-Number(JSON.parse(b.text).kind==='dose'))){
+        const v=JSON.parse(r.text),at=new Date(r.when).toISOString();
+        if((v.kind==='dose'?'medication':v.kind)!==r.scope||String(v.when)!==r.when)throw Error('Record mismatch');
+        const key=JSON.stringify([v.kind,at,v.name,v.title,v.medication,v.due]);
+        if(seen.has(key))throw Error('Review conflicting events');
+        seen.add(key);
+        if(v.kind==='medication'&&v.name){
+          mapped.set(r.id,this.#add<Med>('med',at,{name:String(v.name),dose:String(v.dose??''),notes:String(v.notes??''),times:[],active:false}));counts.medications++;
+        }else if(v.kind==='dose'&&mapped.has(v.medication)&&['taken','skipped'].includes(v.status)){
+          this.#add<Dose>('dose',at,{medId:mapped.get(v.medication)!,due:new Date(v.due).toISOString(),status:v.status,doneAt:at});counts.doses++;
+        }else if(v.kind==='measurement'&&v.name&&Number.isFinite(v.value)&&v.unit&&(v.value2==null||Number.isFinite(v.value2))){
+          this.#add<Entry>('entry',at,{type:'measure',name:String(v.name),unit:String(v.unit),value:v.value,...(v.value2==null?{}:{value2:v.value2}),note:String(v.notes??'')});counts.measurements++;
+        }else if(v.kind==='appointment'&&v.title){
+          this.#add<Appt>('appt',at,{title:String(v.title),when:at,questions:[],notes:String(v.notes??''),where:String(v.where??'')});counts.appointments++;
+        }else throw Error('Invalid historical record');
+      }
+      this.#add('settings',new Date().toISOString(),{...HEALTH_DEFAULTS,reminders:false});
+      this.#db.exec('COMMIT');
+    }catch(err){this.#db.exec('ROLLBACK');throw err}
+    this.#terms();return counts;
+  }
+
   meds(all = false): Med[] {
     return this.#rows<Med>('med').filter((m) => all || m.active).sort((a, b) => a.name.localeCompare(b.name));
   }

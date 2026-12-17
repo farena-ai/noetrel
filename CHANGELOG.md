@@ -5,6 +5,15 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.3.0 (2026-12-16)
+
+- Fixed: Quarantined facts stay out of imported memories.
+- New: Review which summaries a companion can use in each chat.
+- The offline preservation tools now follow attribution corrections, report unrecognized tables and compare behavior across channels.
+- Preserve structured identity, relationship and experience history. Restore a baseline without losing slider choices.
+- Review script dependencies and rebuild supported tasks, database checks and paired reminders without executing imported code.
+- Reconcile encrypted health history, documents and narrowly selected recipient exports offline.
+
 ## 7.2.0 (2026-12-16)
 
 - Fixed: Each companion now has a separate health log, journal and memory timeline.

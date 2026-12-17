@@ -91,7 +91,7 @@ test('translation requires approval per record, excludes corrected claims and ve
   db.close();
   const refs: string[] = [];
   const r = inspectHome(dir, (e) => {
-    if (e.scope) refs.push(e.ref);
+    if (e.family === 'evidence') refs.push(e.ref);
   });
   const plan = { fingerprint: r.fingerprint, restricted: { [refs[0]]: '' } };
   const items = translate(dir, plan);

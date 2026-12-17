@@ -10,6 +10,12 @@ export interface PrivateRecord {
   context?: string;
   source?: string;
   supersedes?: string;
+  category?: string;
+  subject?: string;
+  speaker?: string;
+  evidence?: string[];
+  recordKey?: string;
+  expires?: string;
   attachment?: string;
 }
 function derive(id: string, passphrase: string, salt: Buffer) {
@@ -23,6 +29,9 @@ function validate(rows: PrivateRecord[]) {
       !r ||
       typeof r.id !== 'string' ||
       !r.id ||
+      (r.expires !== undefined && !Number.isFinite(Date.parse(r.expires))) ||
+      (r.subject !== undefined && typeof r.subject !== 'string') ||
+      (r.evidence !== undefined && (!Array.isArray(r.evidence) || r.evidence.some((x) => typeof x !== 'string'))) ||
       seen.has(r.id) ||
       !privateScopes.includes(r.scope) ||
       typeof r.text !== 'string' ||
@@ -30,7 +39,8 @@ function validate(rows: PrivateRecord[]) {
       typeof r.when !== 'string' ||
       (['task', 'room'].includes(r.scope) ? !r.context?.trim() : r.context !== undefined) ||
       (r.attachment !== undefined && (r.scope !== 'document' || typeof r.attachment !== 'string')) ||
-      (r.supersedes !== undefined && (seen.get(r.supersedes)?.scope !== r.scope || seen.get(r.supersedes)?.context !== r.context))
+      (r.supersedes !== undefined &&
+        (seen.get(r.supersedes)?.scope !== r.scope || seen.get(r.supersedes)?.context !== r.context || seen.get(r.supersedes)?.subject !== r.subject))
     )
       throw Error('Invalid private entry');
     seen.set(r.id, r);
@@ -60,6 +70,7 @@ export function searchRecords(rows: PrivateRecord[], scope: Scope, context: stri
         r.scope === scope &&
         (r.context ?? '') === context &&
         !replaced.has(r.id) &&
+        (!r.expires || Date.parse(r.expires) > Date.now()) &&
         words.length &&
         words.every((w) => r.text.toLowerCase().includes(w)),
     )

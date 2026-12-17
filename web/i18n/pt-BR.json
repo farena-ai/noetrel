@@ -33,9 +33,7 @@
 "Open a local web project in a coding chat.": "Abra um projeto web local em um chat de programação.",
 "Compare the same page at phone, tablet and desktop widths.": "Compare a mesma página nas larguras de celular, tablet e computador.",
 "The report separates results for 390, 768 and 1280 pixels.": "O relatório separa os resultados para 390, 768 e 1280 pixels.",
-"Find related tests as you edit and follow unfinished work after an interruption.": "Encontre testes relacionados ao editar e retome tarefas pendentes após uma interrupção.",
 "See layout warnings with browser screenshots.": "Veja avisos de layout junto com as capturas do navegador.",
-"Coding model rankings now consider recorded test results.": "A classificação de modelos de programação agora considera os resultados dos testes registrados.",
 "Last saved": "Último salvamento",
 "Chat unavailable for reference": "Conversa indisponível para referência",
 "Reference in current chat": "Referenciar na conversa atual",
@@ -30062,5 +30060,10 @@
   "All 11 positions on each personality slider now give distinct instructions.": "As 11 posições de cada controle de personalidade agora dão instruções distintas.",
   "Agent isolation forbids account sharing.": "O isolamento dos agentes impede o compartilhamento de contas.",
   "I stopped a repeated document request. Check the files already created before asking for more.": "Interrompi um pedido repetido de documentos. Confira os arquivos já criados antes de pedir mais.",
-  "Agent isolation forbids sharing.": "O isolamento de agentes impede o compartilhamento de dados."
+  "Agent isolation forbids sharing.": "O isolamento de agentes impede o compartilhamento de dados.",
+  "Quarantined facts stay out of imported memories.": "Fatos em quarentena ficam de fora das memórias importadas.",
+  "Review which summaries a companion can use in each chat.": "Confira quais resumos um companheiro pode usar em cada conversa.",
+  "Use a fictional topic with a summary approved for one chat only.": "Use um assunto fictício com um resumo aprovado para apenas uma conversa.",
+  "Ask about the same topic in that chat and a different channel.": "Pergunte sobre o mesmo assunto nessa conversa e em outro canal.",
+  "Only the approved chat should recall the test detail.": "Só a conversa autorizada deve lembrar o detalhe de teste."
 }

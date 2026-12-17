@@ -1,3 +1,4 @@
+import {verifiedEndpoint} from '../preservation/continuity.ts';
 // Phase 98 (ST3, docs/design/STAPLES.md §6.3–§6.10): the owner's plugins.
 //
 // Install: a folder package (src/packages.ts: caps, no links, hash, scan) is staged as a review —
@@ -2187,7 +2188,7 @@ export class PluginManager {
     const place = m.place ?? (owner ? 'owner-dm' : 'partner-dm');
     const room = place === 'room' || place === 'work-room';
     const channel = `plugin-${bridge}`;
-    const extra: Record<string, unknown> = { ...m.extra, ...(item ? { pendingId: item.id } : {}) };
+    const extra: Record<string, unknown> = { ...m.extra, verifiedAudience:owner && place==="owner-dm" && (this.companionSettings(a.id)[run.row.id]?.bridge?.ownerChats??[]).includes(chatId)?verifiedEndpoint(channel,chatId):undefined, ...(item ? { pendingId: item.id } : {}) };
     const store = a.app.store;
     const runTracked = a.app.runTracked;
     if (!runTracked) return;

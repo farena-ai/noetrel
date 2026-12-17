@@ -1,32 +1,40 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { normalizeJob, mapJob } from '../movein/schedules.ts';
+import { normalizeJob, mapJob, intervalMinutes } from '../movein/schedules.ts';
 import type { Repeat } from '../planner.ts';
 import { categoryOf, unsafeLine } from '../movein/text.ts';
 import { detectMinorSexualContent } from '../safety.ts';
 import { Redactor } from '../redact.ts';
 import { database, digest, hashFile, inventory, readonlyDB } from './vault.ts';
 
-const groups = {
-  identity: 'self_profile self_state agency_state executive_values working_memory_slots',
+import { stepRule } from './cadence.ts';
+import { lineage } from './lineage.ts';
+import { projection, profileCoverage } from './projection.ts';
+export const groups = {
+  identity: 'context_facets self_profile self_state agency_state executive_values working_memory_slots',
   person: 'persons people',
   relation:
-    'relationship_states relationship_state_history person_models person_snapshots person_facts trust_ledger person_aliases relationship_repairs social_stance_history',
+    'relationship_states relationship_state_history person_models person_snapshots person_facts trust_ledger person_aliases relationship_repairs social_stance_history roadmap_relationship_claims',
   links: 'external_identities',
   evidence: 'memories facts pinned_owner_truths',
-  episode: 'autobiographical_episodes raw_events reflections life_narrative',
+  episode:
+    'autobiographical_episodes raw_events lived_events lived_day_summaries experiential_reflections roadmap_developmental_records reflections life_narrative',
   opinion: 'beliefs taste_observations preferences interests curiosities learned_action_policies internal_conflicts knowledge_claims',
-  feeling: 'affect_state appraisal_events experience_appraisals',
+  feeling: 'affect_state roadmap_mood_state appraisal_events experience_appraisals roadmap_affect_causes',
   intent: 'intentions open_loops prospective_memories followups executive_commitments daily_plans daily_plan_items autonomous_tasks',
-  project: 'independent_projects executive_projects project_progress_archive',
-  decision: 'action_outcomes delivery_receipts live_decisions consequential_choices choice_outcomes decision_traces executive_decisions',
-  communication: 'outreach_feedback social_threads communication_preferences',
-  correction: 'memory_corrections relationship_corrections episode_revisions belief_audit',
+  project: 'independent_projects executive_themes executive_projects project_progress_archive',
+  decision:
+    'action_deliberations sovereignty_decisions action_outcomes delivery_receipts live_decisions consequential_choices choice_outcomes decision_traces executive_decisions',
+  communication: 'conversation_state outreach_feedback social_thread_events social_threads communication_preferences',
+  correction: 'attribution_quarantine attribution_corrections memory_corrections relationship_corrections episode_revisions belief_audit',
   room: 'rooms room_controls sessions room_arcs',
   dialogue: 'messages',
 };
 type Family = keyof typeof groups | 'other' | 'document' | 'job' | 'skill' | 'helper';
-const family = (name: string): Family => (Object.keys(groups) as (keyof typeof groups)[]).find((k) => groups[k].split(' ').includes(name)) ?? 'other';
+const family = (name: string): Family =>
+  /^[a-z0-9]+_self_state$/.test(name)
+    ? 'identity'
+    : ((Object.keys(groups) as (keyof typeof groups)[]).find((k) => groups[k].split(' ').includes(name)) ?? 'other');
 const redactor = new Redactor();
 export const permitted = (s: string) => !!s && !unsafeLine(s) && !categoryOf(s) && !detectMinorSexualContent(s) && redactor.redact(s) === s;
 type Row = Record<string, unknown>;
@@ -50,51 +58,64 @@ export interface Entry {
   when: string;
   hold: string;
   scope?: 'owner' | 'relationship' | 'task' | 'room';
+  expires?: string;
+  subjectKey?: string;
+  evidence?: string[];
+  recordKey?: string;
+  messageKey?: string;
+  authorRole?: string;
   pinned: boolean;
   status: string;
 }
 function record(source: string, kind: Family, r: Row, ordinal: number): Entry {
   const status = field(r, 'state', 'status', 'stage').toLowerCase();
-  const text = field(
-    r,
-    'content',
-    'text',
-    'fact',
-    'summary',
-    'description',
-    'statement',
-    'belief',
-    'value',
-    'intention',
-    'title',
-    'name',
-    'display_name',
-    'note',
-    'outcome',
-    'body',
-    'message',
-    'preference',
-    'emotion',
-    'project',
-    'event',
-    'fact_text',
-    'claim',
-    'goal',
-    'description_text',
-    'narrative',
-    'decision',
-    'action',
-    'result',
-    'reason',
-    'message_text',
-    'rationale',
-    'policy',
-    'resolution',
-    'stance',
-    'plan',
-    'slot_value',
-  );
+  const table = source.slice(source.lastIndexOf(':') + 1);
+  const structured = projection(table, r);
+  const text =
+    structured ||
+    field(
+      r,
+      'content',
+      'text',
+      'fact',
+      'summary',
+      'description',
+      'statement',
+      'belief',
+      'value',
+      'intention',
+      'title',
+      'name',
+      'display_name',
+      'note',
+      'outcome',
+      'body',
+      'message',
+      'preference',
+      'emotion',
+      'project',
+      'event',
+      'fact_text',
+      'claim',
+      'goal',
+      'description_text',
+      'narrative',
+      'decision',
+      'action',
+      'result',
+      'reason',
+      'message_text',
+      'rationale',
+      'policy',
+      'resolution',
+      'stance',
+      'plan',
+      'slot_value',
+    );
   const disputed =
+    ['0', 'false'].includes(field(r, 'owner_visible').toLowerCase()) ||
+    ['1', 'true'].includes(field(r, 'is_control').toLowerCase()) ||
+    (table === 'person_aliases' && !['verified_identity', 'approved'].includes(status)) ||
     ['0', 'false'].includes(field(r, 'active').toLowerCase()) ||
     !!field(r, 'superseded_by', 'replaced_by', 'deleted_at', 'revoked_at', 'withdrawn_at', 'forgotten_at', 'corrected_by') ||
     ['hidden', 'private', 'deleted', 'forgotten', 'superseded', 'revoked', 'contradicted', 'withdrawn', 'archived', 'is_deleted', 'is_private'].some(
@@ -104,7 +125,7 @@ function record(source: string, kind: Family, r: Row, ordinal: number): Entry {
     /candidate|retract|reject|disput|contradic|supersed|revok|delete|forget|forgot|invalid|withdraw|expire|archive|cancel|private/i.test(
       [r.state, r.status, r.stage].join(' '),
     );
-  const label = field(r, 'privacy_scope').toLowerCase();
+  const label = field(r, 'privacy_scope').toLowerCase().replaceAll('-', '_');
   const sensitivity = field(r, 'sensitivity').toLowerCase();
   const scope =
     label === 'owner_relationship'
@@ -116,10 +137,37 @@ function record(source: string, kind: Family, r: Row, ordinal: number): Entry {
           : label === 'server_context'
             ? 'room'
             : undefined;
-  const restricted = ['privacy_scope', 'sensitivity', 'visibility', 'scope'].some(
-    (k) => !['', 'owner', 'normal', 'public', 'low', 'standard'].includes(field(r, k).toLowerCase()),
-  );
-  const speaker = field(r, 'speaker', 'speaker_id', 'participant_id', 'author', 'sender', 'role');
+  const historical =
+    [
+      'lived_day_summaries',
+      'experiential_reflections',
+      'roadmap_developmental_records',
+      'social_thread_events',
+      'roadmap_mood_state',
+      'roadmap_relationship_claims',
+      'roadmap_affect_causes',
+      'context_facets',
+      'conversation_state',
+      'sovereignty_decisions',
+      'action_deliberations',
+      'executive_themes',
+    ].includes(table) ||
+    !!structured ||
+    field(r, 'attribution_status') !== '' ||
+    !!field(r, 'source_memory_id') ||
+    !!field(r, 'profile_json') ||
+    !!field(r, 'evidence_event_ids_json') ||
+    ['lived_events', 'raw_events', 'person_aliases', 'person_snapshots', 'trust_ledger'].includes(table);
+  const restricted =
+    historical ||
+    ['privacy_scope', 'sensitivity', 'visibility', 'scope'].some(
+      (k) => !['', 'owner', 'normal', 'public', 'low', 'standard'].includes(field(r, k).toLowerCase()),
+    );
+  const speaker = field(r, 'speaker_id', 'participant_id', 'sender_id', 'speaker', 'author', 'sender', 'role');
+  const subject = field(r, 'person_id', 'subject_id', 'target_person_id', 'other_person_id', ...(kind === 'person' ? ['id'] : []));
+  const reviewedScope =
+    (scope === 'owner' && kind === 'relation' ? 'relationship' : scope) ??
+    (!label && historical ? (kind === 'relation' ? 'relationship' : 'owner') : undefined);
   const room = field(r, 'room_id', 'session_id', 'conversation_id');
   const role = field(r, 'role');
   const hold = ['other', 'correction', 'room', 'links', 'skill', 'job', 'helper'].includes(kind)
@@ -141,21 +189,34 @@ function record(source: string, kind: Family, r: Row, ordinal: number): Entry {
     source,
     family: kind,
     text,
-    person: field(r, 'person_id', 'subject_id', ...(kind === 'person' ? ['id'] : [])),
+    person: subject,
+    ...(field(r, 'expires_at') ? { expires: field(r, 'expires_at') } : {}),
+    ...(subject ? { subjectKey: digest(JSON.stringify([source.split(':')[0], subject])) } : {}),
     speaker,
+    ...(kind === 'dialogue'
+      ? {
+          authorRole: role,
+          ...(room && field(r, 'platform_message_id')
+            ? { messageKey: digest(JSON.stringify([field(r, 'platform', 'channel'), room, field(r, 'platform_message_id')])) }
+            : {}),
+        }
+      : {}),
     room,
-    when: field(r, 'created_at', 'timestamp', 'occurred_at', 'updated_at', 'date'),
+    when: field(r, 'event_time', 'occurred_at', 'timestamp', 'created_at', 'updated_at', 'date'),
     hold,
     ...(hold === 'scope' &&
-    kind === 'evidence' &&
-    scope &&
+    !['dialogue', 'links', 'correction', 'other', 'room', 'job', 'helper', 'skill'].includes(kind) &&
+    reviewedScope &&
+    (kind !== 'relation' || !!subject) &&
+    !(kind === 'relation' && table === 'trust_ledger' && field(r, 'revoked_at')) &&
+    !field(r, 'audience_json') &&
     !field(r, 'visibility') &&
     !field(r, 'scope') &&
     ['', 'private', 'normal', 'low', 'public', 'owner_private'].includes(sensitivity) &&
-    (!['room', 'task'].includes(scope) || !['private', 'owner_private'].includes(sensitivity)) &&
+    (!['room'].includes(reviewedScope) || !['private', 'owner_private'].includes(sensitivity)) &&
     text.length <= 12000 &&
     permitted(text)
-      ? { scope }
+      ? { scope: reviewedScope }
       : {}),
     status,
     pinned: source.endsWith(':pinned_owner_truths') || field(r, 'pinned') === '1',
@@ -168,6 +229,12 @@ export interface Operation {
   scripted: boolean;
   transport: string;
   dependencies?: string[];
+  scriptRef?: string;
+  interval?: number;
+  nextRun?: number;
+  calendar?: { expr: string; zone: string };
+  compatibility?: 'manual' | 'calendar' | 'interval' | 'once' | 'missing-script' | 'inactive';
+
   schedule?: { repeat?: Repeat; dueAt?: string | null };
 }
 export function inspectHome(home: string, each?: (e: Entry) => void) {
@@ -178,11 +245,20 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
   const schemas: Record<string, string[]> = Object.create(null);
   const sources: Record<string, string> = Object.create(null);
   const operations: Operation[] = [];
+  const jobsByRef = new Map<string, string>();
   const links = new Map<string, Map<string, Set<string>>>();
   const corrections = new Set<string>();
+  const revisions: Record<string, string> = Object.create(null);
+  const invalidCorrections: string[] = [];
+  const lineageSummary: Record<string, { withdrawn: number; replacements: number }> = Object.create(null);
+  const eligibility: Record<string, Record<string, number>> = Object.create(null);
+  const identityFields = { fields: 0, readable: 0, invalid: 0 };
   let total = 0;
   function visit(e: Entry) {
     total++;
+    const outcome = e.scope ? 'restricted' : e.hold || 'eligible';
+    const tally = (eligibility[e.source] ??= {});
+    tally[outcome] = (tally[outcome] ?? 0) + 1;
     counts[e.source] = (counts[e.source] ?? 0) + 1;
     if (e.hold) held[e.hold] = (held[e.hold] ?? 0) + 1;
     each?.(e);
@@ -191,6 +267,8 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
     const path = join(home, name);
     sources[name] = hashFile(path);
     if (database(name)) {
+      if (statSync(path + '-wal', { throwIfNoEntry: false })?.size || statSync(path + '-journal', { throwIfNoEntry: false })?.size)
+        throw Error('Use a consistent standalone snapshot');
       if (!statSync(path).size) {
         counts[name + ':empty'] = 0;
         continue;
@@ -198,6 +276,10 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
       const db = readonlyDB(path);
       try {
         if (db.prepare('PRAGMA quick_check(1)').get()?.quick_check !== 'ok') throw Error('Invalid database');
+        const graph = lineage(db);
+        if (graph.unresolved) invalidCorrections.push(name);
+        for (const [old, next] of graph.successors) revisions[digest(name + '\0' + old)] = digest(name + '\0' + next);
+        lineageSummary[name] = { withdrawn: graph.revoked.size, replacements: graph.successors.size };
         for (const { name: table, type } of db.prepare('PRAGMA table_list').all()) {
           if (typeof table !== 'string' || table.startsWith('sqlite_') || type !== 'table') continue;
           const kind = family(table),
@@ -220,13 +302,28 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
           stmt.setReadBigInts(true);
           let i = 0;
           for (const row of stmt.iterate()) {
+            if (table === 'self_profile') {
+              const c = profileCoverage(row);
+              identityFields.fields += c.fields;
+              identityFields.readable += c.readable;
+              identityFields.invalid += c.invalid;
+            }
             const e = record(source, kind, row, i++);
+            const trace = graph.check(table, row);
+            if (trace.key) e.recordKey = digest(name + '\0' + trace.key);
+            if (trace.links.length) e.evidence = trace.links.map((k) => digest(name + '\0' + k));
+            if (trace.blocked || (graph.unresolved && kind !== 'correction')) {
+              e.hold = 'disputed';
+              delete e.scope;
+            }
             if (kind === 'correction') {
               const id = field(row, 'memory_id', 'target_memory_id', 'original_memory_id', 'target_id');
               if (id) corrections.add(name + '#' + id);
             }
             if (
               kind === 'links' &&
+              !trace.blocked &&
+              !graph.unresolved &&
               e.status === 'approved' &&
               e.person &&
               !field(row, 'revoked_at', 'deleted_at', 'withdrawn_at', 'superseded_by') &&
@@ -258,7 +355,9 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
       if (skill || !name.endsWith('.md')) {
         const text = statSync(path).size <= 2 * 1024 * 1024 ? readFileSync(path, 'utf8') : '';
         const checks: Record<string, RegExp> = {
-          macOS: /\/Users\/|osascript|launchctl|\/Applications\//i,
+          macOS: /\/Users\/|osascript|launchctl|\/Applications\/|\/opt\/homebrew\/|Foundation\b|AppleScript/i,
+          state: /\.sqlite|\.db\b|sqlite3|working_set/i,
+          messaging: /sendMessage|webhook|chat\.postMessage/i,
           loopback: /localhost|127\.0\.0\.1|\[::1\]/i,
           shell: /subprocess|child_process|os\.system|\bexec\(/,
           legacy: /imessage|bluebubbles|photon/i,
@@ -289,10 +388,22 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
       jobs.forEach((r, i) => {
         const e = record(name, 'job', r, i);
         const job = normalizeJob(r);
+        if (job && !job.everyMs && !job.expr && Number.isSafeInteger(r.schedule?.minutes) && r.schedule.minutes > 0)
+          job.everyMs = r.schedule.minutes * 60000;
+        const nextRun = typeof r.next_run_at === 'string' && /(Z|[+-]\d\d:\d\d)$/i.test(r.next_run_at) ? Date.parse(r.next_run_at) : NaN;
         const mapped = job && mapJob(job, new Date(), 'UTC', 'Previous companion');
         const schedule =
           mapped && (mapped.target === 'task' || mapped.target === 'reminder') ? { repeat: mapped.repeat, dueAt: mapped.dueAt } : undefined;
+        if (r.script) jobsByRef.set(e.ref, String(r.script).replace(/^scripts\//, ''));
+        const interval = job && /^(every|interval)$/.test(job.kind) ? intervalMinutes(job.expr, job.everyMs) : undefined;
+        const calendar =
+          job?.kind === 'cron' && job.expr && (stepRule(job.expr) || (schedule?.repeat && schedule.repeat !== 'none'))
+            ? { expr: job.expr, zone: job.tz ?? '' }
+            : undefined;
         operations.push({
+          ...(interval && interval >= 1 && interval <= 525600 ? { interval } : {}),
+          ...(Number.isFinite(nextRun) ? { nextRun } : {}),
+          ...(calendar ? { calendar } : {}),
           ref: e.ref,
           source: name + ' #' + (i + 1),
           active: !!job?.enabled && !['paused', 'completed'].includes(e.status),
@@ -307,6 +418,26 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
         if (text.trim()) visit(record(name, 'document', { text }, i));
       });
     }
+  }
+  const scripts = new Map(operations.filter((op) => op.source.startsWith('scripts/')).map((op) => [op.source.slice(8), op]));
+  for (const op of operations.filter((o) => o.source.startsWith('cron/'))) {
+    const script = scripts.get(jobsByRef.get(op.ref) ?? '');
+    if (script) {
+      op.dependencies = script.dependencies;
+      op.scriptRef = script.ref;
+      if (script.transport === 'legacy' || op.transport === 'review') op.transport = script.transport;
+    }
+    op.compatibility = !op.active
+      ? 'inactive'
+      : op.scripted && !script
+        ? 'missing-script'
+        : op.calendar
+          ? 'calendar'
+          : op.interval
+            ? 'interval'
+            : op.schedule?.dueAt
+              ? 'once'
+              : 'manual';
   }
   const routes = Array.from(links, ([person, map]) => {
     const origins = ['imessage', 'photon', 'bluebubbles'].flatMap((k) => Array.from(map.get(k) ?? []));
@@ -328,9 +459,14 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
     fingerprint: digest(JSON.stringify({ sources, omitted })),
     sources,
     schemas,
+    eligibility,
+    invalidCorrections,
+    lineageSummary,
+    identityFields,
+    revisions,
     unmapped: unmapped.sort(),
     duplicates: Object.entries(sources)
-      .filter(([name, hash]) => database(name) && files.some((f) => f < name && sources[f] === hash))
+      .filter(([name, hash]) => database(name) && statSync(join(home, name)).size > 0 && files.some((f) => f < name && sources[f] === hash))
       .map(([name]) => name),
     omitted,
     counts,

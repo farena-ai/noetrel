@@ -1,3 +1,4 @@
+import {verifiedEndpoint} from '../preservation/continuity.ts';
 import { sendDelivery, formReview, DeliveryRejected, DeliveryUncertain } from './delivery.ts';
 import { forGroup, groupOf } from './telegram-groups.ts';
 import { placeExtra } from './place-setup.ts';
@@ -1202,7 +1203,7 @@ export class TelegramBridge {
       const note = now.roomNow ? undefined : roomNote(app, room);
       timer.roomReady();
       roomCrisis = !!now.roomCrisis;
-      const opts = { ...extra, ...(docs.length ? { docs } : {}), ...(note ? { roomNote: note } : {}), ...(now.roomNow ? { roomNow: now.roomNow } : {}), ...(now.roomId !== undefined ? { roomId: now.roomId } : {}), ...(now.roomCrisis ? { roomCrisis: true } : {}) };
+      const opts = { ...extra, verifiedAudience:isOwner&&where?.place==='owner-dm'&&telegramSettings(app).ownerChatId===chatId&&chatId>0?verifiedEndpoint('telegram',String(chatId)):undefined, ...(docs.length ? { docs } : {}), ...(note ? { roomNote: note } : {}), ...(now.roomNow ? { roomNow: now.roomNow } : {}), ...(now.roomId !== undefined ? { roomId: now.roomId } : {}), ...(now.roomCrisis ? { roomCrisis: true } : {}) };
       if (app.runTracked) await app.runTracked(conv.id, content, onEvent, opts);
       else {
         const { runTurn } = await import('../chat.ts');

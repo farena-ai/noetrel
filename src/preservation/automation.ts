@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { AppContext } from '../chat.ts';
+import { mapJob, normalizeJob, validZone } from '../movein/schedules.ts';
+import { stepRule, steppedNext } from './cadence.ts';
 import { PlannerStore } from '../planner.ts';
 import { digest } from './vault.ts';
 import { inspectHome, permitted } from './catalog.ts';
@@ -11,6 +13,8 @@ export interface PortableJob {
   due: number;
   source: string;
   everyMinutes?: number;
+  calendar?: { expr: string; zone: string };
+  action?: 'probe' | 'check' | 'task' | 'telegram';
 }
 interface Runtime {
   db: DatabaseSync;
@@ -37,22 +41,40 @@ export function schedule(db: DatabaseSync, agent: string, job: PortableJob) {
     job.due > 8640000000000000 ||
     !['telegram', 'task'].includes(job.kind) ||
     (job.kind === 'telegram' && (!Number.isSafeInteger(job.owner) || !(Number(job.owner) > 0))) ||
-    (job.everyMinutes !== undefined && (!Number.isSafeInteger(job.everyMinutes) || job.everyMinutes < 15 || job.everyMinutes > 525600))
+    (job.everyMinutes !== undefined &&
+      (!Number.isSafeInteger(job.everyMinutes) || job.everyMinutes < (job.action === 'probe' ? 1 : 15) || job.everyMinutes > 525600))
   )
     throw Error('Invalid portable job');
-  db.exec(`CREATE TABLE IF NOT EXISTS portable_jobs(agent TEXT,id TEXT,kind TEXT,owner INTEGER,body TEXT,due INTEGER,source TEXT,period INTEGER,status TEXT,attempts INTEGER,next INTEGER,PRIMARY KEY(agent,id));
+  if (job.calendar && (job.everyMinutes || !calendarNext(job.calendar, job.due - 60000))) throw Error('Unsupported recurrence');
+  if (job.action !== undefined && job.action !== job.kind && !(['probe', 'check'].includes(job.action) && job.kind === 'task'))
+    throw Error('Unsupported action');
+  db.exec(`CREATE TABLE IF NOT EXISTS portable_rules(agent TEXT,id TEXT,rule TEXT,PRIMARY KEY(agent,id));
+  CREATE TABLE IF NOT EXISTS portable_jobs(agent TEXT,id TEXT,kind TEXT,owner INTEGER,body TEXT,due INTEGER,source TEXT,period INTEGER,status TEXT,attempts INTEGER,next INTEGER,PRIMARY KEY(agent,id));
  CREATE TABLE IF NOT EXISTS portable_receipts(agent TEXT,id TEXT,due INTEGER,finished INTEGER,status TEXT,PRIMARY KEY(agent,id,due));`);
-  db.prepare("INSERT INTO portable_jobs VALUES(?,?,?,?,?,?,?,?,'ready',0,?)").run(
-    agent,
-    job.id,
-    job.kind,
-    job.owner ?? null,
-    job.text,
-    job.due,
-    job.source,
-    (job.everyMinutes ?? 0) * 60000,
-    job.due,
-  );
+  db.exec('SAVEPOINT add_portable');
+  try {
+    db.prepare("INSERT INTO portable_jobs VALUES(?,?,?,?,?,?,?,?,'ready',0,?)").run(
+      agent,
+      job.id,
+      job.kind,
+      job.owner ?? null,
+      job.text,
+      job.due,
+      job.source,
+      (job.everyMinutes ?? 0) * 60000,
+      job.due,
+    );
+    if (job.calendar || job.action === 'check' || job.action === 'probe')
+      db.prepare('INSERT INTO portable_rules VALUES(?,?,?)').run(
+        agent,
+        job.id,
+        JSON.stringify({ calendar: job.calendar, check: job.action === 'check', probe: job.action === 'probe' }),
+      );
+    db.exec('RELEASE add_portable');
+  } catch (e) {
+    db.exec('ROLLBACK TO add_portable; RELEASE add_portable');
+    throw e;
+  }
 }
 export function receipts(db: DatabaseSync, agent: string) {
   return db.prepare('SELECT id,kind,status,due,attempts,next FROM portable_jobs WHERE agent=? ORDER BY due,id').all(agent);
@@ -60,6 +82,7 @@ export function receipts(db: DatabaseSync, agent: string) {
 export async function runDue(rt: Runtime, now: number) {
   const { db, agent } = rt;
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='portable_jobs'").get()) return;
+  const hasRules = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='portable_rules'").get();
   // A lost acknowledgement may mean delivery succeeded. Do not replay an in-flight send after a crash.
   db.prepare("UPDATE portable_jobs SET status='uncertain' WHERE agent=? AND status='running' AND next<?").run(agent, now - 900000);
   const jobs = db.prepare("SELECT * FROM portable_jobs WHERE agent=? AND status='ready' AND next<=? ORDER BY next LIMIT 10").all(agent, now);
@@ -73,6 +96,8 @@ export async function runDue(rt: Runtime, now: number) {
         .run(now, ...args, now).changes
     )
       continue;
+    const rule = hasRules ? db.prepare('SELECT rule FROM portable_rules WHERE agent=? AND id=?').get(agent, j.id) : null;
+    const policy = rule ? JSON.parse(String(rule.rule)) : {};
     let status = 'completed';
     if (j.kind === 'telegram') {
       if (rt.owner !== j.owner || !Number.isSafeInteger(rt.owner) || Number(rt.owner) <= 0) status = 'blocked';
@@ -86,15 +111,20 @@ export async function runDue(rt: Runtime, now: number) {
         }
     } else if (j.kind === 'task') {
       try {
-        new PlannerStore(db).addTask({ title: String(j.body), dueAt: new Date(Number(j.due)).toISOString() });
+        if (policy.probe) {
+          if (!db.prepare('SELECT 1 FROM portable_jobs WHERE agent=? AND id=?').get(agent, j.id)) status = 'blocked';
+        } else if (policy.check) {
+          if (db.prepare('PRAGMA quick_check(1)').get()?.quick_check !== 'ok') status = 'blocked';
+        } else new PlannerStore(db).addTask({ title: String(j.body), dueAt: new Date(Number(j.due)).toISOString() });
       } catch {
         status = 'uncertain';
       }
     } else status = 'blocked';
     const period = Number(j.period);
-    const repeat = period > 0 && (status === 'acknowledged' || status === 'completed');
+    const calendarDue = policy.calendar ? calendarNext(policy.calendar, now) : undefined;
+    const repeat = (period > 0 || !!calendarDue) && (status === 'acknowledged' || status === 'completed');
     const next = repeat
-      ? Number(j.due) + (1 + Math.floor((now - Number(j.due)) / period)) * period
+      ? (calendarDue ?? Number(j.due) + (1 + Math.floor((now - Number(j.due)) / period)) * period)
       : now + 60000 * 2 ** Math.min(5, Number(j.attempts));
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -165,6 +195,62 @@ export function convertLegacy(home: string, r: Replacement): PortableJob & { age
     due: r.due,
     ...(r.everyMinutes === undefined ? {} : { everyMinutes: r.everyMinutes }),
   };
+}
+export function calendarNext(cal: { expr: string; zone: string }, now: number) {
+  if (!validZone(cal.zone) || typeof cal.expr !== 'string') throw Error('Require calendar timezone');
+  const rule = stepRule(cal.expr);
+  if (rule) return steppedNext(rule, cal.zone, now);
+  const job = normalizeJob({ name: 'Reviewed', schedule: { kind: 'cron', expr: cal.expr, tz: cal.zone }, enabled: true });
+  const m = job && mapJob(job, new Date(now), cal.zone, 'Reviewed');
+  if (!m || m.target !== 'task' || m.repeat === 'none' || !m.dueAt || !(Date.parse(m.dueAt) > now)) throw Error('Unsupported calendar');
+  return Date.parse(m.dueAt);
+}
+
+export function compileRecipe(
+  home: string,
+  r: Replacement & { action: 'probe' | 'check' | 'task' | 'telegram'; scriptRef?: string; zone?: string; dependencies: string[] },
+  now: number,
+) {
+  const report = inspectHome(home),
+    op = report.operations.find((o) => o.ref === r.source);
+  if (
+    !op?.active ||
+    report.fingerprint !== r.fingerprint ||
+    report.duplicates.length ||
+    report.invalidCorrections.length ||
+    op.scriptRef !== r.scriptRef ||
+    (op.scripted && !op.scriptRef) ||
+    !['probe', 'check', 'task', 'telegram'].includes(r.action) ||
+    JSON.stringify([...(op.dependencies ?? [])].sort()) !== JSON.stringify([...r.dependencies].sort())
+  )
+    throw Error('Unreviewed dependencies');
+  const calendar = op.calendar ? { expr: op.calendar.expr, zone: op.calendar.zone || r.zone || '' } : undefined;
+  if (op.interval && op.interval < 15 && r.action !== 'probe') throw Error('Frequent jobs require a local probe');
+  const interval = (op.interval ?? 0) * 60000;
+  const anchor = op.nextRun ?? now;
+  const due = calendar
+    ? calendarNext(calendar, now)
+    : interval
+      ? anchor > now
+        ? anchor
+        : anchor + (1 + Math.floor((now - anchor) / interval)) * interval
+      : Date.parse(op.schedule?.dueAt ?? '');
+  if (!Number.isFinite(due) || due <= now) throw Error('Rebuild schedule manually');
+  if (r.action === 'telegram' && op.transport === 'legacy') convertLegacy(home, r);
+  if (r.action === 'telegram' && op.transport !== 'legacy' && op.transport !== 'telegram') throw Error('No mapping to Telegram');
+  const job: PortableJob & { agent: string } = {
+    agent: r.agent,
+    id: digest(JSON.stringify([r.agent, op.ref])),
+    source: op.ref,
+    action: r.action,
+    kind: r.action === 'telegram' ? 'telegram' : 'task',
+    text: r.text,
+    due,
+    ...(r.action === 'telegram' ? { owner: r.owner } : {}),
+    ...(calendar ? { calendar } : {}),
+    ...(op.interval ? { everyMinutes: op.interval } : {}),
+  };
+  return job;
 }
 export function cancelJob(db: DatabaseSync, agent: string, id: string) {
   if (
