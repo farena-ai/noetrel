@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.3.1 — **Biblioteca em chamadas** · Nas chamadas de voz, é possível localizar e ler PDFs da sua biblioteca. [Veja o que mudou](#novidades)
+> **Status:** 7.4.0 — **Memória e evidências** · As correções se aplicam às memórias vinculadas. [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,16 +161,17 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
-- **7.3.1** · Pesquise o texto do PDF enquanto as páginas digitalizadas aguardam aprovação.
+- **7.4.0** · Confira as entregas incertas antes de enviar novamente.
 - **7.3.0** · Confira quais resumos um companheiro pode usar em cada conversa.
 - **6.12.2** · Os companheiros descartam mensagens de acompanhamento interrompidas antes do envio.
 
 <!-- sara:recent-releases:start -->
 
-Versões recentes · 16 de dezembro de 2026. [Histórico completo](CHANGELOG.md) · [Todos os downloads](https://github.com/farena-ai/noetrel/releases).
+Versões recentes · 17 de dezembro de 2026. [Histórico completo](CHANGELOG.md) · [Todos os downloads](https://github.com/farena-ai/noetrel/releases).
 
 | Versão | O que muda para você |
 |---|---|
+| **[7.4.0](https://github.com/farena-ai/noetrel/releases/tag/v7.4.0)** | As correções se aplicam às memórias vinculadas. Confira as entregas incertas antes de enviar novamente. |
 | **[7.3.1](https://github.com/farena-ai/noetrel/releases/tag/v7.3.1)** | Nas chamadas de voz, é possível localizar e ler PDFs da sua biblioteca. Pesquise o texto do PDF enquanto as páginas digitalizadas aguardam aprovação. |
 | **[7.3.0](https://github.com/farena-ai/noetrel/releases/tag/v7.3.0)** | Fatos em quarentena ficam de fora das memórias importadas. Confira quais resumos um companheiro pode usar em cada conversa. |
 | **[7.1.1](https://github.com/farena-ai/noetrel/releases/tag/v7.1.1)** | Ver GIFs e imagens do Discord ao responder a uma publicação. Pergunte sobre um GIF respondendo a ele ou mencionando uma publicação recente. |

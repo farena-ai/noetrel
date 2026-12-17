@@ -113,6 +113,9 @@ test('outcome trace never upgrades dialogue or exposes private action arguments'
   app.store.updateMessageMeta(reply.id, { forgotten: true });
   assert.doesNotMatch(view().trail!, /blue gate/);
   assert.equal(info.receipts[1].status, 'denied');
+  assert.equal(info.receipts[1].performed, false);
+  assert.equal(info.receipts[0].performed, true);
+  assert.ok(info.receipts[0].currentPermission);
   assert.notEqual(info.test, 'passed');
   assert.doesNotMatch(JSON.stringify(info), /SECRET/);
 });

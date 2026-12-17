@@ -35,7 +35,7 @@ test('corrections apply before selection and follow quarantined provenance acros
   const p = make(
     t,
     `create table memories(memory_id,content,stage,privacy_scope,sensitivity,contradiction_state,source_event_ids_json);
- insert into memories values(1,'violet','durable_memory','owner_private','private','none','[]'),(2,'amber','durable_memory','owner_private','private','none','[42]'),(3,'indigo','durable_memory','owner_private','private','none','[]');
+ insert into memories values(1,'violet','durable_memory','owner_private','private','none','[]'),(2,'amber','durable_memory','owner_private','private','none','[42]'),(3,'indigo','durable_memory','owner_relationship','private','none','[]');
  create table person_facts(fact_id,content,source_memory_id,person_id,privacy_scope,attribution_status);
  insert into person_facts values(11,'quartz',2,4,'owner_relationship','active'),(12,'paper',3,4,'owner_relationship','quarantined'),(13,'honey',3,4,'owner_relationship','active');
  create table attribution_corrections(object_type,object_id,disposition);

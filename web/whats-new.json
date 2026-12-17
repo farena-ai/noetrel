@@ -2,6 +2,23 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.4.0",
+   "date": "2026-12-17",
+   "title": "",
+   "items": [
+    {
+     "id": "7-4-0-review-uncertain-deliveries-before-sendi",
+     "kind": "new",
+     "text": "Review uncertain deliveries before sending again."
+    },
+    {
+     "id": "7-4-0-corrections-now-follow-linked-memories",
+     "kind": "fixed",
+     "text": "Corrections now follow linked memories."
+    }
+   ]
+  },
+  {
    "version": "7.3.1",
    "date": "2026-12-16",
    "title": "",
@@ -140,30 +157,6 @@
      "id": "6-12-2-a-stale-message-cursor-restarts",
      "kind": "fixed",
      "text": "A stale message cursor restarts at the newest page of the requested chat."
-    }
-   ]
-  },
-  {
-   "version": "6.12.0",
-   "date": "2026-12-15",
-   "title": "",
-   "items": [
-    {
-     "id": "6-12-0-ask-one-companion-to-draft",
-     "kind": "new",
-     "text": "Ask one companion to draft and another to review in a group chat."
-    },
-    {
-     "id": "6-12-0-get-a-check-in-on-a",
-     "kind": "new",
-     "text": "Get a check-in on a plan for tomorrow when proactive messages are enabled.",
-     "link": "#view=msgs",
-     "owner": true
-    },
-    {
-     "id": "6-12-0-replies-distinguish-sampled-frames-speec",
-     "kind": "new",
-     "text": "Replies distinguish sampled frames, speech excerpts and scanned pages."
     }
    ]
   }

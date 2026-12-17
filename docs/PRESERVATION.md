@@ -2,6 +2,25 @@
 
 Use the Node 24+ source distribution on a trusted operator machine. The regular Move in wizard remains available for routine imports. This separate command-line workflow is for reviewing custom stores before registering another companion. There is no automatic upload. Never place the input, keys, reports, or working directories in a checkout, public share or demo. Use an encrypted private volume with restricted access. Reports, plans, restored files and shadows contain plaintext personal data.
 
+## Memory and evidence in 7.4
+
+Use the private review report to reconcile each database separately. Under `history`, each populated table has a policy, row count and reasons. Compare these to `eligibility` for the final holds after correction propagation. The `unmapped` plan field still requires an explicit archive or exclude choice for all tables outside conversion, including recognized audit and provenance tables. An archive choice never activates records. Exclude is a selection decision, not erasure of a sealed backup.
+
+Match canonical IDs within one source. Approved platform aliases must be unique. Names and historical trust never authorize delivery. Inspect missing references, consolidation markers and prior imports separately. Alternate evidence requires a matching event, dependency, subject and privacy scope. A recovered link remains subject to manual review. Conflicting or withdrawn evidence stays held. Check unbound owners, missing subjects and remaining gaps before any move.
+
+Use only a fresh, complete review after a correction. Rebuild both indexes offline for that companion with the replacement bundle. Existing snapshots are disconnected from their original stores. Linked records in a bundle inherit the earliest evidence deadline. Include linked evidence in the review. Never rely on reconstructing a missing attachment from its name or a media count.
+
+For a typed source use the exact `interpretation` as its card kind. In addition to the original kinds, the reader understands opinion, preference, belief, hypothesis, hypothetical, observation, observed, reported, appraisal, mood, motivation, intention, open-loop, prediction, transition, curiosity and novelty. Keep the same opaque subject and a distinct speaker. Explicit replacements stay within a subject and kind. An observed bundle needs evidence. Expired sources require fresh review. Older moods decay over six hours per half-life and retire at one day. Reviewed intentions and open loops expire within 30 days. A timeline uses event order. Hypothetical entries require a hypothetical question. Current settings govern style. Recheck consequential claims independently.
+
+Historical capability and delivery receipts are audit records. Inspect current permissions before acting. Imported plans, outreach and pending sends stay suspended. Never replay foreign code. For a reviewed portable job, optional `suspended: true` requires a separate resume decision before its due time. Optional `validUntil` uses epoch milliseconds and stops late attempts.
+
+```sh
+node scripts/preserve.ts receipts AGENT_DIR AGENT_ID
+node scripts/preserve.ts reconcile AGENT_DIR AGENT_ID DECISION.json SHA256 --offline-approved
+```
+
+Stop that instance first. Hash the exact decision file bytes. Supply `agent`, `id`, numeric `due` from the receipt and `outcome`. Use `suspend` for a ready job or `resume` for a suspended future occurrence. For an uncertain result check the destination independently before choosing `confirmed`, `not-sent` or `abandon`. These decisions close the occurrence and its series. They never send a message. Review any replacement separately with a new source identity. A blocked or cancelled job cannot be resumed this way.
+
 ## Capture and inspect
 
 Work from a consistent, offline export. Keep an independent complete backup. Supply a unique high-entropy passphrase of at least 20 characters on standard input from a secret manager for both seal and restore. Do not put it on the command line. Use new output paths outside the input.

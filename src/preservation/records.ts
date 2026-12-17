@@ -1,3 +1,4 @@
+import { deadlines } from './reasoning.ts';
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
 const magic = Buffer.from('NTRAGENT1');
 export const privateScopes = ['owner', 'relationship', 'task', 'room', 'medication', 'appointment', 'measurement', 'document'] as const;
@@ -14,6 +15,9 @@ export interface PrivateRecord {
   subject?: string;
   speaker?: string;
   evidence?: string[];
+  interpretation?: string;
+  confidence?: number;
+  counterevidence?: boolean;
   recordKey?: string;
   expires?: string;
   attachment?: string;
@@ -30,6 +34,10 @@ function validate(rows: PrivateRecord[]) {
       typeof r.id !== 'string' ||
       !r.id ||
       (r.expires !== undefined && !Number.isFinite(Date.parse(r.expires))) ||
+      (r.recordKey !== undefined && (typeof r.recordKey !== 'string' || !r.recordKey)) ||
+      (r.confidence !== undefined && (!Number.isFinite(r.confidence) || r.confidence < 0 || r.confidence > 1)) ||
+      (r.interpretation !== undefined && typeof r.interpretation !== 'string') ||
+      (r.counterevidence !== undefined && typeof r.counterevidence !== 'boolean') ||
       (r.subject !== undefined && typeof r.subject !== 'string') ||
       (r.evidence !== undefined && (!Array.isArray(r.evidence) || r.evidence.some((x) => typeof x !== 'string'))) ||
       seen.has(r.id) ||
@@ -40,7 +48,9 @@ function validate(rows: PrivateRecord[]) {
       (['task', 'room'].includes(r.scope) ? !r.context?.trim() : r.context !== undefined) ||
       (r.attachment !== undefined && (r.scope !== 'document' || typeof r.attachment !== 'string')) ||
       (r.supersedes !== undefined &&
-        (seen.get(r.supersedes)?.scope !== r.scope || seen.get(r.supersedes)?.context !== r.context || seen.get(r.supersedes)?.subject !== r.subject))
+        (seen.get(r.supersedes)?.scope !== r.scope ||
+          seen.get(r.supersedes)?.context !== r.context ||
+          seen.get(r.supersedes)?.subject !== r.subject))
     )
       throw Error('Invalid private entry');
     seen.set(r.id, r);
@@ -62,14 +72,14 @@ export function openRecords(id: string, passphrase: string, blob: Buffer): Priva
   return validate(JSON.parse(Buffer.concat([decipher.update(blob.subarray(37, -16)), decipher.final()]).toString('utf8')));
 }
 export function searchRecords(rows: PrivateRecord[], scope: Scope, context: string, cue: string) {
-  const replaced = new Set(rows.map((r) => r.supersedes));
+  const replaced = deadlines(rows);
   const words = cue.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? [];
   return rows
     .filter(
       (r) =>
         r.scope === scope &&
         (r.context ?? '') === context &&
-        !replaced.has(r.id) &&
+        (replaced.get(r.id) ?? 0) > Date.now() &&
         (!r.expires || Date.parse(r.expires) > Date.now()) &&
         words.length &&
         words.every((w) => r.text.toLowerCase().includes(w)),

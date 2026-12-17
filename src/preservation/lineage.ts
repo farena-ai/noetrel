@@ -1,7 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite';
 
+import { historyAudit, disposition } from './history.ts';
+
 type Row = Record<string, unknown>;
 const objectKey: Record<string, string> = {
+  person_snapshots: 'person_snapshot',
+  lived_day_summaries: 'day_summary',
+  working_memory_slots: 'workspace_slot',
   memories: 'memory',
   person_facts: 'person_fact',
   raw_events: 'raw_event',
@@ -14,6 +19,9 @@ const objectKey: Record<string, string> = {
   pinned_owner_truths: 'truth',
 };
 const keys: Record<string, string[]> = {
+  person_snapshot: ['snapshot_id', 'id'],
+  day_summary: ['summary_id', 'id', 'local_day'],
+  workspace_slot: ['slot_id', 'slot_key', 'id'],
   memory: ['memory_id', 'id'],
   person_fact: ['fact_id', 'id'],
   raw_event: ['event_id', 'id'],
@@ -103,7 +111,14 @@ export function lineage(db: DatabaseSync) {
     stmt.setReadBigInts(true);
     return stmt.iterate();
   };
-  let unresolved = 0;
+  const history = historyAudit(db);
+  let unresolved = history.report.ownership.invalid + history.report.unresolved;
+  for (const k of history.blocked) revoked.add(k);
+  for (const [child, parents] of history.parents)
+    for (const k of parents) {
+      if (!edges.has(k)) edges.set(k, []);
+      edges.get(k)!.push(child);
+    }
   if (names.has('roadmap_invalidation_jobs')) {
     for (const row of read('roadmap_invalidation_jobs', ['state'])) if (id(row.state).toLowerCase() !== 'complete') unresolved++;
   }
@@ -175,6 +190,10 @@ export function lineage(db: DatabaseSync) {
           'person_id',
           'source_memory_id',
           'original_memory_id',
+          'expires_at',
+          'retention_until',
+          'canonical_person_id',
+          'subject_person_id',
           'source_event_id',
           'evidence_event_ids_json',
           'source_event_ids_json',
@@ -210,7 +229,7 @@ export function lineage(db: DatabaseSync) {
       const v = ids(r, keys[kind])[0];
       if (!v) continue;
       const key = kind + ':' + v;
-      if (disputedRow(r) || revoked.has('relation:' + id(r.person_id))) revoked.add(key);
+      if (!history.consistent(r) || history.expired(r) || disputedRow(r) || revoked.has('relation:' + id(r.person_id))) revoked.add(key);
       const parents = origins(r);
       if (!parents) revoked.add(key);
       for (const k of parents ?? []) {
@@ -220,19 +239,40 @@ export function lineage(db: DatabaseSync) {
     }
   }
   for (const key of revoked) for (const child of edges.get(key) ?? []) revoked.add(child);
+  history.report.reconciled = [...history.recovered].filter((k) => history.active.has(k) && !revoked.has(k)).length;
+  history.report.facts.recovered = [...history.recovered].filter((k) => !revoked.has(k)).length;
   return {
+    history,
     unresolved,
     successors,
     revoked,
     check(table: string, r: Row) {
       const kind = Object.hasOwn(objectKey, table) ? objectKey[table] : undefined;
       const value = kind ? ids(r, keys[kind])[0] : '';
-      const links = origins(r);
+      const token = disposition(table) === 'review' ? history.enrich(table, r).token : '';
+      const key = value ? kind + ':' + value : token;
+      const original = origins(r);
+      const links =
+        original === null
+          ? null
+          : [
+              ...new Set([
+                ...original.filter((x) => !(history.recovered.has(key) && x.startsWith('memory:'))),
+                ...(history.parents.get(key) ?? []),
+              ]),
+            ];
       return {
-        key: value ? kind + ':' + value : '',
+        key,
         links: links ?? [],
         blocked:
           disputedRow(r) ||
+          !history.consistent(r) ||
+          history.expired(r) ||
+          (key !== '' && revoked.has(key)) ||
+          (table === 'person_facts' && !history.valid(history.actor(r))) ||
+          (table === 'external_identities' &&
+            (!history.valid(history.actor(r)) ||
+              history.ambiguous.has(JSON.stringify([id(r.platform).toLowerCase(), id(r.external_id)])))) ||
           revoked.has('relation:' + id(r.person_id)) ||
           links === null ||
           !!links?.some((k) => revoked.has(k)) ||

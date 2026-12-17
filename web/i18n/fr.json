@@ -24,9 +24,6 @@
   "Paste a chat ID before your question to reference a shared group conversation.": "Collez un identifiant de chat avant votre question pour consulter une discussion de groupe partagée.",
   "Companions discard interrupted check-ins before sending them.": "Les compagnons écartent les messages de suivi interrompus avant leur envoi.",
   "A stale message cursor restarts at the newest page of the requested chat.": "Si le curseur est périmé, la lecture reprend à la page la plus récente de la discussion demandée.",
-  "Ask one companion to draft and another to review in a group chat.": "Dans un groupe, demandez à un compagnon de rédiger un brouillon et à un autre de le relire.",
-  "Get a check-in on a plan for tomorrow when proactive messages are enabled.": "Avec les messages proactifs, votre compagnon peut prendre des nouvelles d’un projet prévu pour demain.",
-  "Replies distinguish sampled frames, speech excerpts and scanned pages.": "Les réponses distinguent les images extraites, les extraits audio et les pages numérisées.",
 "Open a local web project in a coding chat.": "Ouvrez un projet web local dans une discussion de programmation.",
 "Compare the same page at phone, tablet and desktop widths.": "Comparez la même page aux largeurs de téléphone, tablette et ordinateur.",
 "The report separates results for 390, 768 and 1280 pixels.": "Le rapport distingue les résultats pour 390, 768 et 1280 pixels.",
@@ -30064,5 +30061,7 @@
   "Ask about the same topic in that chat and a different channel.": "Posez la même question dans cette discussion et dans un autre canal.",
   "Only the approved chat should recall the test detail.": "Seule la discussion autorisée devrait rappeler le détail du test.",
   "Voice calls can find and read your library PDFs.": "Les appels vocaux permettent de trouver et de lire les PDF de votre bibliothèque.",
-  "Search PDF text while scanned pages wait for approval.": "Recherchez du texte dans un PDF pendant que les pages numérisées attendent votre accord."
+  "Search PDF text while scanned pages wait for approval.": "Recherchez du texte dans un PDF pendant que les pages numérisées attendent votre accord.",
+  "Corrections now follow linked memories.": "Les corrections s’appliquent aussi aux souvenirs associés.",
+  "Review uncertain deliveries before sending again.": "Vérifiez les envois incertains avant de renvoyer un message."
 }

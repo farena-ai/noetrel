@@ -28,7 +28,8 @@ export function translate(home: string, plan: { fingerprint: string; restricted:
       report.corrections.includes(e.source.split(':')[0] + '#' + e.status.split(' #')[1])
     )
       throw Error('Restricted record unavailable');
-    if (['task', 'room'].includes(e.scope) ? !/^[a-zA-Z0-9_.-]{1,120}$/.test(context) : context !== '') throw Error('Invalid context mapping');
+    if (['task', 'room'].includes(e.scope) ? !/^[a-zA-Z0-9_.-]{1,120}$/.test(context) : context !== '')
+      throw Error('Invalid context mapping');
     out.push({
       id: e.ref,
       text: e.text,
@@ -36,6 +37,9 @@ export function translate(home: string, plan: { fingerprint: string; restricted:
       scope: e.scope,
       when: e.when,
       category: e.family,
+      ...(e.interpretation ? { interpretation: e.interpretation } : {}),
+      ...(e.confidence !== undefined ? { confidence: e.confidence } : {}),
+      ...(e.counterevidence ? { counterevidence: true } : {}),
       ...(e.subjectKey ? { subject: e.subjectKey } : {}),
       ...(e.speaker ? { speaker: e.speaker } : {}),
       ...(e.evidence ? { evidence: e.evidence } : {}),
@@ -59,7 +63,8 @@ export function baseline(dir: string, op: string, expected?: string) {
   const path = join(dir, 'persona.json'),
     base = join(dir, 'baseline.json');
   const current = validatePersona(JSON.parse(readFileSync(path, 'utf8')));
-  if (op === 'create') writeFileSync(base, JSON.stringify({ privatePreservation: true, sheet: current }) + '\n', { flag: 'wx', mode: 0o600 });
+  if (op === 'create')
+    writeFileSync(base, JSON.stringify({ privatePreservation: true, sheet: current }) + '\n', { flag: 'wx', mode: 0o600 });
   if (!lstatSync(base).isFile()) throw Error('Invalid baseline');
   const bytes = readFileSync(base);
   const hash = digest(bytes);
@@ -76,6 +81,8 @@ export function baseline(dir: string, op: string, expected?: string) {
     return baseline(dir, 'check');
   }
   if (!['check', 'create'].includes(op)) throw Error('Unknown action');
-  const changed = (Object.keys({ ...sheet, ...current }) as (keyof typeof current)[]).filter((k) => !isDeepStrictEqual(sheet[k], current[k]));
+  const changed = (Object.keys({ ...sheet, ...current }) as (keyof typeof current)[]).filter(
+    (k) => !isDeepStrictEqual(sheet[k], current[k]),
+  );
   return { hash, changed, identityDrift: changed.filter((k) => k !== 'traits'), dials: checkDials(current) };
 }

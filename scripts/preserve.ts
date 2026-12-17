@@ -7,7 +7,7 @@ import { translate, writeProtected, baseline } from '../src/preservation/operato
 import { openRecords, searchRecords } from '../src/preservation/records.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { mountRecords } from '../src/preservation/recall.ts';
-import { schedule, receipts, convertLegacy, cancelJob, compileRecipe } from '../src/preservation/automation.ts';
+import { schedule, receipts, convertLegacy, cancelJob, reconcileJob, compileRecipe } from '../src/preservation/automation.ts';
 import { checkAgentRoot } from '../src/agent-boundary.ts';
 import { comparePairs, survey } from '../src/preservation/survey.ts';
 import { clinicalRecords, disclosure } from '../src/preservation/clinical.ts';
@@ -138,15 +138,22 @@ try {
     }
     case 'restore-health':
     case 'continuity':
+    case 'reconcile':
     case 'cancel':
     case 'mount':
     case 'schedule':
     case 'receipts': {
       checkAgentRoot(a);
       const id = b === 'main' ? 'main' : json(join(a, 'companion.json')).id;
-      if (id !== b || (id === 'main' && existsSync(join(a, 'companion.json'))) || !existsSync(join(a, 'sara.db'))) throw Error('Wrong agent');
+      if (id !== b || (id === 'main' && existsSync(join(a, 'companion.json'))) || !existsSync(join(a, 'sara.db')))
+        throw Error('Wrong agent');
       const db = new DatabaseSync(join(a, 'sara.db'), { readOnly: command === 'receipts' });
       try {
+        if (command === 'reconcile') {
+          const decision = JSON.parse(approvedBytes(c, d, flag).toString('utf8'));
+          if (decision.agent !== id) throw Error('Wrong agent');
+          reconcileJob(db, id, decision.id, decision.due, decision.outcome);
+        }
         if (command === 'cancel') {
           if (d !== '--offline-approved') throw Error('Requires offline approval');
           cancelJob(db, id, c);
@@ -180,7 +187,9 @@ try {
         }
         emit({
           jobs: receipts(db, id),
-          history: db.prepare('SELECT id,due,finished,status FROM portable_receipts WHERE agent=? ORDER BY finished DESC LIMIT 100').all(id),
+          history: db
+            .prepare('SELECT id,due,finished,status FROM portable_receipts WHERE agent=? ORDER BY finished DESC LIMIT 100')
+            .all(id),
         });
       } finally {
         db.close();

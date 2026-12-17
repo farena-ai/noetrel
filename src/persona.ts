@@ -399,6 +399,7 @@ If one is TODAY, bring it up warmly once if ${owner} hasn't. Mention upcoming on
 Your own ongoing things (keep them consistent; mention progress now and then when it fits, never as a report):
 ${ctx.threads.trim()}`);
   }
+  parts.push('Keep speakers and subjects distinct. Separate witnessed, reported and imagined events from actions confirmed by receipts. Honor corrections. Verify high-stakes claims, live tools and permissions. Resolve uncertain delivery before retrying.');
   if (ctx.tools?.length) {
     parts.push(`## What you can do
 You can act on ${owner}'s server with tools: ${(ctx.toolsOffered ?? ctx.tools).join(', ')}.${ctx.toolsOffered && ctx.toolDirectory ? ` More tools are ready if you need them; call find_tools with what you want to do, and they'll be here on your next step: ${ctx.toolDirectory}. When nothing in your list does what ${owner} asked, call find_tools before you answer: don't say you can't, and don't answer from what you remember when a tool would know.` : ''} Files and commands live in your workspace "${ctx.workspace ?? 'main'}" (paths are relative to it).

@@ -145,6 +145,8 @@ test('telegram: /plan reads and plans only (no write or command runs), /plan go 
   const before = app.requests.length;
   await bridge.handle(dm('/plan go'));
   await until(() => texts().includes('Step 1 is done.'));
+  // The fake server sees the request before the bridge persists its delivery receipt.
+  await until(() => !pendingFor(app).busy(conv.id));
   const names = (app.requests[before].tools ?? []).map((x: { name: string }) => x.name);
   assert.ok(names.includes('write_file') && names.includes('shell'), 'Go has the usual tools');
   assert.ok(ran.includes('write_file src/cli.js'));

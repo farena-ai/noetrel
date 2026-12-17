@@ -24,9 +24,6 @@
   "Paste a chat ID before your question to reference a shared group conversation.": "Pega el ID de un chat antes de tu pregunta para consultar una conversación grupal compartida.",
   "Companions discard interrupted check-ins before sending them.": "Los compañeros descartan los mensajes de seguimiento interrumpidos antes de enviarlos.",
   "A stale message cursor restarts at the newest page of the requested chat.": "Si el cursor caducó, la lectura se reinicia en la página más reciente del chat solicitado.",
-  "Ask one companion to draft and another to review in a group chat.": "Pide a un compañero que prepare un borrador y a otro que lo revise en un chat grupal.",
-  "Get a check-in on a plan for tomorrow when proactive messages are enabled.": "Con los mensajes proactivos activados, tu compañero puede preguntarte por un plan para mañana.",
-  "Replies distinguish sampled frames, speech excerpts and scanned pages.": "Las respuestas distinguen fotogramas, fragmentos de voz y páginas escaneadas.",
 "Open a local web project in a coding chat.": "Abre un proyecto web local en un chat de programación.",
 "Compare the same page at phone, tablet and desktop widths.": "Compara la misma página en anchos de móvil, tableta y escritorio.",
 "The report separates results for 390, 768 and 1280 pixels.": "El informe separa los resultados para 390, 768 y 1280 píxeles.",
@@ -30064,5 +30061,7 @@
   "Ask about the same topic in that chat and a different channel.": "Pregunta por el mismo tema en ese chat y en otro canal.",
   "Only the approved chat should recall the test detail.": "Solo el chat autorizado debería recordar el detalle de prueba.",
   "Voice calls can find and read your library PDFs.": "Las llamadas de voz permiten buscar y leer los PDF de tu biblioteca.",
-  "Search PDF text while scanned pages wait for approval.": "Busca texto en PDF mientras las páginas escaneadas esperan aprobación."
+  "Search PDF text while scanned pages wait for approval.": "Busca texto en PDF mientras las páginas escaneadas esperan aprobación.",
+  "Corrections now follow linked memories.": "Las correcciones se aplican a los recuerdos vinculados.",
+  "Review uncertain deliveries before sending again.": "Revisa las entregas dudosas antes de volver a enviar."
 }

@@ -182,7 +182,7 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
     }
   }
   if(app.companionId && app.dataDir && app.memory && memCfg.enabled && !app.demo && !app.member && !external && !workNow && userMsg?.role==='user' && (!conv.partner||opts.alwaysRespondMemory)){
-    const reviewed=continuityContext(store.db,app.dataDir,app.companionId,conv,opts,text,now.getTime());
+    const reviewed=continuityContext(store.db,app.dataDir,app.companionId,conv,opts,text,now.getTime(),app.persona?.traits);
     if(reviewed) peopleText=[peopleText,reviewed].filter(Boolean).join('\n');
   }
   return { injection, usedMarked, lastTime, recalled, revokedHistory, peopleText, peopleFound, relatedNotes, appSafe, peopleGate };

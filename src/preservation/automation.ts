@@ -12,6 +12,8 @@ export interface PortableJob {
   text: string;
   due: number;
   source: string;
+  suspended?: boolean;
+  validUntil?: number;
   everyMinutes?: number;
   calendar?: { expr: string; zone: string };
   action?: 'probe' | 'check' | 'task' | 'telegram';
@@ -38,6 +40,8 @@ export function schedule(db: DatabaseSync, agent: string, job: PortableJob) {
     !job.source.trim() ||
     !Number.isSafeInteger(job.due) ||
     job.due <= 0 ||
+    (job.suspended !== undefined && typeof job.suspended !== 'boolean') ||
+    (job.validUntil !== undefined && (!Number.isSafeInteger(job.validUntil) || job.validUntil <= job.due)) ||
     job.due > 8640000000000000 ||
     !['telegram', 'task'].includes(job.kind) ||
     (job.kind === 'telegram' && (!Number.isSafeInteger(job.owner) || !(Number(job.owner) > 0))) ||
@@ -53,7 +57,9 @@ export function schedule(db: DatabaseSync, agent: string, job: PortableJob) {
  CREATE TABLE IF NOT EXISTS portable_receipts(agent TEXT,id TEXT,due INTEGER,finished INTEGER,status TEXT,PRIMARY KEY(agent,id,due));`);
   db.exec('SAVEPOINT add_portable');
   try {
-    db.prepare("INSERT INTO portable_jobs VALUES(?,?,?,?,?,?,?,?,'ready',0,?)").run(
+    if (/^[a-f0-9]{64}$/.test(job.source) && db.prepare('SELECT 1 FROM portable_jobs WHERE agent=? AND source=?').get(agent, job.source))
+      throw Error('Source already scheduled');
+    db.prepare('INSERT INTO portable_jobs VALUES(?,?,?,?,?,?,?,?,?,0,?)').run(
       agent,
       job.id,
       job.kind,
@@ -62,13 +68,19 @@ export function schedule(db: DatabaseSync, agent: string, job: PortableJob) {
       job.due,
       job.source,
       (job.everyMinutes ?? 0) * 60000,
+      job.suspended ? 'suspended' : 'ready',
       job.due,
     );
-    if (job.calendar || job.action === 'check' || job.action === 'probe')
+    if (job.validUntil || job.calendar || job.action === 'check' || job.action === 'probe')
       db.prepare('INSERT INTO portable_rules VALUES(?,?,?)').run(
         agent,
         job.id,
-        JSON.stringify({ calendar: job.calendar, check: job.action === 'check', probe: job.action === 'probe' }),
+        JSON.stringify({
+          validUntil: job.validUntil,
+          calendar: job.calendar,
+          check: job.action === 'check',
+          probe: job.action === 'probe',
+        }),
       );
     db.exec('RELEASE add_portable');
   } catch (e) {
@@ -85,7 +97,9 @@ export async function runDue(rt: Runtime, now: number) {
   const hasRules = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='portable_rules'").get();
   // A lost acknowledgement may mean delivery succeeded. Do not replay an in-flight send after a crash.
   db.prepare("UPDATE portable_jobs SET status='uncertain' WHERE agent=? AND status='running' AND next<?").run(agent, now - 900000);
-  const jobs = db.prepare("SELECT * FROM portable_jobs WHERE agent=? AND status='ready' AND next<=? ORDER BY next LIMIT 10").all(agent, now);
+  const jobs = db
+    .prepare("SELECT * FROM portable_jobs WHERE agent=? AND status='ready' AND next<=? ORDER BY next LIMIT 10")
+    .all(agent, now);
   for (const j of jobs) {
     const args = [agent, j.id, j.due];
     if (
@@ -99,7 +113,8 @@ export async function runDue(rt: Runtime, now: number) {
     const rule = hasRules ? db.prepare('SELECT rule FROM portable_rules WHERE agent=? AND id=?').get(agent, j.id) : null;
     const policy = rule ? JSON.parse(String(rule.rule)) : {};
     let status = 'completed';
-    if (j.kind === 'telegram') {
+    if (policy.validUntil !== undefined && !(now < policy.validUntil)) status = 'expired';
+    else if (j.kind === 'telegram') {
       if (rt.owner !== j.owner || !Number.isSafeInteger(rt.owner) || Number(rt.owner) <= 0) status = 'blocked';
       else if (!rt.send) status = Number(j.attempts) < 4 ? 'ready' : 'offline';
       else
@@ -128,14 +143,10 @@ export async function runDue(rt: Runtime, now: number) {
       : now + 60000 * 2 ** Math.min(5, Number(j.attempts));
     db.exec('BEGIN IMMEDIATE');
     try {
-      if (status !== 'ready') db.prepare('INSERT INTO portable_receipts VALUES(?,?,?,?,?)').run(...args, now, status);
-      db.prepare('UPDATE portable_jobs SET status=?,due=?,next=?,attempts=? WHERE agent=? AND id=? AND due=?').run(
-        repeat ? 'ready' : status,
-        repeat ? next : j.due,
-        next,
-        repeat ? 0 : Number(j.attempts) + 1,
-        ...args,
-      );
+      const changed = db
+        .prepare("UPDATE portable_jobs SET status=?,due=?,next=?,attempts=? WHERE agent=? AND id=? AND due=? AND status='running'")
+        .run(repeat ? 'ready' : status, repeat ? next : j.due, next, repeat ? 0 : Number(j.attempts) + 1, ...args);
+      if (changed.changes && status !== 'ready') db.prepare('INSERT INTO portable_receipts VALUES(?,?,?,?,?)').run(...args, now, status);
       db.exec('COMMIT');
     } catch (err) {
       db.exec('ROLLBACK');
@@ -254,8 +265,40 @@ export function compileRecipe(
 }
 export function cancelJob(db: DatabaseSync, agent: string, id: string) {
   if (
-    !db.prepare("UPDATE portable_jobs SET status='cancelled' WHERE agent=? AND id=? AND status IN ('ready','offline','blocked')").run(agent, id)
-      .changes
+    !db
+      .prepare("UPDATE portable_jobs SET status='cancelled' WHERE agent=? AND id=? AND status IN ('ready','offline','blocked','suspended')")
+      .run(agent, id).changes
   )
     throw Error('No cancellable job');
+}
+
+export function reconcileJob(
+  db: DatabaseSync,
+  agent: string,
+  id: string,
+  due: number,
+  outcome: 'confirmed' | 'not-sent' | 'abandon' | 'suspend' | 'resume',
+  now = Date.now(),
+) {
+  if (!['confirmed', 'not-sent', 'abandon', 'suspend', 'resume'].includes(outcome) || !Number.isSafeInteger(due))
+    throw Error('Invalid decision');
+  const resume = outcome === 'resume',
+    pause = outcome === 'suspend';
+  if (resume && due <= now) throw Error('Rebuild missed schedule');
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = db
+      .prepare('UPDATE portable_jobs SET status=? WHERE agent=? AND id=? AND due=? AND status=?')
+      .run(resume ? 'ready' : pause ? 'suspended' : outcome, agent, id, due, resume ? 'suspended' : pause ? 'ready' : 'uncertain');
+    if (!result.changes) throw Error('No matching occurrence');
+    if (!pause && !resume)
+      db.prepare(
+        `INSERT INTO portable_receipts VALUES (?,?,?,?,?)
+   ON CONFLICT(agent,id,due) DO UPDATE SET finished=excluded.finished,status=excluded.status WHERE portable_receipts.status='uncertain'`,
+      ).run(agent, id, due, now, outcome);
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
 }

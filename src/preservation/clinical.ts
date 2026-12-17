@@ -1,3 +1,4 @@
+import { deadlines } from './reasoning.ts';
 import { lstatSync, readFileSync, existsSync } from 'node:fs';
 import { resolve, relative, isAbsolute, sep } from 'node:path';
 import { digest, readonlyDB, hashFile } from './vault.ts';
@@ -111,11 +112,11 @@ export function disclosure(
 ) {
   if (!recipient || recipient !== grant.recipient || Date.parse(exactTime(grant.expires)) <= Date.now() || !grant.ids.length)
     throw Error('Recipient not authorized');
-  const old = new Set(rows.map((r) => r.supersedes));
+  const old = deadlines(rows);
   const selected = rows.filter(
     (r) =>
       grant.ids.includes(r.id) &&
-      !old.has(r.id) &&
+      (old.get(r.id)??0)>Date.now() &&
       (!r.expires || Date.parse(r.expires) > Date.now()) &&
       (['medication', 'measurement', 'appointment'].includes(r.scope) || (r.scope === 'document' && grant.allowDocuments === true)),
   );

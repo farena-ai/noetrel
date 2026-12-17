@@ -8,6 +8,7 @@ import { Redactor } from '../redact.ts';
 import { database, digest, hashFile, inventory, readonlyDB } from './vault.ts';
 
 import { stepRule } from './cadence.ts';
+import { disposition, instant, narrative, type historyAudit } from './history.ts';
 import { lineage } from './lineage.ts';
 import { projection, profileCoverage } from './projection.ts';
 export const groups = {
@@ -59,6 +60,9 @@ export interface Entry {
   hold: string;
   scope?: 'owner' | 'relationship' | 'task' | 'room';
   expires?: string;
+  interpretation?: string;
+  confidence?: number;
+  counterevidence?: boolean;
   subjectKey?: string;
   evidence?: string[];
   recordKey?: string;
@@ -67,10 +71,11 @@ export interface Entry {
   pinned: boolean;
   status: string;
 }
-function record(source: string, kind: Family, r: Row, ordinal: number): Entry {
+function record(source: string, kind: Family, r: Row, ordinal: number, description?: string): Entry {
   const status = field(r, 'state', 'status', 'stage').toLowerCase();
   const table = source.slice(source.lastIndexOf(':') + 1);
-  const structured = projection(table, r);
+  const extension = disposition(table) === 'review';
+  const structured = extension ? (description ?? narrative(table, r)) : projection(table, r);
   const text =
     structured ||
     field(
@@ -118,9 +123,19 @@ function record(source: string, kind: Family, r: Row, ordinal: number): Entry {
     (table === 'person_aliases' && !['verified_identity', 'approved'].includes(status)) ||
     ['0', 'false'].includes(field(r, 'active').toLowerCase()) ||
     !!field(r, 'superseded_by', 'replaced_by', 'deleted_at', 'revoked_at', 'withdrawn_at', 'forgotten_at', 'corrected_by') ||
-    ['hidden', 'private', 'deleted', 'forgotten', 'superseded', 'revoked', 'contradicted', 'withdrawn', 'archived', 'is_deleted', 'is_private'].some(
-      (k) => !['', '0', 'false', 'no'].includes(field(r, k).toLowerCase()),
-    ) ||
+    [
+      'hidden',
+      'private',
+      'deleted',
+      'forgotten',
+      'superseded',
+      'revoked',
+      'contradicted',
+      'withdrawn',
+      'archived',
+      'is_deleted',
+      'is_private',
+    ].some((k) => !['', '0', 'false', 'no'].includes(field(r, k).toLowerCase())) ||
     !['', 'none', 'clear'].includes(field(r, 'contradiction_state').toLowerCase()) ||
     /candidate|retract|reject|disput|contradic|supersed|revok|delete|forget|forgot|invalid|withdraw|expire|archive|cancel|private/i.test(
       [r.state, r.status, r.stage].join(' '),
@@ -138,6 +153,7 @@ function record(source: string, kind: Family, r: Row, ordinal: number): Entry {
             ? 'room'
             : undefined;
   const historical =
+    extension ||
     [
       'lived_day_summaries',
       'experiential_reflections',
@@ -164,7 +180,16 @@ function record(source: string, kind: Family, r: Row, ordinal: number): Entry {
       (k) => !['', 'owner', 'normal', 'public', 'low', 'standard'].includes(field(r, k).toLowerCase()),
     );
   const speaker = field(r, 'speaker_id', 'participant_id', 'sender_id', 'speaker', 'author', 'sender', 'role');
-  const subject = field(r, 'person_id', 'subject_id', 'target_person_id', 'other_person_id', ...(kind === 'person' ? ['id'] : []));
+  const subject = field(
+    r,
+    'person_id',
+    'canonical_person_id',
+    'subject_person_id',
+    'subject_id',
+    'target_person_id',
+    'other_person_id',
+    ...(kind === 'person' ? ['id'] : []),
+  );
   const reviewedScope =
     (scope === 'owner' && kind === 'relation' ? 'relationship' : scope) ??
     (!label && historical ? (kind === 'relation' ? 'relationship' : 'owner') : undefined);
@@ -250,6 +275,7 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
   const corrections = new Set<string>();
   const revisions: Record<string, string> = Object.create(null);
   const invalidCorrections: string[] = [];
+  const history: Record<string, ReturnType<typeof historyAudit>['report']> = Object.create(null);
   const lineageSummary: Record<string, { withdrawn: number; replacements: number }> = Object.create(null);
   const eligibility: Record<string, Record<string, number>> = Object.create(null);
   const identityFields = { fields: 0, readable: 0, invalid: 0 };
@@ -277,12 +303,14 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
       try {
         if (db.prepare('PRAGMA quick_check(1)').get()?.quick_check !== 'ok') throw Error('Invalid database');
         const graph = lineage(db);
+        history[name] = graph.history.report;
         if (graph.unresolved) invalidCorrections.push(name);
         for (const [old, next] of graph.successors) revisions[digest(name + '\0' + old)] = digest(name + '\0' + next);
         lineageSummary[name] = { withdrawn: graph.revoked.size, replacements: graph.successors.size };
         for (const { name: table, type } of db.prepare('PRAGMA table_list').all()) {
           if (typeof table !== 'string' || table.startsWith('sqlite_') || type !== 'table') continue;
-          const kind = family(table),
+          const extension = disposition(table) === 'review';
+          const kind: Family = extension ? (table === 'person_hypotheses' ? 'relation' : 'episode') : family(table),
             source = name + ':' + table;
           const quoted = '"' + table.replaceAll('"', '""') + '"';
           schemas[source] = db
@@ -293,7 +321,10 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
           if (kind === 'other') {
             const n = Number(db.prepare('SELECT count(*) n FROM ' + quoted).get()!.n);
             counts[source] = n;
-            if (n) unmapped.push(source);
+            if (n) {
+              unmapped.push(source);
+              history[name].disposition[table] ??= { policy: 'unknown', rows: n, reasons: { archive: n } };
+            }
             total += n;
             held.archive = (held.archive ?? 0) + n;
             continue;
@@ -308,8 +339,39 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
               identityFields.readable += c.readable;
               identityFields.invalid += c.invalid;
             }
-            const e = record(source, kind, row, i++);
+            const extra = extension ? graph.history.enrich(table, row) : undefined;
+            const e = record(source, kind, row, i++, extra?.description);
             const trace = graph.check(table, row);
+            if (extra?.contrary) e.counterevidence = true;
+            const bound = Math.min(extra?.until ?? Infinity, instant(row.expires_at) ?? Infinity, instant(row.retention_until) ?? Infinity);
+            const expiry = bound === Infinity ? undefined : bound;
+            const timestamp = extra?.observed ?? instant(e.when || row.recorded_at || row.observed_at);
+            if (timestamp !== undefined && Number.isFinite(timestamp) && !/^\d{4}-\d\d-\d\d$/.test(e.when))
+              e.when = new Date(timestamp).toISOString();
+            if (expiry !== undefined && Number.isFinite(expiry)) e.expires = new Date(expiry).toISOString();
+            if (extra?.kind) e.interpretation = extra.kind;
+            else if (kind === 'opinion')
+              e.interpretation = table === 'preferences' ? 'preference' : table === 'beliefs' ? 'belief' : 'opinion';
+            else if (table === 'trust_ledger') e.interpretation = 'trust';
+            else if (table === 'relationship_repairs') e.interpretation = 'repair';
+            else if (table === 'experiential_reflections') e.interpretation = 'lesson';
+            const confidence = field(row, 'confidence', 'probability');
+            if (confidence && Number(confidence) >= 0 && Number(confidence) <= 1) e.confidence = Number(confidence);
+            else if (confidence) {
+              e.hold = 'review-only';
+              delete e.scope;
+            }
+            if (field(row, 'evidence_against_json') && !['[]', '{}', 'null'].includes(field(row, 'evidence_against_json')))
+              e.counterevidence = true;
+            if (
+              (extra && (extra.reason !== 'review' || !extra.description)) ||
+              (expiry !== undefined && !(expiry > Date.now())) ||
+              (e.person && ['relation', 'episode', 'feeling', 'opinion', 'evidence'].includes(kind) && !graph.history.valid(e.person)) ||
+              (['relation', 'evidence', 'episode', 'opinion'].includes(kind) && !graph.history.matches(e.text, e.person))
+            ) {
+              e.hold = 'review-only';
+              delete e.scope;
+            }
             if (trace.key) e.recordKey = digest(name + '\0' + trace.key);
             if (trace.links.length) e.evidence = trace.links.map((k) => digest(name + '\0' + k));
             if (trace.blocked || (graph.unresolved && kind !== 'correction')) {
@@ -343,6 +405,7 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
             if (kind === 'evidence' && field(row, 'memory_id', 'id')) e.status += ' #' + field(row, 'memory_id', 'id');
             visit(e);
           }
+          if (i) history[name].disposition[table] ??= { policy: kind, rows: i, reasons: eligibility[source] };
         }
       } finally {
         db.close();
@@ -409,7 +472,11 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
           active: !!job?.enabled && !['paused', 'completed'].includes(e.status),
           scripted: !!r.script,
           schedule,
-          transport: /imessage|photon|bluebubbles/i.test(JSON.stringify(r)) ? 'legacy' : /telegram/i.test(JSON.stringify(r)) ? 'telegram' : 'review',
+          transport: /imessage|photon|bluebubbles/i.test(JSON.stringify(r))
+            ? 'legacy'
+            : /telegram/i.test(JSON.stringify(r))
+              ? 'telegram'
+              : 'review',
         });
         visit(e);
       });
@@ -448,7 +515,8 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
       !Array.from(links).some(
         ([other, m]) =>
           other !== person &&
-          (m.get('telegram')?.has(target) || origins.some((origin) => ['imessage', 'photon', 'bluebubbles'].some((k) => m.get(k)?.has(origin)))),
+          (m.get('telegram')?.has(target) ||
+            origins.some((origin) => ['imessage', 'photon', 'bluebubbles'].some((k) => m.get(k)?.has(origin)))),
       );
     return { person, origins, target: unique ? target : '', ref: digest(JSON.stringify([person, origins, targets])) };
   }).filter((x) => x.origins.length);
@@ -461,6 +529,7 @@ export function inspectHome(home: string, each?: (e: Entry) => void) {
     schemas,
     eligibility,
     invalidCorrections,
+    history,
     lineageSummary,
     identityFields,
     revisions,

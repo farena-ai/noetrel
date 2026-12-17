@@ -206,7 +206,7 @@ test('offline helper binds requests to one companion and rejects changed, expire
 test('same-name subjects, private facts, retrospective feelings, projects and room dialogue retain scope', (t) => {
   const { home, dir } = fixture(t),
     db = new DatabaseSync(join(home, 'inventory.db'));
-  db.exec(`CREATE TABLE persons(person_id,name); INSERT INTO persons VALUES ('red','Robin'),('blue','Robin');
+  db.exec(`CREATE TABLE persons(person_id,name); INSERT INTO persons VALUES ('red','Robin'),('blue','Robin'); UPDATE external_identities SET person_id='red';
     CREATE TABLE person_facts(person_id,content); INSERT INTO person_facts VALUES ('red','enjoys pottery'),('blue','enjoys puzzles');
     CREATE TABLE autobiographical_episodes(person_id,content,created_at); INSERT INTO autobiographical_episodes VALUES('red','pottery class','2026-01-01');
     CREATE TABLE affect_state(person_id,emotion,created_at); INSERT INTO affect_state VALUES('red','inspired','2026-01-01');

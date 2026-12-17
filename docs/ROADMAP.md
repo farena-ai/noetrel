@@ -1,5 +1,66 @@
 # Roadmap
 
+## 7.4.0 — Memory and evidence
+
+- [x] 1. Historical schema discovery
+- [x] 2. Canonical and alternate person IDs
+- [x] 3. Legacy import reconciliation
+- [x] 4. Consolidation markers
+- [x] 5. Evidence gap recovery
+- [x] 6. Dependency graph
+- [x] 7. Correction propagation
+- [x] 8. Subject ownership and exclusion rules
+- [x] 9. Historical identity reconciliation
+- [x] 10. Independent relationship histories
+- [x] 11. Relationship confidence and trust
+- [x] 12. Person hypotheses
+- [x] 13. Speaker, observer and subject separation
+- [x] 14. Durable correction protections
+- [x] 15. Cross-platform identity continuity
+- [x] 16. Agent isolation tests
+- [x] 17. Experience bundles
+- [x] 18. Associated messages, media and evidence
+- [x] 19. Chronological reconstruction
+- [x] 20. Historical state transitions
+- [x] 21. Experience-driven lessons
+- [x] 22. Performed vs observed vs reported actions
+- [x] 23. Evidence-backed autobiographical recall
+- [x] 24. Appraisals
+- [x] 25. Motivation relevance and retirement
+- [x] 26. Mood decay
+- [x] 27. Emotional cause and effect
+- [x] 28. Opinions and preferences
+- [x] 29. Drift prevention and restoration
+- [x] 30. Personality controls
+- [x] 31. Facts vs beliefs and hypotheses
+- [x] 32. Counterfactual separation
+- [x] 33. Confidence calibration
+- [x] 34. Evidence for and against
+- [x] 35. Expiration and revalidation
+- [x] 36. High-stakes verification
+- [x] 37. Consistent reasoning across models
+- [x] 38. World observations
+- [x] 39. Source freshness and retention
+- [x] 40. Environmental changes
+- [x] 41. Capability revisions
+- [x] 42. Tool availability and permission checks
+- [x] 43. Capability learning from receipts
+- [x] 44. Intention lifecycle
+- [x] 45. Open commitments
+- [x] 46. Proactive communication relevance
+- [x] 47. Duplicate action prevention
+- [x] 48. Uncertain delivery reconciliation
+- [x] 49. Cancellation and loop prevention
+- [x] 50. Suspended operation restoration
+- [x] 51. Per-table disposition reports
+- [x] 52. Retention and exclusions
+- [x] 53. Evidence reconciliation
+- [x] 54. Multi-agent privacy stress tests
+- [x] 55. Behavioral comparison
+- [x] 56. Synthetic scale and recovery
+
+Historical sources are reviewed offline. A table policy does not imply automatic conversion, a permission grant or approval to move a profile. See [Preservation](PRESERVATION.md).
+
 ## 7.3.1 — Library access on calls
 
 - [x] Voice calls can find and read your library PDFs.

@@ -5,6 +5,14 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.4.0 (2026-12-17)
+
+- Fixed: Corrections now follow linked memories.
+- New: Review uncertain deliveries before sending again.
+- Offline review now checks identity, ownership, evidence, age and conflicting accounts. Reviewed memories stay separate for each companion and audience.
+- See the difference between a past action and current tool access. Personality controls remain live when reviewing experiences.
+- Updated the optional developer Storybook fixture to Vite 7.3.8.
+
 ## 7.3.1 (2026-12-16)
 
 - Fixed: Voice calls can find and read your library PDFs.

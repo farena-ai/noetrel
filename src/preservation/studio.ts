@@ -168,6 +168,8 @@ export function rehearse(home: string, shadow: string, p: Plan) {
     blockers.push('review each unmapped table');
   if (report.identityFields.invalid || report.identityFields.fields !== report.identityFields.readable)
     blockers.push('review unsupported identity fields');
+  if (Object.values(report.history).some(h=>h.ambiguous||h.ownership.unbound||h.capabilities.conflicts))
+    blockers.push('resolve ownership and revision conflicts');
   if (report.invalidCorrections.length) blockers.push('resolve correction targets');
   if (report.omitted.some((n) => /^(?:profiles|\.profiles)$/i.test(n))) blockers.push('select a single frozen profile');
   if (report.duplicates.length) blockers.push('duplicate databases');
@@ -367,6 +369,7 @@ export function rehearse(home: string, shadow: string, p: Plan) {
         sourceCounts: report.counts,
         identityFields: report.identityFields,
         eligibility: report.eligibility,
+        history: report.history,
         lineage: report.lineageSummary,
         unmapped: report.unmapped,
         dispositions: p.unmapped ?? {},

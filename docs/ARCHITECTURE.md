@@ -1,5 +1,9 @@
 # Architecture
 
+## 7.4.0 — Memory and evidence
+
+The offline reader builds a dependency graph per source. It checks identity, assertions, revision, scope, expiration and media membership before offering a restricted record. The operator must select each one. Audit and capability tables produce counts without enabling actions. Reviewed recall binds the database to its companion vault and indexes by verified audience. Evidence deadlines propagate before encryption. Turn-time ranking uses live traits, relevance, confidence and observation time. The native action trace distinguishes tool success from today's permission. Portable jobs use agent and occurrence checks across stops and restarts. See [Preservation](PRESERVATION.md).
+
 ## 7.3.1 — Library access on calls
 
 LiveCall reserves a slot for the library within the existing eligible tool set. Automatic access can include a count of searchable PDFs. Names and passages require a tool call. The tool checks permissions again after a tap. The store makes extracted PDF text searchable at a scan wait and recovers older jobs at startup. Search availability is independent of scan completion. An image-only PDF still requires recognition.

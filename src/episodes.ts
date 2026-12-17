@@ -58,7 +58,11 @@ export function outcome(app: AppContext, source: StoredMessage) {
     const actions = steps.flatMap(s => JSON.parse(String(s.tools)) as ToolStep[]);
     const test = codingEvidence(actions);
     const receipts = actions.filter(a => ['write_file','edit_file','apply_patch','make_document','remind','send_message','calendar_add','shell'].includes(a.name) &&
-      ['ok','denied','error'].includes(a.status)).slice(-5).map(a => ({ tool: a.name, status: a.status }));
+      ['ok','denied','error'].includes(a.status)).slice(-5).map(a => {
+        const available = app.tools?.enabled(app.settings.get().toolPermissions).some(t => t.spec.name === a.name);
+        return { tool: a.name, status: a.status, performed: a.status === 'ok',
+          currentPermission: available ? app.tools.permission(a.name, app.settings.get().toolPermissions) : 'unavailable' };
+      });
     return receipts.length || test ? { receipts, test } : undefined;
   } catch { return; }
 }
