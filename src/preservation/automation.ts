@@ -1,3 +1,9 @@
+import { proactiveSettings, quietNow } from '../life.ts';
+import { bindReviewStore, withdrawn } from './reasoning.ts';
+import { Vault } from '../vault.ts';
+import { join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { reserve } from './delivery.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { AppContext } from '../chat.ts';
 import { mapJob, normalizeJob, validZone } from '../movein/schedules.ts';
@@ -8,6 +14,7 @@ import { inspectHome, permitted } from './catalog.ts';
 export interface PortableJob {
   id: string;
   kind: 'telegram' | 'task';
+  account?: string;
   owner?: number;
   text: string;
   due: number;
@@ -22,6 +29,9 @@ interface Runtime {
   db: DatabaseSync;
   agent: string;
   owner?: number;
+  sender?: string;
+  defer?: () => boolean;
+  claim?: (source: string, due: number) => void;
   send?: (id: number, text: string) => Promise<void>;
 }
 
@@ -76,11 +86,12 @@ export function schedule(db: DatabaseSync, agent: string, job: PortableJob) {
       job.suspended ? 'suspended' : 'ready',
       job.due,
     );
-    if (job.validUntil || job.calendar || job.action === 'check' || job.action === 'probe')
+    if (job.account || job.validUntil || job.calendar || job.action === 'check' || job.action === 'probe')
       db.prepare('INSERT INTO portable_rules VALUES(?,?,?)').run(
         agent,
         job.id,
         JSON.stringify({
+          account: job.account,
           validUntil: job.validUntil,
           calendar: job.calendar,
           check: job.action === 'check',
@@ -103,9 +114,24 @@ export async function runDue(rt: Runtime, now: number) {
   // A lost acknowledgement may mean delivery succeeded. Do not replay an in-flight send after a crash.
   db.prepare("UPDATE portable_jobs SET status='uncertain' WHERE agent=? AND status='running' AND next<?").run(agent, now - 900000);
   const jobs = db
-    .prepare("SELECT * FROM portable_jobs WHERE agent=? AND status='ready' AND next<=? ORDER BY next LIMIT 10")
-    .all(agent, now);
+    .prepare(
+      "SELECT * FROM portable_jobs WHERE agent=? AND status='ready' AND next<=? AND (?=0 OR kind!='telegram') ORDER BY next,id LIMIT 10",
+    )
+    .all(agent, now, rt.defer?.() ? 1 : 0);
   for (const j of jobs) {
+    const rule = hasRules ? db.prepare('SELECT rule FROM portable_rules WHERE agent=? AND id=?').get(agent, j.id) : null;
+    const policy = rule ? JSON.parse(String(rule.rule)) : {};
+    if (j.kind === 'telegram' && rt.sender !== undefined) {
+      if (rt.defer?.()) continue;
+      if (!policy.account || (rt.sender && rt.sender !== policy.account)) {
+        db.prepare("update portable_jobs set status='suspended' where agent=? and id=? and status='ready' and due=?").run(
+          agent,
+          j.id,
+          j.due,
+        );
+        continue;
+      }
+    }
     const args = [agent, j.id, j.due];
     if (
       !db
@@ -115,16 +141,26 @@ export async function runDue(rt: Runtime, now: number) {
         .run(now, ...args, now).changes
     )
       continue;
-    const rule = hasRules ? db.prepare('SELECT rule FROM portable_rules WHERE agent=? AND id=?').get(agent, j.id) : null;
-    const policy = rule ? JSON.parse(String(rule.rule)) : {};
     let status = 'completed';
     if (policy.validUntil !== undefined && !(now < policy.validUntil)) status = 'expired';
     else if (j.kind === 'telegram') {
       if (rt.owner !== j.owner || !Number.isSafeInteger(rt.owner) || Number(rt.owner) <= 0) status = 'blocked';
-      else if (!rt.send) status = Number(j.attempts) < 4 ? 'ready' : 'offline';
+      else if (!rt.send || rt.sender === '') status = Number(j.attempts) < 4 ? 'ready' : 'offline';
       else
         try {
+          rt.claim?.(String(j.source), Number(j.due));
+          const finish = reserve(
+            db,
+            agent,
+            String(j.id),
+            String(j.source),
+            1,
+            Number(j.due),
+            { channel: 'telegram', account: rt.sender, recipient: String(j.owner) },
+            String(j.body),
+          );
           await rt.send(Number(j.owner), String(j.body));
+          finish('acknowledged');
           status = 'acknowledged';
         } catch {
           status = 'uncertain';
@@ -159,6 +195,41 @@ export async function runDue(rt: Runtime, now: number) {
     }
   }
 }
+export function pinPortable(
+  db: DatabaseSync,
+  agent: string,
+  pin: { id: string; owner: number; account: string; source: string; due: number },
+) {
+  if (
+    !/^[1-9][0-9]{0,19}$/.test(pin.account) ||
+    typeof pin.account !== 'string' ||
+    !Number.isSafeInteger(pin.owner) ||
+    pin.owner <= 0 ||
+    !Number.isSafeInteger(pin.due)
+  )
+    throw Error('Invalid pairing');
+  db.exec('begin immediate');
+  try {
+    if (
+      !db
+        .prepare(
+          "UPDATE portable_jobs SET status='ready',next=due WHERE agent=? AND id=? AND owner=? AND source=? AND due=? AND status='suspended' AND kind='telegram'",
+        )
+        .run(agent, pin.id, pin.owner, pin.source, pin.due).changes
+    )
+      throw Error('Wrong suspended route');
+    db.prepare("insert into portable_rules values(?,?,?) on conflict(agent,id) do update set rule=json_set(rule,'$.account',?)").run(
+      agent,
+      pin.id,
+      JSON.stringify({ account: pin.account }),
+      pin.account,
+    );
+    db.exec('commit');
+  } catch (e) {
+    db.exec('rollback');
+    throw e;
+  }
+}
 export function portableTick(app: AppContext, now: Date) {
   if (app.demo || app.member || !app.store?.db || !app.companionId) return;
   const cfg = app.settings.get().telegram;
@@ -167,6 +238,18 @@ export function portableTick(app: AppContext, now: Date) {
     {
       agent: app.companionId,
       db: app.store.db,
+      defer: () => !proactiveSettings(app).enabled || quietNow(app, now),
+      claim: (source, due) => {
+        const dir = join(app.dataDir, 'private-records');
+        if (!existsSync(join(dir, 'master.key'))) throw Error('Missing route vault');
+        const agent = app.companionId!,
+          v = new Vault(dir);
+        bindReviewStore(app.store.db, agent, v);
+        const mark = 'work75-' + digest(agent + '|' + source);
+        if (withdrawn(v, agent, [source]) || !(Number(v.get(mark) ?? 0) < due)) throw Error('Route held');
+        v.set(mark, String(due));
+      },
+      sender: tg?.workflowAccount?.() ?? '',
       owner: cfg?.ownerChatId,
       ...(cfg?.enabled && tg?.status().running ? { send: (id: number, text: string) => tg.send(id, text) } : {}),
     },

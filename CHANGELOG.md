@@ -5,6 +5,13 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.7.0 (2026-12-17)
+
+- New: See why a memory is on hold.
+- New: Check for missed or duplicate jobs.
+- Review sensitive records first, trace proposals back to their sources and keep new testimony separate from older evidence. Review stays local and scoped to each agent.
+- Compare expected runs with actual dispatches, rehearse recovery with selected attachments and require signed review evidence. Older portable Telegram reminders need their bot account paired before delivery. No automatic transfer.
+
 ## 7.6.0 (2026-12-17)
 
 - New: Compare memories with the original conversation.

@@ -1,3 +1,4 @@
+import { reserve, deliveries } from './delivery.ts';
 import { withdrawn } from './reasoning.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
@@ -10,6 +11,8 @@ import { permitted } from './catalog.ts';
 import { calendarNext } from './automation.ts';
 
 type Trigger = 'timer' | 'owner-turn' | 'startup' | 'command' | 'tool';
+export { ingest, projection, repairEvidence } from './evidence-links.ts';
+export { restoreTrial } from './workflow-actions.ts';
 export interface Program {
   work?: boolean;
   steps?: WorkflowStep[];
@@ -18,7 +21,18 @@ export interface Program {
   id: string;
   version: number;
   source: string;
-  action: 'monitor' | 'maintain' | 'summarize' | 'reflect' | 'explore' | 'project' | 'notify' | 'task' | 'plugin' | 'relay';
+  action:
+    | 'repair-index'
+    | 'monitor'
+    | 'maintain'
+    | 'summarize'
+    | 'reflect'
+    | 'explore'
+    | 'project'
+    | 'notify'
+    | 'task'
+    | 'plugin'
+    | 'relay';
   input?: { name: string; revision: number };
   body: string;
   due: number;
@@ -40,6 +54,8 @@ export interface Runtime extends Host {
   send?: (route: NonNullable<Program['route']>, text: string) => Promise<void>;
   handle?: (p: Program, signal: AbortSignal) => Promise<string>;
   allow?: (p: Program) => boolean;
+  observed?: (p: Program, due: number, at: number, status: string) => void;
+  suppress?: (p: Program) => boolean;
 }
 const name = (v: string) => typeof v === 'string' && /^[a-z][a-z0-9_-]{1,39}$/.test(v);
 const stamp = (v: number) => Number.isSafeInteger(v) && v > 0 && v <= 8640000000000000;
@@ -54,7 +70,9 @@ export function validateProgram(agent: string, p: Program) {
     !/^[a-f0-9]{64}$/.test(p.source) ||
     !Number.isSafeInteger(p.version) ||
     p.version < 1 ||
-    !['monitor', 'maintain', 'summarize', 'reflect', 'explore', 'project', 'notify', 'task', 'plugin', 'relay'].includes(p.action) ||
+    !['repair-index', 'monitor', 'maintain', 'summarize', 'reflect', 'explore', 'project', 'notify', 'task', 'plugin', 'relay'].includes(
+      p.action,
+    ) ||
     !['timer', 'owner-turn', 'startup', 'command', 'tool'].includes(p.trigger ?? 'timer') ||
     !stamp(p.due) ||
     !stamp(p.until) ||
@@ -118,7 +136,7 @@ export function validateProgram(agent: string, p: Program) {
     (p.plugin && (!name(p.plugin.id) || !name(p.plugin.schedule) || !/^[a-f0-9]{64}$/.test(p.plugin.revision)))
   )
     throw Error('Unpinned plugin');
-  if (['task', 'plugin', 'project'].includes(p.action) && p.limit > 24) throw Error('Excessive action rate');
+  if (['repair-index', 'task', 'plugin', 'project'].includes(p.action) && p.limit > 24) throw Error('Excessive action rate');
 }
 function open(h: Host, create = false) {
   checkAgentRoot(h.dir);
@@ -157,8 +175,8 @@ function transaction<T>(db: DatabaseSync, action: () => T) {
     throw err;
   }
 }
-export function controlVault(h: Host) {
-  return open(h);
+export function controlVault(h: Host, initialize = false) {
+  return open(h, initialize);
 }
 export function enroll(h: Host, p: Program) {
   validateProgram(h.agent, p);
@@ -211,6 +229,10 @@ export function reviewState(h: Host) {
         runs: Number(r.n),
       };
     });
+}
+export function deliveryHistory(h: Host, id: string) {
+  open(h);
+  return deliveries(h.db, h.agent, id);
 }
 export function workLog(h: Host, id: string) {
   const v = open(h);
@@ -324,6 +346,9 @@ function stage(h: Host, p: Program, due: number, now: number, signal: AbortSigna
           when: input.when,
           source: input.source,
           run: p.source,
+          occurrence: digest(JSON.stringify([h.agent, p.source, p.version, due])),
+          provenance: input.provenance ?? null,
+          link: input.provenance ? 'pending' : 'unbound',
           due,
           text: input.text,
         }),
@@ -332,7 +357,10 @@ function stage(h: Host, p: Program, due: number, now: number, signal: AbortSigna
   }
   return (status: string, receipt: string) => {
     if (signal.aborted || status === 'uncertain') return;
-    const refs = [p.source, ...(input ? [input.source] : [])];
+    const refs = [
+      p.source,
+      ...(input ? [input.source, ...(input.provenance?.events ?? []), ...(input.provenance ? [input.provenance.revision] : [])] : []),
+    ];
     if (withdrawn(v, h.agent, refs)) throw Error('Withdrawn');
     if (p.steps?.includes('checkpoint')) records.push({ step: 'checkpoint', value: String(due) });
     const route = p.route ? digest(JSON.stringify([h.agent, p.route])) : null;
@@ -416,6 +444,7 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
       running.set(id, controller);
       let persist: ReturnType<typeof stage> | undefined,
         receipt = '';
+      let complete: ((status: string) => void) | undefined;
       let status = 'completed',
         sealed: string | null = null;
       try {
@@ -424,7 +453,9 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
         if (h.allow && !h.allow(p)) throw Error('Permission changed');
         signal.throwIfAborted();
         v.set(watermark, String(due));
-        if (p.action === 'notify') {
+        if (h.suppress?.(p)) status = 'silent';
+        else if (p.action === 'notify') {
+          complete = reserve(db, h.agent, p.id, p.source, p.version, due, p.route!, p.body);
           let timer: ReturnType<typeof setTimeout> | undefined;
           try {
             await Promise.race([
@@ -476,6 +507,7 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
             ).changes
         )
           return;
+        complete?.(status);
         persist?.(status, receipt);
         db.prepare('update native_runs set status=?,finished=?,result=? where id=? and version=? and due=?').run(
           status,
@@ -486,10 +518,19 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
           due,
         );
       });
+      h.observed?.(p, due, now, status);
     }
     return ran;
   } finally {
     busy.delete(db);
+  }
+}
+// Yield between batches so other agents can run. Every pass still claims each occurrence in SQLite.
+export async function drain(h: Runtime, clock: () => number, passes = 16) {
+  for (let i = 0; i < passes; i++) {
+    const n = await dispatch(h, 'timer', clock());
+    if (n !== 4) return;
+    await new Promise<void>((resolve) => setImmediate(resolve));
   }
 }
 export function pulse(h: Runtime, now: number) {
@@ -498,6 +539,15 @@ export function pulse(h: Runtime, now: number) {
 
 export interface Field {
   name: string;
+  provenance?: {
+    profile: string;
+    subject: string;
+    speaker: string;
+    audience: string;
+    events: string[];
+    revision: string;
+    correction?: string;
+  };
   kind: 'note' | 'cursor' | 'metric' | 'document';
   revision: number;
   text: string;
@@ -509,6 +559,25 @@ function fieldTable(h: Host) {
   h.db.exec('create table if not exists reviewed_fields(k text,revision integer,body text,primary key(k,revision))');
 }
 export function putField(h: Host, f: Field) {
+  const pr = f.provenance;
+  if (
+    pr !== undefined &&
+    (!pr ||
+      !Array.isArray(pr.events) ||
+      !pr.events.length ||
+      pr.events.length > 64 ||
+      new Set(pr.events).size !== pr.events.length ||
+      ![
+        pr.profile,
+        pr.subject,
+        pr.speaker,
+        pr.audience,
+        pr.revision,
+        ...pr.events,
+        ...(pr.correction === undefined ? [] : [pr.correction]),
+      ].every((k) => typeof k === 'string' && /^[a-f0-9]{64}$/.test(k)))
+  )
+    throw Error('Invalid provenance');
   if (
     !name(f.name) ||
     !['note', 'cursor', 'metric', 'document'].includes(f.kind) ||
@@ -542,7 +611,7 @@ export function readField(h: Host, id: string, now = Date.now()) {
     f.name !== id ||
     f.revision !== Number(row.revision) ||
     !(now >= f.when && now < (f.expires ?? Infinity)) ||
-    withdrawn(v, h.agent, [f.source])
+    withdrawn(v, h.agent, [f.source, ...(f.provenance?.events ?? []), ...(f.provenance ? [f.provenance.revision] : [])])
   )
     throw Error('Unavailable field');
   return f;
@@ -573,6 +642,8 @@ export function mergeFloor(h: Host, current: Floor) {
   const after = v.reviewMarks();
   if (after.length !== merged.size || !after.every(([k, x]) => merged.get(k) === x)) throw Error('Incomplete withdrawal history');
   if (exists(h.db)) h.db.exec("UPDATE native_work SET state='suspended' WHERE state='ready'");
+  if (h.db.prepare("select 1 from sqlite_master where type='table' and name='portable_jobs'").get())
+    h.db.prepare("UPDATE portable_jobs SET status='suspended' WHERE agent=? AND kind='telegram' AND status='ready'").run(h.agent);
   v.set('restore-pending', 'false');
   return { count: after.length, receipt: digest(JSON.stringify(after)) };
 }

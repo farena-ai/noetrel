@@ -2,6 +2,23 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.7.0",
+   "date": "2026-12-17",
+   "title": "",
+   "items": [
+    {
+     "id": "7-7-0-see-why-a-memory-is",
+     "kind": "new",
+     "text": "See why a memory is on hold."
+    },
+    {
+     "id": "7-7-0-check-for-missed-or-duplicate",
+     "kind": "new",
+     "text": "Check for missed or duplicate jobs."
+    }
+   ]
+  },
+  {
    "version": "7.6.0",
    "date": "2026-12-17",
    "title": "",
@@ -123,25 +140,6 @@
      "id": "7-1-1-ask-about-a-gif-by",
      "kind": "fixed",
      "text": "Ask about a GIF by replying to it or referring to a recent post."
-    }
-   ]
-  },
-  {
-   "version": "7.1.0",
-   "date": "2026-12-16",
-   "title": "",
-   "items": [
-    {
-     "id": "7-1-0-rehearse-a-companion-migration-offline",
-     "kind": "new",
-     "text": "Rehearse a companion migration offline and review what stays archived."
-    },
-    {
-     "id": "7-1-0-keep-messages-for-missing-companions",
-     "kind": "fixed",
-     "text": "Keep messages for missing companions from reaching another agent.",
-     "link": "#view=msgs",
-     "owner": true
     }
    ]
   }

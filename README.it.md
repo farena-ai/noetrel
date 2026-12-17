@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 7.6.0 — **Ricordi e attività** · Confronta i ricordi con la conversazione originale. [Vedi cosa è cambiato](#novità)
+> **Stato:** 7.7.0 — **Memoria privata e attività** · Scopri perché un ricordo è in sospeso. [Vedi cosa è cambiato](#novità)
 >
 > Consulta i programmi di installazione disponibili e le firme nella [versione più recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,7 +161,7 @@ Guide di un minuto, registrate su un server di prova con un modello locale (in i
 
 ## Novità
 
-- **7.6.0** · Controlla i risultati delle attività prima del trasferimento.
+- **7.7.0** · Verifica se ci sono attività saltate o duplicate.
 - **7.3.0** · Controlla quali riepiloghi può usare un compagno in ogni chat.
 - **6.12.2** · Gli assistenti scartano i messaggi di aggiornamento interrotti prima di inviarli.
 
@@ -171,6 +171,7 @@ Versioni recenti · 17 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutt
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[7.7.0](https://github.com/farena-ai/noetrel/releases/tag/v7.7.0)** | Scopri perché un ricordo è in sospeso. Verifica se ci sono attività saltate o duplicate. |
 | **[7.6.0](https://github.com/farena-ai/noetrel/releases/tag/v7.6.0)** | Confronta i ricordi con la conversazione originale. Controlla i risultati delle attività prima del trasferimento. |
 | **[7.5.0](https://github.com/farena-ai/noetrel/releases/tag/v7.5.0)** | Verifica le fonti mancanti dei ricordi. Simula le attività pianificate senza inviare messaggi. |
 | **[7.4.0](https://github.com/farena-ai/noetrel/releases/tag/v7.4.0)** | Le correzioni si applicano anche ai ricordi collegati. Verifica le consegne incerte prima di ripetere l’invio. |

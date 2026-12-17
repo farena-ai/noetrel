@@ -1,3 +1,5 @@
+import { expectedRuns, checkRuns, type Expected } from './occurrences.ts';
+export { expectedRuns, checkRuns } from './occurrences.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { comparePairs } from './survey.ts';
 import type { PrivateRecord } from './records.ts';
@@ -122,7 +124,13 @@ export function clinicalCheck(
 }
 
 type Finding = { id: string; digest: string; flags: string[]; jobs: number; uses: number; register: [string, string | null][] };
-type Job = { id: string; revision: string; flags: string[]; destination: string };
+type Job = {
+  schedule?: { kind?: string; minutes?: number; expr?: string; tz?: string; timezone?: string };
+  id: string;
+  revision: string;
+  flags: string[];
+  destination: string;
+};
 export interface Inventory {
   inactive?: { id: string; revision: string }[];
   services?: { id: string; revision: string; status: string; flags: string[]; dependencies: string[] }[];
@@ -150,7 +158,9 @@ export function activity(db: DatabaseSync) {
 type Choice = {
   id: string;
   revision: string;
-  status: 'native' | 'configured' | 'adapter' | 'retire' | 'blocked';
+  status: 'native' | 'configured' | 'adapter' | 'external' | 'retire' | 'blocked';
+  external?: { agent: string; writer: string; scope: string; fallback: 'hold' };
+  retirementReason?: string;
   test?: { expected: string; actual: string };
   replacement?: string;
   ownerReviewed: boolean;
@@ -167,7 +177,13 @@ export function matrix(inv: Inventory, choices: Choice[] = [], usage: ReturnType
       d.revision === rev &&
       d.ownerReviewed === true &&
       (d.status === 'retire' ||
-        (['native', 'configured', 'adapter'].includes(d.status) &&
+        ((['native', 'configured', 'adapter'].includes(d.status) ||
+          (d.status === 'external' &&
+            !!d.external &&
+            /^[a-z0-9-]{4,40}$/.test(d.external.agent) &&
+            proof(d.external.writer) &&
+            proof(d.external.scope) &&
+            d.external.fallback === 'hold')) &&
           !!d.replacement &&
           proof(d.test?.expected) &&
           d.test?.expected === d.test?.actual));
@@ -216,6 +232,12 @@ export function assess(r: Review) {
   const omitted = (r.inventory as Inventory & { summary?: { omissions?: Record<string, number> } }).summary?.omissions ?? {};
   if (Object.entries(omitted).some(([key, n]) => n > 0 && !r.allowances.includes(checksum([r.inventory.fingerprint, key, n]))))
     blockers.add('inventory omissions');
+  if (
+    r.choices.some(
+      (c) => (c.status === 'external' && c.external?.agent !== r.agent) || (c.status === 'retire' && !c.retirementReason?.trim()),
+    )
+  )
+    blockers.add('disposition');
   if (coverage.some((c) => !c.verified)) blockers.add('capabilities');
   if (
     r.inventory.jobs.some(
@@ -382,6 +404,15 @@ export function compileWork(
     (job.destination === 'unknown' && !plan.reviewedFlags.includes('destination'))
   )
     throw Error('Incomplete contract');
+  const rule = job.schedule;
+  if (
+    rule &&
+    ((rule.minutes !== undefined && rule.minutes !== p.minutes) ||
+      (rule.expr !== undefined &&
+        (rule.expr !== p.calendar?.expr || !(rule.tz ?? rule.timezone) || (rule.tz ?? rule.timezone) !== p.calendar.zone)) ||
+      ((rule.minutes || rule.expr) && p.trigger && p.trigger !== 'timer'))
+  )
+    throw Error('Changed cadence');
   if ((p.route && !p.route.account) || (p.model && !p.model.endpoint)) throw Error('Review the account or endpoint');
   if (
     job.flags.some((x) =>
@@ -430,7 +461,7 @@ export function compileWork(
 
 export interface Scenarios {
   models?: { agent: string; provider: string; name: string; persona: Persona; response: string }[];
-  adapters?: { agent: string; job: string; revision: string; outcome: 'offline' | 'acknowledged' }[];
+  adapters?: { agent: string; job: string; revision: string; request?: string; result?: string; outcome: 'offline' | 'acknowledged' }[];
   fields?: { agent: string; field: Field }[];
   outcomes?: { agent: string; id: string; at: number; issue: 'deny' | 'before' | 'after' | 'silent' | 'no-host' }[];
 }
@@ -451,6 +482,9 @@ export async function replay(
     end = start + days * day;
   if (programs.length > 256 || events.length > 10000 || forecast.reduce((n, x) => n + x.runs, 0) > 20000)
     throw Error('Split the rehearsal');
+  const observed: Expected[] = [];
+  let suppressed = 0;
+  const expected = expectedRuns(programs, start, end, events);
   const hosts = new Map<string, Runtime>(),
     effects: string[] = [];
   const root = mkdtempSync(join(tmpdir(), 'rehearse-work-'));
@@ -483,10 +517,24 @@ export async function replay(
           agent: p.agent,
           db,
           dir,
+          suppress: (job) => fault(job) === 'silent',
+          observed: (job, due, at, status) => {
+            if (status === 'silent') {
+              suppressed++;
+              return;
+            }
+            if (status === 'uncertain') return;
+            observed.push({
+              agent: job.agent,
+              job: job.source,
+              at,
+              occurrence: checksum([job.agent, job.source, job.version, job.trigger && job.trigger !== 'timer' ? at : due]),
+            });
+          },
           allow: (job) => {
             if (job.agent !== p.agent) return false;
             current = job;
-            return !['deny', 'silent', 'no-host'].includes(fault(job) ?? '');
+            return !['deny', 'no-host'].includes(fault(job) ?? '');
           },
           send: async (route, text) => {
             state.attempts++;
@@ -519,7 +567,13 @@ export async function replay(
               const adapter = scenario.adapters?.find(
                 (a) => a.agent === job.agent && a.job === job.id && a.revision === (job.plugin?.revision ?? job.source),
               );
-              if (adapter?.outcome === 'acknowledged') result = job.action === 'plugin' ? 'plugin acknowledged' : 'confirmed available';
+              if (
+                adapter?.outcome === 'acknowledged' &&
+                adapter.request === checksum([job.agent, job.source, job.version, time, job.body]) &&
+                adapter.result &&
+                proof(adapter.result)
+              )
+                result = adapter.result;
             }
             if (result === undefined) {
               state.unverified++;
@@ -559,8 +613,11 @@ export async function replay(
         await dispatch(hosts.get(e.agent)!, e.trigger, time, e.id);
       }
       let next = timeline[0]?.at ?? end;
+      const pending = new Set(hosts.values());
+      for (let round = 0; round < 64 && pending.size; round++) {
+        for (const h of pending) if ((await dispatch(h, 'timer', time)) !== 4) pending.delete(h);
+      }
       for (const h of hosts.values()) {
-        await dispatch(h, 'timer', time);
         for (const r of reviewState(h)) {
           if (r.trigger !== 'timer' || r.state !== 'ready') continue;
           const p = programs.find((x) => x.agent === h.agent && x.id === r.id)!;
@@ -595,7 +652,9 @@ export async function replay(
     });
     return {
       observations,
-      trace: checksum([programs, start, days, events, scenario, observations, effects]),
+      suppressed,
+      coverage: checkRuns(expected, observed, 0),
+      trace: checksum([programs, start, days, events, scenario, observations, effects, observed, suppressed]),
       outbound: 0,
       actions: effects.length,
       receipt: checksum(effects),

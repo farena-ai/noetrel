@@ -30039,8 +30039,6 @@
 "Hands-free": "Freihändig",
 "Local model ran short of memory; compressing context and retrying with a smaller window.": "Dem lokalen Modell ging der Speicher aus; der Kontext wird komprimiert und der Schritt mit einem kleineren Fenster wiederholt.",
 "Context exceeded the model window; compressing earlier steps and retrying.": "Der Kontext hat das Modellfenster überschritten; frühere Schritte werden komprimiert und der Schritt wird wiederholt.",
-  "Rehearse a companion migration offline and review what stays archived.": "Teste die Migration eines Begleiters offline und prüfe, was im Archiv bleibt.",
-  "Keep messages for missing companions from reaching another agent.": "Verhindere, dass Nachrichten für fehlende Begleiter einen anderen Agenten erreichen.",
   "See Discord GIFs and images when responding to a post.": "GIFs und Bilder beim Antworten auf Discord-Beiträge sehen.",
   "Ask about a GIF by replying to it or referring to a recent post.": "Frage nach einem GIF, indem du darauf antwortest oder einen aktuellen Beitrag erwähnst.",
   "Each companion now has a separate health log, journal and memory timeline.": "Jeder Begleiter hat ein eigenes Gesundheitsprotokoll, Tagebuch und eine eigene Erinnerungszeitleiste.",
@@ -30060,5 +30058,7 @@
   "Review missing sources for past memories.": "Prüfe fehlende Quellen für Erinnerungen.",
   "Rehearse scheduled jobs without sending messages.": "Teste geplante Aufgaben, ohne Nachrichten zu senden.",
   "Compare memories with the original conversation.": "Vergleiche Erinnerungen mit dem ursprünglichen Gespräch.",
-  "Check workflow results before a move.": "Prüfe die Ergebnisse der Abläufe vor dem Umzug."
+  "Check workflow results before a move.": "Prüfe die Ergebnisse der Abläufe vor dem Umzug.",
+  "See why a memory is on hold.": "Sieh nach, warum eine Erinnerung zurückgehalten wird.",
+  "Check for missed or duplicate jobs.": "Prüfe, ob Aufgaben fehlen oder doppelt liefen."
 }

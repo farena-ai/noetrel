@@ -1,4 +1,5 @@
 import { buildSystemPrompt, type Persona } from '../persona.ts';
+import { repairEvidence } from './evidence-links.ts';
 import type { Field } from './programs.ts';
 export function draftMessages(p: Program, persona: Persona, now: Date, input?: Field) {
   if (!p.model || !['reflect', 'explore'].includes(p.action)) throw Error('Invalid model operation');
@@ -23,7 +24,7 @@ export function pendingDraft(p: Program, output: string) {
 }
 import type { AppContext, TurnOptions } from '../chat.ts';
 import { quietNow, proactiveSettings } from '../life.ts';
-import { changeProgram, stopWork, dispatch, readField, reviewState, type Program, type Runtime } from './programs.ts';
+import { changeProgram, stopWork, drain, dispatch, readField, reviewState, type Program, type Runtime } from './programs.ts';
 import { strictAgents } from '../agent-boundary.ts';
 import { permitted } from './catalog.ts';
 import { PlannerStore } from '../planner.ts';
@@ -66,7 +67,7 @@ function allowed(app: AppContext, p: Program) {
       return false;
     }
   }
-  if (p.action === 'maintain' && !memorySettings(app).enabled) return false;
+  if (['repair-index', 'maintain'].includes(p.action) && !memorySettings(app).enabled) return false;
   if (['reflect', 'explore', 'project'].includes(p.action) && !innerEnabled(app)) return false;
   if (p.action === 'explore' && (!app.life || (app.persona.traits?.curiosity ?? 5) < 3)) return false;
   if (p.model) {
@@ -114,6 +115,8 @@ export function localOperation(host: Runtime, p: Program, now: Date, app: Pick<A
   const input = p.input ? readField(host, p.input.name, now.getTime()) : undefined;
   if (input && input.revision !== p.input?.revision) throw Error('Input changed');
   switch (p.action) {
+    case 'repair-index':
+      return JSON.stringify(repairEvidence(host, now.getTime()));
     case 'monitor':
       if (db.prepare('pragma quick_check(1)').get()?.quick_check !== 'ok') throw Error('Storage unavailable');
       return 'ok';
@@ -196,7 +199,7 @@ export function runtime(app: AppContext): Runtime {
   };
 }
 export async function nativeTick(app: AppContext, now: Date) {
-  if (active(app)) await dispatch(runtime(app), 'timer', now.getTime());
+  if (active(app)) await drain(runtime(app), () => Math.max(now.getTime(), app.now().getTime()));
 }
 export function nativeOwnerTurn(app: AppContext, conversationId: string, text: string, o: TurnOptions) {
   if (

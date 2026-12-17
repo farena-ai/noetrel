@@ -119,7 +119,28 @@ try {
     case 'queue': {
       const q = readSnapshot(a, json(b));
       writeFileSync(c, sealQueue(q.agent, secret(), q), { flag: 'wx', mode: 0o600 });
-      emit({ counts: q.counts, fingerprint: q.fingerprint, manifest: q.manifest });
+      emit({ counts: q.counts, fingerprint: q.fingerprint, manifest: q.manifest, inputs: q.inputs });
+      break;
+    }
+    case 'inventory': {
+      const key = secret(),
+        q = openQueue(a, key, readFileSync(b));
+      const { inventory, auditRows } = await import('../src/preservation/inventory.ts');
+      if (c) writeFileSync(c, sealQueue(a, key, { agent: a, fingerprint: q.fingerprint, rows: auditRows(q) }), { flag: 'wx', mode: 0o600 });
+      emit(inventory(q));
+      break;
+    }
+    case 'outcomes': {
+      const key = secret(),
+        q = openQueue(a, key, readFileSync(b)),
+        plan = JSON.parse(approvedBytes(c, flag, process.argv[8]).toString('utf8'));
+      const log = (await import('../src/preservation/review-center.ts')).resumeReview(
+        q,
+        key,
+        approvedBytes(plan.journal, plan.journalHash, process.argv[8]),
+      );
+      const rows = (await import('../src/preservation/certification.ts')).outcomesFor(q, log, plan.reviewer);
+      write(d, { outcomes: rows, reviewer: plan.reviewer, journalDigest: digest(JSON.stringify(log)) });
       break;
     }
     case 'review-center': {
@@ -193,6 +214,13 @@ try {
       writeProtected(c, a, key, selection);
       break;
     }
+    case 'occurrences': {
+      const spec = json(a);
+      const { expectedRuns, checkRuns } = await import('../src/preservation/occurrences.ts');
+      const expected = expectedRuns(spec.programs, spec.start, spec.end, spec.events);
+      write(b, { expected, ...(spec.actual ? { comparison: checkRuns(expected, spec.actual, spec.tolerance ?? 0) } : {}) });
+      break;
+    }
     case 'forecast':
     case 'replay': {
       const x = json(a);
@@ -229,9 +257,17 @@ try {
       write(c, (await import('../src/preservation/certification.ts')).attestCapability(report, b, secret()));
       break;
     }
+    case 'attest-review': {
+      const packet = JSON.parse(approvedBytes(a, c, d).toString('utf8'));
+      write(b, { approval: (await import('../src/preservation/certification.ts')).signReview(packet, secret()) });
+      break;
+    }
     case 'certify': {
       const packet = json(a);
-      const queue = openQueue(packet.review.agent, secret(), readFileSync(b));
+      const key = secret(),
+        queue = openQueue(packet.review.agent, key, readFileSync(b));
+      if (packet.journalFile)
+        packet.journal = (await import('../src/preservation/review-center.ts')).resumeReview(queue, key, readFileSync(packet.journalFile));
       emit(
         await (
           await import('../src/preservation/certification.ts')
@@ -296,6 +332,29 @@ try {
           if (op.agent !== id) throw Error('Wrong agent');
           const h = { db, agent: id, dir: a };
           switch (op.operation) {
+            case 'pin-portable':
+              (await import('../src/preservation/programs.ts')).controlVault(h, true);
+              (await import('../src/preservation/automation.ts')).pinPortable(db, id, op.pin);
+              emit({ paired: true });
+              break;
+            case 'restore-trial':
+              emit(await (await import('../src/preservation/programs.ts')).restoreTrial(h, secret(), op.attachments));
+              break;
+            case 'ingest':
+              emit((await import('../src/preservation/programs.ts')).ingest(h, op.batch));
+              break;
+            case 'projection': {
+              const rows = (await import('../src/preservation/programs.ts')).projection(h, op.scope);
+              writeFileSync(op.output, sealQueue(id, secret(), { agent: id, rows }), { flag: 'wx', mode: 0o600 });
+              emit({ count: rows.length });
+              break;
+            }
+            case 'repair-index':
+              emit((await import('../src/preservation/programs.ts')).repairEvidence(h));
+              break;
+            case 'deliveries':
+              emit((await import('../src/preservation/programs.ts')).deliveryHistory(h, op.id));
+              break;
             case 'save-floor': {
               const data = (await import('../src/preservation/programs.ts')).floor(h);
               const blob = sealQueue(id, secret(), data);

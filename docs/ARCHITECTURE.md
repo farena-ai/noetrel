@@ -1,5 +1,9 @@
 # Architecture
 
+## Private evidence and schedule verification
+
+[Preservation](PRESERVATION.md) documents local, operator-only inputs. Each evidence run binds ordered events to a profile, audience and subject inside a single agent store. Derived entries lose visibility when an ancestor is withdrawn. A separate calendar checks dispatch, and irreversible effects start with a durable claim. A signed review covers the journal digest, outcomes, rollback and rehearsal cases. No comparison changes ownership.
+
 ## Source review and effect verification
 
 [Preservation](PRESERVATION.md) describes the offline tools. Recovery restricts origin before scoring. The operator screen reads a sealed queue over loopback. A separate journal binds approvals to its agent and revision. Native actions and rehearsals share local handlers. Only the live dispatcher can use current approved routes. Certification checks two independently signed observation chains and runs synthetic comparisons. None of these commands transfers control.

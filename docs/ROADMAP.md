@@ -1,5 +1,50 @@
 # Roadmap
 
+## 7.7.0 — Private memory and workflow checks
+
+These 40 phases include installation-specific acceptance criteria. The product provides offline tools, operator controls, synthetic tests and runtime safeguards. Private review, source-specific integrations and an authorized week of independent observation remain separate decisions. An unknown result blocks transfer.
+
+1. Versioned inventory per installation, agent and profile. Bind hashes, source kind, scope, schema, capture window and reader version.
+2. Reconcile the entire active population against the previous problem list. Track source categories separately from review states.
+3. Trace each decision through source lookup, audience, authorship, withdrawals and conflicts. Preserve the first blocking reason and any additional causes privately.
+4. Add read-only readers for approved session databases, selected metadata files, import records and historical database generations.
+5. Compare changes during review. Invalidate affected decisions, derived summaries and prior readiness claims.
+6. Join validated source message IDs, local event IDs, platform message IDs and session IDs in separate namespaces.
+7. Reconstruct exact session ancestry across approved current and archived sources. Record gaps, conflicting parents, stale profiles and missing roots.
+8. Represent task context using the original project, scoped conversation, service or owner-reviewed private task container. Separate local paths from authority.
+9. Add typed platform adapters for events lacking an explicit human role. Require verified transport, account ownership, time window, room membership, author and direction.
+10. Bind a derived statement to its actual subject, speaker, addressee, observer and performing agent separately. Resolve only from corroborated sources.
+11. Reconstruct consolidation runs using explicit run receipts, original ordered event IDs and revisions. Mark repeated source labels as non-unique.
+12. Trace original and derived evidence separately. Distinguish a user report, witnessed interaction, companion statement, verified tool outcome and inference.
+13. Reconcile document imports by source version, logical record, neighboring anchors and exact ranges. Compare historical editions without replacing current truth.
+14. Resolve contradictions and changed preferences as a timeline. Preserve uncertainty and require independent review for identity corrections.
+15. Record new consolidations with stable event, run, author, audience, source revision and correction references from the first write.
+16. Present totals by original source, current restriction and review priority. Put critical commitments, corrections and identity first. Use prior recall only for ordering.
+17. Group records by probable source run or document with individual decisions and progress. Expose competing evidence and missing links.
+18. Allow an owner to add a new statement even when the prior record cannot safely be reopened. Keep its current date, identity, confidence and intended audience.
+19. Add explicit outcomes for linked history, new testimony, sealed retention, accepted loss, retirement and unresolved critical items. Bind each decision to the journal entry and responsible reviewer.
+20. Provide private desktop and phone review with accessible filters, reason explanations, undo and an impact preview before identity changes.
+21. Capture active, paused, completed, manual and externally triggered work. Track tool, command, skill and hook registrations outside the scheduler.
+22. Trace function calls through imports, aliases, wrappers, subprocess targets, dynamic loading and nested helpers without executing source code.
+23. Inspect selected user services with installation, loaded state, process state, triggers, last exit and profile ownership separated. Identify multiple services sharing a script.
+24. Inventory actual inputs, cursors, writes, model calls, permissions, destinations and failure behavior for each job. Include internal and helper sends.
+25. Require one disposition per job, service, extension and dependency. Support native replacement, configuration, limited adapter, explicitly retained external service, approved retirement or hold.
+26. Provide narrow per-agent read and write operations with versioned cursors, protected files, record projections and transactional updates.
+27. Support evidence ingestion, consolidation, index repair and reconciliation as bounded workflows.
+28. Support reflection, relationship follow-up, curiosity and commitment tracking as independent per-agent processes.
+29. Provide verifiable monitoring, backup, restore, maintenance, reporting and private reminder outcomes.
+30. Replace platform-bound dependencies with native vault or provider integrations first. Restrict any residual host operation to a reviewed capability, agent, exact request and short validity period.
+31. Preserve source time zone, original interval anchor, calendar semantics, catch-up policy, quiet periods and missed-run behavior.
+32. Build an independent expected-occurrence calendar. Represent unscheduled days, skipped work and intentional silence explicitly.
+33. Test real dispatcher capacity with per-agent limits, fair scheduling, resource budgets, cancellation and backpressure.
+34. Review every route, including primary, origin, failure, retry and helper delivery. Replace only approved legacy outbound messages with newly paired Telegram routes.
+35. Share a durable per-effect delivery record across internal, scheduled and adapter sends. Bind retries to agent, job revision, occurrence, audience, account, body and attachments.
+36. Exercise real native handlers on disposable data with fake external systems. Independently compare expected and observed results per effect.
+37. Validate three simultaneous agents with overlapping names, session IDs, jobs and files. Preserve independent identity, relationships and every personality control.
+38. Rehearse encrypted selective restore, full rollback, current withdrawal history and delivery reconciliation.
+39. Support an independently authorized seven-day comparison with the original as sole writer and the candidate unable to deliver. Bind observations to source, candidate, configuration and expected schedule.
+40. Issue separate product verification and per-agent readiness reports. Rehearse single-writer transfer and return using synthetic participants.
+
 ## 7.6.0 — Memory review and workflow checks
 
 These 48 items define the scope of [Preservation](PRESERVATION.md). Shared software supports evidence review, bounded native operations and offline comparisons. Acceptance for a particular installation requires its own private evidence. Dynamic dependencies, unsupported work, unreviewed losses and missing approvals remain on hold. The report has no activation path.

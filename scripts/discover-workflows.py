@@ -63,6 +63,62 @@ def inspect_call(node, flags):
         name in ('execute','executemany','executescript') and re.search(r'\b(insert|delete|update|create|alter|drop)\b',literal,re.I)):
         flags.add('mutationCall')
 
+def callable_graph(tree):
+    # Record local symbols only in memory. Neither source text nor argument values enter the report.
+    edges=defaultdict(set)
+    aliases={}
+    calls=set()
+    class Trace(ast.NodeVisitor):
+        owner=''
+        def visit_FunctionDef(self,node):
+            prev=self.owner
+            self.owner=node.name
+            for stmt in node.body:self.visit(stmt)
+            self.owner=prev
+        visit_AsyncFunctionDef=visit_FunctionDef
+        def visit_If(self,node):
+            if isinstance(node.test,ast.Constant):
+                for child in node.body if node.test.value else node.orelse:self.visit(child)
+            else:self.generic_visit(node)
+        def visit_Import(self,node):
+            for a in node.names:aliases[a.asname or a.name]=(a.name.split('.')[-1]+'.py','')
+        def visit_ImportFrom(self,node):
+            if node.module:
+                for a in node.names:aliases[a.asname or a.name]= (node.module.split('.')[-1]+'.py',a.name)
+        def visit_Call(self,node):
+            f=node.func
+            effect=set()
+            inspect_call(node,effect)
+            if effect.intersection({'deliveryCall','legacySendCall'}):calls.add(self.owner)
+            if isinstance(f,ast.Name):
+                dest=aliases.get(f.id,('',f.id))
+                if re.search(r'^(send_|notify|deliver|webhook)',dest[1],re.I):calls.add(self.owner)
+                edges[self.owner].add(dest)
+            elif isinstance(f,ast.Attribute) and isinstance(f.value,ast.Name) and f.value.id in aliases:
+                edges[self.owner].add((aliases[f.value.id][0],f.attr))
+            self.generic_visit(node)
+    Trace().visit(tree)
+    return edges,calls
+
+def trace_delivery(entry,index,graphs,tags):
+    todo=[(entry,'')]
+    seen=set()
+    while todo:
+        path,fn=todo.pop()
+        if (path,fn) in seen or path not in graphs:continue
+        seen.add((path,fn))
+        edges,calls=graphs[path]
+        if fn in calls:return 'reachable call'
+        if not fn:todo.extend((f,'') for f in index[path]['helpers'])
+        for module,symbol in edges.get(fn,()):
+            if not module:todo.append((path,symbol))
+            else:
+                matches=[f for f in index[path]['helpers'] if Path(f).name==module]
+                if len(matches)==1:todo.append((matches[0],symbol))
+    if tags.intersection({'dynamic','unparsed','missing','ambiguous'}) or any(graphs[path][1] for path,_ in seen):return 'unresolved call'
+    if tags.intersection({'outbound','legacy','lexical'}):return 'text only'
+    return 'none detected'
+
 def inspect_services(root, inventory, state=None):
     """Parse operator-selected manifests. Values of process arguments and environment stay local."""
     import plistlib
@@ -70,9 +126,9 @@ def inspect_services(root, inventory, state=None):
         raise ValueError('service root')
     result=[]
     seen=set()
-    for path in sorted(root.glob('*.plist')):
+    for path in sorted([*root.glob('*.plist'),*root.glob('*.service.json')]):
         data=safe(path)
-        obj=plistlib.loads(data)
+        obj=plistlib.loads(data) if path.suffix=='.plist' else json.loads(data)
         label=obj.get('Label')
         if not isinstance(label,str) or not label or label in seen:
             raise ValueError('duplicate or invalid label')
@@ -105,15 +161,21 @@ def inspect_services(root, inventory, state=None):
         live=(state or {}).get(sid,{})
         status=live.get('status','unknown')
         if status not in ('unknown','disabled','installed','loaded','running','waiting','failed'):raise ValueError('invalid status')
+        details={k:live.get(k) for k in ('loaded','running','lastExit','owner') if k in live}
+        if any(type(details[k])!=bool for k in ('loaded','running') if k in details) or ('lastExit' in details and type(details['lastExit'])!=int) or ('owner' in details and not re.fullmatch('[0-9a-f]{64}',str(details['owner']))):raise ValueError('unsupported details')
+        if details.get('running') and details.get('loaded') is False:raise ValueError('inconsistent status')
         triggers=[k for k in ('KeepAlive','RunAtLoad','StartInterval','StartCalendarInterval','WatchPaths','QueueDirectories','Sockets','MachServices') if obj.get(k)]
         if safe(path)!=data:raise ValueError('service changed')
         result.append(dict(id=sid,revision=fingerprint([fingerprint(data),[(x,inventory['files'][x]['digest']) for x in sorted(closure)]]),
-                           triggers=triggers,status=status,flags=sorted(flags),dependencies=sorted(inventory['files'][x]['id'] for x in closure),
+                           triggers=triggers,status=status,details=details,entryPoints=sorted(inventory['files'][x]['id'] for x in roots),flags=sorted(flags),dependencies=sorted(inventory['files'][x]['id'] for x in closure),
                            disposition='suspended'))
     return result
 
 def attach_services(inventory, directory, state):
     inventory['services']=inspect_services(directory,inventory,state)
+    roots=Counter(x for service in inventory['services'] for x in service['entryPoints'])
+    for service in inventory['services']:
+        service['sharedEntry']=any(roots[x]>1 for x in service['entryPoints'])
     inventory['fingerprint']=fingerprint([inventory['fingerprint'],inventory['services']])
     inventory['summary']['services']=len(inventory['services'])
     return inventory
@@ -127,6 +189,7 @@ def scan(home, observations=None, aggregate=True):
     jobfile=home/'cron'/'jobs.json'
     raw=safe(jobfile)
     data=json.loads(raw)
+    graphs={}
     jobs=data if isinstance(data,list) else data['jobs']
     index={}; omissions=Counter(); counts=Counter(); calls=Counter(); labels=defaultdict(list)
     for folder in ['skills','plugins','hooks','scripts']:
@@ -155,6 +218,7 @@ def scan(home, observations=None, aggregate=True):
                 if file.suffix=='.py':
                     try:
                         tree=ast.parse(text)
+                        graphs[name]=callable_graph(tree)
                         for node in ast.walk(tree):
                             if isinstance(node,(ast.Module,ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef)) and node.body and ast.get_docstring(node) is not None:
                                 node.body=node.body[1:]
@@ -242,7 +306,7 @@ def scan(home, observations=None, aggregate=True):
         fan.update(seen);active.update(tags)
         id_=fingerprint(['job',j.get('id')])
         contracts.append({'id':id_,'revision':fingerprint([j,[(k,index[k]['digest']) for k in sorted(seen)]]),
-            'entry':entry,'closure':sorted(seen),'flags':sorted(tags),'destination':dest,'schedule':{k:sch[k] for k in ('expr','tz','minutes','kind','timezone') if k in sch},
+            'entry':entry,'deliveryEvidence':trace_delivery(entry,index,graphs,tags),'closure':sorted(seen),'flags':sorted(tags),'destination':dest,'schedule':{k:sch[k] for k in ('expr','tz','minutes','kind','timezone') if k in sch},
             'lastOk':j.get('last_status')=='ok','sourceSuccesses':usage.get(id_,0),'disposition':'suspended'})
     for k,v in index.items():
         v['id']=fingerprint(['file',k])

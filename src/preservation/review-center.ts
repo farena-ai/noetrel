@@ -3,15 +3,16 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync, renameSync, existsSync, lstatSync, unlinkSync } from 'node:fs';
 import { openQueue, sealQueue } from './records.ts';
 import { decide, type Queue, type Decision } from './recovery.ts';
+import { inventory, priority } from './inventory.ts';
 import { digest } from './vault.ts';
 
 const words = {
-  en: 'Evidence review|Unlock|Operator code|Lock|Review later|Exclude|Undo|Accept passage|Confirm new statement|New owner statement|Source|Evidence|Prior uses|Previous|Next|All|Reviewed|Pending|No entries|Held. Check access or decision.|Batch|Show batch|Claim|Action|of|Review status|Original sources|Private session|No evidence|Decision saved',
-  es: 'Revisión de pruebas|Abrir|Código de operador|Bloquear|Revisar después|Excluir|Deshacer|Aceptar pasaje|Confirmar declaración|Nueva declaración|Fuente|Pruebas|Usos previos|Anterior|Siguiente|Todo|Revisado|Pendiente|Sin entradas|Revise el acceso o la decisión.|Lote|Mostrar lote|Afirmación|Acción|de|Estado de revisión|Fuentes originales|Sesión privada|Sin pruebas|Decisión guardada',
-  de: 'Belege prüfen|Entsperren|Zugangscode|Sperren|Später prüfen|Ausschließen|Rückgängig|Passage bestätigen|Neue Angabe bestätigen|Neue Angabe|Quelle|Belege|Frühere Nutzung|Zurück|Weiter|Alle|Geprüft|Offen|Keine Einträge|Zugriff oder Entscheidung prüfen.|Gruppe|Gruppe anzeigen|Aussage|Aktion|von|Prüfstatus|Originalquellen|Private Sitzung|Keine Belege|Entscheidung gespeichert',
-  fr: 'Examen des preuves|Déverrouiller|Code opérateur|Verrouiller|Revoir plus tard|Exclure|Annuler|Accepter le passage|Confirmer la déclaration|Nouvelle déclaration|Source|Preuves|Utilisations|Précédent|Suivant|Tous|Examiné|En attente|Aucune entrée|Vérifiez les droits ou la décision.|Groupe|Voir le groupe|Affirmation|Action|sur|État de révision|Sources originales|Session privée|Aucune preuve|Décision enregistrée',
-  it: 'Revisione prove|Sblocca|Codice operatore|Blocca|Rivedi dopo|Escludi|Annulla|Accetta passaggio|Conferma dichiarazione|Nuova dichiarazione|Fonte|Prove|Usi precedenti|Indietro|Avanti|Tutti|Esaminato|In attesa|Nessuna voce|Verifica accesso o decisione.|Gruppo|Mostra gruppo|Affermazione|Azione|di|Stato revisione|Fonti originali|Sessione privata|Nessuna prova|Decisione salvata',
-  pt: 'Análise de evidências|Desbloquear|Código do operador|Bloquear|Revisar depois|Excluir|Desfazer|Aceitar trecho|Confirmar declaração|Nova declaração|Fonte|Evidências|Usos anteriores|Anterior|Próximo|Todos|Revisado|Pendente|Sem registros|Verifique o acesso ou a decisão.|Grupo|Mostrar grupo|Declaração|Ação|de|Estado da análise|Fontes originais|Sessão privada|Sem evidências|Decisão salva',
+  en: 'Evidence review|Unlock|Operator code|Lock|Review later|Exclude|Undo|Accept passage|Confirm new statement|New owner statement|Source|Evidence|Prior uses|Previous|Next|All|Reviewed|Pending|No entries|Held. Check access or decision.|Batch|Show batch|Claim|Action|of|Review status|Original sources|Private session|No evidence|Decision saved|Keep sealed|Retire|Pending only|All sources|Affected records|Separate statement|Direct|Alternate|Missing|Absent|Priority|Keep the original sealed and add a new private statement',
+  es: 'Revisión de pruebas|Abrir|Código de operador|Bloquear|Revisar después|Excluir|Deshacer|Aceptar pasaje|Confirmar declaración|Nueva declaración|Fuente|Pruebas|Usos previos|Anterior|Siguiente|Todo|Revisado|Pendiente|Sin entradas|Revise el acceso o la decisión.|Lote|Mostrar lote|Afirmación|Acción|de|Estado de revisión|Fuentes originales|Sesión privada|Sin pruebas|Decisión guardada|Conservar sellado|Retirar|Solo pendientes|Todas las fuentes|Registros afectados|Declaración aparte|Directa|Alternativa|Falta|Sin clave|Prioridad|Conserva el original sellado y añade una declaración privada',
+  de: 'Belege prüfen|Entsperren|Zugangscode|Sperren|Später prüfen|Ausschließen|Rückgängig|Passage bestätigen|Neue Angabe bestätigen|Neue Angabe|Quelle|Belege|Frühere Nutzung|Zurück|Weiter|Alle|Geprüft|Offen|Keine Einträge|Zugriff oder Entscheidung prüfen.|Gruppe|Gruppe anzeigen|Aussage|Aktion|von|Prüfstatus|Originalquellen|Private Sitzung|Keine Belege|Entscheidung gespeichert|Versiegelt lassen|Ausmustern|Nur offene|Alle Quellen|Betroffene Einträge|Neue Aussage|Direkt|Alternativ|Fehlend|Ohne Schlüssel|Priorität|Original versiegelt lassen und neue private Aussage hinzufügen',
+  fr: 'Examen des preuves|Déverrouiller|Code opérateur|Verrouiller|Revoir plus tard|Exclure|Annuler|Accepter le passage|Confirmer la déclaration|Nouvelle déclaration|Source|Preuves|Utilisations|Précédent|Suivant|Tous|Examiné|En attente|Aucune entrée|Vérifiez les droits ou la décision.|Groupe|Voir le groupe|Affirmation|Action|sur|État de révision|Sources originales|Session privée|Aucune preuve|Décision enregistrée|Garder scellé|Retirer|En attente|Toutes les sources|Éléments concernés|Déclaration distincte|Directe|Autre|Manquante|Sans clé|Priorité|Garder l’original scellé et ajouter une déclaration privée',
+  it: 'Revisione prove|Sblocca|Codice operatore|Blocca|Rivedi dopo|Escludi|Annulla|Accetta passaggio|Conferma dichiarazione|Nuova dichiarazione|Fonte|Prove|Usi precedenti|Indietro|Avanti|Tutti|Esaminato|In attesa|Nessuna voce|Verifica accesso o decisione.|Gruppo|Mostra gruppo|Affermazione|Azione|di|Stato revisione|Fonti originali|Sessione privata|Nessuna prova|Decisione salvata|Mantieni sigillato|Ritira|Solo in sospeso|Tutte le fonti|Voci interessate|Nuova dichiarazione|Diretta|Alternativa|Mancante|Senza chiave|Priorità|Mantieni sigillato l’originale e aggiungi una nuova dichiarazione privata',
+  pt: 'Análise de evidências|Desbloquear|Código do operador|Bloquear|Revisar depois|Excluir|Desfazer|Aceitar trecho|Confirmar declaração|Nova declaração|Fonte|Evidências|Usos anteriores|Anterior|Próximo|Todos|Revisado|Pendente|Sem registros|Verifique o acesso ou a decisão.|Grupo|Mostrar grupo|Declaração|Ação|de|Estado da análise|Fontes originais|Sessão privada|Sem evidências|Decisão salva|Manter selado|Retirar|Pendentes|Todas as fontes|Registros afetados|Declaração separada|Direta|Alternativa|Ausente|Sem chave|Prioridade|Manter o original selado e adicionar uma declaração privada',
 };
 function page(nonce: string) {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -29,18 +30,18 @@ label,small{color:#b7cad9;font-size:.92em;display:block;margin:8px 0}textarea{wi
 const words=${JSON.stringify(words)},lang=navigator.language.slice(0,2),labels=(words[lang]||words.en).split('|'),t=i=>labels[i];
 document.documentElement.lang=words[lang]?lang:'en';
 const $=s=>document.querySelector(s),main=$('main'),statusLine=$('#status'),out=$('output');
-let code='',index=0,reason='',batch='',version='',pending=false,timer,epoch=0;
+let pendingOnly=false,source='',code='',index=0,reason='',batch='',version='',pending=false,timer,epoch=0;
 function el(p,tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;p.append(e);return e}
 function btn(p,id,fn){const e=el(p,'button',t(id));e.onclick=fn;return e}
 function lock(){
- epoch++;code='';index=0;batch=reason=version='';clearTimeout(timer);main.replaceChildren();out.textContent=statusLine.textContent='';$('#lock').hidden=true;
+ epoch++;pendingOnly=false;source=code='';index=0;batch=reason=version='';clearTimeout(timer);main.replaceChildren();out.textContent=statusLine.textContent='';$('#lock').hidden=true;
  const f=el(main,'form'),label=el(f,'label',t(2)),i=el(label,'input');i.type='password';i.autocomplete='off';i.required=true;
  el(f,'button',t(1)).className='primary';f.onsubmit=e=>{e.preventDefault();code=i.value;i.value='';request()};i.focus()
 }
 async function request(decision){
  if(pending||!code)return;pending=true;const session=epoch;
  try{
- const r=await window.fetch('/review',{method:'POST',mode:'same-origin',redirect:'error',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json','X-Review':code},body:JSON.stringify({index,reason,batch,version,decision})});
+ const r=await window.fetch('/review',{method:'POST',mode:'same-origin',redirect:'error',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json','X-Review':code},body:JSON.stringify({index,reason,batch,version,decision,pendingOnly,source})});
  if(!r.ok)throw Error();const data=await r.json();if(session!==epoch)return;
  clearTimeout(timer);timer=setTimeout(lock,180000);main.replaceChildren();$('#lock').hidden=false;
  const {item:x,total,done,count,counts,state}=data;version=data.version;index=data.index;
@@ -48,13 +49,17 @@ async function request(decision){
  out.textContent=decision?t(29):'';
  const nav=el(main,'nav'),filter=el(nav,'select');filter.setAttribute('aria-label',t(25));
  el(filter,'option',t(15)).value='';for(const [k,n] of Object.entries(counts))el(filter,'option',k+' · '+n).value=k;
+ const sources=el(nav,'select');sources.setAttribute('aria-label',t(33));el(sources,'option',t(33)).value='';
+ for(const [k,n] of Object.entries(data.inventory.sources)){const ix=['direct','alternate','missing','absent'].indexOf(k);el(sources,'option',(ix<0?k:t(36+ix))+' · '+n).value=k}
+ sources.value=source;sources.onchange=()=>{source=sources.value;index=0;batch='';request()};
+ const only=btn(nav,pendingOnly?15:32,()=>{pendingOnly=!pendingOnly;index=0;request()});only.setAttribute('aria-pressed',String(pendingOnly))
  filter.value=reason;filter.onchange=()=>{reason=filter.value;index=0;batch='';request()};
  btn(nav,13,()=>{index--;request()}).disabled=index===0;el(nav,'span',(total?index+1:0)+' '+t(24)+' '+total);
  btn(nav,14,()=>{index++;request()}).disabled=index+1>=total;
  if(!x){el(main,'p',t(18));return}
  btn(nav,batch?15:21,()=>{batch=batch?'':x.batch;index=0;reason='';request()});
  const grid=el(main,'section'),left=el(grid,'article'),right=el(grid,'article');
- el(left,'strong',t(22));el(left,'small',[x.scope,x.subject.slice(0,10),x.reason].join(' · '));
+ el(left,'strong',t(22));el(left,'small',t(34)+' · '+data.impact+' · '+t(40)+' '+data.priority);el(left,'small',[x.scope,x.subject.slice(0,10),x.reason].join(' · '));
  el(left,'p',x.claim||'—');el(left,'small',t(12)+' '+x.uses+' · '+(x.when?new Date(x.when).toLocaleString():'—'));
  el(left,'small',[x.context,x.speaker,...x.warnings].filter(Boolean).join(' · '));
  el(right,'strong',t(26));const submit=(action,extra={})=>request({ref:x.ref,action,...extra});
@@ -66,11 +71,12 @@ async function request(decision){
  }
  if(state){el(left,'p',t(23)+' · '+state);btn(left,6,()=>submit('undo'))}
  else if(x.reason!=='linked'){
- if(x.claim){const label=el(left,'label',t(9)),input=el(label,'textarea');input.rows=3;input.maxLength=2000;input.spellcheck=false;
- btn(left,8,()=>{if(input.value.trim())submit('confirm',{correction:input.value})})}
- const f=el(main,'footer');btn(f,4,()=>submit('defer'));btn(f,5,()=>submit('reject'))
+ const separate=!x.claim&&['context','binding','unavailable'].includes(x.reason)&&x.active!==false;
+ if(x.claim||separate){const label=el(left,'label',t(separate?41:9)),input=el(label,'textarea');input.rows=3;input.maxLength=2000;input.spellcheck=false;
+ btn(left,separate?35:8,()=>{if(input.value.trim())submit(separate?'statement':'confirm',{correction:input.value})})}
+ const f=el(main,'footer');btn(f,4,()=>submit('defer'));btn(f,30,()=>submit('retain'));btn(f,31,()=>submit('retire'));btn(f,5,()=>submit('reject'))
  }
- }catch{if(session===epoch){lock();out.textContent=t(19)}}finally{pending=false}
+ }catch{if(session===epoch){lock();out.textContent=t(19)}}finally{pending=false;if(decision&&pendingOnly&&session===epoch)request()}
 }
 $('h1').textContent=t(0);$('#lock').textContent=t(3);$('#lock').onclick=lock;
 addEventListener('pagehide',lock);document.addEventListener('visibilitychange',()=>{if(document.hidden)lock()});lock()
@@ -91,6 +97,8 @@ export async function reviewCenter(agent: string, key: string, input: Buffer, fi
     if (!st.isFile() || st.nlink !== 1) throw Error('Invalid journal');
     return readFileSync(file);
   };
+  const ordered = [...q.items].sort((a, b) => priority(b) - priority(a)),
+    totals = inventory(q);
   const initial = read();
   let log: Decision[] = initial ? resumeReview(q, key, initial) : [],
     version = initial ? digest(initial) : 'new';
@@ -142,7 +150,14 @@ export async function reviewCenter(agent: string, key: string, input: Buffer, fi
       }
       const op = JSON.parse(body);
       if (!Number.isSafeInteger(op.index) || op.index < 0) throw Error();
-      const list = q.items.filter((x) => (!op.reason || x.reason === op.reason) && (!op.batch || x.batch === op.batch));
+      const previousState = new Map(decide(q, log).decisions as [string, string][]);
+      const list = ordered.filter(
+        (x) =>
+          (!op.source || x.sourceClass === op.source) &&
+          (!op.pendingOnly || (x.reason !== 'linked' && ['defer', undefined].includes(previousState.get(x.ref)))) &&
+          (!op.reason || x.reason === op.reason) &&
+          (!op.batch || x.batch === op.batch),
+      );
       const index = Math.max(0, Math.min(op.index, list.length - 1)),
         item = list[index];
       if (op.decision) {
@@ -153,6 +168,7 @@ export async function reviewCenter(agent: string, key: string, input: Buffer, fi
           fingerprint: q.fingerprint,
           ref: item.ref,
           action: d.action,
+          at: Date.now(),
           proof: d.proof,
           correction: d.correction,
           context: item.context,
@@ -183,6 +199,9 @@ export async function reviewCenter(agent: string, key: string, input: Buffer, fi
           total: list.length,
           version,
           counts: q.counts,
+          inventory: totals,
+          priority: item ? priority(item) : 0,
+          impact: item ? q.items.filter((x) => x.subject === item.subject).length : 0,
           count: q.items.length,
           done: [...state.values()].filter((x) => x !== 'defer').length,
           item: visible ? item : undefined,

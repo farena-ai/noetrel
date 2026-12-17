@@ -1,7 +1,8 @@
 import { createPublicKey, sign, verify } from 'node:crypto';
+import { expectedRuns, checkRuns, type Signal } from './occurrences.ts';
 import { assess, matrix, replay } from './qualification.ts';
 import { digest } from './vault.ts';
-import type { Queue } from './recovery.ts';
+import { decide, type Decision, type Queue } from './recovery.ts';
 
 const hash = (x: unknown) => digest(JSON.stringify(x));
 const valid = (s: string) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s);
@@ -16,6 +17,7 @@ export interface Observation {
   started: number;
   finished: number;
   mode: 'observed' | 'synthetic';
+  events?: Signal[];
   effects: {
     job: string;
     revision: string;
@@ -53,7 +55,7 @@ function check(record: Observation, now: number) {
     !/^[a-z0-9-]{4,40}$/.test(record.agent) ||
     ![record.revision, record.inventory, record.previous].every(valid) ||
     ![record.leaks, record.unintended, record.sent].every((n) => Number.isSafeInteger(n) && n >= 0) ||
-    !record.effects.length
+    !Array.isArray(record.effects)
   )
     throw Error('Invalid observation');
   const ids = new Set<string>();
@@ -75,11 +77,18 @@ export function attest(record: Observation, key: string): Signed {
   if (createPublicKey(key).asymmetricKeyType !== 'ed25519') throw Error('Expected dedicated Ed25519 key');
   return { record, signature: sign(null, bytes(record), key).toString('base64') };
 }
-function chain(r: Review, origin: Observation['origin'], log: Signed[], pem: string) {
+function chain(r: Review, programs: Run[0], tolerance: number, origin: Observation['origin'], log: Signed[], pem: string) {
   const key = createPublicKey(pem);
   if (key.asymmetricKeyType !== 'ed25519' || log.length !== r.days.length || log.length < 7) throw Error('Invalid key or length');
   let previous = '0'.repeat(64);
   const inventory = new Map(r.inventory.jobs.map((j) => [j.id, j.revision]));
+  const begin = Date.parse(r.days[0].day);
+  const calendar = expectedRuns(
+    programs,
+    begin,
+    begin + day * log.length,
+    log.flatMap(({ record }) => record.events ?? []),
+  );
   return log.map(({ record, signature }, i) => {
     check(record, Date.now());
     if (
@@ -97,13 +106,48 @@ function chain(r: Review, origin: Observation['origin'], log: Signed[], pem: str
     )
       throw Error('Unverified observation');
     previous = hash([record, signature]);
-    const rows = new Set<string>();
+    const start = Date.parse(record.day);
+    if (record.events?.some((e) => e.agent !== r.agent || e.at < start || e.at >= start + day)) throw Error('Unbound occurrence');
+    const due = calendar.filter((x) => x.at >= start && x.at < start + day);
+    const rows = record.effects.map((x) => ({ agent: r.agent, job: x.job, occurrence: x.occurrence, at: x.at }));
+    if (!checkRuns(due, rows, tolerance).matched) throw Error('Schedule mismatch');
+    const times = new Map(due.map((x) => [x.occurrence, x.at]));
     for (const e of record.effects) {
       if (inventory.get(e.job) !== e.revision || e.outcome === 'held' || e.outcome === 'failed') throw Error('Unreconciled operation');
-      rows.add(e.job);
     }
-    if (rows.size !== inventory.size) throw Error('Missing job result');
-    return hash([...record.effects].sort((a, b) => a.occurrence.localeCompare(b.occurrence)));
+
+    const effects = record.effects
+      .map((x) => ({ ...x, at: times.get(x.occurrence) }))
+      .sort((a, b) => a.occurrence.localeCompare(b.occurrence));
+    return hash(record.events?.length ? [record.events, effects] : effects);
+  });
+}
+export function outcomesFor(q: Queue, log: Decision[], reviewer: string) {
+  if (!valid(reviewer)) throw Error('Reviewer required');
+  const decisions = new Map(decide(q, log).decisions as [string, string][]);
+  const history = new Map<string, Decision[]>();
+  for (const d of log) {
+    if (['statement', 'confirm'].includes(d.action) && !d.at) throw Error('Undated testimony');
+    const list = history.get(d.ref) ?? [];
+    list.push(d);
+    history.set(d.ref, list);
+  }
+  return q.items.map((x) => {
+    const action = decisions.get(x.ref);
+    const outcome: 'linked' | 'confirmed' | 'held' | 'excluded' =
+      x.reason === 'linked' || action === 'accept'
+        ? 'linked'
+        : action === 'confirm'
+          ? 'confirmed'
+          : action === 'statement' || action === 'reject' || action === 'retire' || action === 'retain' || x.active === false
+            ? 'excluded'
+            : 'held';
+    return {
+      ref: x.ref,
+      outcome,
+      critical: x.active !== false && !!(x.critical || x.reason === 'identity'),
+      receipt: hash(['journal77', reviewer, q.agent, q.profileKey, q.fingerprint, x, history.get(x.ref) ?? [], outcome]),
+    };
   });
 }
 export function reconcileDecisions(
@@ -153,6 +197,11 @@ export function handoff(h: Handoff) {
   return { simulated: true, activeWriter: 'source', cutover: false, digest: hash(h) };
 }
 interface Packet {
+  journalDigest?: string;
+  journal: Decision[];
+  reviewer: string;
+  approval: string;
+  tolerance?: number;
   review: Review;
   source: Signed[];
   candidate: Signed[];
@@ -161,14 +210,36 @@ interface Packet {
   cases: { job: string; revision: string; expected: string; run: Run }[];
   attestations: { id: string; revision: string; agent: string; inventory: string; candidate: string; test: string; signature: string }[];
 }
+function approvalBytes(p: Packet) {
+  return Buffer.from(
+    JSON.stringify([
+      'readiness77',
+      p.review,
+      p.reviewer,
+      p.journal ? hash(p.journal) : p.journalDigest,
+      p.outcomes,
+      p.recovery,
+      p.cases,
+      p.tolerance ?? 0,
+    ]),
+  );
+}
+export function signReview(p: Packet, key: string) {
+  if (!valid(p.reviewer) || (!p.journal && !valid(p.journalDigest ?? '')) || createPublicKey(key).asymmetricKeyType !== 'ed25519')
+    throw Error('Review identity required');
+  return sign(null, approvalBytes(p), key).toString('base64');
+}
 export async function certify(packet: Packet, q: Queue, sourceKey: string, candidateKey: string) {
   const r = packet.review,
     base = assess(r),
     blockers = new Set(base.blockers);
   if (q.agent !== r.agent || q.fingerprint !== r.source || r.candidate === r.source) blockers.add('source');
   try {
-    const source = chain(r, 'source', packet.source, sourceKey),
-      candidate = chain(r, 'candidate', packet.candidate, candidateKey);
+    if (!verify(null, approvalBytes(packet), sourceKey, Buffer.from(packet.approval, 'base64'))) blockers.add('review signature');
+    const active = r.inventory.jobs.filter((j) => r.choices.find((c) => c.id === j.id)?.status !== 'retire');
+    const programs = active.map((j) => packet.cases.find((c) => c.job === j.id)!.run[0][0]);
+    const source = chain(r, programs, packet.tolerance ?? 0, 'source', packet.source, sourceKey),
+      candidate = chain(r, programs, packet.tolerance ?? 0, 'candidate', packet.candidate, candidateKey);
     const publicHash = (key: string) => digest(createPublicKey(key).export({ format: 'der', type: 'spki' }));
     if (publicHash(sourceKey) === publicHash(candidateKey) || source.some((x, i) => x !== candidate[i] || x !== r.days[i].expected))
       blockers.add('daily effects');
@@ -182,6 +253,8 @@ export async function certify(packet: Packet, q: Queue, sourceKey: string, candi
     blockers.add('recovery');
   }
   try {
+    if (packet.journalDigest && packet.journalDigest !== hash(packet.journal)) throw Error('Journal changed');
+    if (hash(outcomesFor(q, packet.journal, packet.reviewer)) !== hash(packet.outcomes)) throw Error('Unbound journal');
     const facts = reconcileDecisions(q, packet.outcomes);
     if ((Object.keys(facts) as (keyof typeof facts)[]).some((k) => facts[k] !== r.facts[k])) blockers.add('reconciliation');
   } catch {
@@ -213,7 +286,12 @@ export async function certify(packet: Packet, q: Queue, sourceKey: string, candi
   }
   for (const job of r.inventory.jobs) {
     const samples = packet.cases.filter((c) => c.job === job.id);
+    if (decisions.get(job.id)?.status === 'retire') {
+      if (samples.length) blockers.add('retired work');
+      continue;
+    }
     if (!samples.length) blockers.add('missing rehearsal');
+    let exercised = false;
     for (const sample of samples) {
       const [programs] = sample.run;
       if (
@@ -228,9 +306,11 @@ export async function certify(packet: Packet, q: Queue, sourceKey: string, candi
         continue;
       }
       const report = await replay(...sample.run);
+      if (report.actions && report.coverage.matched) exercised = true;
       if (report.trace !== sample.expected || report.observations.some((o) => o.unverified) || !report.observations.length)
         blockers.add('effect mismatch');
     }
+    if (!exercised) blockers.add('unexercised job');
     if (samples.length && decisions.get(job.id)?.test?.expected !== hash(samples.map((s) => s.expected)))
       blockers.add('unapproved outcome');
   }
@@ -240,6 +320,12 @@ export async function certify(packet: Packet, q: Queue, sourceKey: string, candi
     blockers: [...blockers],
     cutover: false,
     receipt: hash(packet),
+    observationDays: r.days.length,
+    retained: packet.journal?.filter((x) => x.action === 'retain').length,
+    excluded: r.facts.excluded,
+    protected: r.facts.critical,
+    rollbackChecked: !blockers.has('recovery') && !blockers.has('restore'),
+    migrationAuthorized: false,
   };
 }
 export function attestCapability(r: Review, id: string, key: string) {

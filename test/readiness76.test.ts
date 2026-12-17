@@ -112,7 +112,16 @@ import {
   controlVault,
 } from '../src/preservation/programs.ts';
 import { withdraw } from '../src/preservation/reasoning.ts';
-import { attest, handoff, certify, attestCapability, reconcileDecisions, type Observation } from '../src/preservation/certification.ts';
+import {
+  signReview,
+  outcomesFor,
+  attest,
+  handoff,
+  certify,
+  attestCapability,
+  reconcileDecisions,
+  type Observation,
+} from '../src/preservation/certification.ts';
 import { generateKeyPairSync, verify } from 'node:crypto';
 import { validatePersona } from '../src/persona.ts';
 import { TRAITS } from '../src/traits.ts';
@@ -453,7 +462,7 @@ test('signed independent days, receipts and replay must match the candidate exac
     jobs: [job],
   };
   const program = compileWork(inventory, {
-    program: { ...base(), source: id },
+    program: { ...base(), source: id, due: Date.parse('2024-01-01'), minutes: 1440, until: now + 86400000 * 2 },
     agent,
     inventory: fingerprint,
     revision,
@@ -530,7 +539,7 @@ test('signed independent days, receipts and replay must match the candidate exac
             job: id,
             revision,
             at: started,
-            occurrence: hash(i),
+            occurrence: hash([agent, id, 1, started]),
             state: id,
             audience: id,
             attachments: id,
@@ -552,7 +561,18 @@ test('signed independent days, receipts and replay must match the candidate exac
   const a = calc('source', first.priv),
     b = calc('candidate', second.priv);
   const days = a.map(({ record: r }) => ({ day: r.day, expected: hash(r.effects), observed: hash(r.effects), leaks: 0, unintended: 0 }));
-  const outcomes = [{ ref: q.items[0].ref, outcome: 'linked' as const, receipt: revision, critical: false }];
+  const reviewer = digest('operator');
+  const journal = [
+    {
+      agent,
+      fingerprint: q.fingerprint,
+      ref: q.items[0].ref,
+      action: 'accept' as const,
+      proof: q.items[0].evidence[0].key,
+      context: 'orchard',
+    },
+  ];
+  const outcomes = outcomesFor(q, journal, reviewer);
   const data = {
     agent,
     inventory,
@@ -586,6 +606,9 @@ test('signed independent days, receipts and replay must match the candidate exac
   } as Parameters<typeof handoff>[0];
   const packet = {
     review: data,
+    reviewer,
+    journal,
+    approval: '',
     source: a,
     candidate: b,
     outcomes,
@@ -593,8 +616,13 @@ test('signed independent days, receipts and replay must match the candidate exac
     cases: [{ job: id, revision, run, expected: sample.trace }],
     attestations: choices.map((c) => attestCapability(data, c.id, first.priv)),
   };
+  packet.approval = signReview(packet, first.priv);
   const check = () => certify(packet, q, first.pub, second.pub);
   const good = await check();
+  const original = outcomes[0].receipt;
+  outcomes[0].receipt = digest('unrelated');
+  assert.ok((await check()).blockers.includes('reconciliation'));
+  outcomes[0].receipt = original;
   assert.equal(good.cutover, false);
   assert.deepEqual(good.blockers, []);
   b[2].record.effects[0].cursor = digest('tampered');

@@ -7,6 +7,8 @@ import { digest, readonlyDB, hashFile } from './vault.ts';
 import { permitted } from './catalog.ts';
 import type { PrivateRecord } from './records.ts';
 
+import { selectedSources, type Input, type Binding, type Transport } from './context-map.ts';
+export { inventory, auditRows } from './inventory.ts';
 type DataRow = Record<string, unknown>;
 const str = (v: unknown) => (v == null ? '' : String(v).trim());
 const normalized = (v: unknown) =>
@@ -35,6 +37,9 @@ type Proof = {
   until?: number;
 };
 type Item = {
+  sourceClass?: 'direct' | 'missing' | 'alternate' | 'absent';
+  active?: boolean;
+  critical?: boolean;
   revision?: string;
   context?: string;
   speaker?: string;
@@ -55,6 +60,7 @@ type Item = {
   opposition: boolean;
 };
 export interface Queue {
+  profileKey?: string;
   references: Record<string, Record<string, number>>;
   agent: string;
   fingerprint: string;
@@ -268,7 +274,8 @@ const assertionWords = (s: string) =>
 export function relationTo(claim: string, passage: string) {
   const neg = (s: string) =>
     /\b(no|never|not|cannot|isn't|doesn't|didn't|don't|stopped|formerly|without|dislike[sd]?)\b/i.test(s.replace(/[’]/g, "'"));
-  if (passage.includes('?') || /^\s*(?:>|[“”"])/.test(passage)) return 'weak';
+  if (/[“”"«»]|\b(?:said|says|claimed|reported|according to)\b/i.test(passage) || passage.includes('?') || /^\s*(?:>|[“”"])/.test(passage))
+    return 'weak';
   const chunks = passage.split(/(?:[!?\n;]|\.\s+|,\s+|\b(?:but|however|whereas|although)\b)/i).filter((x) => x.trim());
   const tokens = (s: string) => assertionWords(s.replace(/\bdislike/gi, 'like')).filter((w) => !/\d/.test(w));
   const wanted = new Set(tokens(claim));
@@ -290,7 +297,7 @@ export function relationTo(claim: string, passage: string) {
   return status;
 }
 export function reconcileQueues(old: Queue, current: Queue) {
-  if (old.agent !== current.agent) throw Error('Different companion');
+  if (old.agent !== current.agent || old.profileKey !== current.profileKey) throw Error('Different companion');
   const a = new Map(old.items.map((x) => [x.ref, x])),
     seen = new Set<string>();
   const changes = current.items.map((x) => {
@@ -356,6 +363,7 @@ export function recoverIndex(
   now = Date.now(),
   manifest = '',
   archive = archivedContext(agent, ''),
+  transport = new Map<string, Transport>(),
 ) {
   if (!/^[a-z0-9-]{4,40}$/.test(agent)) throw Error('Invalid agent');
   const graph = lineage(db, now),
@@ -464,6 +472,24 @@ export function recoverIndex(
     }
     eventKeys.add(key);
     let origin = originOf(r, agent, true);
+    const receipt = transport.get(key);
+    if (receipt) {
+      const m = JSON.parse(str(r.metadata_json) || '{}');
+      if (
+        !m ||
+        person !== receipt.person ||
+        scope !== 'server_context' ||
+        time(r) < receipt.from ||
+        time(r) >= receipt.until ||
+        str(m.platform_message_id) !== receipt.message ||
+        str(m.account_id) !== receipt.account ||
+        [m.role, m.author_role, r.role, r.author_role].some((x) => str(x) && !['user', 'human', 'owner'].includes(str(x).toLowerCase()))
+      )
+        throw Error('Changed event');
+      origin = originOf({ ...r, role: str(r.role) || str(m.role) || str(m.author_role) || 'human' }, agent, true);
+      if (!origin || origin.platform !== receipt.platform || origin.author !== receipt.author || origin.room !== receipt.room)
+        throw Error('Conflicting speaker');
+    }
     if (origin && origin.scope === 'task_private' && origin.session && !origin.workspace && archive.sessions.has(origin.session)) {
       origin = { ...origin, workspace: str(archive.sessions.get(origin.session)!.workspace) };
     }
@@ -519,6 +545,9 @@ export function recoverIndex(
             ? 'consolidation'
             : 'marker';
     const item: Item = {
+      sourceClass: !source ? 'absent' : live.has(source) ? 'direct' : graph.history.recovered.has(k) ? 'alternate' : 'missing',
+      active: str(r.attribution_status) === 'active',
+      critical: !!r.pinned || /commitment|safety|identity|deadline|obligation/i.test(str(r.category)),
       warnings: [],
       group: hash(agent, source || id, imports.get(source)?.doc),
       ref,
@@ -527,7 +556,7 @@ export function recoverIndex(
       category,
       claim: '',
       when,
-      batch: hash(agent, person, scope, when || id),
+      batch: hash(agent, person, scope, source, when || id),
       uses: Number(r.use_count) || 0,
       evidence: [],
       opposition: false,
@@ -598,6 +627,11 @@ export function recoverIndex(
     }
     const parents = origin && chain(origin);
     if (!origin || !parents || !accountValid(origin)) {
+      if (!origin) item.warnings.push('conflicting metadata');
+      else {
+        if (!parents) item.warnings.push('session lineage');
+        if (!accountValid(origin)) item.warnings.push('unverified author');
+      }
       item.reason = 'binding';
       continue;
     }
@@ -606,6 +640,8 @@ export function recoverIndex(
       const context = scope === 'task_private' ? origin.workspace : origin.room;
       if (!context || (scope === 'task_private' && !origin.session) || (scope === 'server_context' && !origin.author)) {
         item.reason = 'context';
+        if (!context) item.warnings.push(scope === 'task_private' ? 'missing workspace' : 'missing room');
+        if (scope === 'task_private' && !origin.session) item.warnings.push('missing session');
         continue;
       }
       item.context = context;
@@ -776,7 +812,7 @@ export function recoverIndex(
   const counts: Record<string, number> = {};
   for (const x of items) counts[x.reason] = (counts[x.reason] ?? 0) + 1;
   const fingerprint = hash(
-    'review76',
+    'review77',
     agent,
     manifest,
     [...docs.values()].map((d) => d.digest),
@@ -790,7 +826,8 @@ export interface Decision {
   agent: string;
   fingerprint: string;
   ref: string;
-  action: 'accept' | 'confirm' | 'defer' | 'reject' | 'undo';
+  at?: number;
+  action: 'statement' | 'retain' | 'retire' | 'accept' | 'confirm' | 'defer' | 'reject' | 'undo';
   proof?: string;
   correction?: string;
   target?: string;
@@ -803,6 +840,7 @@ export function decide(q: Queue, decisions: Decision[], now = Date.now()) {
     state = new Map<string, string>(),
     index = new Map(q.items.map((x) => [x.ref, x]));
   for (const d of decisions) {
+    if (d.at !== undefined && (!Number.isSafeInteger(d.at) || d.at > now || d.at <= 0)) throw Error('Invalid decision time');
     const x = index.get(d.ref);
     if (!x || d.agent !== q.agent || d.fingerprint !== q.fingerprint) throw Error('Invalid review binding');
     if (d.action === 'undo') {
@@ -811,7 +849,44 @@ export function decide(q: Queue, decisions: Decision[], now = Date.now()) {
       continue;
     }
     if (state.has(d.ref)) throw Error('Undo earlier decision first');
-    if (d.action === 'defer' || d.action === 'reject') {
+    if (d.action === 'statement') {
+      const text = str(d.correction),
+        at = d.at ?? now;
+      if (
+        !['context', 'binding', 'unavailable'].includes(x.reason) ||
+        x.active === false ||
+        !q.directory.includes(x.subject) ||
+        !text ||
+        text.length > 2000 ||
+        !permitted(text) ||
+        d.context ||
+        d.speaker ||
+        d.target ||
+        d.proof ||
+        !(now < (x.until ?? Infinity)) ||
+        !Number.isSafeInteger(at) ||
+        at <= 0 ||
+        at > now
+      )
+        throw Error('Separate owner statement required');
+      const id = hash(q.agent, q.fingerprint, d.ref, text, at, 'statement');
+      accepted.set(d.ref, {
+        id,
+        text,
+        when: new Date(at).toISOString(),
+        scope: 'owner',
+        category: 'owner-confirmed',
+        interpretation: 'reported',
+        subject: x.subject,
+        recordKey: id,
+        source: hash(q.agent, id, 'testimony'),
+        evidence: [hash(q.agent, id, at)],
+        ...(x.until ? { expires: new Date(x.until).toISOString() } : {}),
+      });
+      state.set(d.ref, d.action);
+      continue;
+    }
+    if (d.action === 'defer' || d.action === 'retain' || d.action === 'retire' || d.action === 'reject') {
       state.set(d.ref, d.action);
       continue;
     }
@@ -854,7 +929,7 @@ export function decide(q: Queue, decisions: Decision[], now = Date.now()) {
     const limit = Math.min(x.until ?? Infinity, ...x.evidence.map((e) => e.until ?? Infinity));
     if (!(now < limit)) throw Error('Expired');
     const id = hash(q.agent, x.ref, d.action, text, d.target, d.context, d.speaker, q.fingerprint);
-    const proof = testimony ? [hash(q.agent, 'owner', now, id)] : x.evidence.map((e) => e.key);
+    const proof = testimony ? [hash(q.agent, 'owner', d.at ?? now, id)] : x.evidence.map((e) => e.key);
     accepted.set(d.ref, {
       id,
       text,
@@ -874,7 +949,7 @@ export function decide(q: Queue, decisions: Decision[], now = Date.now()) {
       ...(scoped ? { context: d.context } : {}),
       ...(x.scope === 'server_context' ? { speaker: d.speaker } : {}),
       evidence: proof,
-      when: testimony ? new Date(now).toISOString() : x.when ? new Date(x.when).toISOString() : '',
+      when: testimony ? new Date(d.at ?? now).toISOString() : x.when ? new Date(x.when).toISOString() : '',
       ...(Number.isFinite(limit) ? { expires: new Date(limit).toISOString() } : {}),
     });
     state.set(d.ref, d.action);
@@ -903,6 +978,10 @@ export function resolveIdentity(q: Queue, from: string, to: string) {
   };
 }
 export interface Snapshot {
+  installation?: string;
+  sources?: Input[];
+  bindings?: Binding[];
+  transport?: Transport[];
   archive?: ArchiveMap;
   agent: string;
   database: string;
@@ -936,16 +1015,29 @@ export function readSnapshot(root: string, s: Snapshot) {
     if (digest(body) !== d.hash) throw Error('Changed document');
     docs.set(d.source, body.toString('utf8'));
   }
+  const selected = selectedSources(root, s, before);
   const db = readonlyDB(path);
   try {
+    selected.compare(db);
     const schema = digest(JSON.stringify(db.prepare('select name,sql from sqlite_schema order by name').all()));
     const version = db.prepare('pragma user_version').get()?.user_version;
     const clock = Date.now();
     const q = {
-      ...recoverIndex(db, s.agent, docs, clock, hash(before, s), archivedContext(s.agent, before, s.archive)),
+      ...recoverIndex(
+        db,
+        s.agent,
+        docs,
+        clock,
+        hash(before, s),
+        archivedContext(s.agent, before, s.archive ?? selected.map),
+        selected.verified,
+      ),
+      profileKey: selected.profileKey,
+      inputs: selected.reports,
       manifest: { clock, schema, version, zone: s.zone, database: before, profile: digest(s.profile) },
     };
     for (const d of s.documents) if (hashFile(file(d.name, /^[\w-]+\.md$/i)) !== d.hash) throw Error('Changed document');
+    selected.verify();
     if (stable() !== before) throw Error('Changed snapshot');
     return q;
   } finally {

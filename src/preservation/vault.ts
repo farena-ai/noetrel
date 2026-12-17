@@ -21,7 +21,7 @@ import { DatabaseSync, backup } from 'node:sqlite';
 const magic = Buffer.from('PRESERVE1');
 export const digest = (s: string | Buffer) => createHash('sha256').update(s).digest('hex');
 const allowed =
-  /^(?:(?:SOUL|IDENTITY|CONSTITUTION|PERSONA|CHARACTER|TOOLS)\.md|memories\/(?:MEMORY|USER)\.md|cron\/jobs\.json|(?:skills|scripts|plugins|hooks)\/(?:[\w.-]+\/)*[\w.-]+\.(?:md|py|js|ts|sh)|(?:[\w.-]+\/)*[\w.-]+\.(?:db|sqlite|sqlite3))$/i;
+  /^(?:stores\/[a-f0-9]{64}\.sealed|(?:SOUL|IDENTITY|CONSTITUTION|PERSONA|CHARACTER|TOOLS)\.md|memories\/(?:MEMORY|USER)\.md|cron\/jobs\.json|(?:skills|scripts|plugins|hooks)\/(?:[\w.-]+\/)*[\w.-]+\.(?:md|py|js|ts|sh)|(?:[\w.-]+\/)*[\w.-]+\.(?:db|sqlite|sqlite3))$/i;
 function safe(name: string) {
   return (
     name.length < 1024 &&
@@ -44,7 +44,9 @@ export function inventory(home: string) {
       const name = prefix + ent.name;
       if (
         ent.isDirectory() &&
-        /^(?:memories|cron|skills|scripts|plugins|hooks|conversation_rooms|stores|state|continuity|working_set)(?:\/[\w.-]+)*$/i.test(name) &&
+        /^(?:memories|cron|skills|scripts|plugins|hooks|conversation_rooms|stores|state|continuity|working_set)(?:\/[\w.-]+)*$/i.test(
+          name,
+        ) &&
         !/backup|node_modules|venv|__pycache__/.test(name) &&
         name.split('/').length < 12
       )
@@ -65,7 +67,7 @@ export function inventory(home: string) {
 export const database = (n: string) => /\.(?:db|sqlite|sqlite3)$/i.test(n);
 function read(fd: number, size: number) {
   const buf = Buffer.alloc(size);
-  for (let i = 0; i < size;) {
+  for (let i = 0; i < size; ) {
     const n = readSync(fd, buf, i, size - i, null);
     if (!n) throw Error('Incomplete file');
     i += n;
@@ -73,7 +75,7 @@ function read(fd: number, size: number) {
   return buf;
 }
 function write(fd: number, buf: Buffer) {
-  for (let i = 0; i < buf.length;) i += writeSync(fd, buf, i);
+  for (let i = 0; i < buf.length; ) i += writeSync(fd, buf, i);
 }
 export function hashFile(path: string) {
   const fd = openSync(path, 'r'),
