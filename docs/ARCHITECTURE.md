@@ -1,5 +1,9 @@
 # Architecture
 
+## Destination checks and workflow evidence
+
+[Preservation](PRESERVATION.md) covers offline operation. A sealed queue keeps assertions separate from admissible records. The destination transaction replaces reviewed indexes only after agent, profile, audience, recall and negative checks. Candidate signatures bind the resulting ledger. Reviewed terms use keyed hashes. Bounded workflow effects use one reservation and cursor transaction. External jobs carry their own schedule and observation contracts. Neither signed evidence nor a synthetic lease changes a live writer.
+
 ## Private evidence and schedule verification
 
 [Preservation](PRESERVATION.md) documents local, operator-only inputs. Each evidence run binds ordered events to a profile, audience and subject inside a single agent store. Derived entries lose visibility when an ancestor is withdrawn. A separate calendar checks dispatch, and irreversible effects start with a durable claim. A signed review covers the journal digest, outcomes, rollback and rehearsal cases. No comparison changes ownership.

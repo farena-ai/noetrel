@@ -625,6 +625,45 @@ test('signed independent days, receipts and replay must match the candidate exac
   outcomes[0].receipt = original;
   assert.equal(good.cutover, false);
   assert.deepEqual(good.blockers, []);
+  const outside = {
+    agent,
+    job: id,
+    revision,
+    scope: digest('scope'),
+    writer: digest('writer'),
+    version: 1,
+    due: Date.parse('2024-01-01'),
+    until: now + 86400000,
+    minutes: 1440,
+    expected: [{ kind: 'write' as const, value: id }],
+    captured: [{ kind: 'write' as const, value: id }],
+    sent: 0,
+  };
+  const externalReview = {
+    ...data,
+    inventory: { ...inventory, jobs: [{ ...job, schedule: { minutes: 1440 } }] },
+    choices: choices.map((c) =>
+      c.id !== id
+        ? c
+        : {
+            ...c,
+            status: 'external' as const,
+            external: { agent, scope: outside.scope, writer: outside.writer, fallback: 'hold' as const },
+            test: { expected: hash(outside), actual: hash(outside) },
+          },
+    ),
+  };
+  const other = {
+    ...packet,
+    review: externalReview,
+    cases: [],
+    external: [outside],
+    attestations: externalReview.choices.map((c) => attestCapability(externalReview, c.id, first.priv)),
+  };
+  other.approval = signReview(other, first.priv);
+  assert.deepEqual((await certify(other, q, first.pub, second.pub)).blockers, []);
+  outside.captured = [];
+  assert.equal((await certify(other, q, first.pub, second.pub)).status, 'blocked');
   b[2].record.effects[0].cursor = digest('tampered');
   packet.attestations.pop();
   packet.cases[0].expected = digest('copied');

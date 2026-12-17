@@ -5,6 +5,13 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.8.0 (2026-12-17)
+
+- New: Check which memories reach each agent.
+- New: Test scheduled work without sending messages.
+- Private review now separates historical assertions from verified events. Operators can admit linked reports, review a new project statement and verify recall by agent and audience. Voice access requires a separate reviewed audience.
+- Workflow checks separate runtime activity from configuration changes, trace selected plugin modules and check delivery, cursor and recovery evidence. A rehearsal never authorizes a move.
+
 ## 7.7.0 (2026-12-17)
 
 - New: See why a memory is on hold.

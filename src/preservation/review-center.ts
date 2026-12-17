@@ -7,12 +7,12 @@ import { inventory, priority } from './inventory.ts';
 import { digest } from './vault.ts';
 
 const words = {
-  en: 'Evidence review|Unlock|Operator code|Lock|Review later|Exclude|Undo|Accept passage|Confirm new statement|New owner statement|Source|Evidence|Prior uses|Previous|Next|All|Reviewed|Pending|No entries|Held. Check access or decision.|Batch|Show batch|Claim|Action|of|Review status|Original sources|Private session|No evidence|Decision saved|Keep sealed|Retire|Pending only|All sources|Affected records|Separate statement|Direct|Alternate|Missing|Absent|Priority|Keep the original sealed and add a new private statement',
-  es: 'Revisión de pruebas|Abrir|Código de operador|Bloquear|Revisar después|Excluir|Deshacer|Aceptar pasaje|Confirmar declaración|Nueva declaración|Fuente|Pruebas|Usos previos|Anterior|Siguiente|Todo|Revisado|Pendiente|Sin entradas|Revise el acceso o la decisión.|Lote|Mostrar lote|Afirmación|Acción|de|Estado de revisión|Fuentes originales|Sesión privada|Sin pruebas|Decisión guardada|Conservar sellado|Retirar|Solo pendientes|Todas las fuentes|Registros afectados|Declaración aparte|Directa|Alternativa|Falta|Sin clave|Prioridad|Conserva el original sellado y añade una declaración privada',
-  de: 'Belege prüfen|Entsperren|Zugangscode|Sperren|Später prüfen|Ausschließen|Rückgängig|Passage bestätigen|Neue Angabe bestätigen|Neue Angabe|Quelle|Belege|Frühere Nutzung|Zurück|Weiter|Alle|Geprüft|Offen|Keine Einträge|Zugriff oder Entscheidung prüfen.|Gruppe|Gruppe anzeigen|Aussage|Aktion|von|Prüfstatus|Originalquellen|Private Sitzung|Keine Belege|Entscheidung gespeichert|Versiegelt lassen|Ausmustern|Nur offene|Alle Quellen|Betroffene Einträge|Neue Aussage|Direkt|Alternativ|Fehlend|Ohne Schlüssel|Priorität|Original versiegelt lassen und neue private Aussage hinzufügen',
-  fr: 'Examen des preuves|Déverrouiller|Code opérateur|Verrouiller|Revoir plus tard|Exclure|Annuler|Accepter le passage|Confirmer la déclaration|Nouvelle déclaration|Source|Preuves|Utilisations|Précédent|Suivant|Tous|Examiné|En attente|Aucune entrée|Vérifiez les droits ou la décision.|Groupe|Voir le groupe|Affirmation|Action|sur|État de révision|Sources originales|Session privée|Aucune preuve|Décision enregistrée|Garder scellé|Retirer|En attente|Toutes les sources|Éléments concernés|Déclaration distincte|Directe|Autre|Manquante|Sans clé|Priorité|Garder l’original scellé et ajouter une déclaration privée',
-  it: 'Revisione prove|Sblocca|Codice operatore|Blocca|Rivedi dopo|Escludi|Annulla|Accetta passaggio|Conferma dichiarazione|Nuova dichiarazione|Fonte|Prove|Usi precedenti|Indietro|Avanti|Tutti|Esaminato|In attesa|Nessuna voce|Verifica accesso o decisione.|Gruppo|Mostra gruppo|Affermazione|Azione|di|Stato revisione|Fonti originali|Sessione privata|Nessuna prova|Decisione salvata|Mantieni sigillato|Ritira|Solo in sospeso|Tutte le fonti|Voci interessate|Nuova dichiarazione|Diretta|Alternativa|Mancante|Senza chiave|Priorità|Mantieni sigillato l’originale e aggiungi una nuova dichiarazione privata',
-  pt: 'Análise de evidências|Desbloquear|Código do operador|Bloquear|Revisar depois|Excluir|Desfazer|Aceitar trecho|Confirmar declaração|Nova declaração|Fonte|Evidências|Usos anteriores|Anterior|Próximo|Todos|Revisado|Pendente|Sem registros|Verifique o acesso ou a decisão.|Grupo|Mostrar grupo|Declaração|Ação|de|Estado da análise|Fontes originais|Sessão privada|Sem evidências|Decisão salva|Manter selado|Retirar|Pendentes|Todas as fontes|Registros afetados|Declaração separada|Direta|Alternativa|Ausente|Sem chave|Prioridade|Manter o original selado e adicionar uma declaração privada',
+  en: 'Evidence review|Unlock|Operator code|Lock|Review later|Exclude|Undo|Accept passage|Confirm new statement|New owner statement|Source|Evidence|Prior uses|Previous|Next|All|Reviewed|Pending|No entries|Held. Check access or decision.|Batch|Show batch|Claim|Action|of|Review status|Original sources|Private session|No evidence|Decision saved|Keep sealed|Retire|Pending only|All sources|Affected records|Separate statement|Direct|Alternate|Missing|Absent|Priority|Keep the original sealed and add a new private statement|Admit linked report|New project statement|Project workspace|Source assertion · unverified',
+  es: 'Revisión de pruebas|Abrir|Código de operador|Bloquear|Revisar después|Excluir|Deshacer|Aceptar pasaje|Confirmar declaración|Nueva declaración|Fuente|Pruebas|Usos previos|Anterior|Siguiente|Todo|Revisado|Pendiente|Sin entradas|Revise el acceso o la decisión.|Lote|Mostrar lote|Afirmación|Acción|de|Estado de revisión|Fuentes originales|Sesión privada|Sin pruebas|Decisión guardada|Conservar sellado|Retirar|Solo pendientes|Todas las fuentes|Registros afectados|Declaración aparte|Directa|Alternativa|Falta|Sin clave|Prioridad|Conserva el original sellado y añade una declaración privada|Aceptar informe|Nueva declaración del proyecto|Espacio del proyecto|Fuente sin verificar',
+  de: 'Belege prüfen|Entsperren|Zugangscode|Sperren|Später prüfen|Ausschließen|Rückgängig|Passage bestätigen|Neue Angabe bestätigen|Neue Angabe|Quelle|Belege|Frühere Nutzung|Zurück|Weiter|Alle|Geprüft|Offen|Keine Einträge|Zugriff oder Entscheidung prüfen.|Gruppe|Gruppe anzeigen|Aussage|Aktion|von|Prüfstatus|Originalquellen|Private Sitzung|Keine Belege|Entscheidung gespeichert|Versiegelt lassen|Ausmustern|Nur offene|Alle Quellen|Betroffene Einträge|Neue Aussage|Direkt|Alternativ|Fehlend|Ohne Schlüssel|Priorität|Original versiegelt lassen und neue private Aussage hinzufügen|Bericht zulassen|Neue Projektaussage|Projektbereich|Unbestätigte Quelle',
+  fr: 'Examen des preuves|Déverrouiller|Code opérateur|Verrouiller|Revoir plus tard|Exclure|Annuler|Accepter le passage|Confirmer la déclaration|Nouvelle déclaration|Source|Preuves|Utilisations|Précédent|Suivant|Tous|Examiné|En attente|Aucune entrée|Vérifiez les droits ou la décision.|Groupe|Voir le groupe|Affirmation|Action|sur|État de révision|Sources originales|Session privée|Aucune preuve|Décision enregistrée|Garder scellé|Retirer|En attente|Toutes les sources|Éléments concernés|Déclaration distincte|Directe|Autre|Manquante|Sans clé|Priorité|Garder l’original scellé et ajouter une déclaration privée|Accepter le récit|Nouvelle déclaration du projet|Espace du projet|Source non vérifiée',
+  it: 'Revisione prove|Sblocca|Codice operatore|Blocca|Rivedi dopo|Escludi|Annulla|Accetta passaggio|Conferma dichiarazione|Nuova dichiarazione|Fonte|Prove|Usi precedenti|Indietro|Avanti|Tutti|Esaminato|In attesa|Nessuna voce|Verifica accesso o decisione.|Gruppo|Mostra gruppo|Affermazione|Azione|di|Stato revisione|Fonti originali|Sessione privata|Nessuna prova|Decisione salvata|Mantieni sigillato|Ritira|Solo in sospeso|Tutte le fonti|Voci interessate|Nuova dichiarazione|Diretta|Alternativa|Mancante|Senza chiave|Priorità|Mantieni sigillato l’originale e aggiungi una nuova dichiarazione privata|Ammetti resoconto|Nuova dichiarazione di progetto|Area di progetto|Fonte non verificata',
+  pt: 'Análise de evidências|Desbloquear|Código do operador|Bloquear|Revisar depois|Excluir|Desfazer|Aceitar trecho|Confirmar declaração|Nova declaração|Fonte|Evidências|Usos anteriores|Anterior|Próximo|Todos|Revisado|Pendente|Sem registros|Verifique o acesso ou a decisão.|Grupo|Mostrar grupo|Declaração|Ação|de|Estado da análise|Fontes originais|Sessão privada|Sem evidências|Decisão salva|Manter selado|Retirar|Pendentes|Todas as fontes|Registros afetados|Declaração separada|Direta|Alternativa|Ausente|Sem chave|Prioridade|Manter o original selado e adicionar uma declaração privada|Aceitar relato|Nova declaração de projeto|Espaço do projeto|Fonte não verificada',
 };
 function page(nonce: string) {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -60,7 +60,8 @@ async function request(decision){
  btn(nav,batch?15:21,()=>{batch=batch?'':x.batch;index=0;reason='';request()});
  const grid=el(main,'section'),left=el(grid,'article'),right=el(grid,'article');
  el(left,'strong',t(22));el(left,'small',t(34)+' · '+data.impact+' · '+t(40)+' '+data.priority);el(left,'small',[x.scope,x.subject.slice(0,10),x.reason].join(' · '));
- el(left,'p',x.claim||'—');el(left,'small',t(12)+' '+x.uses+' · '+(x.when?new Date(x.when).toLocaleString():'—'));
+ if(!x.claim&&x.assertion)el(left,'small',t(45));
+ el(left,'p',x.claim||x.assertion?.text||'—');el(left,'small',t(12)+' '+x.uses+' · '+(x.when?new Date(x.when).toLocaleString():'—'));
  el(left,'small',[x.context,x.speaker,...x.warnings].filter(Boolean).join(' · '));
  el(right,'strong',t(26));const submit=(action,extra={})=>request({ref:x.ref,action,...extra});
  if(!x.evidence.length)el(right,'p',t(28));
@@ -70,7 +71,12 @@ async function request(decision){
  el(right,'hr')
  }
  if(state){el(left,'p',t(23)+' · '+state);btn(left,6,()=>submit('undo'))}
- else if(x.reason!=='linked'){
+ else if(x.reason==='linked'){if(x.claim)btn(left,42,()=>submit('admit'));btn(left,30,()=>submit('retain'))}
+ else {
+ if(x.reason==='context'&&x.scope==='task_private'&&!x.context){
+ const w=el(el(left,'label',t(44)),'input'),v=el(el(left,'label',t(43)),'textarea');v.spellcheck=false;w.autocomplete='off';
+ btn(left,43,()=>{if(w.value.trim()&&v.value.trim())submit('replace-task',{context:w.value.trim(),correction:v.value.trim()})})}
+
  const separate=!x.claim&&['context','binding','unavailable'].includes(x.reason)&&x.active!==false;
  if(x.claim||separate){const label=el(left,'label',t(separate?41:9)),input=el(label,'textarea');input.rows=3;input.maxLength=2000;input.spellcheck=false;
  btn(left,separate?35:8,()=>{if(input.value.trim())submit(separate?'statement':'confirm',{correction:input.value})})}
@@ -162,7 +168,7 @@ export async function reviewCenter(agent: string, key: string, input: Buffer, fi
         item = list[index];
       if (op.decision) {
         const d = op.decision;
-        if (op.version !== version || !item || d.ref !== item.ref || item.reason === 'linked') throw Error();
+        if (op.version !== version || !item || d.ref !== item.ref) throw Error();
         const next = log.concat({
           agent,
           fingerprint: q.fingerprint,
@@ -171,7 +177,7 @@ export async function reviewCenter(agent: string, key: string, input: Buffer, fi
           at: Date.now(),
           proof: d.proof,
           correction: d.correction,
-          context: item.context,
+          context: d.action === 'replace-task' ? d.context : item.context,
           speaker: item.speaker,
         });
         decide(q, next);

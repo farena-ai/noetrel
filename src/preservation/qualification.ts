@@ -1,3 +1,4 @@
+import { inspectEffects } from './effect-contract.ts';
 import { expectedRuns, checkRuns, type Expected } from './occurrences.ts';
 export { expectedRuns, checkRuns } from './occurrences.ts';
 import type { DatabaseSync } from 'node:sqlite';
@@ -125,6 +126,7 @@ export function clinicalCheck(
 
 type Finding = { id: string; digest: string; flags: string[]; jobs: number; uses: number; register: [string, string | null][] };
 type Job = {
+  closure?: string[];
   schedule?: { kind?: string; minutes?: number; expr?: string; tz?: string; timezone?: string };
   id: string;
   revision: string;
@@ -132,6 +134,8 @@ type Job = {
   destination: string;
 };
 export interface Inventory {
+  agent?: string;
+  unsettled?: number;
   inactive?: { id: string; revision: string }[];
   services?: { id: string; revision: string; status: string; flags: string[]; dependencies: string[] }[];
   fingerprint: string;
@@ -228,6 +232,8 @@ export function assess(r: Review) {
     !Object.keys(r.inventory.files).length
   )
     throw Error('Incomplete inventory');
+  if (r.inventory.agent && r.inventory.agent !== r.agent) blockers.add('foreign inventory');
+  if (r.inventory.unsettled) blockers.add('unsettled dispatch');
   const coverage = matrix(r.inventory, r.choices);
   const omitted = (r.inventory as Inventory & { summary?: { omissions?: Record<string, number> } }).summary?.omissions ?? {};
   if (Object.entries(omitted).some(([key, n]) => n > 0 && !r.allowances.includes(checksum([r.inventory.fingerprint, key, n]))))
@@ -387,6 +393,7 @@ export function compileWork(
 ) {
   const p = plan.program;
   validateProgram(plan.agent, p);
+  if (inv.agent && inv.agent !== plan.agent) throw Error('Foreign inventory');
   const job = inv.jobs.find((j) => j.id === p.source);
   if (
     !job ||
@@ -394,6 +401,10 @@ export function compileWork(
     !proof(inv.fingerprint) ||
     plan.inventory !== inv.fingerprint ||
     !plan.purpose.trim() ||
+    (p.pipeline &&
+      (!plan.writes.includes('cursor') ||
+        !plan.writes.includes('note') ||
+        !job.closure?.some((name) => Object.hasOwn(inv.files, name) && inv.files[name].digest === p.pipeline?.module))) ||
     job.flags.some((f) => !plan.reviewedFlags.includes(f)) ||
     (p.input && !plan.inputs.includes(p.input.name)) ||
     plan.fallback !== 'hold' ||
@@ -641,6 +652,7 @@ export async function replay(
       });
       return {
         agent,
+        pipelines: programs.filter((p) => p.agent === agent && p.pipeline).map((p) => inspectEffects(h, p.source, time)),
         tasks: state.tasks(),
         projects: state.projects(),
         maintenance: state.maintenance,

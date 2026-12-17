@@ -1,3 +1,6 @@
+import { externalRuns, type ExternalCase } from './external.ts';
+import type { Expected } from './occurrences.ts';
+import { ownershipTrial } from './rehearsal.ts';
 import { createPublicKey, sign, verify } from 'node:crypto';
 import { expectedRuns, checkRuns, type Signal } from './occurrences.ts';
 import { assess, matrix, replay } from './qualification.ts';
@@ -77,7 +80,15 @@ export function attest(record: Observation, key: string): Signed {
   if (createPublicKey(key).asymmetricKeyType !== 'ed25519') throw Error('Expected dedicated Ed25519 key');
   return { record, signature: sign(null, bytes(record), key).toString('base64') };
 }
-function chain(r: Review, programs: Run[0], tolerance: number, origin: Observation['origin'], log: Signed[], pem: string) {
+function chain(
+  r: Review,
+  programs: Run[0],
+  tolerance: number,
+  origin: Observation['origin'],
+  log: Signed[],
+  pem: string,
+  extra: Expected[],
+) {
   const key = createPublicKey(pem);
   if (key.asymmetricKeyType !== 'ed25519' || log.length !== r.days.length || log.length < 7) throw Error('Invalid key or length');
   let previous = '0'.repeat(64);
@@ -89,6 +100,7 @@ function chain(r: Review, programs: Run[0], tolerance: number, origin: Observati
     begin + day * log.length,
     log.flatMap(({ record }) => record.events ?? []),
   );
+  calendar.push(...extra);
   return log.map(({ record, signature }, i) => {
     check(record, Date.now());
     if (
@@ -135,11 +147,16 @@ export function outcomesFor(q: Queue, log: Decision[], reviewer: string) {
   return q.items.map((x) => {
     const action = decisions.get(x.ref);
     const outcome: 'linked' | 'confirmed' | 'held' | 'excluded' =
-      x.reason === 'linked' || action === 'accept'
+      (x.reason === 'linked' && !action) || action === 'admit' || action === 'accept'
         ? 'linked'
         : action === 'confirm'
           ? 'confirmed'
-          : action === 'statement' || action === 'reject' || action === 'retire' || action === 'retain' || x.active === false
+          : action === 'replace-task' ||
+              action === 'statement' ||
+              action === 'reject' ||
+              action === 'retire' ||
+              action === 'retain' ||
+              x.active === false
             ? 'excluded'
             : 'held';
     return {
@@ -197,6 +214,8 @@ export function handoff(h: Handoff) {
   return { simulated: true, activeWriter: 'source', cutover: false, digest: hash(h) };
 }
 interface Packet {
+  external?: ExternalCase[];
+  transfer?: import('./materialize.ts').Transfer;
   journalDigest?: string;
   journal: Decision[];
   reviewer: string;
@@ -215,6 +234,8 @@ function approvalBytes(p: Packet) {
     JSON.stringify([
       'readiness77',
       p.review,
+      p.transfer,
+      p.external,
       p.reviewer,
       p.journal ? hash(p.journal) : p.journalDigest,
       p.outcomes,
@@ -236,10 +257,24 @@ export async function certify(packet: Packet, q: Queue, sourceKey: string, candi
   if (q.agent !== r.agent || q.fingerprint !== r.source || r.candidate === r.source) blockers.add('source');
   try {
     if (!verify(null, approvalBytes(packet), sourceKey, Buffer.from(packet.approval, 'base64'))) blockers.add('review signature');
-    const active = r.inventory.jobs.filter((j) => r.choices.find((c) => c.id === j.id)?.status !== 'retire');
+    const active = r.inventory.jobs.filter((j) => !['retire', 'external'].includes(r.choices.find((c) => c.id === j.id)?.status ?? ''));
+    const extra: Expected[] = [];
+    const external = new Map((packet.external ?? []).map((p) => [p.job, p]));
+    if (external.size !== (packet.external ?? []).length || packet.cases.some((c) => !active.some((j) => j.id === c.job)))
+      throw Error('Unexpected cases');
+    const begin = Date.parse(r.days[0].day);
+    for (const j of r.inventory.jobs) {
+      const choice = r.choices.find((c) => c.id === j.id);
+      if (choice?.status !== 'external') continue;
+      const contract = external.get(j.id);
+      if (!contract || !choice.external || choice.test?.expected !== hash(contract)) throw Error('External approval required');
+      extra.push(...externalRuns(contract, j, choice.external, begin, begin + day * r.days.length));
+      external.delete(j.id);
+    }
+    if (external.size) throw Error('Unused external cases');
     const programs = active.map((j) => packet.cases.find((c) => c.job === j.id)!.run[0][0]);
-    const source = chain(r, programs, packet.tolerance ?? 0, 'source', packet.source, sourceKey),
-      candidate = chain(r, programs, packet.tolerance ?? 0, 'candidate', packet.candidate, candidateKey);
+    const source = chain(r, programs, packet.tolerance ?? 0, 'source', packet.source, sourceKey, extra),
+      candidate = chain(r, programs, packet.tolerance ?? 0, 'candidate', packet.candidate, candidateKey, extra);
     const publicHash = (key: string) => digest(createPublicKey(key).export({ format: 'der', type: 'spki' }));
     if (publicHash(sourceKey) === publicHash(candidateKey) || source.some((x, i) => x !== candidate[i] || x !== r.days[i].expected))
       blockers.add('daily effects');
@@ -248,6 +283,17 @@ export async function certify(packet: Packet, q: Queue, sourceKey: string, candi
   }
   try {
     handoff(packet.recovery);
+    ownershipTrial({
+      agent: r.agent,
+      source: r.source,
+      candidate: r.candidate,
+      baseline: packet.recovery.backup,
+      restored: packet.recovery.restored,
+      withdrawals: packet.recovery.freshFloor,
+      latest: packet.recovery.restoredFloor,
+      pending: packet.recovery.sequence.at(-1)!.pending,
+      uncertain: packet.recovery.sequence.at(-1)!.unresolved,
+    });
     if (packet.recovery.source !== r.source || packet.recovery.backup !== r.rollback.backup) blockers.add('recovery');
   } catch {
     blockers.add('recovery');
@@ -256,6 +302,19 @@ export async function certify(packet: Packet, q: Queue, sourceKey: string, candi
     if (packet.journalDigest && packet.journalDigest !== hash(packet.journal)) throw Error('Journal changed');
     if (hash(outcomesFor(q, packet.journal, packet.reviewer)) !== hash(packet.outcomes)) throw Error('Unbound journal');
     const facts = reconcileDecisions(q, packet.outcomes);
+    if (q.profileKey || packet.transfer) {
+      if (!packet.transfer) throw Error('Destination evidence required');
+      const transfer = (await import('./materialize.ts')).verifyTransfer(
+        q,
+        packet.journal,
+        packet.transfer,
+        candidateKey,
+        r.candidate,
+        packet.reviewer,
+      );
+      if (!transfer.ready) blockers.add('destination');
+      facts.critical = transfer.openCritical;
+    }
     if ((Object.keys(facts) as (keyof typeof facts)[]).some((k) => facts[k] !== r.facts[k])) blockers.add('reconciliation');
   } catch {
     blockers.add('reconciliation');
@@ -286,7 +345,7 @@ export async function certify(packet: Packet, q: Queue, sourceKey: string, candi
   }
   for (const job of r.inventory.jobs) {
     const samples = packet.cases.filter((c) => c.job === job.id);
-    if (decisions.get(job.id)?.status === 'retire') {
+    if (['retire', 'external'].includes(decisions.get(job.id)?.status ?? '')) {
       if (samples.length) blockers.add('retired work');
       continue;
     }

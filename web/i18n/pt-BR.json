@@ -30039,8 +30039,6 @@
 "Hands-free": "Mãos livres",
 "Local model ran short of memory; compressing context and retrying with a smaller window.": "O modelo local ficou sem memória suficiente; comprimindo o contexto e tentando novamente com uma janela menor.",
 "Context exceeded the model window; compressing earlier steps and retrying.": "O contexto excedeu a janela do modelo; comprimindo etapas anteriores e tentando novamente.",
-  "See Discord GIFs and images when responding to a post.": "Ver GIFs e imagens do Discord ao responder a uma publicação.",
-  "Ask about a GIF by replying to it or referring to a recent post.": "Pergunte sobre um GIF respondendo a ele ou mencionando uma publicação recente.",
   "Each companion now has a separate health log, journal and memory timeline.": "Cada companheiro tem seu próprio registro de saúde, diário e linha do tempo de lembranças.",
   "All 11 positions on each personality slider now give distinct instructions.": "As 11 posições de cada controle de personalidade agora dão instruções distintas.",
   "Agent isolation forbids account sharing.": "O isolamento dos agentes impede o compartilhamento de contas.",
@@ -30060,5 +30058,7 @@
   "Compare memories with the original conversation.": "Compare as memórias com a conversa original.",
   "Check workflow results before a move.": "Confira os resultados das tarefas antes da migração.",
   "See why a memory is on hold.": "Veja por que uma memória está pendente.",
-  "Check for missed or duplicate jobs.": "Confira se há tarefas ignoradas ou duplicadas."
+  "Check for missed or duplicate jobs.": "Confira se há tarefas ignoradas ou duplicadas.",
+  "Check which memories reach each agent.": "Confira quais memórias cada agente recebe.",
+  "Test scheduled work without sending messages.": "Teste tarefas agendadas sem enviar mensagens."
 }

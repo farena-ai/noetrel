@@ -24,7 +24,7 @@
 
 **Mettre à jour :** sur un serveur Linux, `sudo noetrel update` (sauvegarde d’abord, revient en arrière s’il ne répond pas) · Docker : `sudo git pull && sudo docker compose up -d --build` · apps Windows et Mac : Réglages → Données et santé → Mises à jour · Android : Google Play. [Mettre à niveau](docs/INSTALL.md#upgrading).
 
-> **État :** 7.7.0 — **Mémoire privée et tâches** · Découvrez pourquoi un souvenir est en attente. [Voir les nouveautés](#quoi-de-neuf)
+> **État :** 7.8.0 — **Souvenirs et tâches** · Vérifiez les souvenirs accessibles à chaque agent. [Voir les nouveautés](#quoi-de-neuf)
 >
 > Consultez les programmes d’installation et leurs signatures dans la [dernière version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,7 +161,7 @@ Des tutoriels d'une minute, enregistrés sur un serveur de test avec un modèle 
 
 ## Quoi de neuf
 
-- **7.7.0** · Repérez les tâches manquées ou exécutées deux fois.
+- **7.8.0** · Testez les tâches planifiées sans envoyer de messages.
 - **7.3.0** · Vérifiez quels résumés un compagnon peut utiliser dans chaque discussion.
 - **6.12.2** · Les compagnons écartent les messages de suivi interrompus avant leur envoi.
 
@@ -171,6 +171,7 @@ Versions récentes · 17 décembre 2026. [Journal complet](CHANGELOG.md) · [Tou
 
 | Version | Ce qui change pour vous |
 |---|---|
+| **[7.8.0](https://github.com/farena-ai/noetrel/releases/tag/v7.8.0)** | Vérifiez les souvenirs accessibles à chaque agent. Testez les tâches planifiées sans envoyer de messages. |
 | **[7.7.0](https://github.com/farena-ai/noetrel/releases/tag/v7.7.0)** | Découvrez pourquoi un souvenir est en attente. Repérez les tâches manquées ou exécutées deux fois. |
 | **[7.6.0](https://github.com/farena-ai/noetrel/releases/tag/v7.6.0)** | Comparez les souvenirs à la conversation d’origine. Vérifiez les résultats des tâches avant la migration. |
 | **[7.5.0](https://github.com/farena-ai/noetrel/releases/tag/v7.5.0)** | Vérifiez les sources manquantes des souvenirs. Simulez les tâches planifiées sans envoyer de messages. |

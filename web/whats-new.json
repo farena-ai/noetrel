@@ -2,6 +2,25 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.8.0",
+   "date": "2026-12-17",
+   "title": "",
+   "items": [
+    {
+     "id": "7-8-0-check-which-memories-reach-each",
+     "kind": "new",
+     "text": "Check which memories reach each agent."
+    },
+    {
+     "id": "7-8-0-test-scheduled-work-without-sending",
+     "kind": "new",
+     "text": "Test scheduled work without sending messages.",
+     "link": "#view=msgs",
+     "owner": true
+    }
+   ]
+  },
+  {
    "version": "7.7.0",
    "date": "2026-12-17",
    "title": "",
@@ -123,23 +142,6 @@
      "id": "7-2-0-all-11-positions-on-each",
      "kind": "fixed",
      "text": "All 11 positions on each personality slider now give distinct instructions."
-    }
-   ]
-  },
-  {
-   "version": "7.1.1",
-   "date": "2026-12-16",
-   "title": "",
-   "items": [
-    {
-     "id": "7-1-1-see-discord-gifs-and-images",
-     "kind": "fixed",
-     "text": "See Discord GIFs and images when responding to a post."
-    },
-    {
-     "id": "7-1-1-ask-about-a-gif-by",
-     "kind": "fixed",
-     "text": "Ask about a GIF by replying to it or referring to a recent post."
     }
    ]
   }

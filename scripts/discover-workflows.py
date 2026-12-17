@@ -176,11 +176,86 @@ def attach_services(inventory, directory, state):
     roots=Counter(x for service in inventory['services'] for x in service['entryPoints'])
     for service in inventory['services']:
         service['sharedEntry']=any(roots[x]>1 for x in service['entryPoints'])
-    inventory['fingerprint']=fingerprint([inventory['fingerprint'],inventory['services']])
+    inventory['observation']=fingerprint([inventory.get('observation'),inventory['services']])
+    inventory['fingerprint']=fingerprint([inventory['fingerprint'],[(s['id'],s['revision'],s['details'].get('owner')) for s in inventory['services']]])
     inventory['summary']['services']=len(inventory['services'])
     return inventory
 
-def scan(home, observations=None, aggregate=True):
+# Only observation fields are removed. Unknown scheduler controls stay in the signed definition.
+def definition_revision(job, dependencies):
+    fields={'last_run_at','next_run_at','last_status','last_error','last_delivery_error','last_dispatch','fire_claim','last_delivery_unverified','monitor_state','failure_streak'}
+    definition={k:v for k,v in job.items() if k not in fields}
+    if isinstance(job.get('repeat'),dict):
+        definition['repeat']={k:v for k,v in job['repeat'].items() if k!='completed'}
+    return fingerprint(['definition78',definition,dependencies])
+
+def reviewed_modules(home,plan,index,trees):
+    if not plan:return
+    if not re.fullmatch('[a-z0-9-]{4,40}',plan['agent']) or not all(re.fullmatch('[0-9a-f]{64}',plan[k]) for k in ('profile','installation')):
+        raise ValueError('invalid profile')
+    used=set()
+    for root in plan['roots']:
+        alias,module,loader=(root[k] for k in ('alias','module','loader'))
+        if not all(re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',k) for k in (alias,module,loader)) or (module,loader) in used:
+            raise ValueError('invalid module mapping')
+        used.add((module,loader))
+        base='plugins/'+alias+'/'
+        files=root['files']
+        folder=home/'plugins'/alias
+        if folder.is_symlink() or folder.resolve()!=folder.absolute() or not files:raise ValueError('review regular files only')
+        available={name[len(base):]:item['digest'] for name,item in index.items() if name.startswith(base)}
+        if files!=available or any(not re.fullmatch(r'(?:\w+/)*[\w.-]+',s) for s in files):
+            raise ValueError('changed reviewed module')
+        target='scripts/'+module+'.py'
+        if target not in trees or not any(isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name==loader for n in trees[target].body):
+            raise ValueError('missing loader')
+        for path,tree in trees.items():
+            entry=index[path]
+            edges=set(entry['helpers'])
+            names=set()
+            prefixes=set()
+            for n in ast.walk(tree):
+                if isinstance(n,ast.ImportFrom) and n.module==module:
+                    names.update(a.asname or loader for a in n.names if a.name==loader)
+                if isinstance(n,ast.Import):
+                    prefixes.update(a.asname or module for a in n.names if a.name==module)
+                if path.startswith(base) and isinstance(n,ast.ImportFrom) and n.level:
+                    parent=Path(path).parent
+                    for _ in range(n.level-1):parent=parent.parent
+                    if not (str(parent.as_posix())+'/').startswith(base):raise ValueError('out of scope')
+                    for key in ([n.module] if n.module else [a.name for a in n.names]):
+                        stem=(parent/key.replace('.','/')).as_posix()
+                        found=[s for s in (stem+'.py',stem+'/__init__.py') if s in index]
+                        if len(found)==1:edges.add(found[0])
+                        else:entry['flags'].append('missing')
+            for call in ast.walk(tree):
+                if not isinstance(call,ast.Call):continue
+                fn=call.func
+                if not ((isinstance(fn,ast.Name) and fn.id in names) or (isinstance(fn,ast.Attribute) and fn.attr==loader and getattr(fn.value,'id',None) in prefixes)):continue
+                edges.add(target)
+                arg=call.args[0] if call.args else None
+                value=arg.value if isinstance(arg,ast.Constant) else None
+                if not isinstance(value,str) or not re.fullmatch(r'\w+(?:\.\w+)*',value):
+                    entry['flags'].append('dynamic')
+                    continue
+                stem=base+value.replace('.','/')
+                matches=[key for key in (stem+'.py',stem+'/__init__.py') if key in index]
+                if len(matches)!=1:entry['flags'].append('missing')
+                else:
+                    edges.add(matches[0])
+                    for par in Path(matches[0]).parents:
+                        init=(par/'__init__.py').as_posix()
+                        if init.startswith(base) and init in index:edges.add(init)
+            entry['helpers']=sorted(edges-{path})
+            entry['flags']=sorted(set(entry['flags']))
+
+def capture(home,observations=None,plan=None):
+    for attempt in range(3):
+        try:return scan(home,observations,False,plan)
+        except ValueError as e:
+            if str(e)!='source changed' or attempt==2:raise
+
+def scan(home, observations=None, aggregate=True,plan=None):
     home=Path(home)
     if home.is_symlink() or not home.is_dir() or (home/'cron').is_symlink():
         raise ValueError('invalid root')
@@ -189,6 +264,7 @@ def scan(home, observations=None, aggregate=True):
     jobfile=home/'cron'/'jobs.json'
     raw=safe(jobfile)
     data=json.loads(raw)
+    trees={}
     graphs={}
     jobs=data if isinstance(data,list) else data['jobs']
     index={}; omissions=Counter(); counts=Counter(); calls=Counter(); labels=defaultdict(list)
@@ -218,6 +294,7 @@ def scan(home, observations=None, aggregate=True):
                 if file.suffix=='.py':
                     try:
                         tree=ast.parse(text)
+                        trees[name]=tree
                         graphs[name]=callable_graph(tree)
                         for node in ast.walk(tree):
                             if isinstance(node,(ast.Module,ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef)) and node.body and ast.get_docstring(node) is not None:
@@ -245,7 +322,7 @@ def scan(home, observations=None, aggregate=True):
                 if f.lower()=='skill.md':
                     for name_ in re.findall(r'(?im)^\s*(?:requires|dependencies|tools|bins|env)\s*:\s*(.+)$',text):
                         imports.add('declared-'+fingerprint(name_))
-                if re.search(r'/Users/|osascript|launchctl|/Applications/|/opt/homebrew/|Foundation\b|AppleScript',original,re.I):
+                if re.search(r'/Users/|osascript|launchctl|/Applications/|/opt/homebrew/|Foundation\b|AppleScript',text,re.I):
                     flags.add('originalMarker')
                 flags.update(k for k,v in FEATURES.items() if re.search(v,text,re.I))
                 if 'legacy' in flags:
@@ -267,12 +344,13 @@ def scan(home, observations=None, aggregate=True):
             elif len(choices)>1:entry['flags'].append('ambiguous')
             elif not choices and f in literal:entry['flags'].append('missing')
         entry['helpers']=sorted(edges-{name})
+    reviewed_modules(home,plan,index,trees)
     fan=Counter(); contracts=[]; inactive=[]; active=Counter(); usage=observations or {}
     if len({str(j.get('id')) for j in jobs})!=len(jobs):raise ValueError('duplicate jobs')
     for j in jobs:
         if not j.get('enabled',True) or j.get('state') in ('paused','completed'):
             counts['inactiveJobs']+=1
-            inactive.append(dict(id=fingerprint(['job',j.get('id')]),revision=fingerprint(j),disposition='inactive'))
+            inactive.append(dict(id=fingerprint(['job',j.get('id')]),revision=definition_revision(j,{}),disposition='inactive'))
             continue
         script=j.get('script') or ''
         entry='scripts/'+script.removeprefix('scripts/') if script else ''
@@ -305,7 +383,7 @@ def scan(home, observations=None, aggregate=True):
         if j.get('model'):tags.add('modelPin')
         fan.update(seen);active.update(tags)
         id_=fingerprint(['job',j.get('id')])
-        contracts.append({'id':id_,'revision':fingerprint([j,[(k,index[k]['digest']) for k in sorted(seen)]]),
+        contracts.append({'id':id_,'revision':definition_revision(j,{k:index[k]['digest'] for k in sorted(seen)}),
             'entry':entry,'deliveryEvidence':trace_delivery(entry,index,graphs,tags),'closure':sorted(seen),'flags':sorted(tags),'destination':dest,'schedule':{k:sch[k] for k in ('expr','tz','minutes','kind','timezone') if k in sch},
             'lastOk':j.get('last_status')=='ok','sourceSuccesses':usage.get(id_,0),'disposition':'suspended'})
     for k,v in index.items():
@@ -316,18 +394,27 @@ def scan(home, observations=None, aggregate=True):
     if safe(jobfile)!=raw or any(fingerprint(safe(home/k))!=v['digest'] for k,v in index.items()):raise ValueError('source changed')
     summary={'counts':dict(counts),'registrations':dict(calls),'jobs':len(contracts),'dependencies':dict(active),'reachable':sum(v>0 for v in fan.values()),'maxFanout':max(fan.values(),default=0),'omissions':dict(omissions)}
     if aggregate:return summary
-    return {'privatePreservation':True,'fingerprint':fingerprint([contracts,index,inactive]),'inactive':inactive,'summary':summary,'jobs':contracts,'files':index}
+    binding=fingerprint(plan) if plan else None
+    definitions=sorted((c['id'],c['revision']) for c in contracts+inactive)
+    files={k:v['digest'] for k,v in index.items()}
+    return {'privatePreservation':True,'binding':binding,'observation':fingerprint(jobs),'agent':plan['agent'] if plan else None,
+            'unsettled':sum(bool(j.get('fire_claim') or j.get('last_delivery_unverified')) for j in jobs),'fingerprint':fingerprint([definitions,files,binding]),'inactive':inactive,'summary':summary,'jobs':contracts,'files':index}
 
 if __name__=='__main__':
     try:
         import platform
         if sys.argv[1]=='aggregate':print(json.dumps(scan(sys.argv[2])))
-        elif sys.argv[1] in ('review','services'):
+        elif sys.argv[1] in ('review','services','mapped'):
             os.umask(0o077)
-            if sys.argv[1]=='services':
-                data=attach_services(scan(sys.argv[2],None,False),Path(sys.argv[4]),json.loads(safe(Path(sys.argv[5]))) if len(sys.argv)>5 else {})
+            if sys.argv[1]=='mapped':
+                plan=json.loads(safe(Path(sys.argv[4])))
+                if not plan or not plan.get('roots'):raise ValueError('missing map')
+                data=capture(sys.argv[2],plan=plan)
+                if len(sys.argv)>5:data=attach_services(data,Path(sys.argv[5]),json.loads(safe(Path(sys.argv[6]))) if len(sys.argv)>6 else {})
+            elif sys.argv[1]=='services':
+                data=attach_services(capture(sys.argv[2]),Path(sys.argv[4]),json.loads(safe(Path(sys.argv[5]))) if len(sys.argv)>5 else {})
             else:
-                data=scan(sys.argv[2],json.loads(safe(Path(sys.argv[4]))) if len(sys.argv)>4 else None,False)
+                data=capture(sys.argv[2],json.loads(safe(Path(sys.argv[4]))) if len(sys.argv)>4 else None)
             with open(sys.argv[3],'x',encoding='utf8') as fp:json.dump(data,fp,ensure_ascii=False)
             print(json.dumps(data['summary']))
         else:raise ValueError()

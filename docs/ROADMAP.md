@@ -1,5 +1,24 @@
 # Roadmap
 
+## 7.8.0 — Destination recall and workflow rehearsal
+
+These product capabilities are available for each agent. Live observation, individual approvals and any transfer require separate operator action. Source-specific code stays outside the product.
+
+1. Account for each source revision and reject duplicate, foreign and missing decisions.
+2. Admit selected reports and verify retrieval inside a profile-bound transaction.
+3. Rehearse a helper workflow with durable cursor, note and captured delivery.
+4. Preserve reported assertions and reinforcement separately from verified events.
+5. Match reviewed source families conservatively and show restricted duplicate candidates.
+6. Bind critical decisions to evidence, independent reviewer IDs and signed destination results.
+7. Check audience-specific recall, separate voice opt-in, withdrawals and all personality controls.
+8. Separate stable workflow definitions from run status and cursor changes.
+9. Trace reviewed plugin loaders, aliases and helper dependencies without running imported code.
+10. Compare effects and hold uncertain sends against duplicate processing.
+11. Support bounded signed host verification and separate external effect contracts.
+12. Check external cadence, active and inactive work, approved routes, services and paired senders.
+13. Rehearse in disposable stores with simulated external systems and no outbound delivery.
+14. Exercise stale writer rejection, return to source and independent observation requirements.
+
 ## 7.7.0 — Private memory and workflow checks
 
 These 40 phases include installation-specific acceptance criteria. The product provides offline tools, operator controls, synthetic tests and runtime safeguards. Private review, source-specific integrations and an authorized week of independent observation remain separate decisions. An unknown result blocks transfer.

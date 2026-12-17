@@ -122,6 +122,14 @@ try {
       emit({ counts: q.counts, fingerprint: q.fingerprint, manifest: q.manifest, inputs: q.inputs });
       break;
     }
+    case 'claims': {
+      const key = secret(),
+        q = openQueue(a, key, readFileSync(b));
+      const rows = (await import('../src/preservation/source-claims.ts')).sourceClaims(q);
+      writeFileSync(c, sealQueue(a, key, { agent: a, source: q.fingerprint, rows }), { mode: 0o600, flag: 'wx' });
+      emit({ count: rows.length });
+      break;
+    }
     case 'inventory': {
       const key = secret(),
         q = openQueue(a, key, readFileSync(b));
@@ -140,7 +148,20 @@ try {
         approvedBytes(plan.journal, plan.journalHash, process.argv[8]),
       );
       const rows = (await import('../src/preservation/certification.ts')).outcomesFor(q, log, plan.reviewer);
-      write(d, { outcomes: rows, reviewer: plan.reviewer, journalDigest: digest(JSON.stringify(log)) });
+      const totals = (await import('../src/preservation/certification.ts')).reconcileDecisions(q, rows);
+      if (plan.transfer) {
+        const receipt = json(plan.transfer).transfer;
+        const report = (await import('../src/preservation/materialize.ts')).verifyTransfer(
+          q,
+          log,
+          receipt,
+          readFileSync(plan.candidateKey, 'utf8'),
+          plan.candidate,
+          plan.reviewer,
+        );
+        totals.critical = report.openCritical;
+      }
+      write(d, { facts: totals, outcomes: rows, reviewer: plan.reviewer, journalDigest: digest(JSON.stringify(log)) });
       break;
     }
     case 'review-center': {
@@ -243,6 +264,17 @@ try {
     case 'compile-work':
       write(c, { agent: json(b).agent, operation: 'enroll', program: compileWork(json(a), json(b)) });
       break;
+    case 'request-host': {
+      const request = JSON.parse(approvedBytes(a, c, d).toString('utf8'));
+      write(b, { message: (await import('../src/preservation/host-adapter.ts')).signRequest(request, secret()) });
+      break;
+    }
+    case 'verify-host': {
+      const spec = json(a);
+      const output = (await import('../src/preservation/host-adapter.ts')).verifyHost(spec.request, spec.result, spec.publicKey);
+      emit({ output });
+      break;
+    }
     case 'handoff-trial':
       emit((await import('../src/preservation/certification.ts')).handoff(json(a)));
       break;
@@ -332,6 +364,42 @@ try {
           if (op.agent !== id) throw Error('Wrong agent');
           const h = { db, agent: id, dir: a };
           switch (op.operation) {
+            case 'execute-host': {
+              const msg = json(op.requestFile).message;
+              write(op.output, { result: (await import('../src/preservation/host-adapter.ts')).executeHost(h, op.grant, msg, secret()) });
+              break;
+            }
+            case 'pipeline':
+              emit((await import('../src/preservation/effect-contract.ts')).inspectEffects(h, op.source));
+              break;
+            case 'materialize': {
+              const keys = JSON.parse(secret());
+              if (!op.replaceReviewedIndexes || op.replaceReviewedIndexes !== true || existsSync(op.output))
+                throw Error('Require fresh destination');
+              const q = openQueue(id, keys.queue, approvedBytes(op.queue, op.queueHash, flag));
+              const log = (await import('../src/preservation/review-center.ts')).resumeReview(
+                q,
+                keys.queue,
+                approvedBytes(op.journal, op.journalHash, flag),
+              );
+              const m = await import('../src/preservation/materialize.ts');
+              const transfer = m.materializeReviewed(h, q, log, op.plan, keys.signingKey);
+              write(op.output, { transfer });
+              emit(transfer.report);
+              break;
+            }
+            case 'verify-destination': {
+              const key = secret(),
+                q = openQueue(id, key, approvedBytes(op.queue, op.queueHash, flag));
+              const log = (await import('../src/preservation/review-center.ts')).resumeReview(
+                q,
+                key,
+                approvedBytes(op.journal, op.journalHash, flag),
+              );
+              const receipts = (await import('../src/preservation/materialize.ts')).checkDestination(h, q, log, op.plan);
+              emit({ count: receipts.length, checks: digest(JSON.stringify(receipts)) });
+              break;
+            }
             case 'pin-portable':
               (await import('../src/preservation/programs.ts')).controlVault(h, true);
               (await import('../src/preservation/automation.ts')).pinPortable(db, id, op.pin);

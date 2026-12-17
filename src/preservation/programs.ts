@@ -13,7 +13,9 @@ import { calendarNext } from './automation.ts';
 type Trigger = 'timer' | 'owner-turn' | 'startup' | 'command' | 'tool';
 export { ingest, projection, repairEvidence } from './evidence-links.ts';
 export { restoreTrial } from './workflow-actions.ts';
+import { stagePipeline } from './effect-contract.ts';
 export interface Program {
+  pipeline?: { module: string; cursor: string };
   work?: boolean;
   steps?: WorkflowStep[];
   contract?: { revision: string; inventory: string; approval: string };
@@ -87,8 +89,18 @@ export function validateProgram(agent: string, p: Program) {
   )
     throw Error('Invalid workload');
   if (
+    p.pipeline &&
+    (!p.input ||
+      !name(p.pipeline.cursor) ||
+      p.action !== 'notify' ||
+      !p.route?.account ||
+      typeof p.pipeline.module !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(p.pipeline.module))
+  )
+    throw Error('Invalid effect contract');
+  if (
     p.input &&
-    (!['summarize', 'reflect', 'explore', 'maintain'].includes(p.action) ||
+    ((!p.pipeline && !['summarize', 'reflect', 'explore', 'maintain'].includes(p.action)) ||
       !name(p.input.name) ||
       !Number.isSafeInteger(p.input.revision) ||
       p.input.revision < 1)
@@ -455,7 +467,11 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
         v.set(watermark, String(due));
         if (h.suppress?.(p)) status = 'silent';
         else if (p.action === 'notify') {
-          complete = reserve(db, h.agent, p.id, p.source, p.version, due, p.route!, p.body);
+          complete = transaction(db, () => {
+            const ack = reserve(db, h.agent, p.id, p.source, p.version, due, p.route!, p.body);
+            if (p.pipeline) stagePipeline(h, p, due, now);
+            return ack;
+          });
           let timer: ReturnType<typeof setTimeout> | undefined;
           try {
             await Promise.race([

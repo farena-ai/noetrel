@@ -37,6 +37,18 @@ type Proof = {
   until?: number;
 };
 type Item = {
+  aggregate?: boolean;
+  assertion?: {
+    text: string;
+    source: string;
+    eventKeys: string[];
+    confidence?: number;
+    reinforcement?: number;
+    updated: number;
+    lastUsed: number;
+    kind: string;
+  };
+
   sourceClass?: 'direct' | 'missing' | 'alternate' | 'absent';
   active?: boolean;
   critical?: boolean;
@@ -451,7 +463,17 @@ export function recoverIndex(
       { origin: Origin; person: string; scope: string; quote: string; at: number; until: number; key: string }
     >(),
     bySubject = new Map<string, string[]>();
+  const roomSubjects = new Set<string>();
   for (const r of rows('raw_events')) {
+    const who = graph.history.actor(r);
+    if (who && !directory.includes(idFor(who))) {
+      try {
+        const m = JSON.parse(str(r.metadata_json) || '{}');
+        if ((m.channel_id || m.room_id || r.room_id || r.channel_id) && !(m.author_id || r.author_id)) roomSubjects.add(who);
+      } catch {
+        roomSubjects.add(who);
+      }
+    }
     const key = str(r.event_id),
       person = graph.history.actor(r),
       scope = str(r.privacy_scope);
@@ -581,6 +603,7 @@ export function recoverIndex(
       continue;
     }
     if (!person || !directory.includes(subject) || !graph.history.consistent(r)) {
+      item.aggregate = roomSubjects.has(person);
       item.reason = 'identity';
       continue;
     }
@@ -606,6 +629,17 @@ export function recoverIndex(
       continue;
     }
     item.revision = hash(agent, id, claim, person, scope, when, source);
+    // Archive-only assertions never substitute for an event or proof of authorship.
+    item.assertion = {
+      text: claim,
+      source: hash(agent, source),
+      kind: source === 'consolidation' ? 'consolidated assertion' : category,
+      eventKeys: ids.map((i) => hash(agent, 'event', i)),
+      updated: instant(r.updated_at) ?? 0,
+      lastUsed: instant(r.last_used_at) ?? 0,
+      ...(typeof r.confidence === 'number' ? { confidence: r.confidence } : {}),
+      ...(r.reinforcement != null && Number.isFinite(Number(r.reinforcement)) ? { reinforcement: Number(r.reinforcement) } : {}),
+    };
     const mapped = archive.links.get(ref);
     let origin = originOf(r, agent);
     if (mapped) {
@@ -666,6 +700,7 @@ export function recoverIndex(
       continue;
     }
     if (!trace.blocked && source && (live.has(source) || graph.history.recovered.has(k))) {
+      item.claim = claim;
       item.reason = 'linked';
       continue;
     }
@@ -827,7 +862,7 @@ export interface Decision {
   fingerprint: string;
   ref: string;
   at?: number;
-  action: 'statement' | 'retain' | 'retire' | 'accept' | 'confirm' | 'defer' | 'reject' | 'undo';
+  action: 'admit' | 'replace-task' | 'statement' | 'retain' | 'retire' | 'accept' | 'confirm' | 'defer' | 'reject' | 'undo';
   proof?: string;
   correction?: string;
   target?: string;
@@ -849,6 +884,50 @@ export function decide(q: Queue, decisions: Decision[], now = Date.now()) {
       continue;
     }
     if (state.has(d.ref)) throw Error('Undo earlier decision first');
+    if (d.action === 'replace-task' || d.action === 'admit') {
+      const task = x.scope === 'task_private',
+        room = x.scope === 'server_context',
+        replacement = d.action === 'replace-task';
+      const text = replacement ? str(d.correction) : x.claim;
+      if (
+        x.active === false ||
+        !q.directory.includes(x.subject) ||
+        !text.trim() ||
+        !permitted(text) ||
+        text.length > 2000 ||
+        !d.at ||
+        d.target ||
+        d.proof ||
+        x.aggregate ||
+        now >= (x.until ?? Infinity) ||
+        !['owner', 'owner_private', 'owner_relationship', 'server_context', 'task_private'].includes(x.scope) ||
+        (replacement
+          ? !task || x.reason !== 'context' || !!x.context || !!d.speaker
+          : x.reason !== 'linked' || !x.when || !!d.correction || x.context !== d.context || x.speaker !== d.speaker) ||
+        ((task || room) && (!d.context?.trim() || d.context.length > 500 || /[\x00-\x1f]/.test(d.context))) ||
+        (room && !d.speaker?.trim())
+      )
+        throw Error('Unverified record admission');
+      const id = hash(q.agent, q.fingerprint, x.ref, d.action, text, d.context, d.at);
+      accepted.set(d.ref, {
+        id,
+        recordKey: x.ref,
+        source: q.fingerprint,
+        text,
+        subject: x.subject,
+        when: new Date(replacement ? d.at : x.when).toISOString(),
+        category: replacement ? 'owner-confirmed' : 'reviewed',
+        interpretation: 'reported',
+        scope: task ? 'task' : room ? 'room' : x.scope === 'owner_relationship' ? 'relationship' : 'owner',
+        ...(d.context ? { context: d.context } : {}),
+        ...(room ? { speaker: d.speaker } : {}),
+        ...(x.until ? { expires: new Date(x.until).toISOString() } : {}),
+        ...(!replacement && x.assertion?.confidence !== undefined ? { confidence: x.assertion.confidence } : {}),
+        evidence: replacement ? [hash(q.agent, 'owner', d.at, id)] : [x.ref, ...(x.assertion?.eventKeys ?? [])],
+      });
+      state.set(d.ref, d.action);
+      continue;
+    }
     if (d.action === 'statement') {
       const text = str(d.correction),
         at = d.at ?? now;
@@ -896,7 +975,8 @@ export function decide(q: Queue, decisions: Decision[], now = Date.now()) {
     if (d.target && !mapping) throw Error('Cannot reassign a source');
     if (
       mapping &&
-      (mapping.conflict ||
+      (x.aggregate ||
+        mapping.conflict ||
         digest(JSON.stringify(mapping)) !== d.ownershipReview ||
         !['owner_relationship', 'owner_private', 'owner'].includes(x.scope))
     )

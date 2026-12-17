@@ -29,7 +29,7 @@ export function mountRecords(db: DatabaseSync, root: string, agent: string, rows
   if (!vault.has('index')) vault.set('index', secret);
   const refsFor = ancestry(rows);
   const old = deadlines(rows);
-  db.exec('BEGIN IMMEDIATE');
+  db.exec('SAVEPOINT recall_install');
   try {
     bindReviewStore(db, agent, vault);
     db.exec(`CREATE TABLE IF NOT EXISTS protected_entries(id TEXT PRIMARY KEY, payload TEXT NOT NULL);
@@ -60,9 +60,9 @@ export function mountRecords(db: DatabaseSync, root: string, agent: string, rows
       );
       for (const word of words(row.text)) index.run(token(secret, agent, row.scope, row.context ?? '', word), id);
     }
-    db.exec('COMMIT');
+    db.exec('RELEASE recall_install');
   } catch (err) {
-    db.exec('ROLLBACK');
+    db.exec('ROLLBACK TO recall_install; RELEASE recall_install');
     throw err;
   }
 }
