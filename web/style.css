@@ -404,6 +404,8 @@ textarea { resize: vertical; }
 @media (max-width: 760px) {
   #main { grid-template-columns: 1fr; }
   #sidebar { position: fixed; inset: 0 30% 0 0; z-index: 10; transform: translateX(-100%); transition: transform .2s; }
+  /* Keep in-chat views such as Today below the open navigation drawer. */
+  #main.show-sidebar #chat { isolation: isolate; }
   #main.show-sidebar #sidebar { transform: none; }
   #toggle-sidebar, #main.show-sidebar #close-sidebar { display: inline-block; }
   /* The strip beside the open list: a tap there closes it (a real button, so Safari sends the tap). */

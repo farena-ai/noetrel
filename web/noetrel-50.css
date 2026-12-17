@@ -188,8 +188,6 @@ body.n50-ready #side-nav #side-go-h,
 body.n50-ready #side-nav #side-pinned,
 body.n50-ready #side-nav .side-level-row,
 body.n50-ready #side-nav .side-foot-row,
-body.n50-ready #profile-menu,
-body.n50-ready .profile-menu,
 body.n50-ready #side-chat {
   display: none !important;
 }

@@ -27,9 +27,6 @@
   "Ask one companion to draft and another to review in a group chat.": "Peça a um companheiro para criar um rascunho e a outro para revisá-lo no chat em grupo.",
   "Get a check-in on a plan for tomorrow when proactive messages are enabled.": "Com mensagens proativas ativadas, seu companheiro pode perguntar sobre um plano para amanhã.",
   "Replies distinguish sampled frames, speech excerpts and scanned pages.": "As respostas distinguem quadros de vídeo, trechos de fala e páginas digitalizadas.",
-  "Pick up a recent plan in another verified direct chat.": "Retome um plano recente em outro chat direto verificado.",
-  "Discord distinguishes shared names and corrected relationships.": "O Discord distingue nomes iguais e considera correções sobre relacionamentos.",
-  "Companions vary repeated openings and give conversations room to breathe.": "Os companheiros variam o início das respostas e dão espaço à conversa.",
 "Open a local web project in a coding chat.": "Abra um projeto web local em um chat de programação.",
 "Compare the same page at phone, tablet and desktop widths.": "Compare a mesma página nas larguras de celular, tablet e computador.",
 "The report separates results for 390, 768 and 1280 pixels.": "O relatório separa os resultados para 390, 768 e 1280 pixels.",
@@ -30065,5 +30062,7 @@
   "Review which summaries a companion can use in each chat.": "Confira quais resumos um companheiro pode usar em cada conversa.",
   "Use a fictional topic with a summary approved for one chat only.": "Use um assunto fictício com um resumo aprovado para apenas uma conversa.",
   "Ask about the same topic in that chat and a different channel.": "Pergunte sobre o mesmo assunto nessa conversa e em outro canal.",
-  "Only the approved chat should recall the test detail.": "Só a conversa autorizada deve lembrar o detalhe de teste."
+  "Only the approved chat should recall the test detail.": "Só a conversa autorizada deve lembrar o detalhe de teste.",
+  "Voice calls can find and read your library PDFs.": "Nas chamadas de voz, é possível localizar e ler PDFs da sua biblioteca.",
+  "Search PDF text while scanned pages wait for approval.": "Pesquise o texto do PDF enquanto as páginas digitalizadas aguardam aprovação."
 }

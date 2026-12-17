@@ -34,7 +34,7 @@ export async function waitUntilRead(app: AppContext, ids: number[], ms = 45_000)
   const until = Date.now() + ms;
   for (;;) {
     const docs = ids.map((id) => lib.get(id)).filter((d): d is LibraryDoc => Boolean(d));
-    if (docs.every((d) => d.status === 'ready' || d.status === 'failed') || Date.now() > until) return docs;
+    if (docs.every((d) => d.status === 'ready' || d.status === 'failed' || Boolean(lib.job(d.id)?.needs)) || Date.now() > until) return docs;
     await new Promise((r) => setTimeout(r, 500));
   }
 }

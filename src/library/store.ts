@@ -516,6 +516,24 @@ export class LibraryStore {
     this.dir = join(dataDir, 'library');
     this.#now = now;
     ensureSchema(db, LIBRARY_SCHEMA);
+    // Recover mixed PDFs left waiting for scan consent by earlier versions.
+    for (const job of this.activeJobs()) if (job.needs) this.#publishText(job);
+  }
+
+  #publishText(job: LibraryJob): void {
+    if (job.phase !== 'ocr' || !job.needs || job.page !== job.pages) return;
+    const doc = this.get(job.docId);
+    if (doc?.status !== 'reading' || !this.passages(doc.id, { limit: 1 }).length) return;
+    const warning = 'Partial PDF: scanned pages are pending. Only extracted text is searchable.';
+    this.finishPages(doc.id, { kind: 'pdf', pages: job.pages, pagesSeen: this.ocrCounts(doc.id).done ?? 0,
+      warnings: [warning, ...job.warnings] });
+  }
+
+  /** Owner call inventory without titles, text, chat attachments or room archives. */
+  searchablePdfs(): number {
+    const row = this.db.prepare(`SELECT COUNT(*) AS n FROM library_docs d WHERE keep = 1 AND NOT ${ARCHIVE_SQL}
+      AND status = 'ready' AND passages > 0 AND (kind = 'pdf' OR lower(name) LIKE '%.pdf')`).get();
+    return Number(row?.n ?? 0);
   }
 
   /** Where a document's original is kept. */
@@ -628,7 +646,9 @@ export class LibraryStore {
     sets.push('updated_at = ?');
     args.push(this.#now().toISOString());
     this.db.prepare(`UPDATE library_jobs SET ${sets.join(', ')} WHERE doc_id = ?`).run(...args, docId);
-    return this.job(docId);
+    const job = this.job(docId);
+    if (job && patch.needs) this.#publishText(job);
+    return job;
   }
 
   /** Adds a time to a phase's total (for the measurements). */

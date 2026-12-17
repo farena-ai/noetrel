@@ -343,6 +343,39 @@ try {
   await page.locator('#desk').getByRole('button', { name: 'Meetings', pressed: true }).waitFor();
   assert.equal(new URL(page.url()).hash, '#view=desk:meetings');
   report.journeys.push('Projects restore tabs on Back, Desk and Runs open as workspaces, and sign-in restores a deep link');
+  // Real pointer clicks catch both an invisible layout menu and Today covering the mobile rail.
+  await page.goto(fixture.origin);
+  await page.locator('#settings[open]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#settings').waitFor({ state: 'hidden' });
+  for (const [width, height, profile] of [[1440, 900, 'builder'], [390, 844, 'personal'], [320, 568, 'creator']]) {
+    await page.setViewportSize({ width, height });
+    const drawer = page.locator('#main.show-sidebar');
+    const openDrawer = async () => {
+      if (width < 600 && !await drawer.count()) {
+        await page.locator('#bb-more').click();
+        await drawer.waitFor();
+      }
+    };
+    await openDrawer();
+    await page.locator('#profile-btn').click();
+    const menu = page.locator('#profile-menu');
+    await menu.waitFor();
+    await menu.locator(`[data-profile="${profile}"]`).click();
+    await menu.waitFor({ state: 'hidden' });
+    await page.locator(`#profile-menu [data-profile="${profile}"][aria-checked="true"]`).waitFor({ state: 'attached' });
+    await openDrawer();
+    const places = page.locator('#side-more-menu');
+    if (!await places.isVisible()) await page.locator('#side-more').click();
+    await places.waitFor();
+    const library = places.locator('.side-go').filter({ hasText: /^Library/ });
+    assert.equal(await library.count(), 1);
+    await library.click();
+    await page.locator('#library[open]').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('#library').waitFor({ state: 'hidden' });
+  }
+  report.journeys.push('Layout presets and All places library access on desktop and small phones');
   assert.equal(fixture.providerRequests(), 0, 'no automatic chat/model requests');
   assert.deepEqual(report.unexpectedNetwork, []);
   assert.deepEqual(fixture.unexpectedOutbound, []);

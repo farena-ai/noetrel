@@ -1,5 +1,9 @@
 # Architecture
 
+## 7.3.1 — Library access on calls
+
+LiveCall reserves a slot for the library within the existing eligible tool set. Automatic access can include a count of searchable PDFs. Names and passages require a tool call. The tool checks permissions again after a tap. The store makes extracted PDF text searchable at a scan wait and recovers older jobs at startup. Search availability is independent of scan completion. An image-only PDF still requires recognition.
+
 ## 7.1.1 — Discord visual shares
 
 The Discord bridge separates foreground media from optional background observation. It folds a delayed preview into the same turn and uses the existing bounded download, FFmpeg, safety and vision paths. See [chat apps](CHATS.md).

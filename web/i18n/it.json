@@ -27,9 +27,6 @@
   "Ask one companion to draft and another to review in a group chat.": "Chiedi a un compagno di scrivere una bozza e a un altro di rivederla in una chat di gruppo.",
   "Get a check-in on a plan for tomorrow when proactive messages are enabled.": "Con i messaggi proattivi attivi, il compagno può chiederti come va un piano per domani.",
   "Replies distinguish sampled frames, speech excerpts and scanned pages.": "Le risposte distinguono fotogrammi, frammenti di parlato e pagine scansionate.",
-  "Pick up a recent plan in another verified direct chat.": "Riprendi un piano recente in un’altra chat diretta verificata.",
-  "Discord distinguishes shared names and corrected relationships.": "Discord distingue gli omonimi e tiene conto delle correzioni sui rapporti personali.",
-  "Companions vary repeated openings and give conversations room to breathe.": "I compagni variano gli inizi delle risposte e lasciano spazio alla conversazione.",
 "Open a local web project in a coding chat.": "Apri un progetto web locale in una chat di programmazione.",
 "Compare the same page at phone, tablet and desktop widths.": "Confronta la stessa pagina alle larghezze di telefono, tablet e computer.",
 "The report separates results for 390, 768 and 1280 pixels.": "Il rapporto separa i risultati per 390, 768 e 1280 pixel.",
@@ -30065,5 +30062,7 @@
   "Review which summaries a companion can use in each chat.": "Controlla quali riepiloghi può usare un compagno in ogni chat.",
   "Use a fictional topic with a summary approved for one chat only.": "Usa un argomento inventato con un riepilogo approvato per una sola chat.",
   "Ask about the same topic in that chat and a different channel.": "Chiedi dello stesso argomento in quella chat e in un altro canale.",
-  "Only the approved chat should recall the test detail.": "Solo la chat autorizzata dovrebbe ricordare il dettaglio di prova."
+  "Only the approved chat should recall the test detail.": "Solo la chat autorizzata dovrebbe ricordare il dettaglio di prova.",
+  "Voice calls can find and read your library PDFs.": "Durante le chiamate vocali puoi trovare e leggere i PDF della tua biblioteca.",
+  "Search PDF text while scanned pages wait for approval.": "Cerca nel testo dei PDF mentre le pagine scansionate attendono l’approvazione."
 }

@@ -149,7 +149,7 @@ export async function waitRead(ids, onState = () => {}, ms = 90_000) {
   let docs = [];
   while (Date.now() < until) {
     docs = (await Promise.all(ids.map((id) => api(`/library/${id}`).then((r) => r.doc).catch(() => null)))).filter(Boolean);
-    const busy = docs.filter((d) => d.status === 'waiting' || d.status === 'reading');
+    const busy = docs.filter((d) => !d.job?.needs && !d.job?.paused && ['waiting', 'reading'].includes(d.status));
     if (!busy.length) return docs;
     const job = busy.find((d) => d.job)?.job;
     onState(job ? `${busy.map((d) => d.name).join(', ')}: ${jobText(job)}` : `${t('Reading')} ${busy.map((d) => d.name).join(', ')}…`);
@@ -158,10 +158,17 @@ export async function waitRead(ids, onState = () => {}, ms = 90_000) {
   return docs;
 }
 
+function readingActive(d) {
+  if (d.job?.paused || d.job?.needs) return false;
+  return ['waiting', 'reading'].includes(d.status) || ['waiting', 'learning'].includes(d.learn) || jobRunning(d.job);
+}
+
 function statusText(d, { withJob = true } = {}) {
   // The document page shows the job in its own panel (with the bar and buttons), so not twice.
   if (!withJob && jobRunning(d.job)) d = { ...d, job: null, learn: null, status: d.status === 'reading' || d.status === 'waiting' ? 'ready' : d.status };
-  if (jobRunning(d.job) && (d.status === 'waiting' || d.status === 'reading' || d.job.paused || d.job.needs)) return jobText(d.job);
+  if (jobRunning(d.job) && (d.status === 'waiting' || d.status === 'reading' || d.job.paused || d.job.needs)) {
+    return d.passages ? `${d.passages} ${d.passages === 1 ? t('passage') : t('passages')} · ${jobText(d.job)}` : jobText(d.job);
+  }
   if (d.status === 'waiting' || d.status === 'reading') return t('Reading it…');
   if (d.status === 'failed') return `${t("Couldn't read it")}: ${d.error ?? ''}`;
   const bits = [];
@@ -218,7 +225,7 @@ async function loadList() {
   if (!c.docs) $('#lib-list').replaceChildren(emptyState('library', t('Nothing here yet. Add a document to get started.')));
   showDuplicates(r.duplicates ?? []);
   // Still reading or learning: look again shortly.
-  if (r.docs.some((d) => ['waiting', 'reading'].includes(d.status) || ['waiting', 'learning'].includes(d.learn) || (jobRunning(d.job) && !d.job.paused && !d.job.needs))) scheduleRefresh();
+  if (r.docs.some((d) => readingActive(d))) scheduleRefresh();
 }
 
 /** V0.10: the same document kept more than once: a line above the list with one tap to keep one of each. */
@@ -441,7 +448,7 @@ async function openDoc(id, { quiet = false, page = 0 } = {}) {
     if (sec) await showSection(d, r.sections, Number(sec[1]));
     else if (Number(page)) await showPage(d, Number(page));
   }
-  if (['waiting', 'reading'].includes(d.status) || ['waiting', 'learning'].includes(d.learn) || (jobRunning(d.job) && !d.job.paused && !d.job.needs) || r.summaries === 'writing') scheduleRefresh();
+  if (readingActive(d) || r.summaries === 'writing') scheduleRefresh();
 }
 
 function showText(passages) {

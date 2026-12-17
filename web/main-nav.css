@@ -53,6 +53,10 @@ html[data-level="simple"] [data-expert] { display: none !important; }
 #sidebar.rail #side-more-menu[data-mode="places"] #pl-title { display: none; }
 /* While All places is open in the rail it takes the sections' room (they are all in it anyway). */
 #sidebar.rail .side-nav.more-open > #side-pinned { display: none; }
+/* Reserve room for navigation even when a short screen also has a workspace and chat list. */
+#sidebar.rail #side-nav.more-open { min-height: min(150px, 25dvh); }
+#sidebar.rail:has(#side-nav.more-open) #conversations { min-height: 0; }
+#sidebar.rail #side-nav.more-open #side-more-menu { flex-shrink: 0; }
 .pl-search { padding: 0 var(--s-1) var(--s-1); }
 .pl-search input { width: 100%; }
 .pl-found { display: grid; gap: 1px; }
@@ -80,7 +84,10 @@ html[data-level="simple"] [data-expert] { display: none !important; }
 .side-level span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-level:hover, .side-level:focus-visible { background: var(--surface-3, var(--panel-2)); color: var(--text); }
 .side-level[aria-pressed="true"] { color: var(--accent-text, var(--accent)); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.profile-menu[hidden] { display: none; }
 .profile-menu {
+  max-height: min(60vh, 60dvh);
+  overflow-y: auto;
   position: absolute; bottom: calc(100% + 6px); left: var(--s-2); right: var(--s-2); z-index: 45; display: grid; gap: 1px; padding: var(--s-1);
   background: var(--surface-1, var(--panel)); border: 1px solid var(--line, var(--border)); border-radius: 12px; box-shadow: var(--shadow-2);
 }

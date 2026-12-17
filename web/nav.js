@@ -296,13 +296,14 @@ function filter() {
   if (projects) {
     if (sources.newProject && (!words || fits(words, t('New project')))) items.push(genItem('new-project', 'plus', t('New project'), t('Plan it with her: the brief, the plan and the build'), () => sources.newProject()));
     for (const p of sources.projects()) if (!words || fits(words, `${p.name} ${p.line ?? ''}`)) items.push(genItem(`project-${p.id}`, 'folder', p.name, p.line ?? '', () => sources.openProject?.(p.id)));
-  } else if (words) {
-    // Pinned places that fit too (they live in the sidebar, so they show here only while you type).
+  } else {
+    // The compact sidebar hides its pins. Keep those destinations reachable without a search.
+    const pinsHidden = $('#side-pinned')?.getClientRects().length === 0;
     for (const row of document.querySelectorAll('#side-pinned .side-dest')) {
       const btn = row.querySelector('.side-go');
-      if (!btn || !shown(row)) continue;
+      if (!btn || !shown(row) || (!words && !pinsHidden && row.dataset.dest !== 'library')) continue;
       const name = btn.querySelector('span')?.textContent?.trim() ?? '';
-      if (fits(words, `${name} ${btn.title}`)) items.push(genItem(`pinned-${row.dataset.dest}`, null, name, lineOf(name, btn.title), () => btn.click(), btn));
+      if (!words || fits(words, `${name} ${btn.title}`)) items.push(genItem(`pinned-${row.dataset.dest}`, null, name, lineOf(name, btn.title), () => btn.click(), btn));
     }
   }
   found.replaceChildren(...items);
@@ -327,7 +328,7 @@ function filter() {
   if (head) head.hidden = !headHas;
   const none = projects ? !items.length : !left && !items.length;
   if ($('#pl-none')) $('#pl-none').hidden = !(none && words);
-  $('#side-more-empty').hidden = projects || words !== '' || left > 0;
+  $('#side-more-empty').hidden = projects || words !== '' || left > 0 || items.length > 0;
   if ($('#pl-title')) $('#pl-title').textContent = projects ? t('Projects') : t('All places');
   if ($('#pl-q')) $('#pl-q').placeholder = projects ? t('Find a project') : t('Find a place');
 }

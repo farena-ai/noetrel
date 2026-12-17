@@ -522,11 +522,25 @@ test('live calls: Grok or OpenAI per Settings → Voice; whichever is set up pre
   assert.equal(v.settings.stt, defaultEngines().stt);
 });
 
+import { LibraryStore } from '../src/library/store.ts';
+import { createLibraryTool } from '../src/library/use.ts';
+
 // R2c: her tools on a live call (fake voice service, synthetic tools). Nothing said ever approves.
-function toolRig(t: { after: (fn: () => void) => void }, engine?: LiveEngine) {
+function toolRig(t: { after: (fn: () => void) => void }, engine?: LiveEngine, library?: 'auto' | 'never' | 'ask') {
   const { dir, cleanup } = tempDir();
   const app = makeApp(dir, { now: new Date('2026-11-06T15:00:00Z') });
   app.settings.update({ ownerName: 'Alex', disclosureAcceptedAt: '2026-11-06T14:00:00Z' } as never);
+  if (library) {
+    app.library = new LibraryStore(app.store.db, dir);
+    app.library.importDoc({ name: 'Orchard-500.pdf', kind: 'pdf', passages: [{ place: 'page 1', heading: null, text: 'Apricot blossom' }] });
+    for (let i = 0; i < 65; i++) app.library.importDoc({ name: `note-${i}.txt`, passages: [{ place: 'start', heading: null, text: 'note ' + i }] });
+    app.tools.add(createLibraryTool(() => app));
+    app.settings.update({ toolPermissions: { library } });
+    for (let i = 0; i < 45; i++) app.tools.add({
+      spec: { name: 'small_' + i, description: 'Small', parameters: { type: 'object', properties: {} } },
+      defaultPermission: 'auto', summarize: () => 'Small', async run() { return 'ok'; },
+    });
+  }
   const ran: string[] = [];
   app.tools.add({ spec: { name: 'look_up', description: 'Look something up', parameters: { type: 'object', properties: { q: { type: 'string' } } } }, defaultPermission: 'auto', summarize: (a) => `Look up ${String(a.q)}`, async run(a) { ran.push(`look_up:${String(a.q)}`); return `Found ${String(a.q)}.`; } });
   app.tools.add({ spec: { name: 'send_note', description: 'Send a note', parameters: { type: 'object', properties: { text: { type: 'string' } } } }, defaultPermission: 'ask', summarize: (a) => `Send "${String(a.text)}"`, async run(a) { ran.push(`send_note:${String(a.text)}`); return 'Sent.'; } });
@@ -646,4 +660,45 @@ test('engine without tools shows fallback', async (t) => {
   fnCall(r.voice(), 'fc1', 'look_up', { q: 'tides' });
   await wait(50);
   assert.deepEqual(r.ran, []);
+});
+
+test('live call reserves space for authorized library lookup and reads the selected file', async t => {
+  const r = toolRig(t, undefined, 'auto');
+  await until(() => r.told.some(e => e.type === 'ready'), 'ready');
+  const { session } = r.voice().sent[0] as { session: { tools: {name:string}[], instructions:string } };
+  assert.ok(session.tools.some(x => x.name === 'library'));
+  assert.match(session.instructions, /1 searchable PDF/);
+  assert.doesNotMatch(session.instructions, /Orchard-500|Apricot/);
+  r.voice().hear('What is in your library?');
+  fnCall(r.voice(), 'lib1', 'library', { action: 'list' });
+  await until(() => outputs(r.voice()).length === 1, 'list');
+  assert.match(outputs(r.voice())[0].output, /Orchard-500/);
+  r.voice().hear('Read orchard five hundred');
+  fnCall(r.voice(), 'lib2', 'library', { action: 'read', document: 'Orchard 500' });
+  await until(() => outputs(r.voice()).length === 2, 'read');
+  assert.match(outputs(r.voice())[1].output, /Apricot blossom/);
+});
+
+test('disabled library reveals neither inventory nor tool on a live call', async t => {
+  const r = toolRig(t, undefined, 'never');
+  await until(() => r.told.some(e => e.type === 'ready'), 'ready');
+  const { session } = r.voice().sent[0] as { session: { tools: {name:string}[], instructions:string } };
+  assert.ok(!session.tools.some(x => x.name === 'library'));
+  assert.doesNotMatch(session.instructions, /searchable PDF|Orchard-500|Apricot/);
+});
+
+test('ask-first library keeps counts private until a tap and honors revocation', async t => {
+  const r = toolRig(t, undefined, 'ask');
+  await until(() => r.told.some(e => e.type === 'ready'), 'ready');
+  const { session } = r.voice().sent[0] as { session: { instructions: string } };
+  assert.doesNotMatch(session.instructions, /searchable PDF|Orchard-500/);
+  r.voice().hear('Check the library');
+  fnCall(r.voice(), 'lib3', 'library', { action: 'list' });
+  await until(() => r.told.some(e => e.type === 'approval'), 'approval');
+  assert.equal(outputs(r.voice()).length, 0);
+  r.app.settings.update({ toolPermissions: { library: 'never' } });
+  const prompt = r.told.find(e => e.type === 'approval')!;
+  r.app.approvals.decide(String(prompt.approvalId), true);
+  await until(() => outputs(r.voice()).length === 1, 'denial');
+  assert.doesNotMatch(outputs(r.voice())[0].output, /Orchard-500/);
 });

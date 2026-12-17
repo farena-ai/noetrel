@@ -1,9 +1,15 @@
 # Her library: documents she knows
 
+Open **All places → Library** to manage documents. On a phone, tap **More** to open the drawer. The **Layout** button changes workspace presets. Library remains available when pinned.
+
+On a live voice call with tools enabled, ask which PDFs are available or name a file and page. The list puts PDFs first. For a long list, ask for a specific filename. The same library permissions apply as in chat.
+
+For mixed PDFs, searchable passages are available while scanned pages wait. Open the document in Library to review the cloud reading estimate, skip the scans or configure a local picture model. Until then, a search can miss information on scanned pages. A scan-only document has no text to search until recognition succeeds.
+
 Give her documents to keep (PDFs, Word, Excel, PowerPoint, EPUB e-books, web pages, Markdown,
 text and CSV files, photos of pages). She reads each one, remembers the key points (each with the
 exact words they came from), finds things in them by their words and by meaning, and says where an
-answer came from. Everything stays on your server.
+answer came from. Files are stored on your server. Models used for document and voice requests can receive text, and cloud scan recognition requires approval.
 
 This page covers how it works, with the details of big documents (Phase 74, release 2.3). The short
 version for everyday use is in the in-app guide (Help → Her library).

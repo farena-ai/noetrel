@@ -27,9 +27,6 @@
   "Ask one companion to draft and another to review in a group chat.": "Lass im Gruppenchat einen Begleiter einen Entwurf schreiben und einen anderen ihn prüfen.",
   "Get a check-in on a plan for tomorrow when proactive messages are enabled.": "Bei aktivierten proaktiven Nachrichten kann dein Begleiter bei Plänen für morgen nachfragen.",
   "Replies distinguish sampled frames, speech excerpts and scanned pages.": "Antworten unterscheiden Einzelbilder, Sprachausschnitte und gescannte Seiten.",
-  "Pick up a recent plan in another verified direct chat.": "Greife einen kürzlich besprochenen Plan in einem anderen verifizierten Direktchat auf.",
-  "Discord distinguishes shared names and corrected relationships.": "Discord unterscheidet gleiche Namen und berücksichtigt korrigierte Beziehungen.",
-  "Companions vary repeated openings and give conversations room to breathe.": "Begleiter variieren wiederholte Einstiege und lassen mehr Raum für das Gespräch.",
 "Open a local web project in a coding chat.": "Öffne ein lokales Webprojekt in einem Programmierchat.",
 "Compare the same page at phone, tablet and desktop widths.": "Vergleiche dieselbe Seite in Smartphone-, Tablet- und Desktopbreite.",
 "The report separates results for 390, 768 and 1280 pixels.": "Der Bericht zeigt getrennte Ergebnisse für 390, 768 und 1280 Pixel.",
@@ -30065,5 +30062,7 @@
   "Review which summaries a companion can use in each chat.": "Prüfe, welche Zusammenfassungen ein Begleiter in jedem Chat verwenden darf.",
   "Use a fictional topic with a summary approved for one chat only.": "Nutze ein erfundenes Thema mit einer Zusammenfassung, die nur für einen Chat freigegeben ist.",
   "Ask about the same topic in that chat and a different channel.": "Frage in diesem Chat und in einem anderen Kanal nach dem gleichen Thema.",
-  "Only the approved chat should recall the test detail.": "Nur der freigegebene Chat sollte sich an das Testdetail erinnern."
+  "Only the approved chat should recall the test detail.": "Nur der freigegebene Chat sollte sich an das Testdetail erinnern.",
+  "Voice calls can find and read your library PDFs.": "Bei Sprachanrufen lassen sich PDFs in deiner Bibliothek finden und lesen.",
+  "Search PDF text while scanned pages wait for approval.": "Durchsuche PDF-Text, während gescannte Seiten auf Freigabe warten."
 }

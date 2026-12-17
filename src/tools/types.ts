@@ -19,6 +19,8 @@ export const PERMISSIONS: readonly Permission[] = ['auto', 'ask', 'never'];
 export type DescribeKind = 'page' | 'picture' | 'screen';
 
 export interface ToolContext {
+  /** Prefer compact results within the live voice service's response limit. */
+  liveVoice?: boolean;
   /** Absolute path of the conversation's workspace directory (created if missing). */
   workspaceDir: string;
   /** Owner coding edits only. Complete after the entire write succeeds. */

@@ -2,6 +2,23 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.3.1",
+   "date": "2026-12-16",
+   "title": "",
+   "items": [
+    {
+     "id": "7-3-1-voice-calls-can-find-and",
+     "kind": "fixed",
+     "text": "Voice calls can find and read your library PDFs."
+    },
+    {
+     "id": "7-3-1-search-pdf-text-while-scanned",
+     "kind": "fixed",
+     "text": "Search PDF text while scanned pages wait for approval."
+    }
+   ]
+  },
+  {
    "version": "7.3.0",
    "date": "2026-12-16",
    "title": "",
@@ -147,28 +164,6 @@
      "id": "6-12-0-replies-distinguish-sampled-frames-speec",
      "kind": "new",
      "text": "Replies distinguish sampled frames, speech excerpts and scanned pages."
-    }
-   ]
-  },
-  {
-   "version": "6.11.0",
-   "date": "2026-12-15",
-   "title": "",
-   "items": [
-    {
-     "id": "6-11-0-pick-up-a-recent-plan",
-     "kind": "new",
-     "text": "Pick up a recent plan in another verified direct chat."
-    },
-    {
-     "id": "6-11-0-discord-distinguishes-shared-names-and",
-     "kind": "new",
-     "text": "Discord distinguishes shared names and corrected relationships."
-    },
-    {
-     "id": "6-11-0-companions-vary-repeated-openings-and",
-     "kind": "new",
-     "text": "Companions vary repeated openings and give conversations room to breathe."
     }
    ]
   }

@@ -1,5 +1,10 @@
 # Roadmap
 
+## 7.3.1 — Library access on calls
+
+- [x] Voice calls can find and read your library PDFs.
+- [x] Search PDF text while scanned pages wait for approval.
+
 ## 7.3.0 — Identity and memory continuity
 
 - [x] 1. Attribution quarantine enforcement

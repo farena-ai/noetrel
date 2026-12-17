@@ -647,7 +647,7 @@ export function cancelJob(app: AppContext, lib: LibraryStore, docId: number): Li
   void closePager(lib, docId);
   const stoppedAt = j.phase === 'text' ? `She stopped reading at page ${j.page} of ${j.pages} because reading was cancelled.` : j.phase === 'ocr' ? 'Reading was cancelled before every scanned page was read.' : 'Reading was cancelled before the summaries and key points were finished.';
   lib.updateJob(docId, { phase: 'cancelled', paused: false, needs: null, finishedAt: app.now().toISOString(), warnings: [...j.warnings, stoppedAt].slice(-30) });
-  if (doc.status !== 'ready') {
+  if (doc.status !== 'ready' || j.phase === 'ocr') {
     if (lib.passages(docId, { limit: 1 }).length) lib.finishPages(docId, { title: doc.title, kind: 'pdf', warnings: [...j.warnings, stoppedAt], pagesSeen: lib.ocrCounts(docId).done ?? 0, pages: j.pages });
     else lib.setStatus(docId, 'failed', 'Reading was cancelled.');
   }

@@ -5,6 +5,12 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.3.1 (2026-12-16)
+
+- Fixed: Voice calls can find and read your library PDFs.
+- Fixed: Search PDF text while scanned pages wait for approval.
+- All places keeps Library available when pinned. Layout opens its menu again, including on narrow screens.
+
 ## 7.3.0 (2026-12-16)
 
 - Fixed: Quarantined facts stay out of imported memories.
