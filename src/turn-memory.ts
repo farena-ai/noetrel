@@ -1,3 +1,4 @@
+import {recall as archivedHistory} from './preservation/archive710.ts';
 import {styleNotes} from './preservation/identity79.ts';
 import {continuityContext} from './preservation/continuity.ts';
 import {privateRecall} from './preservation/recall.ts';
@@ -142,7 +143,8 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
     }
     if (app.companionId && !external && !app.demo && !workNow && userMsg?.role === 'user') {
       const restricted = privateRecall(store.db,app.dataDir,app.companionId,conv,opts,text,localRecallOnly());
-      if (restricted) peopleText = [peopleText, restricted].filter(Boolean).join('\n');
+      const archived = app.member || !app.dataDir ? '' : archivedHistory({dir:app.dataDir,agent:app.companionId,db:store.db},conv,opts,text,localRecallOnly(),now.getTime());
+      if (restricted || archived) peopleText = [peopleText, restricted, archived].filter(Boolean).join('\n');
     }
     injection = selectMemories(app.memory, {
       ...ownerMemoryInput(app, conv, text, now, {

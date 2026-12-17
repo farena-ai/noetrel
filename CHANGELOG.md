@@ -5,6 +5,14 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.10.0 (2026-12-17)
+
+- New: Find exact matches in an agent’s memories first.
+- New: Review historical records and test workflows offline.
+- Chat labels recalled summaries as paraphrases. Each agent keeps its own memory settings and personality controls.
+- Preserve uncertain records in an encrypted archive. A signed review can make a selected project report available in a private local chat for one workspace. Room history stays sealed.
+- Check identities, service ownership and scheduled replacements before activation. Offline checks cover speaker evidence, personality, isolation and scheduled work without sending messages.
+
 ## 7.9.0 (2026-12-17)
 
 - New: Keep selected memories in private chats.

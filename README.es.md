@@ -24,7 +24,7 @@
 
 **Actualizar:** en un servidor Linux, `sudo noetrel update` (antes hace una copia de seguridad y vuelve atrás si el servidor no responde) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows y Mac: Ajustes → Datos y salud → Actualizaciones · Android: Google Play. [Cómo actualizar](docs/INSTALL.md#upgrading).
 
-> **Estado:** 7.9.0 — **Personalidad y recuerdos privados** · Conserva ciertos recuerdos solo en chats privados. [Ver qué cambió](#novedades)
+> **Estado:** 7.10.0 — **Historial privado y comprobaciones** · Encuentra primero las coincidencias exactas en los recuerdos de un agente. [Ver qué cambió](#novedades)
 >
 > Consulta los instaladores y sus firmas en la [última versión](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,7 +161,7 @@ Guías de un minuto, grabadas en un servidor de prueba con un modelo local (en i
 
 ## Novedades
 
-- **7.9.0** · Comprueba sin conexión el estilo y las tareas programadas de cada agente.
+- **7.10.0** · Revisa el historial y prueba los flujos de trabajo sin conexión.
 - **7.3.0** · Revisa qué resúmenes puede usar cada compañero en cada chat.
 - **6.12.2** · Los compañeros descartan los mensajes de seguimiento interrumpidos antes de enviarlos.
 
@@ -171,6 +171,7 @@ Versiones recientes · 17 de diciembre de 2026. [Historial completo](CHANGELOG.m
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[7.10.0](https://github.com/farena-ai/noetrel/releases/tag/v7.10.0)** | Encuentra primero las coincidencias exactas en los recuerdos de un agente. Revisa el historial y prueba los flujos de trabajo sin conexión. |
 | **[7.9.0](https://github.com/farena-ai/noetrel/releases/tag/v7.9.0)** | Conserva ciertos recuerdos solo en chats privados. Comprueba sin conexión el estilo y las tareas programadas de cada agente. |
 | **[7.8.0](https://github.com/farena-ai/noetrel/releases/tag/v7.8.0)** | Comprueba qué recuerdos recibe cada agente. Prueba tareas programadas sin enviar mensajes. |
 | **[7.7.0](https://github.com/farena-ai/noetrel/releases/tag/v7.7.0)** | Consulta por qué un recuerdo está pendiente. Comprueba si hay tareas omitidas o duplicadas. |

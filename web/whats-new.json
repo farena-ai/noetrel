@@ -2,6 +2,28 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.10.0",
+   "date": "2026-12-17",
+   "title": "",
+   "items": [
+    {
+     "id": "7-10-0-find-exact-matches-in-an",
+     "kind": "new",
+     "text": "Find exact matches in an agent’s memories first.",
+     "link": "#view=memory",
+     "owner": true,
+     "try": [
+      "exact-memory"
+     ]
+    },
+    {
+     "id": "7-10-0-review-historical-records-and-test",
+     "kind": "new",
+     "text": "Review historical records and test workflows offline."
+    }
+   ]
+  },
+  {
    "version": "7.9.0",
    "date": "2026-12-17",
    "title": "",
@@ -121,26 +143,6 @@
      "id": "7-3-1-search-pdf-text-while-scanned",
      "kind": "fixed",
      "text": "Search PDF text while scanned pages wait for approval."
-    }
-   ]
-  },
-  {
-   "version": "7.3.0",
-   "date": "2026-12-16",
-   "title": "",
-   "items": [
-    {
-     "id": "7-3-0-review-which-summaries-a-companion",
-     "kind": "new",
-     "text": "Review which summaries a companion can use in each chat.",
-     "try": [
-      "reviewed-summaries"
-     ]
-    },
-    {
-     "id": "7-3-0-quarantined-facts-stay-out-of",
-     "kind": "fixed",
-     "text": "Quarantined facts stay out of imported memories."
     }
    ]
   }

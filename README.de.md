@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.9.0 — **Persönlichkeit und private Erinnerungen** · Beschränke ausgewählte Erinnerungen auf private Chats. [Was sich geändert hat](#was-ist-neu)
+> **Status:** 7.10.0 — **Privater Verlauf und Prüfungen** · Finde zuerst genaue Treffer in den Erinnerungen eines Agenten. [Was sich geändert hat](#was-ist-neu)
 >
 > Verfügbare Installationsprogramme und Angaben zur Signatur findest du in der [aktuellen Version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,7 +161,7 @@ Einminütige Anleitungen, aufgenommen auf einem Testserver mit einem lokalen Mod
 
 ## Was ist neu
 
-- **7.9.0** · Prüfe den Stil und die geplanten Aufgaben jedes Agenten offline.
+- **7.10.0** · Prüfe frühere Einträge und teste Arbeitsabläufe offline.
 - **7.3.0** · Prüfe, welche Zusammenfassungen ein Begleiter in jedem Chat verwenden darf.
 - **6.12.2** · Begleiter verwerfen abgebrochene Nachfragen vor dem Versand.
 
@@ -171,6 +171,7 @@ Aktuelle Releases · 17. Dezember 2026. [Vollständiges Änderungsprotokoll](CHA
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[7.10.0](https://github.com/farena-ai/noetrel/releases/tag/v7.10.0)** | Finde zuerst genaue Treffer in den Erinnerungen eines Agenten. Prüfe frühere Einträge und teste Arbeitsabläufe offline. |
 | **[7.9.0](https://github.com/farena-ai/noetrel/releases/tag/v7.9.0)** | Beschränke ausgewählte Erinnerungen auf private Chats. Prüfe den Stil und die geplanten Aufgaben jedes Agenten offline. |
 | **[7.8.0](https://github.com/farena-ai/noetrel/releases/tag/v7.8.0)** | Prüfe, welche Erinnerungen jeden Agenten erreichen. Teste geplante Aufgaben, ohne Nachrichten zu senden. |
 | **[7.7.0](https://github.com/farena-ai/noetrel/releases/tag/v7.7.0)** | Sieh nach, warum eine Erinnerung zurückgehalten wird. Prüfe, ob Aufgaben fehlen oder doppelt liefen. |

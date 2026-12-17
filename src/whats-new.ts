@@ -117,6 +117,7 @@ export function firstSentence(body: string): string {
 
 /** Where a highlight lives, by its words (first rule wins). `owner`: members can't use it. */
 export const LINK_RULES: { re: RegExp; link: string; owner?: boolean }[] = [
+  { re: /^Find exact matches in an agent/i, link: '#view=memory', owner: true },
   { re: /\bImage Studio\b/i, link: '#view=images', owner: true },
   { re: /^Audio and video\b/i, link: '#view=av', owner: true },
   { re: /^Today shows approvals\b/i, link: '#view=today' },

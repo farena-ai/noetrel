@@ -547,7 +547,7 @@ export function selectMemories(
     const m = p.memory;
     const tag =
       m.kind === 'summary'
-        ? ', conversation summary'
+        ? ', conversation summary, paraphrase only. Verify speaker and current facts'
         : m.kind === 'self'
           ? ', something you said about yourself'
           : m.kind === 'reflection'

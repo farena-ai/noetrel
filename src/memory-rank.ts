@@ -337,7 +337,13 @@ export function rankMemories(mem: RankSource, ctx: RankContext): RankedPick[] {
     const m = mem.get(id);
     if (m && !exclude.has(id) && (!ctx.allow || ctx.allow(m))) byId.set(id, { ...(byId.get(id) ?? { memory: m }), included: true });
   }
-  return scoreCandidates([...byId.values()], policy, ctx.today, qWords.length, ctx.intent);
+  const ranked = scoreCandidates([...byId.values()], policy, ctx.today, qWords.length, ctx.intent);
+  const normalize = (s: string) => s.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
+  const cue = normalize(ctx.query);
+  if (!cue || !qWords.length) return ranked;
+  // Only reorder eligible matches within their existing retrieval tier.
+  const priority = (p: RankedPick) => p.included ? 0 : p.standing ? 3 : normalize(p.memory.content) === cue ? 1 : 2;
+  return ranked.sort((a, b) => priority(a) - priority(b));
 }
 
 /** The bracket note after a note's text: `[why: words "dog" + meaning; sure: high]`. */

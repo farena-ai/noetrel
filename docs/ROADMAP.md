@@ -1,5 +1,16 @@
 # Roadmap
 
+## 7.10.0 — Private history and agent checks
+
+1. Keep unmatched project summaries and room reports in a per-agent encrypted archive. Prefer exact matches among eligible chat memories. Label conversation summaries as paraphrases.
+2. Compare historical accounts with original events, approval dates and room boundaries. Keep attributed summaries distinct from verbatim statements.
+3. Locate identity holds and verify signed reviews against both document revisions. A hold cannot be approved away.
+4. Replace host-specific work with reviewed local checks, field reads, checkpoints, tasks, summaries, index repair or delivery to a paired Telegram owner.
+5. Bind service grants to the local installation, agent, profile, account, dependencies, workflow and expiry. Suspend changed or revoked work.
+6. Compare offline responses across six scenarios on every requested channel, test all personality controls and replay timers with simulated effects.
+
+Existing agents use the memory improvements automatically when memory is enabled. Archives, style examples, service grants and message delivery need individual setup. No private records, service definitions or credentials ship with the product.
+
 ## 7.9.0 — Personality and private recall
 
 All twelve capabilities apply separately to each agent. Operators must review the evidence for each installation before activating anything.

@@ -1,5 +1,27 @@
 # Rehearse a companion migration offline
 
+## 7.10.0 — Check an agent and review private history
+
+Run offline commands on a disposable root with a private filesystem. Keep all input, output, keys and review files outside the source tree. The status command reads the selected agent's settings, persona and database without starting the app. Its counts show saved state. The strict process flag describes the process running that command. Verify the server environment separately.
+
+```text
+node scripts/preserve.ts agent-status ROOT AGENT
+node scripts/preserve.ts inspect-identity FILE SHA --offline-approved
+node scripts/preserve.ts audit-speakers AGENT SEALED_QUEUE PLAN NEW_SEALED_RESULT PLAN_SHA --offline-approved
+node scripts/preserve.ts rehearse-agent AGENT PLAN PLAN_SHA --offline-approved
+node scripts/preserve.ts program ROOT AGENT OP OP_SHA --offline-approved
+```
+
+For signed operations the operator approves the exact OP file by SHA-256. It references a separately trusted Ed25519 SPKI PEM publicKey, keyHash of its bytes, a plan and a base64 signature over the UTF-8 lowercase hexadecimal SHA-256 of JSON.stringify(plan). Verify the key through an independent channel. The plan includes agent, profile, operator and reviewer. Use distinct key fingerprints for the two people. Compute reviewer as SHA-256 of JSON.stringify of the canonical SPKI PEM string. The key file and signature must come from the independent reviewer. Only the signature is cryptographically verified. The operator flag records a local approval. Never rely on an unverified key supplied by the source.
+
+- **Archive and retrieve.** The archive-history operation accepts queue, queueHash, profile and fingerprint. Read the queue secret on stdin. Use previous for replacement. Replacement removes old grants. Ineligible entries stay in the source queue. search-history takes profile, cue and a new output path and seals up to 128 matches using the stdin secret. approve-project-history needs a signed plan with action project-history, ref, archived revision, exact workspace and until in milliseconds. This names a reviewed destination without inventing a source. Only a private, local-only, one-to-one web coding turn in that workspace can receive the excerpt. Withdraw the grant receipt or source reference to suppress it. Room reports have no activation path.
+- **Speaker evidence.** Bind the plan to the queue agent, profile and fingerprint. Supply links and rows of ref and events using the types in archive710.ts. Read the queue key on stdin. Review requires a single approved, unchanged account valid when the user spoke, a single room, original event identifiers and independent sources. The encrypted result is evidence only.
+- **Identity.** The inspection command gives one-based line ranges for review and zero-based indices for selection. The older install-identity command is archive-only with empty sections. For active examples use review-identity with original and file paths, and signed original and revision digests, sections, expires and any previous revision. Both documents must pass screening. Approved examples keep current dials and safety rules in force. Withdraw the receipt to stop using them.
+- **Workflows.** Use provision-portable with registry and registryHash, plus the signed Grant from portable710.ts. The registry contains the service records described below plus dependency digests. The plan pins the parsed registry fingerprint, service, exact program, adapter and until. Use a unique account and canonical root per agent. Local monitor adapters accept check-store, inspect-field or a one-time advance-cursor. The native mappings are planner-task to task, repair-index to repair-index, local-summary to summarize and telegram-owner to notify. For the latter hash JSON.stringify of the array containing telegram and the sender account string for the service account. Verify sender and private recipient independently. Enrollment starts suspended. Revoke the receipt, dependency or source on drift. The registry is a reviewed inventory, not live host discovery. No imported script runs.
+- **Rehearsal.** Supply agent, profile, persona, channels, items, programs, start in milliseconds and days from 1 to 7. Use one pair per channel for identity, personality, recall, uncertainty, isolation and workflow. Include input, source, candidate, required and forbidden markers with each pair. Timer simulations run isolated monitor operations in batches. An empty schedule exercises no timers. The command checks supplied observations and prompt controls without calling a model or contacting a service. It cannot approve a move.
+
+The earlier commands below remain available subject to these review requirements.
+
 ## 7.9.0 operator checks
 
 Use a disposable offline agent root on an encrypted volume. Keep every document, key, observation, receipt and plan outside the repository. Hash the exact input bytes with SHA-256 after review. A hash detects change. Independently verify the author, service and evidence before approving the file.

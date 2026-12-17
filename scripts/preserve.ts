@@ -143,6 +143,49 @@ try {
       emit((await import('../src/preservation/identity79.ts')).screenIdentity(source));
       break;
     }
+    case 'rehearse-agent': {
+      const plan = JSON.parse(approvedBytes(b, c, d).toString('utf8'));
+      if (plan.agent !== a) throw Error('Wrong agent');
+      const result = await (await import('../src/preservation/rehearse710.ts')).qualify(plan);
+      emit(result);
+      if (!result.passed) process.exitCode = 1;
+      break;
+    }
+    case 'inspect-identity': {
+      const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(approvedBytes(a, b, c));
+      emit((await import('../src/preservation/identity710.ts')).inspect(text));
+      break;
+    }
+    case 'audit-speakers': {
+      const key = secret(),
+        q = openQueue(a, key, readFileSync(b)),
+        plan = JSON.parse(approvedBytes(c, flag, process.argv[8]).toString('utf8'));
+      if (
+        plan.agent !== a ||
+        q.agent !== a ||
+        q.profileKey !== plan.profile ||
+        plan.fingerprint !== q.fingerprint ||
+        !Array.isArray(plan.rows) ||
+        !Array.isArray(plan.links)
+      )
+        throw Error('Foreign speaker review');
+      const { auditSpeaker } = await import('../src/preservation/archive710.ts');
+      const seen = new Set(),
+        counts: Record<string, number> = {};
+      const rows = plan.rows.map((r: { ref: string; events: Parameters<typeof auditSpeaker>[2] }) => {
+        if (seen.has(r.ref) || !Array.isArray(r.events)) throw Error('Duplicate evidence');
+        seen.add(r.ref);
+        const result = auditSpeaker(q, r.ref, r.events, plan.links);
+        counts[result.status] = (counts[result.status] ?? 0) + 1;
+        return { ref: r.ref, ...result };
+      });
+      writeFileSync(d, sealQueue(a, key, { agent: a, profile: q.profileKey, fingerprint: q.fingerprint, rows }), {
+        flag: 'wx',
+        mode: 0o600,
+      });
+      emit(counts);
+      break;
+    }
     case 'compare-behavior': {
       const plan = JSON.parse(approvedBytes(b, c, d).toString('utf8'));
       if (plan.agent !== a) throw Error('Wrong agent');
@@ -392,6 +435,7 @@ try {
       emit({ records: rows.length });
       break;
     }
+    case 'agent-status':
     case 'restore-health':
     case 'continuity':
     case 'program':
@@ -404,14 +448,71 @@ try {
       const id = b === 'main' ? 'main' : json(join(a, 'companion.json')).id;
       if (id !== b || (id === 'main' && existsSync(join(a, 'companion.json'))) || !existsSync(join(a, 'sara.db')))
         throw Error('Wrong agent');
-      const db = new DatabaseSync(join(a, 'sara.db'), { readOnly: command === 'receipts' });
+      const db = new DatabaseSync(join(a, 'sara.db'), { readOnly: command === 'receipts' || command === 'agent-status' });
       try {
+        if (command === 'agent-status') {
+          const settings = join(a, 'settings.json');
+          emit(
+            (await import('../src/preservation/status710.ts')).status(
+              { agent: id, db, dir: a },
+              json(join(a, 'persona.json')),
+              existsSync(settings) ? json(settings) : {},
+            ),
+          );
+          break;
+        }
         if (command === 'program') {
           const op = JSON.parse(approvedBytes(c, d, flag).toString('utf8'));
           if (op.agent !== id) throw Error('Wrong agent');
           const h = { db, agent: id, dir: a };
           switch (op.operation) {
+            case 'archive-history': {
+              const key = secret(),
+                q = openQueue(id, key, approvedBytes(op.queue, op.queueHash, flag));
+              if (q.profileKey !== op.profile || q.fingerprint !== op.fingerprint) throw Error('Changed input');
+              emit((await import('../src/preservation/archive710.ts')).archive(h, q, op.previous));
+              break;
+            }
+            case 'search-history': {
+              const rows = (await import('../src/preservation/archive710.ts')).search(h, op.profile, op.cue);
+              writeFileSync(op.output, sealQueue(id, secret(), { agent: id, profile: op.profile, rows }), { flag: 'wx', mode: 0o600 });
+              emit({ count: rows.length });
+              break;
+            }
+            case 'approve-project-history':
+            case 'review-identity':
+            case 'provision-portable': {
+              const reviewer = approvedBytes(op.publicKey, op.keyHash, flag).toString('utf8');
+              if (op.plan.agent !== id) throw Error('Wrong reviewer scope');
+              if (op.operation === 'approve-project-history') {
+                emit((await import('../src/preservation/archive710.ts')).authorize(h, op.plan, reviewer, op.signature));
+              } else if (op.operation === 'review-identity') {
+                const read = (file: string, rev: string) =>
+                  new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(approvedBytes(file, rev, flag));
+                emit(
+                  (await import('../src/preservation/identity710.ts')).accept(
+                    h,
+                    read(op.original, op.plan.original),
+                    read(op.file, op.plan.revision),
+                    op.plan,
+                    reviewer,
+                    op.signature,
+                  ),
+                );
+              } else {
+                const service = await import('../src/preservation/portable710.ts');
+                const registry = JSON.parse(approvedBytes(op.registry, op.registryHash, flag).toString('utf8'));
+                const receipt = (await import('../src/preservation/review710.ts')).atomic(h, () => {
+                  const program = service.provision(h, op.plan, registry, reviewer, op.signature);
+                  enroll(h, program);
+                  return program.portable;
+                });
+                emit({ receipt });
+              }
+              break;
+            }
             case 'install-identity': {
+              if (op.sections?.length) throw Error('Independent review required');
               const source = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(approvedBytes(op.file, op.revision, flag));
               emit((await import('../src/preservation/identity79.ts')).saveIdentity(h, source, op));
               break;

@@ -1,5 +1,9 @@
 # Architecture
 
+## Agent archives and portable work
+
+Each archive is bound to one vault, agent and installation profile. Search terms use an agent-specific keyed hash. Signed grants activate selected project excerpts in private local coding chat. A separate signed service inventory guards portable jobs before the dispatcher reserves an occurrence. Native policy still controls delivery. Ordinary memory ranking and summary labels require no import. See [operator checks](PRESERVATION.md).
+
 ## Agent-specific identity and report review
 
 The identity archive authenticates the complete approved document against an agent and source profile. A local private turn can use selected quoted examples. History review binds each decision to its queue and produces separate audience keys for private chat. Workflow receipts use the same destination profile binding and isolate each job occurrence. See [operator checks](PRESERVATION.md).

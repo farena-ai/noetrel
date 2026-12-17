@@ -30042,7 +30042,6 @@
   "Agent isolation forbids account sharing.": "Die Agententrennung verhindert die gemeinsame Nutzung von Konten.",
   "I stopped a repeated document request. Check the files already created before asking for more.": "Ich habe eine wiederholte Dokumentanfrage gestoppt. Prüfe die bereits erstellten Dateien, bevor du weitere anforderst.",
   "Agent isolation forbids sharing.": "Die Agententrennung verhindert die Datenfreigabe.",
-  "Quarantined facts stay out of imported memories.": "Gesperrte Fakten bleiben beim Import von Erinnerungen ausgeschlossen.",
   "Review which summaries a companion can use in each chat.": "Prüfe, welche Zusammenfassungen ein Begleiter in jedem Chat verwenden darf.",
   "Use a fictional topic with a summary approved for one chat only.": "Nutze ein erfundenes Thema mit einer Zusammenfassung, die nur für einen Chat freigegeben ist.",
   "Ask about the same topic in that chat and a different channel.": "Frage in diesem Chat und in einem anderen Kanal nach dem gleichen Thema.",
@@ -30060,5 +30059,11 @@
   "Check which memories reach each agent.": "Prüfe, welche Erinnerungen jeden Agenten erreichen.",
   "Test scheduled work without sending messages.": "Teste geplante Aufgaben, ohne Nachrichten zu senden.",
   "Keep selected memories in private chats.": "Beschränke ausgewählte Erinnerungen auf private Chats.",
-  "Check each agent’s style and scheduled work offline.": "Prüfe den Stil und die geplanten Aufgaben jedes Agenten offline."
+  "Check each agent’s style and scheduled work offline.": "Prüfe den Stil und die geplanten Aufgaben jedes Agenten offline.",
+  "Find exact matches in an agent’s memories first.": "Finde zuerst genaue Treffer in den Erinnerungen eines Agenten.",
+  "Review historical records and test workflows offline.": "Prüfe frühere Einträge und teste Arbeitsabläufe offline.",
+  "Check exact matches in memory": "Genaue Treffer im Gedächtnis prüfen",
+  "Choose a harmless saved note and copy its exact wording.": "Wähle eine harmlose gespeicherte Notiz und kopiere ihren genauen Wortlaut.",
+  "Send those words in a new chat with the same agent.": "Sende diese Worte in einem neuen Chat an denselben Agenten.",
+  "The matching note should appear before other similar notes in the memory used for the reply.": "Die passende Notiz sollte in den für die Antwort genutzten Erinnerungen vor ähnlichen Notizen stehen."
 }

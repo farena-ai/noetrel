@@ -13,6 +13,7 @@ interface Selection {
   sections: number[];
   approved: boolean;
   previous?: string;
+  review?: { receipt: string; reviewer: string; original: string };
 }
 const rejected = (text: string) => !!personaRefusal([{ path: 'identity', name: 'SOUL.md', text }]);
 const pieces = (text: string) => text.split(/\r\n|\n|\r/);
@@ -68,7 +69,11 @@ function read(h: Host, profile?: string) {
   const row = h.db.prepare('select profile,revision,payload from identity_archive where slot=1').get();
   if (!row || typeof row.profile !== 'string' || (profile && profile !== row.profile)) throw Error('Wrong profile');
   const vault = controlVault(h);
-  const body = JSON.parse(vault.unseal(String(row.payload), key(h, row.profile))) as { source: string; sections: number[] };
+  const body = JSON.parse(vault.unseal(String(row.payload), key(h, row.profile))) as {
+    source: string;
+    sections: number[];
+    review?: Selection['review'];
+  };
   if (digest(body.source) !== row.revision || withdrawn(vault, h.agent, [String(row.revision), row.profile]))
     throw Error('Changed document');
   return { ...body, revision: String(row.revision), vault };
@@ -95,7 +100,7 @@ export function saveIdentity(h: Host, text: string, p: Selection) {
   const binding = h.db.prepare("select 1 from sqlite_master where type='table' and name='destination_profile'").get();
   if (binding && h.db.prepare('select binding from destination_profile where slot=1').get()?.binding !== key(h, p.profile))
     throw Error('Wrong destination profile');
-  const payload = vault.seal(JSON.stringify({ source: text, sections: p.sections }), key(h, p.profile));
+  const payload = vault.seal(JSON.stringify({ source: text, sections: p.sections, review: p.review }), key(h, p.profile));
   if (existing) {
     if (
       !h.db
@@ -118,7 +123,8 @@ export function styleNotes(h: Host, text: string) {
       !h.db.prepare("select 1 from sqlite_master where type='table' and name='identity_archive'").get()
     )
       return '';
-    const { source, sections } = read(h);
+    const { source, sections, review, vault } = read(h);
+    if (review && withdrawn(vault, h.agent, [review.receipt, review.reviewer, review.original])) return '';
     const lines = pieces(source);
     const tokens = new Set(
       text

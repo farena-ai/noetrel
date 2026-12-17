@@ -15,6 +15,7 @@ export { ingest, projection, repairEvidence } from './evidence-links.ts';
 export { restoreTrial } from './workflow-actions.ts';
 import { stagePipeline } from './effect-contract.ts';
 export interface Program {
+  portable?: string;
   pipeline?: { module: string; cursor: string };
   work?: boolean;
   steps?: WorkflowStep[];
@@ -111,6 +112,13 @@ export function validateProgram(agent: string, p: Program) {
   if (p.work !== undefined && typeof p.work !== 'boolean') throw Error('Invalid work context');
   if (p.intervalFrom !== undefined && (!['completion', 'phase'].includes(p.intervalFrom) || !p.minutes || !recurring(p)))
     throw Error('Interval anchor requires a timer');
+  if (
+    p.portable !== undefined &&
+    (!['monitor', 'notify', 'task', 'repair-index', 'summarize'].includes(p.action) ||
+      typeof p.portable !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(p.portable))
+  )
+    throw Error('Invalid portable binding');
   validateSteps(p);
   if (
     p.contract &&
@@ -181,6 +189,17 @@ function load(h: Host, v: Vault, id: string, version: number) {
   return p;
 }
 function transaction<T>(db: DatabaseSync, action: () => T) {
+  if (db.isTransaction) {
+    db.exec('savepoint workflow_write');
+    try {
+      const value = action();
+      db.exec('release workflow_write');
+      return value;
+    } catch (e) {
+      db.exec('rollback to workflow_write;release workflow_write');
+      throw e;
+    }
+  }
   db.exec('BEGIN IMMEDIATE');
   try {
     const ret = action();
@@ -420,7 +439,15 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
       if (Number(r.day) === day && Number(r.n) >= p.limit) continue;
       if (ran >= 4) break;
       ran++;
-      if (withdrawn(v, h.agent, [p.source])) {
+      let denied = false;
+      if (p.portable)
+        try {
+          if (p.action === 'notify' && !h.allow) throw Error('Owner delivery policy required');
+          (await import('./portable710.ts')).lease(h, p, now, due);
+        } catch {
+          denied = true;
+        }
+      if (denied || withdrawn(v, h.agent, [p.source])) {
         db.prepare("update native_work set state='suspended' where id=? and state='ready' and version=?").run(id, version);
         continue;
       }
@@ -492,7 +519,7 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
           }
         } else {
           const result = await Promise.race([
-            h.handle!(p, signal),
+            p.portable && p.action === 'monitor' ? (await import('./portable710.ts')).execute(h, p, now, due) : h.handle!(p, signal),
             new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(Error('Interrupted')), { once: true })),
           ]);
           receipt = result;

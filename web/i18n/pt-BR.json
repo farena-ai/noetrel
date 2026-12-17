@@ -30042,7 +30042,6 @@
   "Agent isolation forbids account sharing.": "O isolamento dos agentes impede o compartilhamento de contas.",
   "I stopped a repeated document request. Check the files already created before asking for more.": "Interrompi um pedido repetido de documentos. Confira os arquivos já criados antes de pedir mais.",
   "Agent isolation forbids sharing.": "O isolamento de agentes impede o compartilhamento de dados.",
-  "Quarantined facts stay out of imported memories.": "Fatos em quarentena ficam de fora das memórias importadas.",
   "Review which summaries a companion can use in each chat.": "Confira quais resumos um companheiro pode usar em cada conversa.",
   "Use a fictional topic with a summary approved for one chat only.": "Use um assunto fictício com um resumo aprovado para apenas uma conversa.",
   "Ask about the same topic in that chat and a different channel.": "Pergunte sobre o mesmo assunto nessa conversa e em outro canal.",
@@ -30060,5 +30059,11 @@
   "Check which memories reach each agent.": "Confira quais memórias cada agente recebe.",
   "Test scheduled work without sending messages.": "Teste tarefas agendadas sem enviar mensagens.",
   "Keep selected memories in private chats.": "Reserve certas memórias para conversas privadas.",
-  "Check each agent’s style and scheduled work offline.": "Confira offline o estilo e as tarefas agendadas de cada agente."
+  "Check each agent’s style and scheduled work offline.": "Confira offline o estilo e as tarefas agendadas de cada agente.",
+  "Find exact matches in an agent’s memories first.": "Veja primeiro as correspondências exatas nas memórias de um agente.",
+  "Review historical records and test workflows offline.": "Revise o histórico e teste os fluxos de trabalho offline.",
+  "Check exact matches in memory": "Verifique correspondências exatas na memória",
+  "Choose a harmless saved note and copy its exact wording.": "Escolha uma nota salva sem dados sensíveis e copie o texto exato.",
+  "Send those words in a new chat with the same agent.": "Envie essas palavras em uma nova conversa com o mesmo agente.",
+  "The matching note should appear before other similar notes in the memory used for the reply.": "A nota correspondente deve aparecer antes das semelhantes nas memórias usadas para responder."
 }
