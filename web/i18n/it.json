@@ -1,4 +1,6 @@
 {
+  "Check which scheduled jobs actually ran during a rehearsal.": "Verifica quali attività pianificate sono state eseguite durante la simulazione.",
+  "Keep incomplete sources on hold without losing your place.": "Lascia in sospeso le fonti incomplete senza perdere il punto di lettura.",
   "Event recall": "Ricordo degli eventi",
   "Eligible chats and shared events": "Chat consentite ed eventi condivisi",
   "Current chat only": "Solo chat corrente",
@@ -30046,8 +30048,6 @@
   "Use a fictional topic with a summary approved for one chat only.": "Usa un argomento inventato con un riepilogo approvato per una sola chat.",
   "Ask about the same topic in that chat and a different channel.": "Chiedi dello stesso argomento in quella chat e in un altro canale.",
   "Only the approved chat should recall the test detail.": "Solo la chat autorizzata dovrebbe ricordare il dettaglio di prova.",
-  "Voice calls can find and read your library PDFs.": "Durante le chiamate vocali puoi trovare e leggere i PDF della tua biblioteca.",
-  "Search PDF text while scanned pages wait for approval.": "Cerca nel testo dei PDF mentre le pagine scansionate attendono l’approvazione.",
   "Corrections now follow linked memories.": "Le correzioni si applicano anche ai ricordi collegati.",
   "Review uncertain deliveries before sending again.": "Verifica le consegne incerte prima di ripetere l’invio.",
   "Review missing sources for past memories.": "Verifica le fonti mancanti dei ricordi.",

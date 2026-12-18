@@ -1,5 +1,37 @@
 # Roadmap
 
+## 7.11.0 — Private history and timer recovery
+
+- Check every requested timer and account for overdue completion intervals during offline replay.
+
+### Source review and recovery
+
+- Prepare local observations for existing signed monitor timers. Preserve incomplete sources and require separate approval for retirement.
+- Exercise recovery from a frozen backup with a final missing event and stale writer checks.
+
+### Private history and incomplete sources
+
+- Return exact signed corrections for standalone direct agreement requests. Score model behavior separately.
+
+- Bind reviewed history to the active routing revision. Keep room and disputed material sealed. Signal when a private query has additional matches.
+- Report missing sources without consuming the cursor. Require current reviewer evidence where selected.
+- Test independent agent stores, expiration, withdrawal, replay and arithmetic corrections under user pressure.
+
+### Isolated background work and review
+
+- Serialize background model calls within a process and protect large monitor results.
+- Separate history review from recall, speaker assignment and identity installation.
+- Require coverage evidence for declared sources. Review headline matches and exact extracts locally.
+- Rehearse concurrent agents, missed inputs, tampering, revocation and repeat runs with synthetic fixtures. Live verification remains installation-specific.
+
+### Native timer review
+
+Evaluate signed observations within an agent’s native timer and keep matching items for local review. Live collectors and delivery require independent qualification.
+
+### Private history
+
+Allow an explicit owner search of separately reviewed summaries with no inferred project or speaker.
+
 ## 7.10.0 — Private history and agent checks
 
 1. Keep unmatched project summaries and room reports in a per-agent encrypted archive. Prefer exact matches among eligible chat memories. Label conversation summaries as paraphrases.

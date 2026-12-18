@@ -1,6 +1,32 @@
 # Architecture
 
+## Worker checkouts
+
+Within a server process, worker checkout creation and removal share a queue per resolved Git common directory. Their execution, patch collection and verification remain concurrent.
+
+## Timer acceptance
+
+`rehearse710.ts` counts timers with zero expected runs before batching. Trace equality verifies the occurrences in the chosen window. Agent qualification also requires every submitted timer to have an occurrence. When resuming an overdue completion-relative interval, `qualification.ts` resumes at the start of the window. The independent occurrence calculation in `occurrences.ts` expects the first run one full interval later. Fixed phase and calendar schedules keep their existing boundary rules.
+
+## Source collection and writer recovery
+
+The operator binds local collection to the pending occurrence and the portable service lease. `collection.ts` filters supplied snapshots locally. `portable710.ts` retains the complete signed inventory, checks operator countersignatures and verifies document revisions before sealing references. `review-feed.ts` verifies publisher batches on submission and execution, including event expiry and signed page baselines. Research deduplication deliberately spans category sources within one monitor. Incomplete observations never advance the seen set. `rehearsal.ts` exercises two connections, frozen backup, delta recovery and stale epochs with disposable synthetic databases.
+
+## Direct arithmetic corrections
+
+The direct owner turn in `src/chat.ts` uses the bounded equality parser from `src/independent-answers.ts` before streaming. A narrow agreement request with a false premise produces one stored answer and one text event. It has no provider dependency or shared state. Other requests retain provider guidance and persona controls.
+
+## Per-agent review boundaries
+
+The encrypted history index joins a private grant to an authenticated archive item and its current task routing revision. The approval batch shares a transaction and still checks each signature. A signed monitor policy can require source-bound receipts and independently reviewed extracts. The timer checks evidence against the agent vault again before recording any match. Incomplete runs leave the seen set untouched.
+
 ## Agent archives and portable work
+
+History review stores only sealed routing metadata in the pinned agent profile. It has no path to recall, identity installation or enrollment. The feed policy may require a bounded set of source receipts. Partial observations consume one occurrence without advancing the seen-item index. Typed extract review checks current, exact, individually approved source text without applying the claim.
+
+Native background model jobs share one in-process occupancy flag and defer without claiming a waiting occurrence. Release waits for the actual provider task to settle, including after cancellation. Separate processes have independent limits. Reject cloud-tagged background models before provider selection. The native model transport must carry the same redirect policy as the compatible API, including when reusing a cached context size. Large monitor results use authenticated, position-bound chunks and a sealed size and digest. Small results retain their existing format.
+
+Unassigned history uses a separate table of sealed approvals and a distinct authentication context. An explicit private owner search requires every indexed term. Project grants stay workspace-bound.
 
 Each archive is bound to one vault, agent and installation profile. Search terms use an agent-specific keyed hash. Signed grants activate selected project excerpts in private local coding chat. A separate signed service inventory guards portable jobs before the dispatcher reserves an occurrence. Native policy still controls delivery. Ordinary memory ranking and summary labels require no import. See [operator checks](PRESERVATION.md).
 
@@ -110,9 +136,13 @@ and photo availability. The server owns persistence, and browser refresh never r
 processes lose in-memory jobs. There is no remote cancellation guarantee or background retry service.
 
 
+## Signed observations
+
+A portable monitor can use a reviewed publisher to supply one encrypted batch per timer occurrence. Native dispatch verifies ownership and freshness again, evaluates numeric bounds locally and records only opaque matches in the encrypted run log. A per-source item index suppresses repeated matches. The collector has no authority to request outbound actions. See [Preservation](PRESERVATION.md).
+
 ## Independent answers and chat controls
 
-The persona prompt includes the shared independent-answer rule for normal conversations and live calls. The provider registry adds missing guidance at stream dispatch so a shortened prompt or a different adapter retains it. It checks the latest user turn for English agreement pressure and simple integer equalities. The request is copied only when necessary. No second inference, telemetry, transcript edits or new permissions are involved.
+The persona prompt includes the shared independent-answer rule for normal conversations and live calls. The provider registry adds missing guidance at stream dispatch so a shortened prompt or a different adapter retains it. It checks the latest user turn for English agreement pressure and simple integer equalities. A complete symbolic or spoken claim in a turn of at most 4,096 characters can supply a checked result. The parser accepts up to seven digits per operand and compares the proposed result numerically. Only mismatches add a correction instruction. The request is copied only when necessary. No second inference, telemetry, transcript edits or new permissions are involved.
 
 The chat header hosts progress, checkpoint, and top-of-chat status controls (`#activity`, `#jobs-strip`, `#hf-banner`, `#cu-badge`, `#alw-status-chip`, `#persist-strip`, session mode bars, and `#pickup-banner`) above `#messages`, with non-destructive dismiss/restore controls for active task banners. Composer auto-sizing (`web/composer-size.js`) preserves/follows textarea scroll past `MAX_H`, and `web/smooth.js` (`followTracker` + `pinBottom`) re-pins `#messages` when the message viewport shrinks while typing or streaming. Hiding activity or status bars leaves the underlying busy, hands-free, or approval state intact. The conversation sidebar stores a bounded height per browser. Chat artwork is generated locally from fixed geometry, with no user data in the SVG. The existing Messages dialog remains responsible for linking and communities.
 

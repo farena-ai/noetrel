@@ -1,4 +1,5 @@
 import { buildSystemPrompt, type Persona } from '../persona.ts';
+import { isCloudModelName } from '../model-names.ts';
 import { repairEvidence } from './evidence-links.ts';
 import type { Field } from './programs.ts';
 export function draftMessages(p: Program, persona: Persona, now: Date, input?: Field) {
@@ -45,6 +46,7 @@ import { digest } from './vault.ts';
 export function boundEndpoint(p: Program, provider: { local?: boolean; kind: string; id: string; baseUrl: string }) {
   return (
     !!p.model &&
+    !isCloudModelName(p.model.name) &&
     !!provider.local &&
     provider.kind === 'openai-compatible' &&
     provider.id === p.model.provider &&
@@ -185,6 +187,8 @@ export function runtime(app: AppContext): Runtime {
             model,
             signal,
             maxTokens: spec.tokens,
+            reasoning: 'none',
+            redirect: 'error',
             messages: [...draftMessages(p, app.persona, now, input)],
           })) {
             if (e.type === 'text') output += e.text;

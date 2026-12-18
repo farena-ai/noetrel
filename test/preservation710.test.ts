@@ -53,7 +53,15 @@ const q: Queue = {
       uses: 0,
       evidence: [],
       opposition: false,
-      assertion: { source: id('origin'), text: summary, kind: 'marker', eventKeys: [], updated: at, lastUsed: at, confidence: 0.55 },
+      assertion: {
+        source: id('origin'),
+        text: summary,
+        kind: 'marker',
+        eventKeys: [],
+        updated: at,
+        lastUsed: at,
+        confidence: 0.55,
+      },
     },
   ],
 };
@@ -269,6 +277,19 @@ test('paired rehearsal requires every case per requested channel and all functio
   assert.equal(result.dials, 25);
   assert.equal(result.moveAuthorized, false);
   assert.equal(result.behavior.passed, true);
+  assert.equal(result.timing.exercised, false);
+  assert.equal(result.passed, true); // A behavior-only plan has no timer requirement.
+  const future: Program = {
+    agent, id: 'later', source: id('later'), action: 'monitor', body: 'Local review', version: 1,
+    due: at + 86400000, until: at + 172800000, limit: 1,
+  };
+  const active = { ...future, id: 'today', source: id('today'), due: at };
+  const partial = await m.qualify({ ...plan, programs: [active, future] });
+  assert.equal(partial.timing.matched, true);
+  assert.equal(partial.passed, false);
+  assert.equal(partial.timing.unexercised, 1);
+  assert.equal((await m.qualify({ ...plan, programs: [future] })).passed, false);
+  assert.equal((await m.qualify({ ...plan, programs: [active, future], days: 2 })).passed, true);
   await assert.rejects(m.qualify({ ...plan, items: items.slice(1) }));
   await assert.rejects(m.qualify({ ...plan, items: items.map((x, i) => (i ? x : { ...x, agent: 'foreign' })) }));
   assert(!(await m.qualify({ ...plan, items: items.map((x, i) => (i ? x : { ...x, candidate: 'green leak' })) })).passed);
@@ -321,13 +342,30 @@ test('simulator exercises real timers without making live deliveries', async () 
   assert.equal(stats.executed, 24);
   assert(stats.matched && stats.exercised);
   await assert.rejects(clockTrial([p, p], at, 1));
+  const { simulate, expectedRuns } = await import('../src/preservation/qualification.ts');
+  const overdue: Program = { ...p, intervalFrom: 'completion', due: at - 1 };
+  const step = 3600000;
+  for (const lag of [1, 60000, step, step + 1]) {
+    const jobs = [{ ...overdue, due: at - lag }];
+    assert.equal(expectedRuns(jobs, at, at + 86400000)[0].at, at + step);
+    assert.equal(simulate(jobs, at, 1)[0].first, at + step);
+  }
+  assert.equal(expectedRuns([{ ...overdue, due: at }], at, at + step)[0].at, at);
+  assert.equal(expectedRuns([{ ...p, due: at - step }], at, at + step)[0].at, at);
+  const resumed = await clockTrial([overdue], at, 1);
+  assert.equal(resumed.executed, 23);
+  assert(resumed.matched);
 });
 
 test('three owners can reuse references but cannot cross roots, revisions, audience or review grants', async (t) => {
   const m = await import('../src/preservation/archive710.ts');
   const hosts = ['orchid', 'copper', 'topaz'].map((s) => setup(t, s));
   for (const [i, h] of hosts.entries()) {
-    const queue = { ...q, agent: h.agent, items: q.items.map((x) => ({ ...x, assertion: { ...x.assertion!, text: summary + ' ' + i } })) };
+    const queue = {
+      ...q,
+      agent: h.agent,
+      items: q.items.map((x) => ({ ...x, assertion: { ...x.assertion!, text: summary + ' ' + i } })),
+    };
     m.archive(h, queue);
     const item = m.search(h, profile, 'spruce')[0];
     assert.equal(item.text, summary + ' ' + i);
@@ -470,4 +508,126 @@ test('signed owner delivery replacement pins sender, recipient and host and cann
   await pulse(runtime, at + 1);
   assert.equal(calls, 1);
   assert.equal(h.db.prepare('select status from private_deliveries').get()?.status, 'acknowledged');
+});
+
+test('reviewed private history requires an explicit owner query, relevant terms and a separate purpose', async (t) => {
+  const m = await import('../src/preservation/archive710.ts'),
+    h = setup(t);
+  const room = {
+    ...q.items[0],
+    ref: id('room'),
+    scope: 'server_context',
+    reason: 'binding',
+    warnings: ['unverified author'],
+  } as Queue['items'][number];
+  assert.equal(m.archive(h, { ...q, items: [...q.items, room] }).held, 2);
+  const results = m.search(h, profile, 'spruce');
+  const plan = {
+    agent,
+    profile,
+    operator: id('operator'),
+    reviewer: hash(pub),
+    action: 'private-history' as const,
+    ref,
+    revision: results.find((r) => r.ref === ref)!.revision,
+    until: Date.now() + 60000,
+  };
+  const chat = { channel: 'web', mode: 'chat', private: true, partner: null };
+  const question = 'Search private history for garden spruce';
+  const read = (s = question, c = chat, o = {}, local = true, now = Date.now()) => m.recall(h, c, o, s, local, now);
+  assert.equal(read(), '');
+  const denied = { ...plan, ref: room.ref, revision: results.find((r) => r.ref === room.ref)!.revision };
+  assert.throws(() => m.authorize(h, denied, pub, approve(denied)));
+  assert.throws(() => m.authorize(h, plan, pub, approve(denied)));
+  const granted = m.authorize(h, plan, pub, approve(plan));
+  const { status } = await import('../src/preservation/status710.ts');
+  const counts = status(h, { name: 'Brook', age: 30, summary: 'Gardener', personality: [], background: [], speech: [] }, {});
+  assert.equal(counts.reviewedProjects, 0);
+  assert.equal(counts.reviewedPrivateHistory, 1);
+  assert.match(read(), /Unverified historical/);
+  assert(read().includes(summary));
+  for (const s of [
+    'garden spruce',
+    'Search private history for garden missing',
+    'Search private history for garden',
+    'Search private history for garden garden',
+  ])
+    assert.equal(read(s), '');
+  for (const channel of ['discord', 'voice', 'signal', 'telegram']) assert.equal(read(question, { ...chat, channel }), '');
+  assert.equal(read(question, chat, {}, false), '');
+  assert.equal(read(question, chat, {}, true, plan.until), '');
+  for (const o of [{ recorder: {} }, { outside: true }, { kidSafe: true }, { group: true }, { talk: true }, { persist: true }])
+    assert.equal(read(question, chat, o), '');
+  for (const change of [{ workspace: 'oak' }, { mode: 'coding', workspace: 'oak' }, { private: false }, { partner: 'guest' }])
+    assert.equal(m.recall(h, { ...chat, ...change }, {}, question, true, Date.now()), '');
+  withdraw(controlVault(h), agent, granted.receipt);
+  assert.equal(read(), '');
+});
+
+test('routed history requires matching reviewed tasks, expires on routing changes and rolls back mixed grants', async (t) => {
+  const m = await import('../src/preservation/archive710.ts');
+  const h = setup(t);
+  const row = (n: number) => ({
+    ...q.items[0],
+    ref: id('item' + n),
+    revision: id('revision' + n),
+    assertion: { ...q.items[0].assertion!, text: n === 2 ? 'Medical diagnosis for the account' : summary + ' ' + n },
+  });
+  const items = Array.from({ length: 8 }, (_, n) => row(n));
+  const archived = m.archive(h, { ...q, items });
+  const rows = items.map((r, i) => ({
+    ref: r.ref,
+    revision: i === 3 ? id('older') : r.revision,
+    scope: i === 4 ? ('room' as const) : ('task' as const),
+    anchor: 'none' as const,
+    conflict: i === 5,
+  }));
+  const plan = { agent, profile, source: id('manifest'), rows };
+  const revision = m.routeHistory(h, plan).revision;
+  assert.equal(typeof m.screenHistory, 'function');
+  const screen = () => m.screenHistory(h, profile, revision, archived.revision);
+  assert.throws(() => m.screenHistory(h, profile, revision, id('wrong')));
+  assert.throws(() => m.screenHistory({ ...h, agent: 'other' }, profile, revision, archived.revision));
+  const list = screen();
+  assert.deepEqual(
+    list.map((x) => x.ref).sort(),
+    items
+      .filter((_, i) => i < 2 || i > 5)
+      .map((x) => x.ref)
+      .sort(),
+  );
+  assert(!JSON.stringify(list).includes(summary));
+  const grants = list.map((x) => {
+    const plan = {
+      ...x,
+      agent,
+      profile,
+      operator: id('operator'),
+      reviewer: hash(pub),
+      until: Date.now() + 300000,
+      action: 'private-history' as const,
+    };
+    return { plan, signature: approve(plan) };
+  });
+  const chat = { channel: 'web', mode: 'chat', private: true, partner: null };
+  const ask = () => m.recall(h, chat, {}, 'Search private history for garden spruce', true, Date.now());
+  assert.equal(ask(), '');
+  assert.throws(() => m.authorizeHistory(h, [grants[0], { ...grants[1], signature: grants[0].signature }], pub));
+  assert.equal(ask(), '');
+  const bad = { ...grants[0].plan, routes: undefined };
+  assert.throws(() => m.authorize(h, bad, pub, approve(bad)));
+  assert.equal(m.authorizeHistory(h, grants, pub).reviewed, 4);
+  assert(ask().includes(summary));
+  assert.match(ask(), /more matches/i);
+  assert.equal(JSON.parse(ask().split('\n').at(-1)!).length, 3);
+  assert.equal(screen().length, 0);
+  const held = m.routeHistory(h, { ...plan, previous: revision, rows: rows.map((r) => ({ ...r, conflict: true })) });
+  assert.equal(ask(), '');
+  assert.throws(screen);
+  const back = m.routeHistory(h, { ...plan, previous: held.revision });
+  assert.equal(ask(), '');
+  assert.notEqual(back.revision, revision);
+  assert.deepEqual(m.routeHistory(h, plan), back);
+  assert.throws(() => m.authorizeHistory(h, grants, pub));
+  assert.equal(m.screenHistory(h, profile, back.revision, archived.revision).length, 4);
 });

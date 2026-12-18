@@ -1,3 +1,4 @@
+import { sealResult, openResult } from './work-result.ts';
 import { reserve, deliveries } from './delivery.ts';
 import { withdrawn } from './reasoning.ts';
 import type { DatabaseSync } from 'node:sqlite';
@@ -25,17 +26,7 @@ export interface Program {
   version: number;
   source: string;
   action:
-    | 'repair-index'
-    | 'monitor'
-    | 'maintain'
-    | 'summarize'
-    | 'reflect'
-    | 'explore'
-    | 'project'
-    | 'notify'
-    | 'task'
-    | 'plugin'
-    | 'relay';
+    'repair-index' | 'monitor' | 'maintain' | 'summarize' | 'reflect' | 'explore' | 'project' | 'notify' | 'task' | 'plugin' | 'relay';
   input?: { name: string; revision: number };
   body: string;
   due: number;
@@ -283,7 +274,7 @@ export function workLog(h: Host, id: string) {
         } catch {
           held = true;
         }
-      return { ...r, result: !held && r.result ? v.unseal(String(r.result), aad(h, id, Number(r.version), String(r.due))) : '' };
+      return { ...r, result: !held && r.result ? openResult(v, aad(h, id, Number(r.version), String(r.due)), String(r.result)) : '' };
     });
 }
 export function nextDue(p: Program, due: number, now: number) {
@@ -409,6 +400,8 @@ function stage(h: Host, p: Program, due: number, now: number, signal: AbortSigna
   };
 }
 
+// Only the occupancy bit is shared. Keep waiting turns unclaimed in their own agent databases.
+let modelBusy = false;
 const busy = new WeakSet<DatabaseSync>();
 export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?: string) {
   const { db } = h;
@@ -437,6 +430,7 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
         continue;
       }
       if (Number(r.day) === day && Number(r.n) >= p.limit) continue;
+      if (p.model && modelBusy) continue;
       if (ran >= 4) break;
       ran++;
       let denied = false;
@@ -518,13 +512,27 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
             clearTimeout(timer);
           }
         } else {
+          let task: Promise<string>;
+          if (p.model) {
+            modelBusy = true;
+            task = Promise.resolve()
+              .then(() => {
+                signal.throwIfAborted();
+                if (h.allow && !h.allow(p)) throw Error('Permission changed');
+                return h.handle!(p, signal);
+              })
+              .finally(() => {
+                modelBusy = false;
+              });
+          } else
+            task = p.portable && p.action === 'monitor' ? (await import('./portable710.ts')).execute(h, p, now, due) : h.handle!(p, signal);
           const result = await Promise.race([
-            p.portable && p.action === 'monitor' ? (await import('./portable710.ts')).execute(h, p, now, due) : h.handle!(p, signal),
+            task,
             new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(Error('Interrupted')), { once: true })),
           ]);
           receipt = result;
-          if (typeof result !== 'string' || result.length > 4000) throw Error('Unexpected result');
-          sealed = v.seal(result, aad(h, id, version, String(due)));
+          if (typeof result !== 'string' || (p.action !== 'monitor' && result.length > 4000)) throw Error('Unexpected result');
+          sealed = sealResult(v, aad(h, id, version, String(due)), result);
         }
       } catch {
         status = 'uncertain';

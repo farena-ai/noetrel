@@ -272,3 +272,33 @@ test('a revoked permission at the approval card prevents the detached edit and c
   assert.ok(denied);
   assert.equal(git('worktree', 'list', '--porcelain').match(/^worktree /gm)?.length, 1);
 });
+
+test('parallel workers share Git metadata exclusively but can edit concurrently', { timeout: 30000 }, async t => {
+  const { crewDeps } = await import('../src/devloop/crew.ts');
+  const { withWorkerTree } = await import('../src/devloop/worker-tree.ts');
+  const { ws, git } = fixture(t);
+  const base = git('rev-parse', 'HEAD');
+  const factory = crewDeps.git;
+  t.after(() => { crewDeps.git = factory; });
+  let editing = 0, mutations = 0, peak = 0;
+  let release!: () => void;
+  const ready = new Promise<void>(resolve => { release = resolve; });
+  crewDeps.git = () => {
+    const run = factory();
+    return async (cwd, args) => {
+      if (args[0] !== 'worktree') return run(cwd, args);
+      peak = Math.max(peak, ++mutations);
+      try {
+        await new Promise(resolve => setTimeout(resolve, 100));
+        return await run(cwd, args);
+      } finally { mutations--; }
+    };
+  };
+  const worker = () => withWorkerTree(ws, base, new AbortController().signal, async () => {
+    if (++editing === 2) release();
+    await ready;
+  });
+  await Promise.all([worker(), worker()]);
+  assert.equal(peak, 1);
+  assert.equal(git('worktree', 'list', '--porcelain').split('worktree ').length, 2);
+});

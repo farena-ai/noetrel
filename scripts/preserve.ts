@@ -466,6 +466,109 @@ try {
           if (op.agent !== id) throw Error('Wrong agent');
           const h = { db, agent: id, dir: a };
           switch (op.operation) {
+            case 'prepare-papers':
+            case 'prepare-pages':
+            case 'prepare-alerts':
+            case 'prepare-extracts':
+            case 'prepare-headlines': {
+              const now = Date.now();
+              const active = reviewState(h).find((row) => row.id === op.program.id && row.version === op.program.version);
+              if (!active || !['suspended', 'ready'].includes(active.state)) throw Error('No pending occurrence');
+              const { due } = active;
+              const { feed } = (await import('../src/preservation/portable710.ts')).lease(h, op.program, Math.max(now, due), due);
+              const extracts = op.operation === 'prepare-extracts';
+              const alerts = op.operation === 'prepare-alerts';
+              const rules = extracts ? op.plan : op.rules;
+              if (
+                !feed?.policy.sources ||
+                Boolean(feed.policy.papers) !== (op.operation === 'prepare-papers') ||
+                Boolean(feed.policy.pages) !== (op.operation === 'prepare-pages') ||
+                Boolean(feed.policy.alerts) !== alerts ||
+                Boolean(feed.policy.extracts) !== extracts ||
+                (extracts && !feed.policy.documents) ||
+                rules.agent !== id ||
+                rules.profile !== feed.profile ||
+                rules.account !== feed.account ||
+                rules.scope !== feed.policy.scope ||
+                feed.policy.rules.length !== 1 ||
+                feed.policy.rules[0].metric !== 'eligible'
+              )
+                throw Error('Unbound collection');
+              const collection = await import('../src/preservation/collection.ts');
+              let output;
+              if (extracts) {
+                const key = approvedBytes(op.publicKey, op.keyHash, flag).toString('utf8');
+                const { registerExtracts } = await import('../src/preservation/portable710.ts');
+                const registered = await registerExtracts(h, op.program, op.plan, key, op.signature, now, op.documents);
+                const evidence = op.plan.claims.map((claim: { source: string }) =>
+                  op.plan.evidence.find((row: { source: string }) => row.source === claim.source));
+                output = collection.reviewedItems(feed.policy.sources, evidence, registered.ids);
+              } else if (feed.policy.papers) {
+                output = collection.preparePapers(rules, feed.policy.sources, op.snapshots, now);
+              } else if (feed.policy.pages) {
+                output = collection.preparePages(rules, feed.policy.pages, op.snapshots, now);
+              } else if (alerts) {
+                output = collection.prepareAlerts(rules, feed.policy.sources, op.snapshots, now);
+              } else {
+                output = collection.prepareHeadlines(rules, feed.policy.sources, op.snapshots, now, feed.policy.independent);
+              }
+              const batch = {
+                agent: id,
+                receipt: op.program.portable,
+                account: feed.account,
+                revision: feed.revision,
+                scope: feed.policy.scope,
+                due,
+                captured: now,
+                ...output,
+              };
+              writeFileSync(op.output, JSON.stringify(batch), { flag: 'wx', mode: 0o600 });
+              emit({ count: output.items.length, complete: !output.coverage, ...(feed.retired ? { retired: feed.retired } : {}) });
+              break;
+            }
+            case 'route-history': {
+              emit((await import('../src/preservation/history-routes.ts')).routeHistory(h, op.plan));
+              break;
+            }
+            case 'screen-history': {
+              const rows = (await import('../src/preservation/archive710.ts')).screenHistory(h, op.profile, op.routes, op.archive);
+              writeFileSync(
+                op.output,
+                sealQueue(id, secret(), { agent: id, profile: op.profile, routes: op.routes, archive: op.archive, rows }),
+                { flag: 'wx', mode: 0o600 },
+              );
+              emit({ count: rows.length });
+              break;
+            }
+            case 'approve-history-batch': {
+              const key = approvedBytes(op.publicKey, op.keyHash, flag).toString('utf8');
+              emit((await import('../src/preservation/archive710.ts')).authorizeHistory(h, op.entries, key));
+              break;
+            }
+            case 'read-routes': {
+              const rows = (await import('../src/preservation/history-routes.ts')).readRoutes(h, op.profile, op.revision);
+              writeFileSync(op.output, sealQueue(id, secret(), { agent: id, profile: op.profile, revision: op.revision, rows }), {
+                flag: 'wx',
+                mode: 0o600,
+              });
+              emit({ count: rows.length });
+              break;
+            }
+            case 'register-extracts': {
+              const key = approvedBytes(op.publicKey, op.keyHash, flag).toString('utf8');
+              emit(await (await import('../src/preservation/portable710.ts')).registerExtracts(h, op.program, op.plan, key, op.signature, Date.now(), op.documents));
+              break;
+            }
+            case 'verify-extracts': {
+              const key = approvedBytes(op.publicKey, op.keyHash, flag).toString('utf8');
+              emit(await (await import('../src/preservation/review-feed.ts')).inspectExtracts(h, op.plan, key, op.signature));
+              break;
+            }
+            case 'submit-feed': {
+              const key = approvedBytes(op.publicKey, op.keyHash, flag).toString('utf8');
+              emit((await import('../src/preservation/portable710.ts')).submitFeed(h, op.program, op.batch, key, op.signature));
+              break;
+            }
             case 'archive-history': {
               const key = secret(),
                 q = openQueue(id, key, approvedBytes(op.queue, op.queueHash, flag));
@@ -479,12 +582,14 @@ try {
               emit({ count: rows.length });
               break;
             }
+            case 'approve-private-history':
             case 'approve-project-history':
             case 'review-identity':
             case 'provision-portable': {
               const reviewer = approvedBytes(op.publicKey, op.keyHash, flag).toString('utf8');
               if (op.plan.agent !== id) throw Error('Wrong reviewer scope');
-              if (op.operation === 'approve-project-history') {
+              if (op.operation === 'approve-project-history' || op.operation === 'approve-private-history') {
+                if (op.operation !== 'approve-' + op.plan.action) throw Error('Wrong history purpose');
                 emit((await import('../src/preservation/archive710.ts')).authorize(h, op.plan, reviewer, op.signature));
               } else if (op.operation === 'review-identity') {
                 const read = (file: string, rev: string) =>

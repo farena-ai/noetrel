@@ -1,0 +1,88 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { digest } from '../src/preservation/vault.ts';
+import { prepareAlerts, prepareHeadlines } from '../src/preservation/collection.ts';
+
+const now = Date.now(),
+  scope = { agent: 'orange', profile: digest('home'), account: digest('user'), scope: digest('local') };
+const rules = { ...scope, locations: ['Maple Bay'], signals: ['closure'], ageHours: 36 };
+const id = digest('source'),
+  revision = digest('snapshot');
+const event = { id: digest('article'), published: now - 1000, title: 'Closure on the Maple Bay bridge' };
+const entry = { ...scope, id, revision, observed: now, items: [event] };
+const prepare = (items: (typeof event)[]) => prepareHeadlines(rules, [id], [{ ...entry, items }], now);
+test('queries, publisher names and unrelated areas cannot qualify a story', () => {
+  const unrelated = { ...event, title: 'A plain notebook', query: 'Closure Maple Bay', publisher: 'Maple Bay' };
+  assert.equal(prepare([unrelated]).items.length, 0);
+  assert.equal(prepare([{ ...event, title: 'Road closure near Maple Bayou' }]).items.length, 0);
+  assert.equal(prepare([{ ...event, title: 'Maple Bay enclosure completed' }]).items.length, 0);
+  assert.equal(prepare([event, event]).items.length, 1);
+  assert(!JSON.stringify(prepare([event])).includes('Maple Bay'));
+  assert.equal(prepare([{ ...event, published: now - 37 * 3600000 }]).items.length, 0);
+  assert.equal(prepare([{ ...event, published: now + 1 }]).coverage?.reason, 'unverified');
+});
+test('source omissions never become a clean feed and strong account boundaries isolate every agent', () => {
+  assert.equal(prepareHeadlines(rules, [id, digest('other')], [entry], now).coverage?.received, 1);
+  assert.throws(() => prepareHeadlines(rules, [id], [entry, entry], now));
+  for (const patch of [
+    { scope: digest('room') },
+    { account: digest('other') },
+    { agent: 'blue' },
+    { profile: digest('away') },
+    { id: digest('other') },
+  ]) {
+    assert.throws(() => prepareHeadlines(rules, [id], [{ ...entry, ...patch }], now));
+  }
+  assert.equal(prepare(Array.from({ length: 41 }, (_, n) => ({ ...event, id: digest(String(n)) }))).coverage?.reason, 'partial');
+  assert.equal(prepare([{ ...event, published: NaN }]).coverage?.reason, 'unverified');
+  assert.throws(() => prepareHeadlines({ ...rules, signals: [''] }, [id], [entry], now));
+});
+
+test('explicitly separate headline sources retain provenance while gaps remain visible', () => {
+  const r = prepareHeadlines(rules, [id, digest('missing')], [entry], now, true);
+  assert.equal(r.coverage?.received, 1);
+  assert.equal(r.items[0].source, id);
+  assert.deepEqual(prepareHeadlines(rules, [id, digest('missing')], [entry], now).items, []);
+});
+
+test('visible summaries are opt-in and never leak through batch output', () => {
+  const item = { ...event, title: 'Bridge closure', summary: 'Traffic around Maple Bay.' };
+  const run = (summary: string) =>
+    prepareHeadlines({ ...rules, includeSummaries: true }, [id], [{ ...entry, items: [{ ...item, summary }] }], now);
+  assert.equal(prepare([item]).items.length, 0);
+  assert.equal(run(item.summary).items.length, 1);
+  assert(!JSON.stringify(run(item.summary)).includes('Maple'));
+  assert.equal(run('Maple Bayou').items.length, 0);
+  for (const text of ['<a href="Maple Bay">link</a>', 'https://example.invalid/Maple Bay', 'a'.repeat(4097)])
+    assert.equal(run(text).coverage?.reason, 'unverified');
+  assert.equal(prepare([event, { ...event, title: 'Different content' }]).coverage?.reason, 'unverified');
+});
+
+test('local alerts require real, verified time windows and a bound location', () => {
+  const area = { ...scope, latitude: 0, longitude: 179.999, radiusMeters: 500 };
+  const alert = {
+    id: digest('traffic'),
+    latitude: 0,
+    longitude: -179.999,
+    active: true,
+    verified: true,
+    beginTime: { time: now - 5000 },
+    updateTime: { time: now - 1000 },
+    endTime: { time: now + 5000 },
+  };
+  const run = (patch: Partial<typeof alert> = {}) => prepareAlerts(area, [id], [{ ...entry, items: [{ ...alert, ...patch }] }], now);
+  assert.equal(run().items[0].expires, now + 5000);
+  assert.equal(run().items[0].source, id);
+  assert(!JSON.stringify(run()).includes('179.999'));
+  for (const patch of [{ active: false }, { latitude: 1 }, { endTime: { time: now } }, { beginTime: { time: now + 1 } }]) {
+    assert.deepEqual(run(patch).items, []);
+    assert.equal(run(patch).coverage, undefined);
+  }
+  for (const patch of [{ verified: false }, { updateTime: { time: now + 1 } }, { latitude: 91 }, { endTime: { time: now - 9999 } }])
+    assert.equal(run(patch).coverage?.reason, 'unverified');
+  for (const updateTime of [null, {}, true, now / 1000, String(now), { time: 0 }, { time: 'now' }])
+    assert.equal(prepareAlerts(area, [id], [{ ...entry, items: [{ ...alert, updateTime }] }], now).coverage?.received, 0);
+  for (const patch of [{ agent: 'other' }, { account: digest('other') }, { scope: digest('elsewhere') }, { profile: digest('foreign') }])
+    assert.throws(() => prepareAlerts(area, [id], [{ ...entry, ...patch, items: [alert] }], now));
+  assert.throws(() => prepareAlerts({ ...area, radiusMeters: 0 }, [id], [], now));
+});

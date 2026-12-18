@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.10.0 — **Histórico privado e verificações** · Veja primeiro as correspondências exatas nas memórias de um agente. [Veja o que mudou](#novidades)
+> **Status:** 7.11.0 — **Histórico privado e recuperação de tarefas** · Confira quais tarefas agendadas foram executadas na simulação. [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,16 +161,17 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
+- **7.11.0** · Mantenha as fontes incompletas em espera sem perder a posição.
 - **7.10.0** · Revise o histórico e teste os fluxos de trabalho offline.
 - **7.3.0** · Confira quais resumos um companheiro pode usar em cada conversa.
-- **6.12.2** · Os companheiros descartam mensagens de acompanhamento interrompidas antes do envio.
 
 <!-- sara:recent-releases:start -->
 
-Versões recentes · 17 de dezembro de 2026. [Histórico completo](CHANGELOG.md) · [Todos os downloads](https://github.com/farena-ai/noetrel/releases).
+Versões recentes · 18 de dezembro de 2026. [Histórico completo](CHANGELOG.md) · [Todos os downloads](https://github.com/farena-ai/noetrel/releases).
 
 | Versão | O que muda para você |
 |---|---|
+| **[7.11.0](https://github.com/farena-ai/noetrel/releases/tag/v7.11.0)** | Confira quais tarefas agendadas foram executadas na simulação. Mantenha as fontes incompletas em espera sem perder a posição. |
 | **[7.10.0](https://github.com/farena-ai/noetrel/releases/tag/v7.10.0)** | Veja primeiro as correspondências exatas nas memórias de um agente. Revise o histórico e teste os fluxos de trabalho offline. |
 | **[7.9.0](https://github.com/farena-ai/noetrel/releases/tag/v7.9.0)** | Reserve certas memórias para conversas privadas. Confira offline o estilo e as tarefas agendadas de cada agente. |
 | **[7.8.0](https://github.com/farena-ai/noetrel/releases/tag/v7.8.0)** | Confira quais memórias cada agente recebe. Teste tarefas agendadas sem enviar mensagens. |

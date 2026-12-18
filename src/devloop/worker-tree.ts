@@ -2,10 +2,22 @@
 // commit leaves one. No commit, branch, or merge is made in the owner's checkout.
 import { lstat, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { unlinkLinks } from '../worktrees.ts';
 import { hostFor } from '../workspace-host.ts';
 import { crewDeps, crewGit as checked } from './crew.ts';
+
+// Git enumerates sibling worktrees during add/remove. A second mutation can see
+// a half-created commondir even when workers have distinct checkout names.
+const mutations = new Map<string, Promise<void>>();
+async function mutateWorktrees(common: string, change: () => Promise<void>) {
+  const previous = mutations.get(common) ?? Promise.resolve();
+  const current = previous.then(change);
+  const tail = current.catch(() => {});
+  mutations.set(common, tail);
+  try { await current; }
+  finally { if (mutations.get(common) === tail) mutations.delete(common); }
+}
 
 export async function workerBase(dir: string): Promise<string> {
   if (hostFor(dir)) throw new Error('Worker isolation requires a local checkout.');
@@ -28,6 +40,7 @@ export interface WorkerTree {
 export async function withWorkerTree<T>(dir: string, base: string, signal: AbortSignal, work: (tree: WorkerTree) => Promise<T>, branch?: string): Promise<T> {
   signal.throwIfAborted();
   const git = crewDeps.git();
+  const common = await realpath(resolve(dir, await checked(git, dir, 'rev-parse', '--git-common-dir')));
   const parent = await mkdtemp(join(tmpdir(), 'noetrel-worker-'));
   // Git names its shared administrative directory after the checkout basename.
   // Use the random suffix allocated by mkdtemp for parallel workers as well.
@@ -39,8 +52,11 @@ export async function withWorkerTree<T>(dir: string, base: string, signal: Abort
     return checked(git, cwd, ...args);
   };
   try {
-    await checked(git, dir, 'worktree', 'add', '--quiet', ...(branch ? ['-b', branch] : ['--detach']), cwd, base);
-    added = true;
+    await mutateWorktrees(common, async () => {
+      signal.throwIfAborted();
+      await checked(git, dir, 'worktree', 'add', '--quiet', ...(branch ? ['-b', branch] : ['--detach']), cwd, base);
+      added = true;
+    });
     if (await run('rev-parse', 'HEAD') !== base) throw new Error('Worker base changed.');
     let candidate = await run('write-tree');
     return await work({
@@ -73,8 +89,10 @@ export async function withWorkerTree<T>(dir: string, base: string, signal: Abort
     if (added) {
       if (!(await lstat(cwd)).isDirectory()) throw new Error('Worker tree moved. Cleanup stopped.');
       unlinkLinks(cwd);
-      await checked(git, dir, 'worktree', 'remove', '--force', cwd);
-      if (branch) await checked(git, dir, 'update-ref', '-d', 'refs/heads/' + branch, base);
+      await mutateWorktrees(common, async () => {
+        await checked(git, dir, 'worktree', 'remove', '--force', cwd);
+        if (branch) await checked(git, dir, 'update-ref', '-d', 'refs/heads/' + branch, base);
+      });
     }
     await rm(parent, { recursive: true, force: true, maxRetries: 4 });
   }

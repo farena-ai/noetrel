@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 7.10.0 — **Cronologia privata e verifiche** · Trova prima le corrispondenze esatte nei ricordi di un agente. [Vedi cosa è cambiato](#novità)
+> **Stato:** 7.11.0 — **Cronologia privata e ripristino** · Verifica quali attività pianificate sono state eseguite durante la simulazione. [Vedi cosa è cambiato](#novità)
 >
 > Consulta i programmi di installazione disponibili e le firme nella [versione più recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,16 +161,17 @@ Guide di un minuto, registrate su un server di prova con un modello locale (in i
 
 ## Novità
 
+- **7.11.0** · Lascia in sospeso le fonti incomplete senza perdere il punto di lettura.
 - **7.10.0** · Esamina i dati storici e prova i flussi di lavoro offline.
 - **7.3.0** · Controlla quali riepiloghi può usare un compagno in ogni chat.
-- **6.12.2** · Gli assistenti scartano i messaggi di aggiornamento interrotti prima di inviarli.
 
 <!-- sara:recent-releases:start -->
 
-Versioni recenti · 17 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutti i download](https://github.com/farena-ai/noetrel/releases).
+Versioni recenti · 18 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutti i download](https://github.com/farena-ai/noetrel/releases).
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[7.11.0](https://github.com/farena-ai/noetrel/releases/tag/v7.11.0)** | Verifica quali attività pianificate sono state eseguite durante la simulazione. Lascia in sospeso le fonti incomplete senza perdere il punto di lettura. |
 | **[7.10.0](https://github.com/farena-ai/noetrel/releases/tag/v7.10.0)** | Trova prima le corrispondenze esatte nei ricordi di un agente. Esamina i dati storici e prova i flussi di lavoro offline. |
 | **[7.9.0](https://github.com/farena-ai/noetrel/releases/tag/v7.9.0)** | Riserva alcuni ricordi alle chat private. Verifica offline lo stile e le attività programmate di ogni agente. |
 | **[7.8.0](https://github.com/farena-ai/noetrel/releases/tag/v7.8.0)** | Verifica quali ricordi riceve ogni agente. Prova le attività programmate senza inviare messaggi. |

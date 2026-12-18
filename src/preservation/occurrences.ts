@@ -54,8 +54,12 @@ export function expectedRuns(programs: Program[], start: number, end: number, ev
     }
     const step = (p.minutes ?? 0) * 60000;
     let due = p.due;
-    if (due < start)
-      due = step ? due + Math.ceil((start - due) / step) * step : p.calendar ? calendarNext(p.calendar, start - 1) : Infinity;
+    if (due < start) {
+      // Overdue completion timers wait a full interval from resume. Phase timers retain their original alignment.
+      if (p.intervalFrom === 'completion') due = start + step;
+      else if (step) due += Math.ceil((start - due) / step) * step;
+      else due = p.calendar ? calendarNext(p.calendar, start - 1) : Infinity;
+    }
     while (due < Math.min(end, p.until)) {
       if (out.length >= 2000000) throw Error('Split observation period');
       out.push({ agent: p.agent, job: p.source, at: due, occurrence: digest(JSON.stringify([p.agent, p.source, p.version, due])) });

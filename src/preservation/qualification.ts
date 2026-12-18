@@ -33,7 +33,7 @@ export function simulate(programs: Program[], start: number, days = 7) {
     const times: number[] = [],
       byDay = new Map<number, number>();
     if (due < start) {
-      due = nextDue(p, due, start - 1);
+      due = nextDue(p, due, p.intervalFrom === 'completion' ? start : start - 1);
       skipped++;
     }
     if (!p.trigger || p.trigger === 'timer')
@@ -601,7 +601,7 @@ export async function replay(
       const h = hosts.get(p.agent)!;
       enroll(h, p);
       if (p.until > start && !(p.due < start && !p.minutes && !p.calendar && (!p.trigger || p.trigger === 'timer')))
-        changeProgram(h, p.id, 'resume', p.due < start ? start - 1 : start);
+        changeProgram(h, p.id, 'resume', p.due < start && p.intervalFrom !== 'completion' ? start - 1 : start);
     }
     const timeline = events.slice().sort((a, b) => a.at - b.at);
     if (

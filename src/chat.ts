@@ -1,3 +1,4 @@
+import { exactCorrection } from './independent-answers.ts';
 import { measure, timed, offerRating } from './turn-quality.ts';
 import { groupEpisode, groupReference } from './group-reference.ts';
 // One conversational turn: disclosure, safety checks, provider routing, then the agent loop
@@ -2719,6 +2720,15 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   if (sop) {
     const msg = addAssistantMessage(sop.reply, sop.meta);
     yield { type: 'token', text: sop.reply };
+    yield { type: 'done', messageId: msg.id };
+    return;
+  }
+  const signedAnswer = directOwnerInput && !opts.resume && !opts.replay && !opts.group && !opts.untrusted &&
+    !opts.docs?.length && !opts.images?.length && !opts.readOnce && !opts.clientHistory && !opts.outside
+    ? exactCorrection(text) : undefined;
+  if (signedAnswer !== undefined) {
+    const msg = addAssistantMessage(signedAnswer, {});
+    yield { type: 'token', text: signedAnswer };
     yield { type: 'done', messageId: msg.id };
     return;
   }

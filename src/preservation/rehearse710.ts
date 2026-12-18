@@ -52,7 +52,7 @@ export async function qualify(p: Plan) {
     behavior,
     dials,
     timing,
-    passed: behavior.passed && dials === TRAITS.length && timing.matched,
+    passed: behavior.passed && dials === TRAITS.length && timing.matched && timing.unexercised === 0,
     moveAuthorized: false,
     liveEffects: false,
   };
@@ -61,12 +61,14 @@ export async function qualify(p: Plan) {
 export async function clockTrial(programs: Program[], start: number, days: number) {
   const groups: Program[][] = [];
   let size = 0,
-    total = 0;
+    total = 0,
+    unexercised = 0;
   if (programs.length) {
     if (programs.length > 256 || days > 7 || programs.some((p) => p.trigger && p.trigger !== 'timer')) throw Error('Timer workloads only');
     const workloads = simulate(programs, start, days);
     for (const [i, p] of programs.entries()) {
       const n = workloads[i].runs;
+      if (!n) unexercised++;
       if (n > 20000) throw Error('Oversized workload');
       if (!groups.length || size + n > 20000) {
         groups.push([]);
@@ -102,6 +104,7 @@ export async function clockTrial(programs: Program[], start: number, days: numbe
   }
   return {
     scheduled: total,
+    unexercised,
     executed,
     batches: groups.length,
     trace: hash(traces),

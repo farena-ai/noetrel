@@ -1,0 +1,389 @@
+import { createPublicKey, verify } from 'node:crypto';
+import type { Host, Program } from './programs.ts';
+import { fingerprint as hash, valid } from './ledger78.ts';
+import { atomic, pin } from './review710.ts';
+import { pageChange } from './collection.ts';
+import { withdrawn } from './reasoning.ts';
+
+interface Rule {
+  metric: string;
+  minimum?: number;
+  maximum?: number;
+}
+export interface Policy {
+  sources?: string[];
+  independent?: true;
+  extracts?: true;
+  alerts?: true;
+  papers?: true;
+  pages?: { id: string; revision: string }[];
+  documents?: true;
+  scope: string;
+  publisher: string;
+  freshness: number;
+  rules: Rule[];
+}
+export interface Batch {
+  receipts?: { id: string; revision: string; observed: number }[];
+  coverage?: { expected: number; received: number; reason: 'denied' | 'missing' | 'limited' | 'unverified' | 'partial' };
+  agent: string;
+  receipt: string;
+  scope: string;
+  revision: string;
+  account: string;
+  due: number;
+  captured: number;
+  items: { id: string; source?: string; expires?: number; values: Record<string, number> }[];
+}
+interface Binding {
+  retired?: number;
+  policy: Policy;
+  account: string;
+  revision: string;
+  profile: string;
+  reviewer: string;
+  operator: string;
+}
+const fields = (x: object, keys: string[]) => Object.keys(x).every((k) => keys.includes(k));
+export function validatePolicy(p: Policy | undefined, reviewer: string, operator: string) {
+  if (
+    !p ||
+    !fields(p, [
+      'scope',
+      'publisher',
+      'freshness',
+      'rules',
+      'sources',
+      'independent',
+      'extracts',
+      'alerts',
+      'documents',
+      'pages',
+      'papers',
+    ]) ||
+    (p.papers !== undefined && (p.papers !== true || !p.independent || p.alerts || p.extracts || p.pages)) ||
+    (p.alerts !== undefined && (p.alerts !== true || !p.independent || p.extracts)) ||
+    (p.documents !== undefined && (p.documents !== true || !p.extracts || !p.independent)) ||
+    (p.independent !== undefined && (p.independent !== true || !p.sources)) ||
+    (p.extracts !== undefined && p.extracts !== true) ||
+    (p.sources !== undefined &&
+      (!Array.isArray(p.sources) ||
+        !p.sources.length ||
+        p.sources.length > 512 ||
+        !p.sources.every(valid) ||
+        new Set(p.sources).size !== p.sources.length)) ||
+    (p.pages !== undefined &&
+      (!p.independent ||
+        p.alerts ||
+        p.extracts ||
+        !Array.isArray(p.pages) ||
+        p.pages.length !== p.sources!.length ||
+        new Set(p.pages.map((row) => row.id)).size !== p.pages.length ||
+        p.pages.some((row) => !fields(row, ['id', 'revision']) || !p.sources!.includes(row.id) || !valid(row.revision)))) ||
+    !valid(p.publisher) ||
+    !valid(p.scope) ||
+    [reviewer, operator].includes(p.publisher) ||
+    !Number.isSafeInteger(p.freshness) ||
+    p.freshness < 1 ||
+    p.freshness > 86400000 ||
+    !Array.isArray(p.rules) ||
+    !p.rules.length ||
+    p.rules.length > 16 ||
+    new Set(p.rules.map((r) => r.metric)).size !== p.rules.length
+  )
+    throw Error('Invalid feed policy');
+  if (
+    (p.pages || p.papers || p.alerts || p.documents) &&
+    (p.rules.length !== 1 || p.rules[0].metric !== 'eligible' || p.rules[0].minimum !== 1 || p.rules[0].maximum !== undefined)
+  )
+    throw Error('Expected eligibility rule');
+  for (const r of p.rules) {
+    if (
+      !fields(r, ['metric', 'minimum', 'maximum']) ||
+      typeof r.metric !== 'string' ||
+      !/^[a-z][a-z0-9_]{0,31}$/.test(r.metric) ||
+      (r.minimum === undefined && r.maximum === undefined) ||
+      (r.minimum !== undefined && !Number.isSafeInteger(r.minimum)) ||
+      (r.maximum !== undefined && !Number.isSafeInteger(r.maximum)) ||
+      (r.minimum ?? -Infinity) > (r.maximum ?? Infinity)
+    )
+      throw Error('Invalid feed rule');
+  }
+}
+function check(h: Host, p: Program, b: Binding, input: Batch, key: string, signature: string, now: number, due: number) {
+  const { policy } = b;
+  if (
+    !fields(input, ['agent', 'receipt', 'account', 'scope', 'revision', 'due', 'captured', 'items', 'coverage', 'receipts']) ||
+    input.agent !== h.agent ||
+    input.receipt !== p.portable ||
+    input.scope !== policy.scope ||
+    input.account !== b.account ||
+    input.revision !== b.revision ||
+    input.due !== due ||
+    !Number.isSafeInteger(input.captured) ||
+    input.captured <= 0 ||
+    input.captured > now ||
+    !Array.isArray(input.items) ||
+    input.items.length > 40 ||
+    new Set(input.items.map((x) => x.id)).size !== input.items.length
+  )
+    throw Error('Invalid feed scope');
+  const c = input.coverage;
+  if (
+    c !== undefined &&
+    (!c ||
+      !fields(c, ['expected', 'received', 'reason']) ||
+      !Number.isSafeInteger(c.expected) ||
+      !Number.isSafeInteger(c.received) ||
+      c.expected < 1 ||
+      c.received < 0 ||
+      c.received >= c.expected ||
+      !['denied', 'missing', 'limited', 'unverified', 'partial'].includes(c.reason))
+  )
+    throw Error('Invalid coverage');
+  if (policy.sources) {
+    const receipts = input.receipts;
+    if (
+      !Array.isArray(receipts) ||
+      receipts.length > policy.sources.length ||
+      new Set(receipts.map((s) => s.id)).size !== receipts.length ||
+      (c ? c.expected !== policy.sources.length || receipts.length !== c.received : receipts.length !== policy.sources.length) ||
+      receipts.some(
+        (s) =>
+          !fields(s, ['id', 'revision', 'observed']) ||
+          !policy.sources!.includes(s.id) ||
+          !valid(s.revision) ||
+          !Number.isSafeInteger(s.observed) ||
+          s.observed <= 0 ||
+          s.observed > input.captured,
+      )
+    )
+      throw Error('Missing or foreign observation');
+  } else if (input.receipts !== undefined) throw Error('Unbound sources');
+  for (const item of input.items) {
+    if (
+      !fields(
+        item,
+        policy.alerts ? ['id', 'values', 'source', 'expires'] : policy.independent ? ['id', 'values', 'source'] : ['id', 'values'],
+      ) ||
+      (policy.alerts && (!Number.isSafeInteger(item.expires) || item.expires! <= input.captured)) ||
+      (policy.independent && !input.receipts?.some((r) => r.id === item.source)) ||
+      !valid(item.id) ||
+      !item.values ||
+      Array.isArray(item.values) ||
+      Object.keys(item.values).length !== policy.rules.length ||
+      ((policy.alerts || policy.documents || policy.papers) && item.values.eligible !== 1) ||
+      policy.rules.some((r) => !Object.hasOwn(item.values, r.metric) || !Number.isSafeInteger(item.values[r.metric]))
+    )
+      throw Error('Invalid feed item');
+  }
+  if (
+    typeof key !== 'string' ||
+    key.length > 1024 ||
+    !key.startsWith('-----BEGIN PUBLIC KEY-----') ||
+    typeof signature !== 'string' ||
+    signature.length > 128
+  )
+    throw Error('Invalid feed key');
+  const pub = createPublicKey(key);
+  if (
+    pub.asymmetricKeyType !== 'ed25519' ||
+    hash(pub.export({ type: 'spki', format: 'pem' })) !== policy.publisher ||
+    !verify(null, Buffer.from(hash(input)), pub, Buffer.from(signature, 'base64'))
+  )
+    throw Error('Unverified feed');
+  if (policy.pages) {
+    const expected = new Map<string, string>();
+    for (const receipt of input.receipts!) {
+      const old = policy.pages.find((p) => p.id === receipt.id)!.revision;
+      if (old !== receipt.revision)
+        expected.set(
+          receipt.id,
+          pageChange({ agent: h.agent, profile: b.profile, account: b.account, scope: policy.scope }, receipt.id, old, receipt.revision),
+        );
+    }
+    if (
+      expected.size !== input.items.length ||
+      input.items.some((item) => expected.get(item.source!) !== item.id || item.values.eligible !== 1)
+    )
+      throw Error('Page changes do not match observations');
+  }
+  const oldest = Math.min(input.captured, ...(input.receipts ?? []).map((r) => r.observed));
+  const evaluated = Math.max(now, due);
+  return evaluated - oldest < policy.freshness && (!policy.alerts || input.items.every((item) => item.expires! > evaluated));
+}
+function init(h: Host) {
+  h.db.exec(
+    'create table if not exists review_inputs(occurrence text primary key,payload text not null);create table if not exists review_seen(token text primary key);create table if not exists review_extracts(id text primary key,body text not null)',
+  );
+}
+export function stageFeed(h: Host, p: Program, b: Binding, input: Batch, key: string, signature: string, now: number) {
+  const at = input.due;
+  if (!Number.isSafeInteger(now) || !Number.isSafeInteger(at) || !check(h, p, b, input, key, signature, now, at)) throw Error('Stale feed');
+  return atomic(h, () => {
+    const v = pin(h, b.profile);
+    if (
+      !h.db
+        .prepare("select 1 from native_work where id=? and source=? and version=? and due=? and state in ('ready','suspended')")
+        .get(p.id, p.source, p.version, at)
+    )
+      throw Error('Not the current occurrence');
+    init(h);
+    const occurrence = hash([p.portable, at]);
+    h.db.prepare('insert into review_inputs values(?,?)').run(occurrence, v.seal(JSON.stringify({ input, key, signature }), occurrence));
+    return { occurrence, items: input.items.length };
+  });
+}
+export function decideFeed(h: Host, p: Program, b: Binding, now: number, due: number) {
+  return atomic(h, () => {
+    const v = pin(h, b.profile);
+    init(h);
+    const occurrence = hash([p.portable, due]);
+    const row = h.db.prepare('select payload from review_inputs where occurrence=?').get(occurrence);
+    const review: string[] = [];
+    if (!row) return JSON.stringify({ occurrence, status: 'missing', review });
+    const { input, key, signature } = JSON.parse(v.unseal(String(row.payload), occurrence)) as {
+      input: Batch;
+      key: string;
+      signature: string;
+    };
+    const fresh = check(h, p, b, input, key, signature, now, due);
+    h.db.prepare('delete from review_inputs where occurrence=?').run(occurrence);
+    if (!fresh) return JSON.stringify({ occurrence, status: 'expired', review });
+    if (input.receipts?.some((r) => withdrawn(v, h.agent, [r.id, r.revision])))
+      return JSON.stringify({ occurrence, status: 'withdrawn', review });
+    const { policy } = b;
+    const exclusions = b.retired ? { retired: b.retired } : {};
+    if (policy.extracts) {
+      const find = h.db.prepare('select body from review_extracts where id=?');
+      const verified =
+        input.items.length > 0 &&
+        input.items.every((item) => {
+          const row = find.get(item.id);
+          if (!row) return false;
+          const e = JSON.parse(v.unseal(String(row.body), hash([h.agent, p.portable, 'extract', item.id])));
+          const observation = input.receipts?.find((r) => r.id === e.source);
+          return (
+            e.reviewer === b.reviewer &&
+            e.observed <= input.captured &&
+            now < e.expires &&
+            (!policy.sources || (observation?.revision === e.revision && (!policy.independent || item.source === e.source))) &&
+            !withdrawn(v, h.agent, [item.id, e.source, e.revision, e.receipt, e.reviewer])
+          );
+        });
+      if (!verified) return JSON.stringify({ occurrence, status: 'unverified', review });
+    }
+    const matches = input.items.filter(
+      (item) =>
+        !withdrawn(v, h.agent, [item.id]) &&
+        policy.rules.every((r) => item.values[r.metric] >= (r.minimum ?? -Infinity) && item.values[r.metric] <= (r.maximum ?? Infinity)),
+    );
+    if (input.coverage) {
+      // Partial observations are diagnostics only. Recovery must still surface every eligible item.
+      const partial = policy.independent
+        ? {
+            missing: policy.sources!.filter((id) => !input.receipts!.some((r) => r.id === id)),
+            provisional: matches.map((item) => item.id),
+          }
+        : {};
+      return JSON.stringify({ occurrence, status: 'incomplete', coverage: input.coverage, review, ...partial, ...exclusions });
+    }
+    // Deduplicate only matching items. A later update may meet a previously unmet rule.
+    const record = h.db.prepare('insert or ignore into review_seen values(?)');
+    for (const item of matches) {
+      const token = hash([
+        h.agent,
+        b.profile,
+        p.source,
+        b.account,
+        policy.scope,
+        ...(policy.independent && !policy.papers ? [item.source] : []),
+        item.id,
+      ]);
+      if (record.run(token).changes) review.push(item.id);
+    }
+    return JSON.stringify({ occurrence, status: review.length ? 'review' : 'clear', review, ...exclusions });
+  });
+}
+
+interface Boundary {
+  agent: string;
+  profile: string;
+  account: string;
+  scope: string;
+}
+interface Quote {
+  source: string;
+  revision: string;
+  text: string;
+}
+interface Evidence extends Boundary, Quote {
+  approved: boolean;
+  direct: boolean;
+  authorVerified: boolean;
+  critical: boolean;
+  humanReviewed: boolean;
+  observed: number;
+  expires: number;
+}
+// A match says only that an extract has a current, individually reviewed source.
+// It cannot validate an inference, grant memory access or authorize an identity change.
+export function verifyExtracts(ctx: Boundary, claims: Quote[], evidence: Evidence[], now: number) {
+  if (
+    !ctx.agent ||
+    ![ctx.profile, ctx.account, ctx.scope].every(valid) ||
+    !Number.isSafeInteger(now) ||
+    now <= 0 ||
+    !Array.isArray(claims) ||
+    !Array.isArray(evidence) ||
+    !claims.length ||
+    claims.length > 64 ||
+    claims.length !== evidence.length
+  )
+    return false;
+  const refs = new Map(evidence.map((x) => [x.source, x]));
+  if (refs.size !== claims.length || new Set(claims.map((x) => x.source)).size !== claims.length) return false;
+  return claims.every((x) => {
+    const e = refs.get(x.source);
+    return (
+      !!e &&
+      fields(x, ['source', 'revision', 'text']) &&
+      valid(x.source) &&
+      valid(x.revision) &&
+      x.revision === e.revision &&
+      typeof x.text === 'string' &&
+      x.text.trim().length >= 16 &&
+      x.text.length <= 4000 &&
+      e.text === x.text &&
+      e.agent === ctx.agent &&
+      e.profile === ctx.profile &&
+      e.scope === ctx.scope &&
+      e.account === ctx.account &&
+      e.approved === true &&
+      e.direct === true &&
+      e.authorVerified === true &&
+      (e.critical === false || (e.critical === true && e.humanReviewed === true)) &&
+      Number.isSafeInteger(e.observed) &&
+      e.observed > 0 &&
+      e.observed <= now &&
+      now - e.observed < 86400000 &&
+      Number.isSafeInteger(e.expires) &&
+      e.expires > now
+    );
+  });
+}
+export async function inspectExtracts(
+  h: Host,
+  plan: Boundary & { operator: string; reviewer: string; claims: Quote[]; evidence: Evidence[] },
+  key: string,
+  signature: string,
+  now = Date.now(),
+) {
+  const { verifyPlan } = await import('./review710.ts');
+  const receipt = verifyPlan(h, plan, key, signature);
+  if (!verifyExtracts(plan, plan.claims, plan.evidence, now)) throw Error('Unverified extracts');
+  const vault = pin(h, plan.profile);
+  const refs = [receipt, plan.reviewer, plan.account, plan.scope, ...plan.claims.flatMap((c) => [c.revision, c.source])];
+  if (withdrawn(vault, h.agent, refs)) throw Error('Withdrawn evidence');
+  return { receipt, matched: plan.claims.length, review: 'pending', recall: false, installation: false };
+}

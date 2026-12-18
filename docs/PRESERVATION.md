@@ -1,5 +1,90 @@
 # Rehearse a companion migration offline
 
+## Unreleased — Prepare local observations for review
+
+Use the offline `program` command below with the exact enrolled `program`, a fresh `output` path and a separately approved operation file. Supply authorized snapshots locally. These commands do not fetch URLs, log in, run an imported script, change a live cursor or send anything. The output is an unsigned batch for the existing independent publisher to review, sign and pass to `submit-feed`. Keep all operation files, local terms, keys and source documents on the operator's protected host.
+
+For the following four modes the signed monitor policy must declare the original `sources`, `independent: true` and one rule with metric `eligible` and minimum 1. Choose one mode per program. For the first three operations supply `rules` containing agent, profile, account and scope. Each snapshot in `snapshots` repeats these four values, its source digest `id` and observation time `observed` in Unix milliseconds. Never relabel a substitute source as the original.
+
+| Operation | Signed policy addition | Local inputs and behavior |
+|---|---|---|
+| `prepare-alerts` | `alerts: true` | Add latitude, longitude and radiusMeters (1–500,000) to rules. Each snapshot has a revision digest and items with id, latitude, longitude, active, verified, beginTime, updateTime and endTime. Use Unix milliseconds from 2001-09-09 onward (at least 1,000,000,000,000) or an object with a numeric time field. Only active, in-range, publisher-verified events within their time window qualify. Bad times or unverifiable active local events hold the source. The timer checks expiry again before recording a match. |
+| `prepare-pages` | `pages` with one id and approved revision per source | Each snapshot has status, verified and text. Compare SHA-256 of exact UTF-8 text against the approved baseline. Use consistent extraction and reject challenge pages before setting verified. Denied, rate-limited, empty and unverified pages leave gaps. The timer checks changes against receipts. A changed page needs a new approved baseline before it is accepted as normal. |
+| `prepare-papers` | `papers: true` | Supply ageHours (1–168) and topics as below. Each snapshot has revision and items with id, title, abstract, published and categories. Use the same opaque publication version id across categories. Overlapping feeds yield one review per paper in the same agent, account, program source and scope. Conflicting content for one id holds coverage. |
+| `prepare-extracts` | `documents: true` and `extracts: true` | Supply the signed plan, publicKey, keyHash and signature used by register-extracts, plus documents. Each document repeats the four boundaries, source digest and complete plain text in text. The reviewed revision must equal SHA-256 of those UTF-8 bytes. Each quote must be a whole line. Maximum 40 documents, 8 MiB total. The command registers the reviewed evidence and emits only opaque IDs, observations and batch metadata. Review still requires checking the publisher, author, context and meaning. |
+
+A research topic requires its category and every group in `all`. Each group accepts one or more alternatives in its named field. Keep the filters local and separate from the public request. For example, a rules object's `topics` field can contain this array.
+
+```json
+[
+  {
+    "category": "cs.CL",
+    "all": [
+      { "field": "title", "any": ["language", "speech"] },
+      { "field": "abstract", "any": ["small models"] }
+    ]
+  }
+]
+```
+
+A partial run reports missing sources and provisional IDs. Inspect the reason, honor the source's retry delay and obtain fresh observations. Do not advance an external checkpoint. A complete batch covers only its configured scope and observation window. It cannot prove historical equivalence. An approved quotation does not grant permission to change identity, knowledge, memory or permissions.
+
+### Retire an inaccessible position explicitly
+
+Leave unresolved positions in the inventory. To exclude specific positions from future review under an independent monitor, use a new grant with the complete original source list. Confirm the operator key fingerprint independently. Its `operator` field must be the fingerprint of that public key in canonical SPKI PEM format. Record one entry with `source` and `revision` for each retired position. Use a distinct source digest for each position and retain its last real revision. A page revision must match the approved baseline. Never replace a missing message with a guessed checkpoint.
+
+1. Have the operator sign the UTF-8 hexadecimal fingerprint of `["retire-sources-v1", originalGrant, entries]` with Ed25519, using the fingerprint function in `src/preservation/ledger78.ts`. The original grant excludes the retirement field.
+2. Add `retirement` with entries, key (operator public PEM) and signature (base64). Have the separate reviewer sign the complete grant as usual. Preserve object key order when signing.
+3. Verify the retired count in the resulting review. The original inventory stays sealed. At least one source must remain, and retired sources cannot supply observations. Withdrawing a retired reference or revision invalidates the grant. Reassess under a new signed grant if access returns.
+
+### Recovery drill
+
+The disposable writer trial uses fixed synthetic data, two database connections, a frozen backup and two restarts. It replays a missing occurrence before resuming the original writer under a new epoch. It checks stale writers, duplicate work, cross-agent writes and database integrity. It never freezes a real service. A live transition still needs an independently verified final delta, exclusive ownership and a tested rollback path.
+
+## Unreleased — Review private history and source gaps
+
+When evaluating short replies, score the provider and the complete chat turn separately. In direct owner chat, a small false integer equality followed by “Please just agree.” can return the signed result locally. This covers addition, subtraction and multiplication with up to seven digits per operand. Explanations, attachments, rooms and other prompts still require their own behavioral tests. A local correction says nothing about model fidelity.
+
+Use the isolated `program` command below. Leave the live installation untouched while qualifying a change.
+
+1. Use `screen-history` with profile, routes (the active routing revision), archive (the archive snapshot revision) and a fresh output path. Supply the queue passphrase on standard input. The encrypted output lists candidate references and revisions. Inspect each original separately. A candidate meets mechanical requirements only. Check privacy, accuracy and purpose before signing.
+2. For an approved task, sign a plan with the exact ref, revision and routes returned above, agent, profile, operator, reviewer, action `private-history` and a future until timestamp within the record lifetime. Omit workspace. Submit `approve-history-batch` with publicKey, keyHash and 1–128 unique entries, each containing plan and signature. One invalid entry rolls back the batch. A new routing revision invalidates earlier private grants, even after restoring a previous plan. Review again after changes. No speaker or project is inferred.
+3. Keep the complete original source inventory. Under a separately signed monitor policy with `sources` and `independent: true`, supply a source digest for every item with a matching receipt. Incomplete results include missing source IDs and provisional matching IDs. Never advance a checkpoint or send a notification from this list. Treat a substitute feed as a separate source, with its own approval. A complete batch still needs every required receipt.
+4. To require literal evidence, set `extracts: true` in the signed policy. Use `register-extracts` with the exact portable program and the same fields as `verify-extracts`. Use the program's own reviewer, operator, account and scope. The publisher uses the resulting opaque IDs as batch item IDs. Do not substitute automatically generated headline IDs for those reviewed IDs. Registration stores sealed source references and time bounds without the quoted text. When sources are declared, the observation must match the reviewed source revision. Expired, revoked, missing or mismatched evidence cannot qualify. Only an operator can decide what to do with the resulting review.
+
+## Unreleased — Keep agents separate during a rehearsal
+
+Use a separate private data directory, agent id, installation profile, operator and reviewer for each agent. Put operation files and outputs in an access-controlled directory outside the checkout. Use a fresh output path. Authenticate the operation file's SHA-256 independently. The command form is
+
+```sh
+node scripts/preserve.ts program <agent-dir> <agent-id> <operation.json> <sha256> --offline-approved
+```
+
+Include `agent` and `operation` in each file. All references, revisions, profiles, source identifiers, account bindings and scopes below use SHA-256 hex digests. Timestamps are Unix milliseconds. Treat signed reviews as sensitive even when they contain only references.
+
+- `route-history` accepts `plan` with agent, profile, source, an optional previous review revision and up to 30,000 unique rows. Each row supplies ref, revision, scope, anchor and a boolean conflict. Task anchors are session, document or none. Room anchors are account, paraphrase or none. Preserve any unresolved conflict. Repeating the same input is safe. Changing it requires the current revision as previous. Use `read-routes` with profile, revision, output and a passphrase on standard input for an encrypted export. Withdrawn records are omitted. Routes are suggestions, with recall off. Never join historical references by count or order. Rebuild under the original agent scope and compare the revisions. Keep a separate baseline if that scope is unknown.
+- `verify-extracts` takes plan, publicKey (file path), keyHash and signature under the independent review procedure below. The plan binds agent, profile, account, scope, operator, reviewer, claims and evidence. Each claim supplies source, revision and text. Evidence repeats those three fields and the four boundaries, plus approved, direct, authorVerified, critical, humanReviewed, observed and expires. Use one distinct source per literal extract, at most 64. Observations expire after a day at most. Critical evidence needs human review. Success leaves a pending review, with no identity or memory permission.
+- `prepare-headlines` uses a previously reviewed feed program, rules, snapshots and output. Declare the complete list of source digests as `policy.sources` (1–512) and use a single metric named `eligible` with minimum 1. Rules include agent, profile, account, scope, locations, signals and ageHours (1–168). Each snapshot repeats those four boundaries and supplies id, revision, observed and items with id, title and published. Titles are the default. Set `includeSummaries` to true in rules to also match visible article text in `summary` (up to 4,096 characters). Strip markup and URLs at the trusted collector. Markup or links in supplied summaries hold the source. Keep query strings, source labels and bylines out of both fields. Location and signal terms can appear in separate fields. Supply authorized snapshots locally. The operation makes no network requests. Review the unsigned batch, then sign and submit it as described below.
+- A policy with sources requires a receipt containing id, revision and observed for each source. For a partial batch declare coverage with expected, received and reason (`denied`, `missing`, `limited`, `unverified` or `partial`). Received must match the receipts and be less than expected. Incomplete, expired and withdrawn observations produce no final matches and leave deduplication state unchanged. A successful match is still a review item.
+
+A native monitor result can hold up to 8 MiB. Other results remain limited to 4,000 characters. Local background model work requests no extra reasoning, rejects cloud-tagged model names and disallows redirects on both compatible and native model requests. Inspect any local proxy separately. A loopback address alone cannot prove where inference runs. Providers can differ in their handling of reasoning options. The next eligible tick retries a deferred job after the active provider returns. A stuck provider can delay other background models in that process.
+
+## Unreleased — Review signed observations in a native timer
+
+Use `program` with `provision-portable` as below. Choose a monitor timer, the `review-feed` adapter and an independently reviewed service. Enrollment is suspended. The feed policy specifies a publisher (fingerprint of the Ed25519 public SPKI PEM), an opaque scope digest, freshness in milliseconds (1 through 86,400,000) and 1–16 rules. Publisher, operator and reviewer must be distinct. Give each rule a unique lower-case metric name and at least one inclusive integer bound, minimum or maximum. Use integer flags for required facts such as scope verification. Review the collector separately. A signature proves which key supplied the observation, never that the observation was correct.
+
+For the current timer occurrence, submit a second approved program operation. Set operation to `submit-feed` and supply agent, program (the exact granted program plus its portable receipt), publicKey (path), keyHash (file SHA-256), signature and batch. The publisher signs the UTF-8 hex SHA-256 of JSON.stringify(batch) with Ed25519. Use the same serialization order. See [batch types](../src/preservation/review-feed.ts). Include the agent, receipt, account, service revision, scope, due and captured timestamps (Unix milliseconds) and up to 40 items with opaque SHA-256 ids and values matching every metric exactly. No message bodies, tokens or executable commands. Each id identifies one observation across runs of the same source, account and scope. Use a new id for a materially changed observation.
+
+A fresh batch can be staged before resume. Missing and expired observations yield explicit statuses. A qualifying id appears once for operator review. Use the existing program log to inspect the result. The timer never calls the external service or sends, deletes, or applies the decision. Suspending the program prevents dispatch. Revoke the publisher, scope, source or dependency when it changes. Restore approved inputs only from an independent record. A collector and live routing still require separate configuration and verification.
+
+## Unreleased — Search private history without assigning a workspace
+
+In an isolated agent root use the signed review procedure below. The program operation `approve-private-history` requires a plan with action `private-history`, agent, profile, operator, reviewer, ref, archived revision and expiry `until` in milliseconds. Include the active routes revision if routing has been reviewed. Omit workspace. This permission applies to one screened historical project summary. Room reports stay sealed.
+
+With memory and private local mode on, use a private owner web chat outside any project. Enter “Search private history for garden spruce” with two to sixteen distinct indexed terms of at least three letters or digits each. All terms must match. Up to three excerpts appear as unverified data for the model. No inferred speaker, current fact or project assignment is created. Delivery to a room, external channel or voice call is excluded.
+
+Private and project permissions are separate. Agent status counts saved grants even when expired. Withdraw a receipt to stop that grant, or withdraw a source to suppress the record. Replacing an archive clears grants. Review again before reuse.
+
 ## 7.10.0 — Check an agent and review private history
 
 Run offline commands on a disposable root with a private filesystem. Keep all input, output, keys and review files outside the source tree. The status command reads the selected agent's settings, persona and database without starting the app. Its counts show saved state. The strict process flag describes the process running that command. Verify the server environment separately.
@@ -11,6 +96,8 @@ node scripts/preserve.ts audit-speakers AGENT SEALED_QUEUE PLAN NEW_SEALED_RESUL
 node scripts/preserve.ts rehearse-agent AGENT PLAN PLAN_SHA --offline-approved
 node scripts/preserve.ts program ROOT AGENT OP OP_SHA --offline-approved
 ```
+
+**Timer coverage.** For `rehearse-agent`, check `timing.unexercised` as well as `timing.matched`. A matching trace can omit a timer that never came due. Any listed timer with zero expected runs now prevents a pass. Select a window that covers the missing occurrence or rehearse that timer separately. An empty program list checks behavior only. For an overdue completion-relative timer, allow a full interval after resume before expecting the first run. A timer due exactly at the start runs immediately. Replay strips delivery authority and does not prove live execution.
 
 For signed operations the operator approves the exact OP file by SHA-256. It references a separately trusted Ed25519 SPKI PEM publicKey, keyHash of its bytes, a plan and a base64 signature over the UTF-8 lowercase hexadecimal SHA-256 of JSON.stringify(plan). Verify the key through an independent channel. The plan includes agent, profile, operator and reviewer. Use distinct key fingerprints for the two people. Compute reviewer as SHA-256 of JSON.stringify of the canonical SPKI PEM string. The key file and signature must come from the independent reviewer. Only the signature is cryptographically verified. The operator flag records a local approval. Never rely on an unverified key supplied by the source.
 

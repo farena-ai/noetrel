@@ -474,6 +474,7 @@ export class OpenAICompatibleProvider implements Provider {
     numCtx = fit.numCtx;
     const post = (): Promise<Response> => reach(this.config, `${root}/api/chat`, {
       method: 'POST',
+      ...(req.redirect ? { redirect: req.redirect } : {}),
       headers: this.#headers(),
       signal: req.signal,
       body: JSON.stringify({

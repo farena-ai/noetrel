@@ -59,6 +59,10 @@ test('disposable single-writer trial rejects stale epochs, foreign ids, duplicat
   assert.equal(result.cutover, false);
   assert.equal(result.finalWriter, 'source');
   assert.equal(result.rejected, 5);
+  assert.equal(result.restarts, 2);
+  assert.equal(result.recovered, 1);
+  assert.equal(ownershipTrial(spec).receipt, result.receipt);
+  assert.notEqual(ownershipTrial({ ...spec, agent: 'second' }).receipt, result.receipt);
   for (const bad of [{ pending: 1 }, { uncertain: 1 }, { source: scope }, { restored: revision }, { latest: job }])
     assert.throws(() => ownershipTrial({ ...spec, ...bad }));
 });

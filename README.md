@@ -45,7 +45,7 @@
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 7.10.0 — **Private history and agent checks** · Find exact matches in an agent’s memories first. [See what changed](#whats-new)
+> **Status:** 7.11.0 — **Private history and timer recovery** · Check which scheduled jobs actually ran during a rehearsal. [See what changed](#whats-new)
 >
 > See the [latest release](https://github.com/farena-ai/noetrel/releases/latest) for available installers and signing details. [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -266,16 +266,17 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ## What's New
 
+- **7.11.0** · Keep incomplete sources on hold without losing your place.
 - **7.10.0** · Review historical records and test workflows offline.
 - **7.3.0** · Review which summaries a companion can use in each chat.
-- **6.12.2** · Companions discard interrupted check-ins before sending them.
 
 <!-- sara:recent-releases:start -->
 
-Recent releases · 17 December 2026. [Full changelog](CHANGELOG.md) · [All downloads](https://github.com/farena-ai/noetrel/releases).
+Recent releases · 18 December 2026. [Full changelog](CHANGELOG.md) · [All downloads](https://github.com/farena-ai/noetrel/releases).
 
 | Release | What changed for you |
 |---|---|
+| **[7.11.0](https://github.com/farena-ai/noetrel/releases/tag/v7.11.0)** | Check which scheduled jobs actually ran during a rehearsal. Keep incomplete sources on hold without losing your place. |
 | **[7.10.0](https://github.com/farena-ai/noetrel/releases/tag/v7.10.0)** | Find exact matches in an agent’s memories first. Review historical records and test workflows offline. |
 | **[7.9.0](https://github.com/farena-ai/noetrel/releases/tag/v7.9.0)** | Keep selected memories in private chats. Check each agent’s style and scheduled work offline. |
 | **[7.8.0](https://github.com/farena-ai/noetrel/releases/tag/v7.8.0)** | Check which memories reach each agent. Test scheduled work without sending messages. |

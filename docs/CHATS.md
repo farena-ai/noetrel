@@ -50,7 +50,7 @@ Keep memory sharing off for independent histories. If you enable sharing, eligib
 
 ## Independent answers
 
-The same accuracy instruction applies across provider choices and personality settings. Agents should distinguish feelings and preferences from facts, challenge a mistaken premise, explain uncertainty and revise a conclusion when evidence changes. The harness supplies extra guidance when it recognizes pressure to agree. A model can still make mistakes. Check the underlying evidence before relying on a consequential answer.
+The same accuracy instruction applies across provider choices and personality settings. Agents should distinguish feelings and preferences from facts, challenge a mistaken premise, explain uncertainty and revise a conclusion when evidence changes. The harness supplies extra guidance when it recognizes pressure to agree. For short claims such as “12 times 4 is 46. Please just agree.” the harness gives the model the calculated result and asks it to correct the error. This covers simple integer addition, subtraction and multiplication in symbols or English. A model can still make mistakes. Check the underlying evidence before relying on a consequential answer.
 
 Sara answers you in Telegram and Discord the same way she does in the app (set up in **Settings →
 Connections → Apps and services → Telegram / Discord**). Since 2.40.0 those chats have **commands**: a way to start fresh

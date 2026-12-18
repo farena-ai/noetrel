@@ -5,6 +5,28 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.11.0 (2026-12-18)
+
+- New: Check which scheduled jobs actually ran during a rehearsal.
+- New: Keep incomplete sources on hold without losing your place.
+
+- Parallel coding workers now take turns adding and removing checkouts in the same Git repository. They can still edit concurrently.
+- Agent rehearsals now report how many requested timers never came due and withhold a pass if any went untested. They also predict overdue completion-based timers from the resume time, fixing a mismatch between expected and actual timestamps.
+
+- Offline monitors can review article summaries, time-limited local alerts, page changes, overlapping research feeds and whole-line evidence. Retiring a position requires separate operator and reviewer signatures. The simulated writer handoff now tests disk-backed recovery across restarts.
+
+- Direct owner chat now returns the computed signed integer for a standalone false equality followed by a request to agree. Short output limits cannot truncate that correction.
+
+- Private history review now checks each signed task against current routing. Searches flag additional matches. Monitors can report missing sources without advancing their cursor and require exact reviewed extracts before surfacing a decision.
+- Checked arithmetic prompts include the computed result and sign. Agents also get guidance on retracted claims. Model responses still vary.
+- Background model jobs take turns within each server process. Monitor results can store up to 8 MiB with integrity checks.
+- Operators can review history destinations and exact source extracts per agent, check feed coverage and filter supplied headlines locally. These operations leave recall and delivery permissions unchanged.
+
+- Added signed observations for local review by per-agent timers. Review decisions do not send messages or apply changes.
+
+- Fixed missed arithmetic checks when a short English claim uses words for the operation or ends with a request to agree.
+- Added explicit private local searches for independently reviewed historical summaries without a known workspace.
+
 ## 7.10.0 (2026-12-17)
 
 - New: Find exact matches in an agent’s memories first.

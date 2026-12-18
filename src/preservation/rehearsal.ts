@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { replay } from './qualification.ts';
 import { fingerprint as hash, valid } from './ledger78.ts';
@@ -77,43 +80,92 @@ export function ownershipTrial(p: Ownership) {
     p.uncertain !== 0
   )
     throw Error('Unreconciled recovery');
-  const db = new DatabaseSync(':memory:');
+  // Only fixed synthetic labels reach disk, including when the caller supplies private identifiers.
+  const dir = mkdtempSync(join(tmpdir(), 'ownership-'));
+  const active = join(dir, 'active.db'),
+    rollback = join(dir, 'rollback.db');
+  const opened = new Set<DatabaseSync>();
+  function open(path: string) {
+    const db = new DatabaseSync(path);
+    opened.add(db);
+    return db;
+  }
+  function close(db: DatabaseSync) {
+    db.close();
+    opened.delete(db);
+  }
+  const write = (db: DatabaseSync, event: string, writer: string, epoch: number, agent = 'fixture') =>
+    Number(
+      db
+        .prepare('insert or ignore into writes select agent,?,epoch from lease where agent=? and writer=? and epoch=? and frozen=0')
+        .run(event, agent, writer, epoch).changes,
+    );
+  const requireOne = (v: number | bigint) => {
+    if (Number(v) !== 1) throw Error('Lost lease');
+  };
+  function freeze(db: DatabaseSync, writer: string, epoch: number) {
+    requireOne(db.prepare('update lease set frozen=1 where writer=? and epoch=? and frozen=0').run(writer, epoch).changes);
+  }
+  function transfer(db: DatabaseSync, from: string, to: string, epoch: number) {
+    requireOne(
+      db.prepare('update lease set writer=?,epoch=epoch+1,frozen=0 where writer=? and epoch=? and frozen=1').run(to, from, epoch).changes,
+    );
+  }
+  const rows = (db: DatabaseSync) => db.prepare('select * from writes order by epoch').all();
   try {
-    db.exec(
-      'create table lease(agent text primary key,writer text,epoch integer,frozen integer);create table writes(agent text,occurrence text,epoch integer,primary key(agent,occurrence))',
+    const source = open(active);
+    source.exec(
+      'create table lease(agent text primary key,writer text,epoch integer,frozen integer);' +
+        'create table writes(agent text,occurrence text,epoch integer,primary key(agent,occurrence));' +
+        "insert into lease values('fixture','source',1,0)",
     );
-    db.prepare('insert into lease values(?,?,1,0)').run(p.agent, p.source);
-    const write = db.prepare(
-      'insert or ignore into writes select agent,?,epoch from lease where agent=? and writer=? and epoch=? and frozen=0',
-    );
-    const set = db.prepare('update lease set writer=?,epoch=epoch+1,frozen=0 where agent=? and writer=? and epoch=? and frozen=1');
-    const freeze = db.prepare('update lease set frozen=1 where agent=? and epoch=? and writer=?');
-    const attempt = (s: string, w: string, n: number, agent = p.agent) => Number(write.run(s, agent, w, n).changes);
-    const requireOne = (v: number | bigint) => {
-      if (Number(v) !== 1) throw Error('Lost lease');
-    };
-    requireOne(attempt('a', p.source, 1));
-    requireOne(freeze.run(p.agent, 1, p.source).changes);
-    let rejected = Number(!attempt('b', p.source, 1));
-    requireOne(set.run(p.candidate, p.agent, p.source, 1).changes);
+    requireOne(write(source, 'a', 'source', 1));
+    freeze(source, 'source', 1);
+    let rejected = Number(!write(source, 'b', 'source', 1));
+    source.prepare('vacuum into ?').run(rollback);
+    const candidate = open(active);
+    transfer(candidate, 'source', 'candidate', 1);
     rejected +=
-      Number(!attempt('b', p.source, 1)) +
-      Number(!attempt('a', p.candidate, 2)) +
-      Number(!attempt('b', p.candidate, 2, p.agent + '-other'));
-    requireOne(attempt('b', p.candidate, 2));
-    requireOne(freeze.run(p.agent, 2, p.candidate).changes);
-    requireOne(set.run(p.source, p.agent, p.candidate, 2).changes);
-    rejected += Number(!attempt('c', p.candidate, 2));
-    requireOne(attempt('c', p.source, 3));
-    if (rejected !== 5) throw Error('Writer collision');
+      Number(!write(source, 'b', 'source', 1)) +
+      Number(!write(candidate, 'a', 'candidate', 2)) +
+      Number(!write(candidate, 'b', 'candidate', 2, 'foreign'));
+    requireOne(write(candidate, 'b', 'candidate', 2));
+    close(candidate);
+    const restarted = open(active);
+    if (write(restarted, 'b', 'candidate', 2)) throw Error('Duplicate after restart');
+    freeze(restarted, 'candidate', 2);
+    const before = rows(restarted);
+    if (before.length !== 2 || write(source, 'c', 'source', 1)) throw Error('Unfenced source');
+    close(source);
+    close(restarted);
+
+    // Restore the frozen baseline, replay the missing occurrence and advance past both old epochs atomically.
+    const restored = open(rollback);
+    if (hash(rows(restored)) !== hash(before.slice(0, 1))) throw Error('Changed rollback baseline');
+    restored.exec('begin immediate');
+    const delta = before[1];
+    requireOne(restored.prepare('insert into writes values(?,?,?)').run(delta.agent, delta.occurrence, delta.epoch).changes);
+    if (hash(rows(restored)) !== hash(before)) throw Error('Incomplete recovery');
+    requireOne(restored.prepare("update lease set epoch=3,frozen=0 where writer='source' and epoch=1 and frozen=1").run().changes);
+    restored.exec('commit');
+    close(restored);
+    const resumed = open(rollback);
+    rejected += Number(!write(resumed, 'c', 'candidate', 2));
+    if (rejected !== 5 || write(resumed, 'c', 'source', 1) || write(resumed, 'b', 'source', 3)) throw Error('Writer collision');
+    requireOne(write(resumed, 'c', 'source', 3));
+    if (resumed.prepare('pragma integrity_check').get()?.integrity_check !== 'ok') throw Error('Invalid recovery');
+    const ledger = rows(resumed).map((row) => ({ ...row, agent: p.agent }));
     return {
       simulated: true,
       rejected,
+      restarts: 2,
+      recovered: 1,
       finalWriter: 'source',
       cutover: false,
-      receipt: hash([p, db.prepare('select * from writes order by epoch').all()]),
+      receipt: hash([p, ledger]),
     };
   } finally {
-    db.close();
+    for (const db of opened) db.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 }
