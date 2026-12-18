@@ -1,4 +1,6 @@
 {
+  "Choose when each agent checks for due workflows.": "Elige cuándo comprueba cada agente si hay tareas programadas pendientes.",
+  "Keep other agents on their existing schedules.": "Mantén los horarios de los demás agentes.",
   "Check which scheduled jobs actually ran during a rehearsal.": "Comprueba qué tareas programadas se ejecutaron durante el ensayo.",
   "Keep incomplete sources on hold without losing your place.": "Deja en espera las fuentes incompletas sin perder el punto de lectura.",
   "Event recall": "Recuerdo de eventos",
@@ -30048,8 +30050,6 @@
   "Use a fictional topic with a summary approved for one chat only.": "Usa un tema ficticio con un resumen aprobado para un solo chat.",
   "Ask about the same topic in that chat and a different channel.": "Pregunta por el mismo tema en ese chat y en otro canal.",
   "Only the approved chat should recall the test detail.": "Solo el chat autorizado debería recordar el detalle de prueba.",
-  "Corrections now follow linked memories.": "Las correcciones se aplican a los recuerdos vinculados.",
-  "Review uncertain deliveries before sending again.": "Revisa las entregas dudosas antes de volver a enviar.",
   "Review missing sources for past memories.": "Revisa las fuentes que faltan en los recuerdos.",
   "Rehearse scheduled jobs without sending messages.": "Simula tareas programadas sin enviar mensajes.",
   "Compare memories with the original conversation.": "Compara los recuerdos con la conversación original.",

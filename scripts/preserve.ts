@@ -671,6 +671,12 @@ try {
               emit({ count: receipts.length, checks: digest(JSON.stringify(receipts)) });
               break;
             }
+            case 'timer-cadence': {
+              const timers = await import('../src/preservation/programs.ts');
+              const second = Object.hasOwn(op, 'second') ? timers.setTimerCadence(h, op.second) : timers.timerCadence(h);
+              emit({ agent: id, second });
+              break;
+            }
             case 'pin-portable':
               (await import('../src/preservation/programs.ts')).controlVault(h, true);
               (await import('../src/preservation/automation.ts')).pinPortable(db, id, op.pin);

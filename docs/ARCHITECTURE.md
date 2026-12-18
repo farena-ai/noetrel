@@ -1,5 +1,9 @@
 # Architecture
 
+## Native timer cadence
+
+An agent-bound vault setting limits which due jobs the timer dispatcher considers. The existing poll reads the last eligible minute boundary. It uses real time for expiry, authorization, retry limits and completion. No new scheduler runs. See [Preservation](PRESERVATION.md).
+
 ## Worker checkouts
 
 Within a server process, worker checkout creation and removal share a queue per resolved Git common directory. Their execution, patch collection and verification remain concurrent.

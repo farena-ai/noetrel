@@ -204,6 +204,27 @@ function transaction<T>(db: DatabaseSync, action: () => T) {
 export function controlVault(h: Host, initialize = false) {
   return open(h, initialize);
 }
+function checkedSecond(value: unknown): number | null {
+  if (value === null) return null;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 59) throw Error('Expected a second from 0 to 59 or null');
+  return value;
+}
+function cadence(v: Vault, agent: string) {
+  const raw = v.get('timer-cadence');
+  if (raw === undefined) return null;
+  const saved = JSON.parse(raw);
+  if (saved.agent !== agent) throw Error('Wrong timer owner');
+  return checkedSecond(saved.second);
+}
+export function timerCadence(h: Host) {
+  return cadence(open(h), h.agent);
+}
+export function setTimerCadence(h: Host, value: unknown) {
+  const second = checkedSecond(value);
+  const v = open(h);
+  v.set('timer-cadence', JSON.stringify({ agent: h.agent, second }));
+  return cadence(v, h.agent);
+}
 export function enroll(h: Host, p: Program) {
   validateProgram(h.agent, p);
   transaction(h.db, () => {
@@ -417,8 +438,11 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
       'create table if not exists native_effects(id text,version integer,due integer,position integer,body text,primary key(id,version,due,position))',
     );
     const day = Math.floor(now / 86400000);
+    // Gate eligibility only. Leases, expiry, daily limits and completion use the actual clock.
+    const second = trigger === 'timer' ? cadence(v, h.agent) : null;
+    const cutoff = second === null ? now : Math.floor((now - second * 1000) / 60000) * 60000 + second * 1000;
     let ran = 0;
-    for (const r of db.prepare("select * from native_work where state='ready' and next<=? order by next,id").all(now)) {
+    for (const r of db.prepare("select * from native_work where state='ready' and next<=? order by next,id").all(cutoff)) {
       const id = String(r.id),
         due = Number(r.due),
         version = Number(r.version);

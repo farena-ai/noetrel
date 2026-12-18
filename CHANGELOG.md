@@ -5,6 +5,13 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.12.0 (2026-12-18)
+
+- New: Choose when each agent checks for due workflows.
+- New: Keep other agents on their existing schedules.
+
+Owners can set a second from 0 to 59 with the offline preservation tool. A due workflow waits for the next eligible boundary and runs on the first available poll. Existing permissions, expiry checks and daily limits still apply.
+
 ## 7.11.0 (2026-12-18)
 
 - New: Check which scheduled jobs actually ran during a rehearsal.

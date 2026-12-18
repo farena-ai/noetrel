@@ -381,3 +381,15 @@ The map has agent and maps. Each entry needs path under the frozen root, hash (S
 Clinical and restore-health read the per-agent passphrase on stdin. Restore only into an empty log. It preserves historical measurements without unit conversion, starts medications inactive and disables reminders. Check every count and timestamp before use. Never infer a replacement medication schedule from historical records.
 
 Disclose produces a new encrypted file and sends nothing. Its approved grant contains agent, recipient (a separate recovery ID), expires, explicit record ids in ids, bundle, bundleHash and output. Documents require allowDocuments. Supply JSON with separate source and recipient passphrases on stdin. Approval is checked at creation. Once copied, the exported file cannot be recalled. Keep private exports off shared disks and out of repositories.
+
+## Choose a timer cadence for one agent
+
+By default native workflows run on the first available poll after they become due. To match a service that checks once per minute, choose a second from 0 through 59. This affects only native timer jobs for the selected agent. Other triggers, normal reminders and other agents keep their usual timing.
+
+Stop the installation before editing its private data. After enrolling the agent’s workflows, save a plan such as `{"operation":"timer-cadence","agent":"orchid","second":20}` in a private file. Review the file and compute its SHA-256 digest. Substitute the agent directory and digest below.
+
+```sh
+node scripts/preserve.ts program DIR orchid plan.json SHA --offline-approved
+```
+
+Omit `second` to read the value. Set it to `null` to return to normal polling. Restart after the change. A job due at 09:05:21 with second 20 waits until 09:06:20, then runs on the next available poll, normally within 15 seconds. A delayed poll can run later. Expired approvals stay expired. Completion-based intervals start from actual completion, so the next eligible minute can add a delay. This option grants no permission to run or send anything. Compare actual run logs separately from schedules in a forecast.

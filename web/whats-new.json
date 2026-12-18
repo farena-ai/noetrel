@@ -2,6 +2,23 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.12.0",
+   "date": "2026-12-18",
+   "title": "",
+   "items": [
+    {
+     "id": "7-12-0-choose-when-each-agent-checks",
+     "kind": "new",
+     "text": "Choose when each agent checks for due workflows."
+    },
+    {
+     "id": "7-12-0-keep-other-agents-on-their",
+     "kind": "new",
+     "text": "Keep other agents on their existing schedules."
+    }
+   ]
+  },
+  {
    "version": "7.11.0",
    "date": "2026-12-18",
    "title": "",
@@ -126,23 +143,6 @@
      "text": "Rehearse scheduled jobs without sending messages.",
      "link": "#view=msgs",
      "owner": true
-    }
-   ]
-  },
-  {
-   "version": "7.4.0",
-   "date": "2026-12-17",
-   "title": "",
-   "items": [
-    {
-     "id": "7-4-0-review-uncertain-deliveries-before-sendi",
-     "kind": "new",
-     "text": "Review uncertain deliveries before sending again."
-    },
-    {
-     "id": "7-4-0-corrections-now-follow-linked-memories",
-     "kind": "fixed",
-     "text": "Corrections now follow linked memories."
     }
    ]
   }

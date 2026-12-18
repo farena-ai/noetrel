@@ -1,5 +1,9 @@
 # Roadmap
 
+## 7.12.0 — Workflow timing per agent
+
+- Support optional minute alignment for each agent’s native timers, keeping normal polling as the default.
+
 ## 7.11.0 — Private history and timer recovery
 
 - Check every requested timer and account for overdue completion intervals during offline replay.

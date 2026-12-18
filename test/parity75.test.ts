@@ -510,3 +510,68 @@ test('no self-corroboration, control text, future testimony, duplicate evidence 
   db.prepare("update person_facts set evidence_event_ids_json=? where fact_id='g'").run('["one","again"]');
   assert.equal(item().reason, 'unavailable');
 });
+
+import { setTimerCadence, timerCadence } from '../src/preservation/programs.ts';
+test('minute cadence isolates agents, respects the boundary and preserves completion intervals', async (t) => {
+  const a = { ...fixture(t), agent: 'orchid', handle: async () => 'ok', finishedAt: () => now + 37000 };
+  const b = { ...fixture(t), agent: 'cedar', handle: async () => 'ok' };
+  for (const h of [a, b]) {
+    enroll(h, { ...fixtureJob(h.agent), due: now + 1, intervalFrom: 'completion' });
+    changeProgram(h, 'morning', 'resume', now);
+  }
+  assert.equal(timerCadence(a), null);
+  setTimerCadence(a, 32);
+  assert.equal(timerCadence({ ...a }), 32);
+  assert.equal(timerCadence(b), null);
+  for (const bad of [-1, 60, 1.5, '32', false, undefined]) assert.throws(() => setTimerCadence(a, bad));
+  assert.throws(() => setTimerCadence({ ...a, agent: b.agent }, 0));
+  await pulse(a, now + 31999);
+  await pulse(b, now + 1);
+  assert.equal(workLog(a, 'morning').length, 0);
+  assert.equal(workLog(b, 'morning').length, 1);
+  await pulse(a, now + 32000);
+  assert.equal(workLog(a, 'morning').length, 1);
+  assert.equal(a.db.prepare('select next from native_work').get()?.next, now + 217000);
+  a.finishedAt = () => now + 252000;
+  await pulse(a, now + 240000);
+  assert.equal(workLog(a, 'morning').length, 1);
+  setTimerCadence(a, null);
+  await pulse(a, now + 252000);
+  assert.equal(workLog(a, 'morning').length, 2);
+});
+test('a late poll never backdates expiry or repeats an occurrence', async (t) => {
+  const h = { ...fixture(t), agent: 'orchid', handle: async () => 'ok' };
+  const p = { ...fixtureJob(), until: now + 60000 };
+  enroll(h, p);
+  changeProgram(h, p.id, 'resume', now);
+  setTimerCadence(h, 59);
+  await pulse(h, now + 58000);
+  await pulse(h, now + 61000);
+  assert.equal(workLog(h, p.id).length, 0);
+  assert.equal(reviewState(h)[0].state, 'expired');
+});
+
+test('agent runtime uses the first existing poll after each eligible minute', async (t) => {
+  const old = process.env.NOETREL_STRICT_AGENTS;
+  process.env.NOETREL_STRICT_AGENTS = '1';
+  const dir = mkdtempSync(join(tmpdir(), 'timer-run-'));
+  const app = makeApp(dir, { now: new Date(now) });
+  t.after(() => {
+    app.store.close();
+    rmSync(dir, { recursive: true, force: true });
+    if (old === undefined) delete process.env.NOETREL_STRICT_AGENTS;
+    else process.env.NOETREL_STRICT_AGENTS = old;
+  });
+  const p = { ...fixtureJob(), due: now + 1000, intervalFrom: 'completion' as const };
+  app.companionId = p.agent;
+  const h = { dir, agent: p.agent, db: app.store.db };
+  enroll(h, p);
+  changeProgram(h, p.id, 'resume', now);
+  setTimerCadence(h, 32);
+  for (let seconds = 0; seconds <= 300; seconds += 15) {
+    const at = new Date(now + seconds * 1000);
+    app.now = () => at;
+    await Promise.all([nativeTick(app, at), nativeTick(app, at)]);
+    assert.equal(workLog(h, p.id).length, seconds < 45 ? 0 : seconds < 285 ? 1 : 2);
+  }
+});

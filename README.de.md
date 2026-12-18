@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.11.0 — **Privater Verlauf und Wiederherstellung** · Prüfe, welche geplanten Aufgaben beim Probelauf ausgeführt wurden. [Was sich geändert hat](#was-ist-neu)
+> **Status:** 7.12.0 — **Zeitplanung pro Agent** · Lege fest, wann jeder Agent nach fälligen Aufgaben sucht. [Was sich geändert hat](#was-ist-neu)
 >
 > Verfügbare Installationsprogramme und Angaben zur Signatur findest du in der [aktuellen Version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Einminütige Anleitungen, aufgenommen auf einem Testserver mit einem lokalen Mod
 
 ## Was ist neu
 
+- **7.12.0** · Die Zeitpläne anderer Agenten bleiben unverändert.
 - **7.11.0** · Stelle unvollständige Quellen zurück und behalte den Lesestand bei.
 - **7.10.0** · Prüfe frühere Einträge und teste Arbeitsabläufe offline.
-- **7.3.0** · Prüfe, welche Zusammenfassungen ein Begleiter in jedem Chat verwenden darf.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Aktuelle Releases · 18. Dezember 2026. [Vollständiges Änderungsprotokoll](CHA
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[7.12.0](https://github.com/farena-ai/noetrel/releases/tag/v7.12.0)** | Lege fest, wann jeder Agent nach fälligen Aufgaben sucht. Die Zeitpläne anderer Agenten bleiben unverändert. |
 | **[7.11.0](https://github.com/farena-ai/noetrel/releases/tag/v7.11.0)** | Prüfe, welche geplanten Aufgaben beim Probelauf ausgeführt wurden. Stelle unvollständige Quellen zurück und behalte den Lesestand bei. |
 | **[7.10.0](https://github.com/farena-ai/noetrel/releases/tag/v7.10.0)** | Finde zuerst genaue Treffer in den Erinnerungen eines Agenten. Prüfe frühere Einträge und teste Arbeitsabläufe offline. |
 | **[7.9.0](https://github.com/farena-ai/noetrel/releases/tag/v7.9.0)** | Beschränke ausgewählte Erinnerungen auf private Chats. Prüfe den Stil und die geplanten Aufgaben jedes Agenten offline. |
