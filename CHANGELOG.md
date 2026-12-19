@@ -5,6 +5,11 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.12.3 (2026-12-19)
+
+- Fixed: Agent timers can wake at the selected second and avoid accumulating delays.
+- New: Review saved summaries and decide on each proposed change separately.
+
 ## 7.12.2 (2026-12-19)
 
 - Fixed: Local speech recognition checks clipped repeats more carefully.

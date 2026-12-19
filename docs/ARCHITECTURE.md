@@ -1,8 +1,12 @@
 # Architecture
 
+## Scheduled workflow reviews
+
+The portable monitor verifies the signed scope and service at submission, dispatch and retrieval. The agent database holds sealed reviews keyed by grant and due time. Only the matching completed native run exposes a review for encrypted export. A separate owner signature can record one decision without granting execution. See [Preservation](PRESERVATION.md).
+
 ## Native timer cadence
 
-An agent-bound vault setting limits which due jobs the timer dispatcher considers. The existing poll reads the last eligible minute boundary. It uses real time for expiry, authorization, retry limits and completion. No new scheduler runs. See [Preservation](PRESERVATION.md).
+An agent-bound vault setting limits which due jobs the timer dispatcher considers. The existing poll reads the last eligible minute boundary. For an opted-in agent with work due before the next poll, it can arm one cancellable wake at the selected second. Only the native dispatcher runs then. Stopping reminders cancels the wake. Expiry, authorization, retry limits and completion use real time. See [Preservation](PRESERVATION.md).
 
 ## Worker checkouts
 

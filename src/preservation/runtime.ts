@@ -25,7 +25,7 @@ export function pendingDraft(p: Program, output: string) {
 }
 import type { AppContext, TurnOptions } from '../chat.ts';
 import { quietNow, proactiveSettings } from '../life.ts';
-import { changeProgram, stopWork, drain, dispatch, readField, reviewState, type Program, type Runtime } from './programs.ts';
+import { changeProgram, stopWork, drain, dispatch, readField, reviewState, timerCadence, type Program, type Runtime } from './programs.ts';
 import { strictAgents } from '../agent-boundary.ts';
 import { permitted } from './catalog.ts';
 import { PlannerStore } from '../planner.ts';
@@ -203,6 +203,18 @@ export function runtime(app: AppContext): Runtime {
     },
   };
 }
+// One pending boundary inside the next ordinary poll. Dispatch still checks the live clock and every lease.
+export function nativeWakeDelay(app: AppContext, now: number, intervalMs: number) {
+  if (!active(app)) return null;
+  const h = { agent: app.companionId!, dir: app.dataDir!, db: app.store.db };
+  const second = timerCadence(h);
+  if (second === null) return null;
+  const delay = 60000 - ((now - second * 1000) % 60000 + 60000) % 60000;
+  if (delay >= intervalMs) return null;
+  const pending = h.db.prepare("select 1 from native_work where state='ready' and next<=? limit 1").get(now + delay);
+  return pending ? delay : null;
+}
+
 export async function nativeTick(app: AppContext, now: Date) {
   if (active(app)) await drain(runtime(app), () => Math.max(now.getTime(), app.now().getTime()));
 }

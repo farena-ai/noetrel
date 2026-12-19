@@ -1,4 +1,6 @@
 {
+  "Agent timers can wake at the selected second and avoid accumulating delays.": "Les minuteurs des agents peuvent se déclencher à la seconde choisie pour éviter les retards cumulés.",
+  "Review saved summaries and decide on each proposed change separately.": "Consultez les résumés enregistrés et décidez séparément de chaque modification proposée.",
   "Local speech recognition checks clipped repeats more carefully.": "La reconnaissance vocale locale vérifie mieux les répétitions tronquées.",
   "Review agent summaries, proposed changes and timer drift offline.": "Vérifiez hors ligne les résumés, les modifications proposées et les décalages horaires de chaque agent.",
   "Short local recordings get a clearer start.": "Le début des enregistrements locaux courts est plus clair.",
@@ -30054,8 +30056,6 @@
   "Use a fictional topic with a summary approved for one chat only.": "Choisissez un sujet fictif avec un résumé autorisé dans une seule discussion.",
   "Ask about the same topic in that chat and a different channel.": "Posez la même question dans cette discussion et dans un autre canal.",
   "Only the approved chat should recall the test detail.": "Seule la discussion autorisée devrait rappeler le détail du test.",
-  "See why a memory is on hold.": "Découvrez pourquoi un souvenir est en attente.",
-  "Check for missed or duplicate jobs.": "Repérez les tâches manquées ou exécutées deux fois.",
   "Check which memories reach each agent.": "Vérifiez les souvenirs accessibles à chaque agent.",
   "Test scheduled work without sending messages.": "Testez les tâches planifiées sans envoyer de messages.",
   "Keep selected memories in private chats.": "Réservez certains souvenirs aux conversations privées.",

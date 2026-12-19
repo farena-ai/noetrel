@@ -575,3 +575,90 @@ test('agent runtime uses the first existing poll after each eligible minute', as
     assert.equal(workLog(h, p.id).length, seconds < 45 ? 0 : seconds < 285 ? 1 : 2);
   }
 });
+
+import { ReminderScheduler } from '../src/reminders.ts';
+import { nativeWakeDelay } from '../src/preservation/runtime.ts';
+
+test('a running scheduler wakes only native work on the selected second and cancels on stop', async t => {
+  const old = process.env.NOETREL_STRICT_AGENTS;
+  process.env.NOETREL_STRICT_AGENTS = '1';
+  const dir = mkdtempSync(join(tmpdir(), 'wake-'));
+  const app = makeApp(dir, { now: new Date(now) });
+  const p = { ...fixtureJob(), due: now + 31000, intervalFrom: 'completion' as const };
+  app.companionId = p.agent;
+  const h = { dir, agent: p.agent, db: app.store.db };
+  enroll(h, p);
+  changeProgram(h, p.id, 'resume', now);
+  const scheduler = new ReminderScheduler(app, {} as import('../src/planner.ts').PlannerStore);
+  let polls = 0;
+  scheduler.tick = () => ++polls;
+  t.after(() => {
+    scheduler.stop();
+    app.store.close();
+    rmSync(dir, { recursive: true, force: true });
+    if (old === undefined) delete process.env.NOETREL_STRICT_AGENTS;
+    else process.env.NOETREL_STRICT_AGENTS = old;
+  });
+  assert.equal(nativeWakeDelay(app, now + 30000, 15000), null);
+  setTimerCadence(h, 32);
+  assert.equal(nativeWakeDelay(app, now + 15000, 15000), null);
+  assert.equal(nativeWakeDelay(app, now + 30000, 15000), 2000);
+  assert.equal(nativeWakeDelay(app, now + 32000, 15000), null);
+  assert.equal(nativeWakeDelay({ ...app, demo: true }, now + 30000, 15000), null);
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: now + 30000 });
+  app.now = () => new Date(Date.now());
+  scheduler.start();
+  t.mock.timers.tick(1000);
+  scheduler.stop();
+  t.mock.timers.tick(500);
+  assert.equal(workLog(h, p.id).length, 0);
+  scheduler.start();
+  t.mock.timers.tick(499);
+  assert.equal(workLog(h, p.id).length, 0);
+  t.mock.timers.tick(1);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.equal(polls, 2);
+  assert.equal(workLog(h, p.id).length, 1);
+  assert.equal(reviewState(h)[0].due, now + 212000);
+  t.mock.timers.tick(15000);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.equal(workLog(h, p.id).length, 1);
+  assert.equal(polls, 3);
+  // Stop while armed. Going past the next boundary cannot run this or another agent.
+  t.mock.timers.tick(164000);
+  assert.equal(workLog(h, p.id).length, 1);
+  scheduler.stop();
+  t.mock.timers.tick(2000);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.equal(workLog(h, p.id).length, 1);
+});
+
+test('completion intervals do not accumulate an extra minute when work nearly fills a minute', async t => {
+  const old = process.env.NOETREL_STRICT_AGENTS;
+  process.env.NOETREL_STRICT_AGENTS = '1';
+  const dir = mkdtempSync(join(tmpdir(), 'cadence-'));
+  const app = makeApp(dir, { now: new Date(now) });
+  t.after(() => {
+    app.store.close();
+    rmSync(dir, { recursive: true, force: true });
+    if (old === undefined) delete process.env.NOETREL_STRICT_AGENTS;
+    else process.env.NOETREL_STRICT_AGENTS = old;
+  });
+  const p = { ...fixtureJob(), due: now + 31000, intervalFrom: 'completion' as const };
+  app.companionId = p.agent;
+  const h = { dir, agent: p.agent, db: app.store.db };
+  enroll(h, p);
+  changeProgram(h, p.id, 'resume', now);
+  setTimerCadence(h, 32);
+  for (let i = 0; i < 4; i++) {
+    const due = reviewState(h)[0].due;
+    const before = Math.floor((due + 1000) / 15000) * 15000;
+    const delay = nativeWakeDelay(app, before, 15000);
+    assert.notEqual(delay, null);
+    const start = before + delay!;
+    assert.equal(start, now + 32000 + i * 240000);
+    const finished = start + 57000;
+    await pulse({ ...h, handle: async () => 'ok', finishedAt: () => finished }, start);
+    assert.equal(reviewState(h)[0].due, finished + 180000);
+  }
+});

@@ -603,6 +603,22 @@ try {
               emit(await (await import('../src/preservation/review-feed.ts')).inspectExtracts(h, op.plan, key, op.signature));
               break;
             }
+            case 'read-workflow': {
+              const { readWorkflow } = await import('../src/preservation/workflow-timer.ts');
+              const report = readWorkflow(h, op.program, op.due);
+              writeFileSync(op.output, sealQueue(id, secret(), report), { flag: 'wx', mode: 0o600 });
+              emit({ status: report.result.status, reviewOnly: true });
+              break;
+            }
+            case 'submit-workflow':
+            case 'decide-workflow': {
+              const key = approvedBytes(op.publicKey, op.keyHash, flag).toString('utf8');
+              const timer = await import('../src/preservation/workflow-timer.ts');
+              emit(op.operation === 'submit-workflow'
+                ? timer.submitWorkflow(h, op.program, op.batch, key, op.signature)
+                : timer.decideWorkflow(h, op.program, op.due, op.decision, key, op.signature));
+              break;
+            }
             case 'submit-feed': {
               const key = approvedBytes(op.publicKey, op.keyHash, flag).toString('utf8');
               emit((await import('../src/preservation/portable710.ts')).submitFeed(h, op.program, op.batch, key, op.signature));

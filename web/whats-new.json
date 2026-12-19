@@ -2,6 +2,23 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.12.3",
+   "date": "2026-12-19",
+   "title": "",
+   "items": [
+    {
+     "id": "7-12-3-review-saved-summaries-and-decide",
+     "kind": "new",
+     "text": "Review saved summaries and decide on each proposed change separately."
+    },
+    {
+     "id": "7-12-3-agent-timers-can-wake-at",
+     "kind": "fixed",
+     "text": "Agent timers can wake at the selected second and avoid accumulating delays."
+    }
+   ]
+  },
+  {
    "version": "7.12.2",
    "date": "2026-12-19",
    "title": "",
@@ -124,23 +141,6 @@
      "text": "Test scheduled work without sending messages.",
      "link": "#view=msgs",
      "owner": true
-    }
-   ]
-  },
-  {
-   "version": "7.7.0",
-   "date": "2026-12-17",
-   "title": "",
-   "items": [
-    {
-     "id": "7-7-0-see-why-a-memory-is",
-     "kind": "new",
-     "text": "See why a memory is on hold."
-    },
-    {
-     "id": "7-7-0-check-for-missed-or-duplicate",
-     "kind": "new",
-     "text": "Check for missed or duplicate jobs."
     }
    ]
   }

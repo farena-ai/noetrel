@@ -7,6 +7,7 @@ import { runAdapter, verifyService } from './adapters79.ts';
 import { digest } from './vault.ts';
 import { withdrawn } from './reasoning.ts';
 import { validatePolicy, stageFeed, decideFeed, inspectExtracts, type Policy, type Batch } from './review-feed.ts';
+import { workflowRefs, runWorkflow, type Workflow } from './workflow-timer.ts';
 type Request = Parameters<typeof runAdapter>[1];
 type Service = Parameters<typeof runAdapter>[2][number] & { dependencies: string[] };
 interface Grant extends Review {
@@ -14,7 +15,8 @@ interface Grant extends Review {
   until: number;
   service: string;
   registry: string;
-  adapter: Request['adapter'] | 'telegram-owner' | 'planner-task' | 'repair-index' | 'local-summary' | 'review-feed';
+  adapter: Request['adapter'] | 'telegram-owner' | 'planner-task' | 'repair-index' | 'local-summary' | 'review-feed' | 'workflow-review';
+  workflow?: Workflow;
   policy?: Policy;
   retirement?: { entries: { source: string; revision: string }[]; key: string; signature: string };
   field?: string;
@@ -118,8 +120,11 @@ function prepare(h: Host, g: Grant, s: Service, now: number, due: number) {
     adapter: local ? 'check-store' : (g.adapter as Request['adapter']),
   };
   verifyService(h.agent, r, [s]);
-  if (g.adapter === 'review-feed') {
-    validatePolicy(g.policy, g.reviewer, g.operator);
+  if (g.adapter !== 'workflow-review' && g.workflow !== undefined) throw Error('Unexpected workflow');
+  if (g.adapter === 'review-feed' || g.adapter === 'workflow-review') {
+    if (g.adapter === 'review-feed') validatePolicy(g.policy, g.reviewer, g.operator);
+    else if (!g.workflow || g.policy !== undefined) throw Error('Invalid workflow contract');
+    else workflowRefs(g.workflow, g.reviewer, g.operator);
     if (
       (p.trigger ?? 'timer') !== 'timer' ||
       p.contract ||
@@ -191,6 +196,7 @@ export function provision(h: Host, g: Grant, registry: Service[], key: string, s
       withdrawn(v, h.agent, [
         receipt,
         ...retired.flatMap((e) => [e.source, e.revision]),
+        ...(g.workflow ? [g.operator, ...workflowRefs(g.workflow, g.reviewer, g.operator)] : []),
         ...(g.policy ? [g.policy.publisher, g.policy.scope] : []),
         g.reviewer,
         g.registry,
@@ -222,6 +228,7 @@ export function lease(h: Host, p: Program, now: number, due = p.due) {
     hash({ ...g.program, portable: p.portable }) !== hash(p) ||
     withdrawn(v, h.agent, [
       p.portable,
+      ...(g.workflow ? [g.operator, ...workflowRefs(g.workflow, g.reviewer, g.operator)] : []),
       ...retired.flatMap((e) => [e.source, e.revision]),
       ...(g.policy ? [g.policy.publisher, g.policy.scope] : []),
       g.reviewer,
@@ -246,6 +253,7 @@ export function lease(h: Host, p: Program, now: number, due = p.due) {
   return {
     request: prepare(h, g, s, now, due),
     service: s,
+    workflow: g.workflow ? { policy: g.workflow, account: s.account, profile: g.profile } : undefined,
     feed: policy
       ? {
           policy,
@@ -345,7 +353,8 @@ export function submitFeed(h: Host, p: Program, input: Batch, key: string, signa
   return stageFeed(h, p, feed, input, key, signature, now);
 }
 export async function execute(h: Host, p: Program, now: number, due: number) {
-  const { request, service, feed } = lease(h, p, now, due);
+  const { request, service, feed, workflow } = lease(h, p, now, due);
+  if (workflow) return runWorkflow(h, p, workflow, now, due);
   if (feed) return decideFeed(h, p, feed, now, due);
   if (!request) throw Error('Requires native runtime');
   const result = await runAdapter(h, request, [service], now);

@@ -281,22 +281,22 @@ export function deliveryHistory(h: Host, id: string) {
   open(h);
   return deliveries(h.db, h.agent, id);
 }
-export function workLog(h: Host, id: string) {
+export function workLog(h: Host, id: string, occurrence?: number) {
   const v = open(h);
-  return h.db
-    .prepare('select * from native_runs where id=? order by finished desc limit 100')
-    .all(id)
-    .map((r) => {
-      const p = load(h, v, id, Number(r.version));
-      let held = withdrawn(v, h.agent, [p.source]);
-      if (p.input)
-        try {
-          held = held || readField(h, p.input.name).revision !== p.input.revision;
-        } catch {
-          held = true;
-        }
-      return { ...r, result: !held && r.result ? openResult(v, aad(h, id, Number(r.version), String(r.due)), String(r.result)) : '' };
-    });
+  const runs = occurrence === undefined
+    ? h.db.prepare('select * from native_runs where id=? order by finished desc limit 100').all(id)
+    : h.db.prepare('select * from native_runs where id=? and due=?').all(id, occurrence);
+  return runs.map((r) => {
+    const p = load(h, v, id, Number(r.version));
+    let held = withdrawn(v, h.agent, [p.source]);
+    if (p.input)
+      try {
+        held = held || readField(h, p.input.name).revision !== p.input.revision;
+      } catch {
+        held = true;
+      }
+    return { ...r, result: !held && r.result ? openResult(v, aad(h, id, Number(r.version), String(r.due)), String(r.result)) : '' };
+  });
 }
 export function nextDue(p: Program, due: number, now: number) {
   if (!recurring(p)) return now + 180000;

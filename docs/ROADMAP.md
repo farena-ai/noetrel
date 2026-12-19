@@ -1,5 +1,9 @@
 # Roadmap
 
+## 7.12.3 — Scheduled workflow reviews
+
+- Wake native workflows at the chosen second. Run signed, private reviews with an existing agent timer. Preserve partial results and require a separate decision for each proposed change.
+
 ## 7.12.2 — Private workflow review
 
 - Check clipped speech, separate timer starts from finishes and review scoped summaries, change evidence and traffic counts offline.

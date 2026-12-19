@@ -1,4 +1,4 @@
-import {nativeTick} from './preservation/runtime.ts';
+import { nativeTick, nativeWakeDelay } from './preservation/runtime.ts';
 import {portableTick} from './preservation/automation.ts';
 // Delivers due reminders into chat. Runs every 15 s; late reminders (server was down) are still
 // delivered, marked late. A conversation in the middle of a turn is skipped until the turn ends, so
@@ -50,13 +50,33 @@ export class ReminderScheduler {
     this.#owns = opts.owns ?? (() => true);
   }
 
+  #wake: NodeJS.Timeout | undefined;
+
   start(intervalMs = 15_000): void {
-    guard('reminders', () => this.tick());
-    this.#timer = everyJob('reminders', intervalMs, () => this.tick());
+    this.stop();
+    const poll = () => {
+      // A single cancellable wake avoids rounding a completion-based interval up by another minute.
+      // Never run the rest of the reminder jobs on this wake.
+      guard('native cadence', () => {
+        if (this.#wake) return;
+        const delay = nativeWakeDelay(this.#app, this.#app.now().getTime(), intervalMs);
+        if (delay === null) return;
+        this.#wake = setTimeout(() => {
+          this.#wake = undefined;
+          tickJob('native work', () => nativeTick(this.#app, this.#app.now()));
+        }, delay);
+        this.#wake.unref?.();
+      });
+      this.tick();
+    };
+    guard('reminders', poll);
+    this.#timer = everyJob('reminders', intervalMs, poll);
   }
 
   stop(): void {
     this.#timer?.stop();
+    if (this.#wake) clearTimeout(this.#wake);
+    this.#wake = undefined;
   }
 
   /** Returns the number of reminders delivered. */

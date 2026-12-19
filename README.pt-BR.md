@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.12.2 — **Revisão privada de tarefas** · O reconhecimento de voz local verifica melhor as repetições cortadas. [Veja o que mudou](#novidades)
+> **Status:** 7.12.3 — **Revisões agendadas** · Os temporizadores de cada agente podem disparar no segundo escolhido para evitar atrasos acumulados. [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
+- **7.12.3** · Revise os resumos salvos e decida sobre cada alteração proposta separadamente.
 - **7.12.2** · Revise offline os resumos, as alterações propostas e os desvios de horário de cada agente.
 - **7.12.1** · Revise alertas não verificados separadamente e mantenha o cache de eventos por escopo.
-- **7.12.0** · Mantenha os horários dos outros agentes.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versões recentes · 19 de dezembro de 2026. [Histórico completo](CHANGELOG.md)
 
 | Versão | O que muda para você |
 |---|---|
+| **[7.12.3](https://github.com/farena-ai/noetrel/releases/tag/v7.12.3)** | Os temporizadores de cada agente podem disparar no segundo escolhido para evitar atrasos acumulados. Revise os resumos salvos e decida sobre cada alteração proposta separadamente. |
 | **[7.12.2](https://github.com/farena-ai/noetrel/releases/tag/v7.12.2)** | O reconhecimento de voz local verifica melhor as repetições cortadas. Revise offline os resumos, as alterações propostas e os desvios de horário de cada agente. |
 | **[7.12.1](https://github.com/farena-ai/noetrel/releases/tag/v7.12.1)** | As gravações locais curtas têm um início mais claro. Revise alertas não verificados separadamente e mantenha o cache de eventos por escopo. |
 | **[7.12.0](https://github.com/farena-ai/noetrel/releases/tag/v7.12.0)** | Escolha quando cada agente verifica as tarefas pendentes. Mantenha os horários dos outros agentes. |
