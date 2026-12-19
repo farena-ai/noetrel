@@ -2,6 +2,23 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.12.4",
+   "date": "2026-12-19",
+   "title": "",
+   "items": [
+    {
+     "id": "7-12-4-review-alternative-headlines-privately-w",
+     "kind": "new",
+     "text": "Review alternative headlines privately while keeping unavailable sources visible."
+    },
+    {
+     "id": "7-12-4-timer-reports-now-distinguish-delayed",
+     "kind": "fixed",
+     "text": "Timer reports now distinguish delayed finishes from changes in scheduled times."
+    }
+   ]
+  },
+  {
    "version": "7.12.3",
    "date": "2026-12-19",
    "title": "",
@@ -122,25 +139,6 @@
      "id": "7-9-0-check-each-agents-style-and",
      "kind": "new",
      "text": "Check each agent’s style and scheduled work offline."
-    }
-   ]
-  },
-  {
-   "version": "7.8.0",
-   "date": "2026-12-17",
-   "title": "",
-   "items": [
-    {
-     "id": "7-8-0-check-which-memories-reach-each",
-     "kind": "new",
-     "text": "Check which memories reach each agent."
-    },
-    {
-     "id": "7-8-0-test-scheduled-work-without-sending",
-     "kind": "new",
-     "text": "Test scheduled work without sending messages.",
-     "link": "#view=msgs",
-     "owner": true
     }
    ]
   }

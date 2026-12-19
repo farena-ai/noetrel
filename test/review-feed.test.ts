@@ -23,6 +23,7 @@ function setup(
   sources?: string[],
   options: {
     independent?: true;
+    alternative?: {original:string;filter:string};
     extracts?: true;
     documents?: true;
     alerts?: true;
@@ -31,7 +32,7 @@ function setup(
   } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'feed-'));
-  const db = new DatabaseSync(options.documents || options.alerts || options.papers || options.pages ? join(dir, 'sara.db') : ':memory:');
+  const db = new DatabaseSync(options.documents || options.alerts || options.papers || options.pages || options.alternative ? join(dir, 'sara.db') : ':memory:');
   t.after(() => {
     db.close();
     rmSync(dir, { recursive: true, force: true });
@@ -47,7 +48,7 @@ function setup(
   const reviewer = keypair(),
     sender = keypair(),
     profile = digest(agent),
-    due = Date.now() + (options.alerts || options.documents || options.papers || options.pages ? 30000 : 3000);
+    due = Date.now() + (options.alerts || options.documents || options.papers || options.pages || options.alternative ? 30000 : 3000);
   const service = {
     agent,
     profile,
@@ -77,7 +78,7 @@ function setup(
     scope: digest('room'),
     freshness: 60000,
     rules:
-      options.documents || options.alerts || options.papers || options.pages
+      options.documents || options.alerts || options.papers || options.pages || options.alternative
         ? [{ metric: 'eligible', minimum: 1 }]
         : [
             { metric: 'priority', minimum: 2 },
@@ -832,4 +833,42 @@ test('overlapping research feeds preserve independent coverage but review a publ
   assert.notEqual(again.items[0].source, prepared.items[0].source);
   send({ ...prepared, ...again, due: next, captured: next });
   assert.deepEqual((await run(next)).review, []);
+});
+
+test('substitute receipts cannot impersonate a failed source, override local rules or consume another agent’s matches', async (t) => {
+  const id = digest('candidate'),
+    original = digest('unavailable'),
+    filter = digest('filter');
+  const options = { independent: true as const, alternative: { original, filter } };
+  for (const agent of ['amber', 'violet']) {
+    const { h, job, send, run, batch, due, bind, grant } = setup(t, agent, [id], options);
+    const make = (at: number) => ({
+      ...batch,
+      filter,
+      due: at,
+      captured: at,
+      receipts: [{ id, observed: at, revision: digest('revision') }],
+      items: [{ id: digest('article'), source: id, expires: at + 60000, values: { eligible: 1 } }],
+    });
+    assert.throws(() => bind({ ...grant, policy: { ...grant.policy, alternative: { original: id, filter } } }));
+    assert.throws(() => send({ ...make(due), filter: digest('wrong') }));
+    assert.throws(() => send({ ...make(due), receipts: [{ ...make(due).receipts[0], id: original }] }));
+    assert.throws(() => send({ ...make(due), items: [{ ...make(due).items[0], expires: due }] }));
+    send(make(due));
+    changeProgram(h, job.id, 'resume', due);
+    const result = await run(due);
+    assert.equal(result.originalCovered, false);
+    assert.equal(result.delivery, false);
+    assert.equal(result.status, 'alternative');
+    assert.equal(result.review.length, 1);
+    send(make(due + 300000));
+    assert.equal((await run(due + 300000)).review.length, 0);
+    send({ ...make(due + 600000), items: [], receipts: [], coverage: { expected: 1, received: 0, reason: 'missing' } });
+    const absent = await run(due + 600000);
+    assert.equal(absent.status, 'incomplete');
+    assert.equal(absent.originalCovered, false);
+    assert.equal(absent.review.length, 0);
+    withdraw(controlVault(h), agent, original);
+    assert.throws(() => send(make(due + 900000)));
+  }
 });

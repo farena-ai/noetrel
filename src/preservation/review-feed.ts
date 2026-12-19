@@ -11,6 +11,7 @@ interface Rule {
   maximum?: number;
 }
 export interface Policy {
+  alternative?: { original: string; filter: string };
   sources?: string[];
   independent?: true;
   extracts?: true;
@@ -24,6 +25,7 @@ export interface Policy {
   rules: Rule[];
 }
 export interface Batch {
+  filter?: string;
   receipts?: { id: string; revision: string; observed: number }[];
   coverage?: { expected: number; received: number; reason: 'denied' | 'missing' | 'limited' | 'unverified' | 'partial' };
   agent: string;
@@ -51,6 +53,7 @@ export function validatePolicy(p: Policy | undefined, reviewer: string, operator
     !fields(p, [
       'scope',
       'publisher',
+      'alternative',
       'freshness',
       'rules',
       'sources',
@@ -80,6 +83,9 @@ export function validatePolicy(p: Policy | undefined, reviewer: string, operator
         p.pages.length !== p.sources!.length ||
         new Set(p.pages.map((row) => row.id)).size !== p.pages.length ||
         p.pages.some((row) => !fields(row, ['id', 'revision']) || !p.sources!.includes(row.id) || !valid(row.revision)))) ||
+    (p.alternative !== undefined &&
+      (!p.alternative || !fields(p.alternative, ['original', 'filter']) || !p.independent || p.alerts || p.extracts || p.pages ||
+        p.papers || !valid(p.alternative.original) || !valid(p.alternative.filter) || p.sources!.includes(p.alternative.original))) ||
     !valid(p.publisher) ||
     !valid(p.scope) ||
     [reviewer, operator].includes(p.publisher) ||
@@ -93,7 +99,7 @@ export function validatePolicy(p: Policy | undefined, reviewer: string, operator
   )
     throw Error('Invalid feed policy');
   if (
-    (p.pages || p.papers || p.alerts || p.documents) &&
+    (p.pages || p.papers || p.alerts || p.documents || p.alternative) &&
     (p.rules.length !== 1 || p.rules[0].metric !== 'eligible' || p.rules[0].minimum !== 1 || p.rules[0].maximum !== undefined)
   )
     throw Error('Expected eligibility rule');
@@ -113,7 +119,8 @@ export function validatePolicy(p: Policy | undefined, reviewer: string, operator
 function check(h: Host, p: Program, b: Binding, input: Batch, key: string, signature: string, now: number, due: number) {
   const { policy } = b;
   if (
-    !fields(input, ['agent', 'receipt', 'account', 'scope', 'revision', 'due', 'captured', 'items', 'coverage', 'receipts']) ||
+    !fields(input, ['agent', 'receipt', 'account', 'scope', 'revision', 'due', 'captured', 'items', 'coverage', 'receipts', 'filter']) ||
+    input.filter !== policy.alternative?.filter ||
     input.agent !== h.agent ||
     input.receipt !== p.portable ||
     input.scope !== policy.scope ||
@@ -164,15 +171,15 @@ function check(h: Host, p: Program, b: Binding, input: Batch, key: string, signa
     if (
       !fields(
         item,
-        policy.alerts ? ['id', 'values', 'source', 'expires'] : policy.independent ? ['id', 'values', 'source'] : ['id', 'values'],
+        policy.alerts || policy.alternative ? ['id', 'values', 'source', 'expires'] : policy.independent ? ['id', 'values', 'source'] : ['id', 'values'],
       ) ||
-      (policy.alerts && (!Number.isSafeInteger(item.expires) || item.expires! <= input.captured)) ||
+      ((policy.alerts || policy.alternative) && (!Number.isSafeInteger(item.expires) || item.expires! <= input.captured)) ||
       (policy.independent && !input.receipts?.some((r) => r.id === item.source)) ||
       !valid(item.id) ||
       !item.values ||
       Array.isArray(item.values) ||
       Object.keys(item.values).length !== policy.rules.length ||
-      ((policy.alerts || policy.documents || policy.papers) && item.values.eligible !== 1) ||
+      ((policy.alerts || policy.documents || policy.papers || policy.alternative) && item.values.eligible !== 1) ||
       policy.rules.some((r) => !Object.hasOwn(item.values, r.metric) || !Number.isSafeInteger(item.values[r.metric]))
     )
       throw Error('Invalid feed item');
@@ -210,7 +217,7 @@ function check(h: Host, p: Program, b: Binding, input: Batch, key: string, signa
   }
   const oldest = Math.min(input.captured, ...(input.receipts ?? []).map((r) => r.observed));
   const evaluated = Math.max(now, due);
-  return evaluated - oldest < policy.freshness && (!policy.alerts || input.items.every((item) => item.expires! > evaluated));
+  return evaluated - oldest < policy.freshness && (!(policy.alerts || policy.alternative) || input.items.every((item) => item.expires! > evaluated));
 }
 function init(h: Host) {
   h.db.exec(
@@ -253,7 +260,9 @@ export function decideFeed(h: Host, p: Program, b: Binding, now: number, due: nu
     if (input.receipts?.some((r) => withdrawn(v, h.agent, [r.id, r.revision])))
       return JSON.stringify({ occurrence, status: 'withdrawn', review });
     const { policy } = b;
-    const exclusions = b.retired ? { retired: b.retired } : {};
+    const exclusions = policy.alternative
+      ? { originalCovered: false, reviewOnly: true, delivery: false }
+      : b.retired ? { retired: b.retired } : {};
     if (policy.extracts) {
       const find = h.db.prepare('select body from review_extracts where id=?');
       const verified =
@@ -297,12 +306,12 @@ export function decideFeed(h: Host, p: Program, b: Binding, now: number, due: nu
         p.source,
         b.account,
         policy.scope,
-        ...(policy.independent && !policy.papers ? [item.source] : []),
+        ...(policy.alternative ? ['alternative', policy.alternative.original] : policy.independent && !policy.papers ? [item.source] : []),
         item.id,
       ]);
       if (record.run(token).changes) review.push(item.id);
     }
-    return JSON.stringify({ occurrence, status: review.length ? 'review' : 'clear', review, ...exclusions });
+    return JSON.stringify({ occurrence, status: policy.alternative ? 'alternative' : review.length ? 'review' : 'clear', review, ...exclusions });
   });
 }
 

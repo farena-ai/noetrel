@@ -194,7 +194,7 @@ function collect<T extends { id: string }>(
   now: number,
   independent: boolean,
   classify: (item: T, observed: number) => 'hold' | 'skip' | 'match' | number,
-  sharedPaperIds = false,
+  sharedIds?: 'paper' | 'alternative',
 ): Output {
   if (
     !rules.agent ||
@@ -243,7 +243,7 @@ function collect<T extends { id: string }>(
       }
       seen.set(item.id, fingerprint);
       if (verdict === 'skip') continue;
-      const id = hash([rules.agent, rules.profile, rules.account, rules.scope, sharedPaperIds ? 'paper' : row.id, item.id]);
+      const id = hash([rules.agent, rules.profile, rules.account, rules.scope, sharedIds ?? row.id, item.id]);
       if (items.has(id)) continue;
       candidates.set(id, {
         id,
@@ -434,6 +434,69 @@ export function preparePapers(
         ? 'match'
         : 'skip';
     },
-    true,
+    'paper',
   );
+}
+
+type PublicItem = { id: string; published: number; text: string; visibility: string; original: boolean; sensitive: boolean };
+type Alternative = { original: string; filter: string };
+
+export function alternativeFilter(r: Rules) {
+  return hash(['public-review-v1', r.agent, r.profile, r.account, r.scope, r.locations, r.signals, r.ageHours]);
+}
+
+// The operator strips markup and links locally. Never issue public searches with these private terms.
+export function prepareAlternatives(
+  r: Rules,
+  policy: Alternative,
+  sources: string[],
+  snapshots: Snapshot<PublicItem>[],
+  now: number,
+) {
+  const locations = terms(r.locations),
+    signals = terms(r.signals);
+  if (
+    !policy ||
+    !valid(policy.original) ||
+    sources.includes(policy.original) ||
+    policy.filter !== alternativeFilter(r) ||
+    !Number.isSafeInteger(r.ageHours) ||
+    r.ageHours < 1 ||
+    r.ageHours > 168 ||
+    !Array.isArray(snapshots) ||
+    snapshots.length > sources.length
+  )
+    throw Error('Invalid alternative source');
+  const revisions = new Map<string, string>();
+  const batch = collect(
+    r,
+    sources,
+    snapshots,
+    now,
+    true,
+    (item, observed) => {
+      if (
+        item.visibility !== 'public' ||
+        item.original !== true ||
+        item.sensitive !== false ||
+        !Number.isSafeInteger(item.published) ||
+        item.published < 1 ||
+        item.published > observed ||
+        typeof item.text !== 'string' ||
+        item.text.length > 4096 ||
+        !item.text.trim() ||
+        /[<>]|https?:|www\.|[\u0000-\u0008\u000b\u000c\u000e-\u001f]/i.test(item.text)
+      )
+        return 'hold';
+      const fingerprint = hash([item.published, item.text]);
+      if (revisions.has(item.id) && revisions.get(item.id) !== fingerprint) throw Error('Conflicting story revisions');
+      revisions.set(item.id, fingerprint);
+      const expires = item.published + r.ageHours * 3600000;
+      if (!Number.isSafeInteger(expires) || expires <= now) return 'skip';
+      const text = words(item.text);
+      return locations.some((term) => text.includes(term)) && signals.some((term) => text.includes(term)) ? expires : 'skip';
+    },
+    'alternative',
+  );
+  return { ...batch, filter: policy.filter };
 }

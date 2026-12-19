@@ -5,6 +5,11 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.12.4 (2026-12-19)
+
+- Fixed: Timer reports now distinguish delayed finishes from changes in scheduled times.
+- New: Review alternative headlines privately while keeping unavailable sources visible.
+
 ## 7.12.3 (2026-12-19)
 
 - Fixed: Agent timers can wake at the selected second and avoid accumulating delays.

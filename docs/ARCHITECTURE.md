@@ -1,5 +1,9 @@
 # Architecture
 
+## Alternative sources and timer evidence
+
+An independent review-feed grant binds the unavailable source and the private filter fingerprint. Candidate receipts cannot satisfy the original inventory. The monitor stores scoped identifiers, rejects withdrawn dependencies and leaves partial batches unconsumed. The separate interval trace reads one timer segment and never writes scheduler state. See [Preservation](PRESERVATION.md).
+
 ## Scheduled workflow reviews
 
 The portable monitor verifies the signed scope and service at submission, dispatch and retrieval. The agent database holds sealed reviews keyed by grant and due time. Only the matching completed native run exposes a review for encrypted export. A separate owner signature can record one decision without granting execution. See [Preservation](PRESERVATION.md).

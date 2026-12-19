@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { digest } from '../src/preservation/vault.ts';
-import { prepareAlerts, prepareHeadlines } from '../src/preservation/collection.ts';
+import { alternativeFilter, prepareAlternatives, prepareAlerts, prepareHeadlines } from '../src/preservation/collection.ts';
 
 const now = Date.now(),
   scope = { agent: 'orange', profile: digest('home'), account: digest('user'), scope: digest('local') };
@@ -120,4 +120,62 @@ test('event cache separates rooms and authors, ignores repeated input and expire
   assert.throws(() => read([{ ...a, at: now + 1 }]));
   assert.throws(() => eventCache(scope, { ...scope, observed: now, items: [a] }, now + 900000));
   assert.throws(() => eventCache(scope, { ...scope, agent: 'other', observed: now, items: [a] }, now));
+});
+
+
+test('substitute headlines require a fresh, public, original post with both a place and a signal', () => {
+  const policy = { original: digest('missing'), filter: alternativeFilter(rules) };
+  const article = {
+    id: event.id,
+    published: event.published,
+    text: event.title,
+    original: true,
+    sensitive: false,
+    visibility: 'public',
+  };
+  const run = (item: typeof article) => prepareAlternatives(rules, policy, [id], [{ ...entry, items: [item] }], now);
+  const x = run(article);
+  assert.equal(x.items.length, 1);
+  assert.equal(x.items[0].expires, event.published + 36 * 3600000);
+  assert.ok(!JSON.stringify(x).includes('Maple Bay'));
+  for (const changes of [
+    { text: 'Road closure' },
+    { text: 'Maple Bay' },
+    { original: false },
+    { sensitive: true },
+    { visibility: 'private' },
+    { text: 'Closure https://example.org/Maple-Bay' },
+    { text: 'Closure <span>Maple Bay</span>' },
+    { published: now - 36 * 3600000 },
+  ]) {
+    assert.equal(run({ ...article, ...changes }).items.length, 0);
+  }
+  assert.throws(() => prepareAlternatives({ ...rules, signals: ['detour'] }, policy, [id], [], now));
+  assert.throws(() => prepareAlternatives(rules, { ...policy, original: id }, [id], [], now));
+  assert.throws(() => prepareAlternatives(rules, policy, [id], [{ ...entry, agent: 'violet', items: [article] }], now));
+  const next = digest('second');
+  const both = prepareAlternatives(
+    rules,
+    policy,
+    [id, next],
+    [
+      { ...entry, items: [article] },
+      { ...entry, id: next, items: [article] },
+    ],
+    now,
+  );
+  assert.equal(both.items.length, 1);
+  assert.equal(both.receipts?.length, 2);
+  assert.throws(() =>
+    prepareAlternatives(
+      rules,
+      policy,
+      [id, next],
+      [
+        { ...entry, items: [article] },
+        { ...entry, id: next, items: [{ ...article, text: 'Changed' }] },
+      ],
+      now,
+    ),
+  );
 });

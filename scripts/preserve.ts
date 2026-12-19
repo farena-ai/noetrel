@@ -325,6 +325,11 @@ try {
       writeProtected(c, a, key, selection);
       break;
     }
+    case 'interval-trace': {
+      const { traceIntervals } = await import('../src/preservation/interval-audit.ts');
+      write(b, traceIntervals(json(a)));
+      break;
+    }
     case 'interval-audit': {
       const { auditIntervals } = await import('../src/preservation/interval-audit.ts');
       write(b, auditIntervals(json(a)));
@@ -503,6 +508,7 @@ try {
             case 'prepare-pages':
             case 'prepare-alerts':
             case 'prepare-extracts':
+            case 'prepare-alternatives':
             case 'prepare-headlines': {
               const now = Date.now();
               const active = reviewState(h).find((row) => row.id === op.program.id && row.version === op.program.version);
@@ -514,6 +520,7 @@ try {
               const rules = extracts ? op.plan : op.rules;
               if (
                 !feed?.policy.sources ||
+                Boolean(feed.policy.alternative) !== (op.operation === 'prepare-alternatives') ||
                 Boolean(feed.policy.papers) !== (op.operation === 'prepare-papers') ||
                 Boolean(feed.policy.pages) !== (op.operation === 'prepare-pages') ||
                 Boolean(feed.policy.alerts) !== alerts ||
@@ -542,6 +549,8 @@ try {
                 const evidence = op.plan.claims.map((claim: { source: string }) =>
                   op.plan.evidence.find((row: { source: string }) => row.source === claim.source));
                 output = collection.reviewedItems(feed.policy.sources, evidence, registered.ids);
+              } else if (feed.policy.alternative) {
+                output = collection.prepareAlternatives(rules, feed.policy.alternative, feed.policy.sources, op.snapshots, now);
               } else if (feed.policy.papers) {
                 output = collection.preparePapers(rules, feed.policy.sources, op.snapshots, now);
               } else if (feed.policy.pages) {

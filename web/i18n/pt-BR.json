@@ -1,4 +1,6 @@
 {
+  "Timer reports now distinguish delayed finishes from changes in scheduled times.": "Os relatórios dos temporizadores diferenciam atrasos na conclusão de mudanças de horário.",
+  "Review alternative headlines privately while keeping unavailable sources visible.": "Analise manchetes alternativas em particular sem ocultar as fontes indisponíveis.",
   "Agent timers can wake at the selected second and avoid accumulating delays.": "Os temporizadores de cada agente podem disparar no segundo escolhido para evitar atrasos acumulados.",
   "Review saved summaries and decide on each proposed change separately.": "Revise os resumos salvos e decida sobre cada alteração proposta separadamente.",
   "Local speech recognition checks clipped repeats more carefully.": "O reconhecimento de voz local verifica melhor as repetições cortadas.",
@@ -30056,8 +30058,6 @@
   "Use a fictional topic with a summary approved for one chat only.": "Use um assunto fictício com um resumo aprovado para apenas uma conversa.",
   "Ask about the same topic in that chat and a different channel.": "Pergunte sobre o mesmo assunto nessa conversa e em outro canal.",
   "Only the approved chat should recall the test detail.": "Só a conversa autorizada deve lembrar o detalhe de teste.",
-  "Check which memories reach each agent.": "Confira quais memórias cada agente recebe.",
-  "Test scheduled work without sending messages.": "Teste tarefas agendadas sem enviar mensagens.",
   "Keep selected memories in private chats.": "Reserve certas memórias para conversas privadas.",
   "Check each agent’s style and scheduled work offline.": "Confira offline o estilo e as tarefas agendadas de cada agente.",
   "Find exact matches in an agent’s memories first.": "Veja primeiro as correspondências exatas nas memórias de um agente.",

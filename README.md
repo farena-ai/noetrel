@@ -45,7 +45,7 @@
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 7.12.3 — **Scheduled workflow reviews** · Agent timers can wake at the selected second and avoid accumulating delays. [See what changed](#whats-new)
+> **Status:** 7.12.4 — **Alternative traffic feeds** · Timer reports now distinguish delayed finishes from changes in scheduled times. [See what changed](#whats-new)
 >
 > See the [latest release](https://github.com/farena-ai/noetrel/releases/latest) for available installers and signing details. [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -266,9 +266,9 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ## What's New
 
+- **7.12.4** · Review alternative headlines privately while keeping unavailable sources visible.
 - **7.12.3** · Review saved summaries and decide on each proposed change separately.
 - **7.12.2** · Review agent summaries, proposed changes and timer drift offline.
-- **7.12.1** · Review unverified alerts separately and keep event caches scoped.
 
 <!-- sara:recent-releases:start -->
 
@@ -276,6 +276,7 @@ Recent releases · 19 December 2026. [Full changelog](CHANGELOG.md) · [All down
 
 | Release | What changed for you |
 |---|---|
+| **[7.12.4](https://github.com/farena-ai/noetrel/releases/tag/v7.12.4)** | Timer reports now distinguish delayed finishes from changes in scheduled times. Review alternative headlines privately while keeping unavailable sources visible. |
 | **[7.12.3](https://github.com/farena-ai/noetrel/releases/tag/v7.12.3)** | Agent timers can wake at the selected second and avoid accumulating delays. Review saved summaries and decide on each proposed change separately. |
 | **[7.12.2](https://github.com/farena-ai/noetrel/releases/tag/v7.12.2)** | Local speech recognition checks clipped repeats more carefully. Review agent summaries, proposed changes and timer drift offline. |
 | **[7.12.1](https://github.com/farena-ai/noetrel/releases/tag/v7.12.1)** | Short local recordings get a clearer start. Review unverified alerts separately and keep event caches scoped. |

@@ -1,5 +1,9 @@
 # Roadmap
 
+## 7.12.4 — Alternative feeds and timer diagnostics
+
+- Review a separate public feed using private place and incident filters. Keep the original gap visible. Explain unmatched timer observations per agent without changing schedules.
+
 ## 7.12.3 — Scheduled workflow reviews
 
 - Wake native workflows at the chosen second. Run signed, private reviews with an existing agent timer. Preserve partial results and require a separate decision for each proposed change.

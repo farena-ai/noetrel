@@ -38,6 +38,7 @@ function retiredSources(g: Grant) {
   if (
     g.adapter !== 'review-feed' ||
     !g.policy?.independent ||
+    g.policy.alternative !== undefined ||
     !sources ||
     !retirement ||
     !Array.isArray(retirement.entries) ||
@@ -198,6 +199,7 @@ export function provision(h: Host, g: Grant, registry: Service[], key: string, s
         ...retired.flatMap((e) => [e.source, e.revision]),
         ...(g.workflow ? [g.operator, ...workflowRefs(g.workflow, g.reviewer, g.operator)] : []),
         ...(g.policy ? [g.policy.publisher, g.policy.scope] : []),
+        ...(g.policy?.alternative ? [g.policy.alternative.original, g.policy.alternative.filter] : []),
         g.reviewer,
         g.registry,
         g.service,
@@ -231,6 +233,7 @@ export function lease(h: Host, p: Program, now: number, due = p.due) {
       ...(g.workflow ? [g.operator, ...workflowRefs(g.workflow, g.reviewer, g.operator)] : []),
       ...retired.flatMap((e) => [e.source, e.revision]),
       ...(g.policy ? [g.policy.publisher, g.policy.scope] : []),
+      ...(g.policy?.alternative ? [g.policy.alternative.original, g.policy.alternative.filter] : []),
       g.reviewer,
       g.registry,
       g.service,
