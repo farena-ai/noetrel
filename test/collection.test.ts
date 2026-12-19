@@ -92,6 +92,10 @@ test('provisional alerts are review-only, scoped and distinct from automated res
   const area = { ...scope, latitude: 40, longitude: -100, radiusMeters: 500 };
   const alert = { id: digest('road'), latitude: 40, longitude: -100, active: true, verified: false, beginTime: now - 5000, updateTime: now - 1000, endTime: now + 5000 };
   const input = [{ ...entry, items: [alert, alert] }];
+  const outside = { ...alert, inScope: false };
+  assert.deepEqual(provisionalAlerts(area, [id], [{ ...entry, items: [outside] }], now), []);
+  assert.equal(prepareAlerts(area, [id], [{ ...entry, items: [{ ...outside, verified: true }] }], now).items.length, 0);
+  assert.deepEqual(provisionalAlerts(area, [id], [{ ...entry, items: [{ ...alert, inScope: true, latitude: 0 }] }], now), []);
   const rows = provisionalAlerts(area, [id], input, now);
   assert.equal(rows.length, 1);
   assert.deepEqual(rows[0], { id: alert.id, source: id, expires: alert.endTime, automation: false, delivery: false });

@@ -46,10 +46,12 @@ starts → Talk with Sara** opens a talk in the window of the app that heard the
 
 Local whole-sentence recognition adds 40 ms of quiet before standard mono PCM16
 recordings up to 30 seconds long. Suspected doubled endings can trigger up to two
-additional listens with different lead-ins. For a clipped opening repeat or a
-possible extra vowel, two alternate readings must agree on the complete phrase.
-Disagreement or a failed retry keeps the first transcript. Deliberate repetitions
-can still be clipped. Check important wording before acting on it. Streaming and
+additional listens with different lead-ins. A clipped opening repeat needs two
+exact full-phrase readings in at most four retries. A lone consonant needs two
+suffix errors followed by three exact readings. An unchanged fragment or a
+doubled suffix never counts as confirmation. A different surrounding word,
+insufficient evidence or a failed retry keeps the original. Check important
+wording before acting on it. Streaming and
 external speech engines keep their existing behavior.
 
 ## Privacy, household and kids

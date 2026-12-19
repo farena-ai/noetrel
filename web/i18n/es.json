@@ -1,4 +1,6 @@
 {
+  "Local speech recognition checks clipped repeats more carefully.": "El reconocimiento de voz local comprueba mejor las repeticiones entrecortadas.",
+  "Review agent summaries, proposed changes and timer drift offline.": "Revisa sin conexión los resúmenes, los cambios propuestos y los desfases de cada agente.",
   "Short local recordings get a clearer start.": "Las grabaciones locales breves tienen un inicio más claro.",
   "Review unverified alerts separately and keep event caches scoped.": "Revisa los avisos sin verificar por separado y mantén la caché de eventos por ámbito.",
   "Choose when each agent checks for due workflows.": "Elige cuándo comprueba cada agente si hay tareas programadas pendientes.",
@@ -30052,8 +30054,6 @@
   "Use a fictional topic with a summary approved for one chat only.": "Usa un tema ficticio con un resumen aprobado para un solo chat.",
   "Ask about the same topic in that chat and a different channel.": "Pregunta por el mismo tema en ese chat y en otro canal.",
   "Only the approved chat should recall the test detail.": "Solo el chat autorizado debería recordar el detalle de prueba.",
-  "Compare memories with the original conversation.": "Compara los recuerdos con la conversación original.",
-  "Check workflow results before a move.": "Comprueba los resultados de las tareas antes de migrar.",
   "See why a memory is on hold.": "Consulta por qué un recuerdo está pendiente.",
   "Check for missed or duplicate jobs.": "Comprueba si hay tareas omitidas o duplicadas.",
   "Check which memories reach each agent.": "Comprueba qué recuerdos recibe cada agente.",

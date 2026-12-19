@@ -5,6 +5,11 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.12.2 (2026-12-19)
+
+- Fixed: Local speech recognition checks clipped repeats more carefully.
+- New: Review agent summaries, proposed changes and timer drift offline.
+
 ## 7.12.1 (2026-12-19)
 
 - Fixed: Short local recordings get a clearer start.

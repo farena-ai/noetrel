@@ -509,6 +509,11 @@ export class LocalVoiceEngine {
       if (repeat) {
         const { start, end, word } = repeat;
         const expected = first.slice(0, start) + word + first.slice(end);
+        const prefix = first.slice(0, start).trim();
+        if (/^[a-z]{1,3}$/i.test(prefix) && !/[aeiou]/i.test(prefix) && word.toLowerCase().startsWith(prefix.toLowerCase())) {
+          for (const ms of [60, 150]) if (!sameWords(expected, await shifted(ms))) return first;
+          return expected;
+        }
         const index = first.slice(0, start).split(/\s+/).length - 1;
         for (const ms of [30, 100]) {
           const retry = await shifted(ms);
@@ -524,14 +529,34 @@ export class LocalVoiceEngine {
       }
       // A clipped opening repeat or an extra vowel is more ambiguous. Require
       // two independent decodes of the entire phrase before editing either.
-      const fragment = /^([A-Za-z][a-z]{1,2}) ([a-z]{5,12})(?=[\s.,!?]|$)/.exec(first);
+      const fragment = /^([A-Za-z][a-z]{0,2}) ([a-z]{5,12})(?=[\s.,!?]|$)/.exec(first);
       if (fragment && !/[aeiou]/i.test(fragment[1]) && fragment[2].startsWith(fragment[1].toLowerCase())) {
         const onset = pcm.findIndex(v => Math.abs(v) >= 128);
-        const cuts = [218, 255].map(ms => onset + Math.round(rate * ms / 1000));
-        if (onset < 0 || cuts[1] >= pcm.length) return first;
+        if (onset < 0) return first;
         const expected = fragment[1][0] + fragment[2].slice(1) + first.slice(fragment[1].length);
-        for (const cut of cuts) if (!sameWords(expected, await shifted(40, cut))) return first;
-        return expected;
+        const initial = fragment[1].length === 1;
+        let confirmations = 0, artifacts = 0;
+        // A lone initial may be an identifier. Require two independent suffix
+        // artifacts before considering it, then three exact full-phrase reads.
+        for (const ms of initial ? [218, 255, 305, 295, 320] : [218, 255, 305, 295]) {
+          const cut = onset + Math.round(rate * ms / 1000);
+          if (cut >= pcm.length) continue;
+          const retry = await shifted(40, cut);
+          if (sameWords(expected, retry)) {
+            if (initial && artifacts < 2) return first;
+            if (++confirmations === (initial ? 3 : 2)) return expected;
+            continue;
+          }
+          if (!initial && sameWords(first, retry)) continue;
+          // Only a doubled suffix on word two permits another read. It never counts as a vote.
+          const artifact = repeatedEnding(retry);
+          if (!artifact || artifact.word.toLowerCase() !== fragment[2] ||
+              voiceTokens(retry.slice(0, artifact.start).trim()).length !== 1) return first;
+          const restored = retry.slice(0, artifact.start) + artifact.word + retry.slice(artifact.end);
+          if (!sameWords(expected, restored) && (initial || !sameWords(first, restored))) return first;
+          artifacts++;
+        }
+        return first;
       }
       const vowel = /\b([A-Za-z]+)([aeiou])\2([aeiou][a-z]+)\b/.exec(first);
       if (vowel) {

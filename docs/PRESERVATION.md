@@ -398,7 +398,30 @@ Omit `second` to read the value. Set it to `null` to return to normal polling. R
 
 The offline `occurrences` command accepts an optional `completions` array in its input. Each entry contains the scheduled `occurrence` digest and the observed `finished` time in epoch milliseconds. Generate the next occurrence ID from the preceding completion and the configured interval. Only completion-based intervals use this evidence. Missing completions retain the old forecast assumption of instant completion. Duplicates, out-of-window, early and unbound records fail. Keep an independent dispatch log. A reconstructed schedule by itself cannot establish real execution or delivery.
 
+For a single completion-based timer, run `node scripts/preserve.ts interval-audit INPUT OUTPUT` on private files.
+Supply `scope` with `agent`, opaque SHA-256 hex values for `account`, `profile`, `scope` and `job`, plus positive integer `version` and `minutes`.
+Include `asOf` (epoch ms), `tolerance` (0–60000 ms), `settle` (at least tolerance, up to one day in ms), and chronological arrays `source` and `preview`.
+Each completed row repeats those seven scope fields directly, adds the matching `side` string and `finished` epoch ms, and may include independently observed `due` and `started` epoch ms.
+Use one contiguous segment per report. Do not fill gaps with predictions or mix side effects into this comparison.
+
+The output counts close finishes, older unmatched observations on each side and recent pending observations.
+A chain break means the recorded deadline differs from the previous finish plus one interval. A confirmed start requires the same recorded deadline on both sides, intact local transitions at that point and observed starts within tolerance.
+Unknown fields are counted separately. Maxima are milliseconds over available measurements only.
+Use trusted, separately scoped inputs. The report checks labels but cannot authenticate a file or establish delivery. It does not change schedules.
+
+
 The offline `program` command above supports two separate local reports. Use a private, new `output` path and an approved plan for each report.
 
 - `review-alerts` uses the same program, rules and snapshots as `prepare-alerts`. Only explicitly unverified, active and in-range items with usable timestamps are shown for review. A conflict invalidates that source. Rows carry source and item IDs, expiry and disabled automation and delivery flags. Recheck expiry at display time. These rows cannot advance a cursor or serve as an accepted batch.
 - `event-cache` takes `rules` with agent, profile, account and scope plus a `snapshot` with matching fields, `observed` and `items`. Supply only events already cleared for the reader. Each item has stable opaque SHA-256 values for `id`, `subject`, `audience`, `revision` and a numeric `at` in epoch milliseconds. Use stable private identifiers within the same authorized boundary. Each subject and audience gets a revision for the newest 20 distinct events. Conflicting duplicates fail. Expire results 15 minutes after observation even if read later. Never serve stale entries after a failed refresh.
+
+## Offline workflow review
+
+Use the existing `program DIR AGENT PLAN SHA256 --offline-approved` entry point with a pinned profile and one private plan. Each plan supplies `operation`, `agent`, `rules`, and a new `output` file. The operator must validate the input and its digest independently. Every record repeats its boundary. Use the agent ID plus opaque SHA-256 hex values for `profile`, `account` and `scope`. For day and change reviews include separate `lane` and `audience` digests. Keep private inputs on the isolated host. Never grant access by relabeling evidence.
+
+- `review-traffic` compares a snapshot of requested source IDs, per-source reports and independently captured observations. Successful reports provide fetched, duplicates, stored and queued counts. Observations carry a unique ID, source ID and queued flag. Failed or missing sources produce partial coverage. Inconsistent counts fail. A provider can set `inScope: false` on an alert to exclude it even inside the radius. A true value cannot override geographic or verification checks.
+- `review-day` takes a snapshot with date (YYYY-MM-DD), time zone, observation time and up to 1,000 permission-filtered events with id, at, text, visible, control and derivative fields. Milliseconds throughout. Select up to 300 eligible events for one audience and day. Overflow is reported and blocks summary reuse. An optional approved saved summary requires the matching revision, generation time, gist, felt, moments and unresolved fields. Verify the original event IDs and contents before binding a saved summary. Never rebind changed evidence. Snapshots expire after 15 minutes.
+- The local-only `draftDay` interface in `src/preservation/workflow-review.ts` accepts an isolated inference callback supplied by the operator. The CLI itself never invokes a model. Matching saved summaries bypass inference. A new draft must cite selected events. Unsupported wording falls back to chronological extracts. Malformed output fails. Drafts are untrusted review material and may emphasize different events. Keep prior revisions separately.
+- `review-change` checks one proposed identity or knowledge sentence against a named event and a quote of at least five words. Supply the baseline digest, kind, sentence, quote and source in `proposal`, plus an `evidence` array. Mark verified authorship, direct evidence, corrections and sensitivity in the trusted adapter. Missing flags, expired evidence, corrections, sensitive evidence or an eight-word echo hold the proposal. These checks do not establish meaning or authorize a change. Each change requires separate human review.
+
+Results are sealed using the pinned agent vault with context `JSON.stringify(['offline-review-v1', agent, profile, operation, inputDigest])`. The operator receives only a status and a new encrypted file. Retain the corresponding approved input for local review. No operation writes an identity, posts an alert, activates a workflow or advances delivery state.

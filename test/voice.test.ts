@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { test } from 'node:test';
 import { pcmToWav } from '../src/phone-audio.ts';
 import { OwnerAuth } from '../src/auth.ts';
@@ -244,6 +244,56 @@ test('short mono PCM has a quiet lead-in and a clipped repeat needs acoustic con
   for (const x of files.slice(1)) assert.equal(x.length, files[0].length + 9600);
   replies.push('Sh should I go?', 'Should should I go?', 'Should I go?');
   assert.equal(await e.transcribe(recording), 'Sh should I go?');
+});
+
+test('clipped repeat retries a doubled suffix but never treats it as a vote', async (t) => {
+  const { dir, cleanup } = tempDir();
+  t.after(cleanup);
+  const audio = pcmToWav(new Int16Array(16000).fill(900), 16000);
+  const original = 'Sh should I go?', good = 'Should should I go', glitch = 'Should shouldould I go';
+  for (const [reads, expected, count] of [
+    [[original, 'Sh shouldould I go', glitch, good, good], 'Should should I go?', 5],
+    [[original, original, good, 'Sh shouldould I go', good], 'Should should I go?', 5],
+    [['S should I go?', glitch, glitch, good, good, good], 'Should should I go?', 6],
+    [['S should I go?', good, good, good], 'S should I go?', 2],
+    [[original, glitch, good, good], 'Should should I go?', 4],
+    [[original, good, glitch, good], 'Should should I go?', 4],
+    [[original, glitch, glitch, good, good], 'Should should I go?', 5],
+    [[original, glitch, good, glitch, glitch], original, 5],
+    [[original, good, 'Should I go', good], original, 3],
+    [[original, 'Should shouldould you go', good, good], original, 2],
+  ] as const) {
+    let calls = 0;
+    const { e } = engine(dir, () => reads[calls++]!);
+    assert.equal(await e.transcribe(audio), expected);
+    assert.equal(calls, count);
+  }
+});
+
+test('a voiced fragment before a suffix echo is preserved even if the next word is restored', async (t) => {
+  const { dir, cleanup } = tempDir();
+  t.after(cleanup);
+  const audio = pcmToWav(new Int16Array(16000), 16000);
+  const { e } = engine(dir, data => [60, 150].includes((data.length - audio.length) / 32) ? 'SH should I go' : 'SH shouldould I go?');
+  assert.equal(await e.transcribe(audio), 'SH should I go?');
+});
+
+test('concurrent local retries keep agent audio, temporary paths and replies separate', async (t) => {
+  const a = tempDir(), b = tempDir();
+  t.after(a.cleanup);
+  t.after(b.cleanup);
+  const run = async (dir: string, sample: number, end: string) => {
+    const replies = ['Sh should', 'Should shouldould', 'Should should', 'Should should'];
+    const { e, calls } = engine(dir, data => {
+      assert.equal(data.readInt16LE(data.length - 2), sample);
+      return replies.shift()! + end;
+    });
+    const input = pcmToWav(new Int16Array(16000).fill(sample), 16000);
+    assert.equal(await e.transcribe(input), 'Should should' + end);
+    assert.equal(calls.length, 4);
+    for (const call of calls) assert.ok(call.args.at(-1)!.startsWith(join(dir, 'tmp', 'voice') + sep));
+  };
+  await Promise.all([run(a.dir, 800, ' I go?'), run(b.dir, 900, ' we stay?')]);
 });
 
 test('a duplicated vowel needs two matching readings and keeps surrounding text', async (t) => {

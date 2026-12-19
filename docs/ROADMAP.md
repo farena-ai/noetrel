@@ -1,5 +1,9 @@
 # Roadmap
 
+## 7.12.2 — Private workflow review
+
+- Check clipped speech, separate timer starts from finishes and review scoped summaries, change evidence and traffic counts offline.
+
 ## 7.12.1 — Speech and workflow fixes
 
 - Check short local audio, keep provisional alerts separate, bind event snapshots to their audience and replay completion-based deadlines.

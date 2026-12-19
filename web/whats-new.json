@@ -2,6 +2,23 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.12.2",
+   "date": "2026-12-19",
+   "title": "",
+   "items": [
+    {
+     "id": "7-12-2-review-agent-summaries-proposed-changes",
+     "kind": "new",
+     "text": "Review agent summaries, proposed changes and timer drift offline."
+    },
+    {
+     "id": "7-12-2-local-speech-recognition-checks-clipped",
+     "kind": "fixed",
+     "text": "Local speech recognition checks clipped repeats more carefully."
+    }
+   ]
+  },
+  {
    "version": "7.12.1",
    "date": "2026-12-19",
    "title": "",
@@ -124,23 +141,6 @@
      "id": "7-7-0-check-for-missed-or-duplicate",
      "kind": "new",
      "text": "Check for missed or duplicate jobs."
-    }
-   ]
-  },
-  {
-   "version": "7.6.0",
-   "date": "2026-12-17",
-   "title": "",
-   "items": [
-    {
-     "id": "7-6-0-compare-memories-with-the-original",
-     "kind": "new",
-     "text": "Compare memories with the original conversation."
-    },
-    {
-     "id": "7-6-0-check-workflow-results-before-a",
-     "kind": "new",
-     "text": "Check workflow results before a move."
     }
    ]
   }

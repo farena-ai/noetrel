@@ -45,6 +45,7 @@ type Alert = Point & {
   id: string;
   active: boolean;
   verified: boolean;
+  inScope?: boolean;
   beginTime: unknown;
   endTime: unknown;
   updateTime: unknown;
@@ -137,6 +138,9 @@ function alertBatch(rules: Area, sources: string[], snapshots: Snapshot<Alert>[]
   if (!point(rules) || !Number.isSafeInteger(rules.radiusMeters) || rules.radiusMeters < 1 || rules.radiusMeters > 500000)
     throw Error('Invalid alert area');
   return collect(rules, sources, snapshots, now, true, (item, observed) => {
+    // A local source filter may narrow the geographic rule, never expand it.
+    if (item.inScope !== undefined && typeof item.inScope !== 'boolean') return 'hold';
+    if (item.inScope === false) return 'skip';
     if (typeof item.active !== 'boolean') return 'hold';
     if (!item.active) return 'skip';
     if (!point(item)) return 'hold';

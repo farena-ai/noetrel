@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 7.12.1 — **Correzioni per voce e flussi di lavoro** · Le registrazioni locali brevi hanno un inizio più chiaro. [Vedi cosa è cambiato](#novità)
+> **Stato:** 7.12.2 — **Verifica privata delle attività** · Il riconoscimento vocale locale controlla meglio le ripetizioni troncate. [Vedi cosa è cambiato](#novità)
 >
 > Consulta i programmi di installazione disponibili e le firme nella [versione più recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,16 +161,17 @@ Guide di un minuto, registrate su un server di prova con un modello locale (in i
 
 ## Novità
 
+- **7.12.2** · Esamina offline i riepiloghi, le modifiche proposte e gli scostamenti dei timer di ogni agente.
 - **7.12.1** · Controlla gli avvisi non verificati separatamente e mantieni la cache degli eventi distinta per ambito.
 - **7.12.0** · Mantieni gli orari degli altri agenti.
-- **7.11.0** · Lascia in sospeso le fonti incomplete senza perdere il punto di lettura.
 
 <!-- sara:recent-releases:start -->
 
-Versioni recenti · 18 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutti i download](https://github.com/farena-ai/noetrel/releases).
+Versioni recenti · 19 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutti i download](https://github.com/farena-ai/noetrel/releases).
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[7.12.2](https://github.com/farena-ai/noetrel/releases/tag/v7.12.2)** | Il riconoscimento vocale locale controlla meglio le ripetizioni troncate. Esamina offline i riepiloghi, le modifiche proposte e gli scostamenti dei timer di ogni agente. |
 | **[7.12.1](https://github.com/farena-ai/noetrel/releases/tag/v7.12.1)** | Le registrazioni locali brevi hanno un inizio più chiaro. Controlla gli avvisi non verificati separatamente e mantieni la cache degli eventi distinta per ambito. |
 | **[7.12.0](https://github.com/farena-ai/noetrel/releases/tag/v7.12.0)** | Scegli quando ogni agente verifica le attività da eseguire. Mantieni gli orari degli altri agenti. |
 | **[7.11.0](https://github.com/farena-ai/noetrel/releases/tag/v7.11.0)** | Verifica quali attività pianificate sono state eseguite durante la simulazione. Lascia in sospeso le fonti incomplete senza perdere il punto di lettura. |

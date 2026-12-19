@@ -325,6 +325,11 @@ try {
       writeProtected(c, a, key, selection);
       break;
     }
+    case 'interval-audit': {
+      const { auditIntervals } = await import('../src/preservation/interval-audit.ts');
+      write(b, auditIntervals(json(a)));
+      break;
+    }
     case 'occurrences': {
       const spec = json(a);
       const { expectedRuns, checkRuns } = await import('../src/preservation/occurrences.ts');
@@ -466,6 +471,25 @@ try {
           if (op.agent !== id) throw Error('Wrong agent');
           const h = { db, agent: id, dir: a };
           switch (op.operation) {
+            case 'review-day':
+            case 'review-change':
+            case 'review-traffic': {
+              if (op.rules.agent !== id) throw Error('Wrong review owner');
+              const { pin } = await import('../src/preservation/review710.ts');
+              const vault = pin(h, op.rules.profile);
+              const work = await import('../src/preservation/workflow-review.ts');
+              const now = Date.now();
+              const result = op.operation === 'review-day' ? work.laneReview(op.rules, op.snapshot, now)
+                : op.operation === 'review-change' ? work.changeReview(op.rules, op.proposal, op.evidence, now)
+                : work.trafficReview(op.rules, op.snapshot);
+              const context = JSON.stringify(['offline-review-v1', id, op.rules.profile, op.operation, d]);
+              const payload = JSON.stringify(result);
+              const sealed = vault.seal(payload, context);
+              if (vault.unseal(sealed, context) !== payload) throw Error('Review encryption failed');
+              write(op.output, { sealed, operation: op.operation, input: d, reviewOnly: true });
+              emit({ status: 'status' in result ? result.status : 'review', reviewOnly: true });
+              break;
+            }
             case 'event-cache': {
               if (op.rules.agent !== id) throw Error('Wrong cache owner');
               const { eventCache } = await import('../src/preservation/collection.ts');
