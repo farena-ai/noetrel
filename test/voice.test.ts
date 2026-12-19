@@ -1,9 +1,10 @@
 // Phase 5: voice engines (local CLI runner faked), text cleanup, API, settings, keys write-only.
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { pcmToWav } from '../src/phone-audio.ts';
 import { OwnerAuth } from '../src/auth.ts';
 import { createSaraServer } from '../src/server.ts';
 import { defaultEngines, LocalVoiceEngine, speechChunks, speechText, xaiSpeak, xaiVoices } from '../src/voice.ts';
@@ -17,7 +18,7 @@ const wav = (n = 3200) => {
   return b;
 };
 
-function engine(dir: string) {
+function engine(dir: string, recognize?: (data: Buffer) => string) {
   const vdir = join(dir, 'voice');
   mkdirSync(vdir, { recursive: true });
   writeFileSync(
@@ -40,6 +41,7 @@ function engine(dir: string) {
         writeFileSync(out, wav(10));
         return { code: 0, stdout: '', stderr: 'Saved' };
       }
+      if (recognize) return { code: 0, stdout: JSON.stringify({ lang: 'en', text: recognize(readFileSync(args.at(-1)!)) }), stderr: '' };
       return { code: 0, stdout: '{"lang": "", "emotion": "", "event": "", "text": "Hey Sara, \\"quote\\" test.", "timestamps": []}', stderr: '' };
     },
   });
@@ -147,4 +149,109 @@ test('M6: voice starts off where the server has no local voice (Windows, Mac), o
   assert.deepEqual(defaultEngines('win32'), { stt: 'off', tts: 'off' });
   assert.deepEqual(defaultEngines('darwin'), { stt: 'off', tts: 'off' });
   assert.deepEqual(defaultEngines('linux'), { stt: 'local', tts: 'local' });
+});
+
+test('local recognition rechecks a doubled ending against the same samples with a short lead-in', async (t) => {
+  const { dir, cleanup } = tempDir();
+  t.after(cleanup);
+  const audio = pcmToWav(new Int16Array(2400).fill(987), 24000);
+  const recordings: Buffer[] = [];
+  const { e } = engine(dir, (data) => {
+    recordings.push(data);
+    return recordings.length === 1 ? 'I am tired. shouldhould I go?' : 'I am tired. Should I go?';
+  });
+  assert.equal(await e.transcribe(audio), 'I am tired. Should I go?');
+  assert.equal(recordings.length, 2);
+  assert.deepEqual(recordings[0].subarray(44, 44 + 1920), Buffer.alloc(1920));
+  assert.deepEqual(recordings[0].subarray(44 + 1920), audio.subarray(44));
+  assert.deepEqual(recordings[1].subarray(44, 44 + 1440), Buffer.alloc(1440));
+  assert.deepEqual(recordings[1].subarray(44 + 1440), audio.subarray(44));
+});
+
+test('local recognition preserves genuine repeats, identifiers and disagreements', async (t) => {
+  const { dir, cleanup } = tempDir();
+  t.after(cleanup);
+  const audio = pcmToWav(new Int16Array(1600), 16000);
+  let first = 'Should should I repeat that? No, no. abcdeabcde ID_shouldhould';
+  let calls = 0;
+  const { e } = engine(dir, () => {
+    if (++calls === 1) return first;
+    if (first.startsWith('Error')) throw Error('offline retry unavailable');
+    return 'Should I go?';
+  });
+  assert.equal(await e.transcribe(audio), first);
+  assert.equal(calls, 1);
+  for (first of ['Shouldould I stay?', 'Error shouldhould I go?']) {
+    calls = 0;
+    assert.equal(await e.transcribe(audio), first);
+    assert.equal(calls, 2);
+  }
+});
+
+test('a persistent echo gets one final offset, preserving punctuation and unrelated casing', async (t) => {
+  const { dir, cleanup } = tempDir();
+  t.after(cleanup);
+  const audio = pcmToWav(new Int16Array(3200), 16000);
+  const answers = ['Ready. shouldhould I go?', 'Ready. shouldould I go?', 'Ready, Should I go'];
+  const { e, calls } = engine(dir, (data) => {
+    assert.equal(data.length, audio.length + [1280, 960, 3200][calls.length - 1]);
+    return answers[calls.length - 1];
+  });
+  assert.equal(await e.transcribe(audio), 'Ready. Should I go?');
+  assert.equal(calls.length, 3);
+});
+
+test('local recognition leaves ambiguous or unsupported recordings alone and bounds retries', async (t) => {
+  const { dir, cleanup } = tempDir();
+  t.after(cleanup);
+  let answer = 'We shouldhould and couldould go.';
+  const { e, calls } = engine(dir, () => answer);
+  const short = pcmToWav(new Int16Array(1600), 16000);
+  assert.equal(await e.transcribe(short), answer);
+  answer = 'We shouldhould go.';
+  assert.equal(await e.transcribe(wav()), answer);
+  assert.equal(await e.transcribe(pcmToWav(new Int16Array(31 * 16000), 16000)), answer);
+  assert.equal(calls.length, 3);
+  assert.equal(await e.transcribe(short), answer);
+  assert.equal(calls.length, 6);
+});
+
+test('a truncated retry needs independent confirmation of the full word', async (t) => {
+  const { dir, cleanup } = tempDir();
+  t.after(cleanup);
+  const audio = pcmToWav(new Int16Array(3200), 16000);
+  const answers = ['Ready. shouldhould I go?', 'Ready. Sh I go?', 'Ready, Should I go'];
+  const { e } = engine(dir, () => answers.shift()!);
+  assert.equal(await e.transcribe(audio), 'Ready. Should I go?');
+});
+
+test('short mono PCM has a quiet lead-in and a clipped repeat needs acoustic confirmation', async (t) => {
+  const { dir, cleanup } = tempDir();
+  t.after(cleanup);
+  const pcm = new Int16Array(16000).fill(900);
+  const recording = pcmToWav(pcm, 16000);
+  const replies = ['Sh should I go?', 'Should should I go?', 'Should should I go?'];
+  const files: Buffer[] = [];
+  const { e } = engine(dir, data => {
+    files.push(data);
+    return replies.shift()!;
+  });
+  assert.equal(await e.transcribe(recording), 'Should should I go?');
+  assert.equal(files.length, 3);
+  assert.deepEqual(files[0].subarray(44, 44 + 1280), Buffer.alloc(1280));
+  assert.deepEqual(files[0].subarray(44 + 1280), recording.subarray(44));
+  assert.notDeepEqual(files[1], files[2]);
+  for (const x of files.slice(1)) assert.equal(x.length, files[0].length + 9600);
+  replies.push('Sh should I go?', 'Should should I go?', 'Should I go?');
+  assert.equal(await e.transcribe(recording), 'Sh should I go?');
+});
+
+test('a duplicated vowel needs two matching readings and keeps surrounding text', async (t) => {
+  const { dir, cleanup } = tempDir();
+  t.after(cleanup);
+  const audio = pcmToWav(new Int16Array(16000), 16000);
+  const replies = ['A red booat.', 'A red boat', 'A red boat', 'A red booat.', 'A red boat', 'A blue boat'];
+  const { e } = engine(dir, () => replies.shift()!);
+  assert.equal(await e.transcribe(audio), 'A red boat.');
+  assert.equal(await e.transcribe(audio), 'A red booat.');
 });

@@ -5,6 +5,7 @@
 // - elevenlabs: ElevenLabs text-to-speech, owner key.
 // - xai: xAI Grok voices (POST /v1/tts), owner xAI key; expressive, fast, custom cloned voices too.
 // Sara stays dependency-free: the local engine runs the CLI tools as child processes.
+import { pcmToWav, wavToPcm } from './phone-audio.ts';
 import { netFetch } from './net-guard.ts';
 import { localVoiceMissing, localVoiceSupported } from './platform.ts';
 import { spawn } from 'node:child_process';
@@ -145,6 +146,30 @@ export function wavPcm16k(wav: Buffer): Buffer {
   }
   return out;
 }
+function shortMono(wav: Buffer) {
+  if (wav.length < 46 || wav.length > 4_000_000 || wav.toString('ascii', 12, 16) !== 'fmt ' ||
+      wav.readUInt32LE(16) !== 16 || wav.readUInt16LE(20) !== 1 || wav.readUInt16LE(22) !== 1 ||
+      wav.readUInt16LE(34) !== 16 || wav.toString('ascii', 36, 40) !== 'data' || wav.readUInt32LE(40) !== wav.length - 44) return;
+  const rate = wav.readUInt32LE(24);
+  if (rate < 8000 || rate > 96000 || wav.length > 44 + 60 * rate || wav.length % 2) return;
+  return wavToPcm(wav);
+}
+
+const voiceTokens = (s: string) => s.replace(/[.,!?]+(?=\s|$)/g, '').split(/\s+/);
+const sameWords = (a: string, b: string) => voiceTokens(a).join(' ').toLowerCase() === voiceTokens(b).join(' ').toLowerCase();
+
+// Local CTC can decode a word ending twice at a frame boundary. Only consider
+// a single doubled suffix, never repeated words or part of an identifier.
+function repeatedEnding(text: string) {
+  const hits = [...text.matchAll(/(?:^|\s)([A-Za-z][a-z]{0,3})([a-z]{4,8})\2(?=$|[\s.,!?])/g)];
+  if (hits.length !== 1) return;
+  const [hit] = hits;
+  const end = hit.index! + hit[0].length;
+  const word = hit[1] + hit[2];
+  const start = end - word.length - hit[2].length;
+  return { start, end, word };
+}
+
 export interface VoiceModel {
   id: string;
   label: string;
@@ -464,6 +489,63 @@ export class LocalVoiceEngine {
     const stt = this.manifest?.stt;
     if (!stt) throw new VoiceError(localVoiceSupported() ? en('Local speech-to-text is not installed (run deploy/install-voice.sh).') : `${localVoiceMissing()}.`);
     if (!isWav(wav)) throw new VoiceError(en('Expected a WAV recording.'));
+    const recognize = (data: Buffer) => this.#recognize(data, stt);
+    // A small quiet lead-in keeps the first phonemes away from the frame edge.
+    // Leave compressed, multi-channel, long and nonstandard recordings untouched.
+    const audio = shortMono(wav);
+    if (!audio) return recognize(wav);
+    const { rate, pcm } = audio;
+    const shifted = (ms: number, split = 0) => {
+      const lead = Math.round(rate * ms / 1000);
+      const gap = split ? Math.round(rate * 0.3) : 0;
+      const data = new Int16Array(lead + gap + pcm.length);
+      data.set(pcm.subarray(0, split), lead);
+      data.set(pcm.subarray(split), lead + split + gap);
+      return recognize(pcmToWav(data, rate));
+    };
+    const first = await shifted(40);
+    try {
+      const repeat = repeatedEnding(first);
+      if (repeat) {
+        const { start, end, word } = repeat;
+        const expected = first.slice(0, start) + word + first.slice(end);
+        const index = first.slice(0, start).split(/\s+/).length - 1;
+        for (const ms of [30, 100]) {
+          const retry = await shifted(ms);
+          const heard = voiceTokens(retry);
+          const target = voiceTokens(expected);
+          if (heard.length !== target.length || heard.some((v, i) => i !== index && v.toLowerCase() !== target[i].toLowerCase())) break;
+          const token = heard[index].toLowerCase();
+          const wanted = word.toLowerCase();
+          if (token === wanted) return first.slice(0, start) + heard[index] + first.slice(end);
+          if (!(token.length >= 2 && wanted.startsWith(token)) && repeatedEnding(token)?.word !== wanted) break;
+        }
+        return first;
+      }
+      // A clipped opening repeat or an extra vowel is more ambiguous. Require
+      // two independent decodes of the entire phrase before editing either.
+      const fragment = /^([A-Za-z][a-z]{1,2}) ([a-z]{5,12})(?=[\s.,!?]|$)/.exec(first);
+      if (fragment && !/[aeiou]/i.test(fragment[1]) && fragment[2].startsWith(fragment[1].toLowerCase())) {
+        const onset = pcm.findIndex(v => Math.abs(v) >= 128);
+        const cuts = [218, 255].map(ms => onset + Math.round(rate * ms / 1000));
+        if (onset < 0 || cuts[1] >= pcm.length) return first;
+        const expected = fragment[1][0] + fragment[2].slice(1) + first.slice(fragment[1].length);
+        for (const cut of cuts) if (!sameWords(expected, await shifted(40, cut))) return first;
+        return expected;
+      }
+      const vowel = /\b([A-Za-z]+)([aeiou])\2([aeiou][a-z]+)\b/.exec(first);
+      if (vowel) {
+        const expected = first.slice(0, vowel.index) + vowel[1] + vowel[2] + vowel[3] + first.slice(vowel.index + vowel[0].length);
+        for (const ms of [30, 100]) if (!sameWords(expected, await shifted(ms))) return first;
+        return expected;
+      }
+    } catch {
+      // A failed optional retry must not lose the original transcript.
+    }
+    return first;
+  }
+
+  async #recognize(wav: Buffer, stt: { model: string; tokens: string }): Promise<string> {
     const file = this.#tmpFile('wav');
     writeFileSync(file, wav, { mode: 0o600 });
     try {

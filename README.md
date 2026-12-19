@@ -45,7 +45,7 @@
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 7.12.0 — **Workflow timing per agent** · Choose when each agent checks for due workflows. [See what changed](#whats-new)
+> **Status:** 7.12.1 — **Speech and workflow fixes** · Short local recordings get a clearer start. [See what changed](#whats-new)
 >
 > See the [latest release](https://github.com/farena-ai/noetrel/releases/latest) for available installers and signing details. [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -266,9 +266,9 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ## What's New
 
+- **7.12.1** · Review unverified alerts separately and keep event caches scoped.
 - **7.12.0** · Keep other agents on their existing schedules.
 - **7.11.0** · Keep incomplete sources on hold without losing your place.
-- **7.10.0** · Review historical records and test workflows offline.
 
 <!-- sara:recent-releases:start -->
 
@@ -276,6 +276,7 @@ Recent releases · 18 December 2026. [Full changelog](CHANGELOG.md) · [All down
 
 | Release | What changed for you |
 |---|---|
+| **[7.12.1](https://github.com/farena-ai/noetrel/releases/tag/v7.12.1)** | Short local recordings get a clearer start. Review unverified alerts separately and keep event caches scoped. |
 | **[7.12.0](https://github.com/farena-ai/noetrel/releases/tag/v7.12.0)** | Choose when each agent checks for due workflows. Keep other agents on their existing schedules. |
 | **[7.11.0](https://github.com/farena-ai/noetrel/releases/tag/v7.11.0)** | Check which scheduled jobs actually ran during a rehearsal. Keep incomplete sources on hold without losing your place. |
 | **[7.10.0](https://github.com/farena-ai/noetrel/releases/tag/v7.10.0)** | Find exact matches in an agent’s memories first. Review historical records and test workflows offline. |

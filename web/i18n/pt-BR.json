@@ -1,4 +1,6 @@
 {
+  "Short local recordings get a clearer start.": "As gravações locais curtas têm um início mais claro.",
+  "Review unverified alerts separately and keep event caches scoped.": "Revise alertas não verificados separadamente e mantenha o cache de eventos por escopo.",
   "Choose when each agent checks for due workflows.": "Escolha quando cada agente verifica as tarefas pendentes.",
   "Keep other agents on their existing schedules.": "Mantenha os horários dos outros agentes.",
   "Check which scheduled jobs actually ran during a rehearsal.": "Confira quais tarefas agendadas foram executadas na simulação.",
@@ -30050,8 +30052,6 @@
   "Use a fictional topic with a summary approved for one chat only.": "Use um assunto fictício com um resumo aprovado para apenas uma conversa.",
   "Ask about the same topic in that chat and a different channel.": "Pergunte sobre o mesmo assunto nessa conversa e em outro canal.",
   "Only the approved chat should recall the test detail.": "Só a conversa autorizada deve lembrar o detalhe de teste.",
-  "Review missing sources for past memories.": "Revise as fontes ausentes das memórias.",
-  "Rehearse scheduled jobs without sending messages.": "Simule tarefas agendadas sem enviar mensagens.",
   "Compare memories with the original conversation.": "Compare as memórias com a conversa original.",
   "Check workflow results before a move.": "Confira os resultados das tarefas antes da migração.",
   "See why a memory is on hold.": "Veja por que uma memória está pendente.",

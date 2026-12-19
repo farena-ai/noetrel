@@ -393,3 +393,12 @@ node scripts/preserve.ts program DIR orchid plan.json SHA --offline-approved
 ```
 
 Omit `second` to read the value. Set it to `null` to return to normal polling. Restart after the change. A job due at 09:05:21 with second 20 waits until 09:06:20, then runs on the next available poll, normally within 15 seconds. A delayed poll can run later. Expired approvals stay expired. Completion-based intervals start from actual completion, so the next eligible minute can add a delay. This option grants no permission to run or send anything. Compare actual run logs separately from schedules in a forecast.
+
+### Completion records and local monitor review
+
+The offline `occurrences` command accepts an optional `completions` array in its input. Each entry contains the scheduled `occurrence` digest and the observed `finished` time in epoch milliseconds. Generate the next occurrence ID from the preceding completion and the configured interval. Only completion-based intervals use this evidence. Missing completions retain the old forecast assumption of instant completion. Duplicates, out-of-window, early and unbound records fail. Keep an independent dispatch log. A reconstructed schedule by itself cannot establish real execution or delivery.
+
+The offline `program` command above supports two separate local reports. Use a private, new `output` path and an approved plan for each report.
+
+- `review-alerts` uses the same program, rules and snapshots as `prepare-alerts`. Only explicitly unverified, active and in-range items with usable timestamps are shown for review. A conflict invalidates that source. Rows carry source and item IDs, expiry and disabled automation and delivery flags. Recheck expiry at display time. These rows cannot advance a cursor or serve as an accepted batch.
+- `event-cache` takes `rules` with agent, profile, account and scope plus a `snapshot` with matching fields, `observed` and `items`. Supply only events already cleared for the reader. Each item has stable opaque SHA-256 values for `id`, `subject`, `audience`, `revision` and a numeric `at` in epoch milliseconds. Use stable private identifiers within the same authorized boundary. Each subject and audience gets a revision for the newest 20 distinct events. Conflicting duplicates fail. Expire results 15 minutes after observation even if read later. Never serve stale entries after a failed refresh.

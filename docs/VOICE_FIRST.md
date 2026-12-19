@@ -44,6 +44,14 @@ Hearing and her voice are the ones chosen above on the same page: on this server
 and Piper/Kokoro) or a speech service (speech API, ElevenLabs, Grok voice). **Hey Sara → The phrase
 starts → Talk with Sara** opens a talk in the window of the app that heard the phrase.
 
+Local whole-sentence recognition adds 40 ms of quiet before standard mono PCM16
+recordings up to 30 seconds long. Suspected doubled endings can trigger up to two
+additional listens with different lead-ins. For a clipped opening repeat or a
+possible extra vowel, two alternate readings must agree on the complete phrase.
+Disagreement or a failed retry keeps the first transcript. Deliberate repetitions
+can still be clipped. Check important wording before acting on it. Streaming and
+external speech engines keep their existing behavior.
+
 ## Privacy, household and kids
 
 - **Nothing leaves this computer** (private local mode): the talk only starts when hearing and her voice

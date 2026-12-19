@@ -1,5 +1,9 @@
 # Roadmap
 
+## 7.12.1 — Speech and workflow fixes
+
+- Check short local audio, keep provisional alerts separate, bind event snapshots to their audience and replay completion-based deadlines.
+
 ## 7.12.0 — Workflow timing per agent
 
 - Support optional minute alignment for each agent’s native timers, keeping normal polling as the default.

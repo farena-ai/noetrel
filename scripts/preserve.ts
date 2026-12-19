@@ -328,7 +328,7 @@ try {
     case 'occurrences': {
       const spec = json(a);
       const { expectedRuns, checkRuns } = await import('../src/preservation/occurrences.ts');
-      const expected = expectedRuns(spec.programs, spec.start, spec.end, spec.events);
+      const expected = expectedRuns(spec.programs, spec.start, spec.end, spec.events, spec.completions);
       write(b, { expected, ...(spec.actual ? { comparison: checkRuns(expected, spec.actual, spec.tolerance ?? 0) } : {}) });
       break;
     }
@@ -466,6 +466,15 @@ try {
           if (op.agent !== id) throw Error('Wrong agent');
           const h = { db, agent: id, dir: a };
           switch (op.operation) {
+            case 'event-cache': {
+              if (op.rules.agent !== id) throw Error('Wrong cache owner');
+              const { eventCache } = await import('../src/preservation/collection.ts');
+              const entries = eventCache(op.rules, op.snapshot, Date.now());
+              writeFileSync(op.output, JSON.stringify(entries), { flag: 'wx', mode: 0o600 });
+              emit({ count: entries.length });
+              break;
+            }
+            case 'review-alerts':
             case 'prepare-papers':
             case 'prepare-pages':
             case 'prepare-alerts':
@@ -477,7 +486,7 @@ try {
               const { due } = active;
               const { feed } = (await import('../src/preservation/portable710.ts')).lease(h, op.program, Math.max(now, due), due);
               const extracts = op.operation === 'prepare-extracts';
-              const alerts = op.operation === 'prepare-alerts';
+              const alerts = op.operation === 'prepare-alerts' || op.operation === 'review-alerts';
               const rules = extracts ? op.plan : op.rules;
               if (
                 !feed?.policy.sources ||
@@ -495,6 +504,12 @@ try {
               )
                 throw Error('Unbound collection');
               const collection = await import('../src/preservation/collection.ts');
+              if (op.operation === 'review-alerts') {
+                const pending = collection.provisionalAlerts(rules, feed.policy.sources, op.snapshots, now);
+                writeFileSync(op.output, JSON.stringify(pending), { flag: 'wx', mode: 0o600 });
+                emit({ count: pending.length, reviewOnly: true });
+                break;
+              }
               let output;
               if (extracts) {
                 const key = approvedBytes(op.publicKey, op.keyHash, flag).toString('utf8');

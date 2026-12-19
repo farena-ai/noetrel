@@ -9,7 +9,15 @@ export interface Expected {
   at: number;
 }
 export type Signal = { agent: string; at: number; trigger: 'command' | 'tool' | 'owner-turn' | 'startup'; id?: string };
-export function expectedRuns(programs: Program[], start: number, end: number, events: Signal[] = []) {
+type Completion = { occurrence: string; finished: number };
+export function expectedRuns(programs: Program[], start: number, end: number, events: Signal[] = [], completions: Completion[] = []) {
+  if (!Array.isArray(completions) || completions.length > 2000000) throw Error('Invalid completion records');
+  const finishes = new Map<string, number>();
+  for (const { occurrence, finished } of completions) {
+    if (finishes.has(occurrence) || !Number.isSafeInteger(finished) || finished < start || finished >= end)
+      throw Error('Invalid completion record');
+    finishes.set(occurrence, finished);
+  }
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end <= start || end - start > 367 * day)
     throw Error('Observation window');
   if (
@@ -62,12 +70,20 @@ export function expectedRuns(programs: Program[], start: number, end: number, ev
     }
     while (due < Math.min(end, p.until)) {
       if (out.length >= 2000000) throw Error('Split observation period');
-      out.push({ agent: p.agent, job: p.source, at: due, occurrence: digest(JSON.stringify([p.agent, p.source, p.version, due])) });
-      const next = step ? due + step : p.calendar ? calendarNext(p.calendar, due) : Infinity;
+      const occurrence = digest(JSON.stringify([p.agent, p.source, p.version, due]));
+      out.push({ agent: p.agent, job: p.source, at: due, occurrence });
+      // A completion may affect the next deadline only. Never shift the current observation.
+      const finished = finishes.get(occurrence);
+      if (finished !== undefined) {
+        if (p.intervalFrom !== 'completion' || finished < due) throw Error('Unexpected completion record');
+        finishes.delete(occurrence);
+      }
+      const next = step ? (finished ?? due) + step : p.calendar ? calendarNext(p.calendar, due) : Infinity;
       if (!(next > due)) throw Error('Nonadvancing calendar');
       due = next;
     }
   }
+  if (finishes.size) throw Error('Unbound completion record');
   return out.sort((a, b) => a.at - b.at || a.occurrence.localeCompare(b.occurrence));
 }
 export function checkRuns(expected: Expected[], actual: Expected[], tolerance: number) {

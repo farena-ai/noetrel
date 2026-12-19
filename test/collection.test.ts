@@ -86,3 +86,34 @@ test('local alerts require real, verified time windows and a bound location', ()
     assert.throws(() => prepareAlerts(area, [id], [{ ...entry, ...patch, items: [alert] }], now));
   assert.throws(() => prepareAlerts({ ...area, radiusMeters: 0 }, [id], [], now));
 });
+
+test('provisional alerts are review-only, scoped and distinct from automated results', async () => {
+  const { provisionalAlerts } = await import('../src/preservation/collection.ts');
+  const area = { ...scope, latitude: 40, longitude: -100, radiusMeters: 500 };
+  const alert = { id: digest('road'), latitude: 40, longitude: -100, active: true, verified: false, beginTime: now - 5000, updateTime: now - 1000, endTime: now + 5000 };
+  const input = [{ ...entry, items: [alert, alert] }];
+  const rows = provisionalAlerts(area, [id], input, now);
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0], { id: alert.id, source: id, expires: alert.endTime, automation: false, delivery: false });
+  assert.equal(prepareAlerts(area, [id], input, now).items.length, 0);
+  for (const change of [{ active: false }, { verified: true }, { latitude: 0 }, { updateTime: now + 1 }, { endTime: now }])
+    assert.deepEqual(provisionalAlerts(area, [id], [{ ...entry, items: [{ ...alert, ...change }] }], now), []);
+  assert.throws(() => provisionalAlerts(area, [id], [{ ...input[0], account: digest('foreign') }], now));
+  assert.deepEqual(provisionalAlerts(area, [id], [{ ...entry, items: [alert, { ...alert, verified: true }] }], now), []);
+});
+
+test('event cache separates rooms and authors, ignores repeated input and expires from observation', async () => {
+  const { eventCache } = await import('../src/preservation/collection.ts');
+  const a = { id: digest('a'), subject: digest('person'), audience: digest('room'), at: now - 1, revision };
+  const b = { ...a, id: digest('b') };
+  const c = { ...a, audience: digest('elsewhere') };
+  const read = (items: typeof a[]) => eventCache(scope, { ...scope, observed: now, items }, now + 5000);
+  assert.deepEqual(read([a, b, a, c]), read([c, b, a]));
+  assert.equal(read([a, b, c]).length, 2);
+  assert.equal(read([a])[0].expires, now + 900000);
+  assert.notEqual(read([a])[0].revision, read([{ ...a, revision: digest('edited') }])[0].revision);
+  assert.throws(() => read([a, { ...a, revision: digest('conflict') }]));
+  assert.throws(() => read([{ ...a, at: now + 1 }]));
+  assert.throws(() => eventCache(scope, { ...scope, observed: now, items: [a] }, now + 900000));
+  assert.throws(() => eventCache(scope, { ...scope, agent: 'other', observed: now, items: [a] }, now));
+});

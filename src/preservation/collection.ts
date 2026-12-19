@@ -113,6 +113,27 @@ export function prepareAlerts(
   snapshots: Snapshot<Alert>[],
   now: number,
 ): Output {
+  return alertBatch(rules, sources, snapshots, now);
+}
+
+type Area = Boundary & Point & { radiusMeters: number };
+type Pending = { source: string; id: string; expires: number; automation: false; delivery: false };
+
+// This separate list never supplies an eligible item or a checkpoint receipt.
+export function provisionalAlerts(rules: Area, sources: string[], snapshots: Snapshot<Alert>[], now: number): Pending[] {
+  if (!Array.isArray(snapshots) || snapshots.length > 512 || new Set(snapshots.map(row => row.id)).size !== snapshots.length ||
+      snapshots.reduce((n, row) => n + row.items.length, 0) > 10000) throw Error('Invalid collection');
+  const pending: Pending[] = [];
+  if (!snapshots.length) alertBatch(rules, sources, [], now);
+  for (const row of snapshots) {
+    const candidates: Pending[] = [];
+    const batch = alertBatch(rules, sources, [row], now, candidates);
+    if (batch.receipts?.length) pending.push(...candidates);
+  }
+  return [...new Map(pending.map(p => [p.source + p.id, p])).values()];
+}
+
+function alertBatch(rules: Area, sources: string[], snapshots: Snapshot<Alert>[], now: number, pending?: Pending[]): Output {
   if (!point(rules) || !Number.isSafeInteger(rules.radiusMeters) || rules.radiusMeters < 1 || rules.radiusMeters > 500000)
     throw Error('Invalid alert area');
   return collect(rules, sources, snapshots, now, true, (item, observed) => {
@@ -125,8 +146,40 @@ export function prepareAlerts(
       updated = millis(item.updateTime);
     if (!begin || !end || !updated || begin >= end || updated > observed) return 'hold';
     if (end <= now || begin > observed) return 'skip';
+    if (pending && item.verified === false) {
+      pending.push({ source: snapshots[0].id, id: item.id, expires: end, automation: false, delivery: false });
+      return 'skip';
+    }
     if (item.verified !== true) return 'hold';
-    return end;
+    return pending ? 'skip' : end;
+  });
+}
+
+type ScopedEvent = { id: string; subject: string; audience: string; at: number; revision: string };
+
+// Input must already be visibility-filtered. Only opaque, scope-bound revisions leave the cache.
+export function eventCache(rules: Boundary, snapshot: Boundary & { observed: number; items: ScopedEvent[] }, now: number) {
+  const { agent, profile, account, scope } = rules;
+  const { observed, items } = snapshot;
+  if (!agent || ![profile, account, scope].every(valid) || snapshot.agent !== agent || snapshot.profile !== profile ||
+      snapshot.account !== account || snapshot.scope !== scope || !millis(now) || !millis(observed) || observed > now ||
+      now >= observed + 900000 || !Array.isArray(items) || items.length > 100000) throw Error('Invalid event snapshot');
+  const groups = new Map<string, Map<string, { at: number; revision: string }>>();
+  for (const { id, subject, audience, at, revision } of items) {
+    if (![id, subject, audience, revision].every(valid) || !millis(at) || at > observed) throw Error('Invalid scoped event');
+    const key = hash([agent, profile, account, scope, subject, audience]);
+    let group = groups.get(key);
+    if (!group) {
+      group = new Map();
+      groups.set(key, group);
+    }
+    const previous = group.get(id);
+    if (previous && (previous.at !== at || previous.revision !== revision)) throw Error('Conflicting event');
+    group.set(id, { at, revision });
+  }
+  return [...groups.keys()].sort().map(key => {
+    const recent = [...groups.get(key)!].sort(([a, x], [b, y]) => y.at - x.at || a.localeCompare(b)).slice(0, 20);
+    return { key, revision: hash([key, recent]), expires: observed + 900000 };
   });
 }
 

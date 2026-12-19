@@ -79,3 +79,16 @@ test('event-only jobs have an occurrence when requested, cross-day cooldown and 
   assert.deepEqual(report.coverage, { matched: true, missing: 0, duplicates: 0, unexpected: 0, late: 0, expected: 2, actual: 2 });
   assert.throws(() => expectedRuns([command], start, start + day * 2, [{ ...events[0], agent: 'another' }]));
 });
+
+test('observed completion anchors the next interval without moving or excusing the current dispatch', () => {
+  const job = { ...program, minutes: 5, due: start, intervalFrom: 'completion' as const };
+  const end = start + 11 * 60000;
+  const [first] = expectedRuns([job], start, end);
+  const finish = { occurrence: first.occurrence, finished: start + 110000 };
+  const result = expectedRuns([job], start, end, [], [finish]);
+  assert.deepEqual(result.map(v => v.at), [start, start + 410000]);
+  assert.equal(checkRuns(result, result.slice(1), 30000).missing, 1);
+  for (const bad of [[finish, finish], [{ ...finish, finished: start - 1 }], [{ ...finish, finished: end }], [{ ...finish, occurrence: digest('other') }]])
+    assert.throws(() => expectedRuns([job], start, end, [], bad));
+  assert.throws(() => expectedRuns([{ ...job, intervalFrom: 'phase' }], start, end, [], [finish]));
+});

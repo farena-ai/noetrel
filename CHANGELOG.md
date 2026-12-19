@@ -5,6 +5,13 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.12.1 (2026-12-19)
+
+- Fixed: Short local recordings get a clearer start.
+- New: Review unverified alerts separately and keep event caches scoped.
+
+The local speech engine rechecks suspected repeated sounds against the audio. Workflow forecasts can use recorded completion times for interval timers. Unverified traffic remains ineligible for delivery. Deliberately repeated words can still be clipped when alternate readings disagree.
+
 ## 7.12.0 (2026-12-18)
 
 - New: Choose when each agent checks for due workflows.
