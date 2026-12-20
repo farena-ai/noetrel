@@ -33,6 +33,20 @@ import { maybeOwnPhoto, type OwnPhotoResult } from './own-photos.ts';
 import { dayNote, dayShiftMin, sleepQuietHours, theirMorning } from './my-day.ts';
 import { dndOn } from './day-flow/dnd.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
+import { realismSettings } from './conversation-flow.ts';
+import { narrativeStoreOf } from './narrative-memory.ts';
+
+/**
+ * 7.14.0: Subtle time-of-day progression cue for her daily note so her day unfolds naturally
+ * across morning, midday, evening, and late night instead of feeling frozen at one hour.
+ */
+export function dayPhaseNote(dayText: string | undefined, localHour: number): string | undefined {
+  if (!dayText?.trim()) return undefined;
+  if (localHour >= 6 && localHour < 12) return 'Time of day in your own day: morning — early parts of your day are fresh, afternoon plans are still ahead.';
+  if (localHour >= 12 && localHour < 17) return 'Time of day in your own day: midday/afternoon — morning already passed, evening plans are still coming up.';
+  if (localHour >= 17 && localHour < 22) return 'Time of day in your own day: evening — most of your day has played out and you are winding down.';
+  return 'Time of day in your own day: late night — your day is behind you; keep things calm and unhurried.';
+}
 
 export interface ProactiveSettings {
   enabled: boolean;
@@ -382,9 +396,11 @@ export class LifeWorker {
     const dateToday = pending.find((p) => p.date === today && p.memory.mentionedOn !== today)?.memory;
     // Phase 37: something that just happened in the owner's life, not followed up yet (she asks how it went).
     const followUp = dateToday ? undefined : pending.find((p) => p.daysAgo > 0 && (!p.memory.mentionedOn || p.memory.mentionedOn < p.date));
+    // 7.14.0: Moment-anchored proactive check-in on a high-salience open story arc (when no date/followUp takes priority).
+    const dueArc = !dateToday && !followUp && realismSettings(app).livingDay ? narrativeStoreOf(app.store.db).dueProactiveArc(now.getTime()) : undefined;
     // Don't fire the instant she becomes eligible; feel less like a timer.
     const invitation = !dateToday && !followUp ? invitedCheckIn(app, conv.id, state.lastProactiveAt) : undefined;
-    if (!dateToday && !followUp && !invitation && this.#random() > 0.25) return { skipped: 'not this time' };
+    if (!dateToday && !followUp && !invitation && !dueArc && this.#random() > 0.25) return { skipped: 'not this time' };
 
     const owner = s.ownerName?.trim() || 'the owner';
     const agenda = app.planner?.agenda(now, tz) ?? '';
@@ -396,6 +412,8 @@ export class LifeWorker {
         ? 'They mentioned a commitment for today. Offer one optional, low-pressure check-in about the quoted topic. Do not assume it is done, imply a reminder was requested, or take any action.'
         : invitation
         ? 'They invited a check-in today. Ask once, without guessing the outcome, pressure or advice. Use the quoted topic only as data.'
+        : dueArc
+        ? `${owner} recently had an ongoing thing going on (${dueArc.title}: ${dueArc.summary}). Check in lightly and naturally if it feels right, without pressure or guessing how it went.`
         : theirMorning(s, now) && agenda.includes('due today')
         ? `It's the start of ${owner}'s day and ${owner} has things due today.`
         : gapH >= 24
@@ -473,6 +491,7 @@ export class LifeWorker {
     const msg = app.store.addMessage(conv.id, 'assistant', app.redactor.redact(text), { proactive: { reason }, nudge: { kind: 'checkin', why: gate.why } });
     if (dateToday) app.memory?.markMentioned(dateToday.id, today);
     if (followUp) app.memory?.markMentioned(followUp.memory.id, today);
+    if (dueArc) narrativeStoreOf(app.store.db).markArcAsked(dueArc.id, now.toISOString());
     this.#inner.save({ ...this.#inner.get(now), lastProactiveAt: now.toISOString(), proactiveDay: today, proactiveCount: sentToday + 1 });
     app.events?.publish({ type: 'message', conversationId: conv.id, message: msg, reason: 'proactive' });
     return { proactive: msg.content };

@@ -21,6 +21,7 @@ export const SETTINGS_KEYWORDS = {
   'dh-recovery': ['readiness', 'ready', 'restore drill', 'drill', 'disaster', 'recovery', 'restart', 'interrupted', 'resume', 'outbox', 'delivery', 'unknown', 'held'],
   'dh-backups': ['backup', 'backups', 'restore', 'restore backup', 'keep a copy'],
   'her-character': ['personality', 'dials', 'sliders', 'name', 'character', 'archetype', 'companion studio', 'swearing', 'cussing', 'profanity', 'sarcasm', 'sass', 'lock adaptations'],
+  'her-relationship': ['bond', 'romance', 'flirting', 'jealousy', 'intimacy', 'slow burn', 'stop word', 'exclusivity', 'conversation flow', 'realism', 'rhythm', 'story arcs', 'inside jokes', 'shared lore', 'double text', 'multi-beat', 'atmosphere', 'prosody', 'barge-in'],
   'her-hey': ['hey sara', 'wake word', 'wakeword', 'push to talk', 'push-to-talk', 'talk tile', 'hands free', 'hotword'],
   'her-voice': ['voice', 'voice notes', 'tts', 'speech', 'local voice', 'kokoro', 'piper', 'hearing'],
   'her-companions': ['companion packs', 'pack', 'packs', 'share her', 'character card', 'charx', 'tavern', 'store companions', 'switch agent', 'isolation', 'strict'],

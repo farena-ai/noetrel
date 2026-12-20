@@ -50,6 +50,9 @@
   "codemap-store": {
     "1": "89c23ddfb285e60e"
   },
+  "conversation_atmosphere": {
+    "1": "88d972215ed2d023"
+  },
   "courses": {
     "1": "985970654854bd3f"
   },
@@ -217,7 +220,8 @@
     "1": "af783f4392f44191"
   },
   "memory": {
-    "1": "5cf63eb69699cc68"
+    "1": "5cf63eb69699cc68",
+    "2": "205a47477e8d7542"
   },
   "memory-lane": {
     "1": "4360831c8bb7a0be"
@@ -254,6 +258,9 @@
   },
   "my-details": {
     "1": "bc3829f93146fcb9"
+  },
+  "narrative_memory": {
+    "1": "78936ca3ef748887"
   },
   "offline-keys": {
     "1": "34b181ffbd4019ef"

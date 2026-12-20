@@ -20,6 +20,8 @@ import { roomOfConversation } from './bridges/rooms.ts';
 import { ambiguousRoomQuestion, personalRecall } from './discord-speaker.ts';
 import { isForgotten, localDate, memorySettings } from './memory-worker.ts';
 import { decayPolicy } from './memory-rank.ts';
+import { realismSettings } from './conversation-flow.ts';
+import { expandAssociativeRecall, narrativeStoreOf } from './narrative-memory.ts';
 import { historyFloor, ownerMemoryInput, type AppContext, type TurnOptions } from './chat.ts';
 
 /** C1: what her memory gives one turn, and the rules for what the turn may draw on. */
@@ -156,6 +158,42 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
       }),
       intent: conv.mode === 'coding' ? 'coding' : 'personal',
     });
+    // 7.14.0: 1-hop associative recall via mentioned People + active Story Arc entities (strictly gated).
+    if (realismSettings(app).narrativeMemory && !external && !opts.outside && !opts.externalApp && !app.demo && injection) {
+      const arcEntities = narrativeStoreOf(store.db)
+        .listArcs({ status: 'open', space: turnSpace === 'work' ? 'work' : 'personal', privateConvId: conv.private ? conv.id : null, limit: 6 })
+        .flatMap((a) => a.entities);
+      const entityNames = [...(peopleFound?.map((p) => p.name) ?? []), ...arcEntities];
+      const assoc = expandAssociativeRecall(app.memory, {
+        entityNames,
+        alreadyIds: new Set(injection.ids),
+        allow: (m) => (!appSafe || appSafe(m)) && (!conv.private || !m.conversationId || m.conversationId === conv.id),
+        maxItems: 2,
+      });
+      if (assoc.length) {
+        const maxMem = Math.max(200, memCfg.injectBudgetChars - (peopleText ? peopleText.length + 1 : 0));
+        const assocLines: string[] = [];
+        const assocIds: number[] = [];
+        let nextChars = injection.chars;
+        for (const m of assoc) {
+          const line = `- (${m.happenedOn}, related) ${m.content}`;
+          if (nextChars + line.length + 1 > maxMem) break;
+          assocLines.push(line);
+          assocIds.push(m.id);
+          nextChars += line.length + 1;
+        }
+        if (assocLines.length) {
+          const joined = assocLines.join('\n');
+          injection = {
+            ...injection,
+            ids: [...injection.ids, ...assocIds],
+            lines: [...(injection.lines ?? (injection.text ? injection.text.split('\n') : [])), ...assocLines],
+            text: injection.text ? `${injection.text}\n${joined}` : joined,
+            chars: nextChars,
+          };
+        }
+      }
+    }
     // Phase 32: pick up from last time at the start of a conversation, and look up what the
     // owner refers to ("remember when…") in the real past messages.
     const ownerName = s.ownerName?.trim() || 'the owner';

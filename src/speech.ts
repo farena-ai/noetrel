@@ -17,6 +17,9 @@ import { addTags, engineTags, type Expressive, forEngine, type MoodHint, moodSpe
 import { moodLabel } from './inner.ts';
 import { callMoodOf, elevenMoodSettings, elevenMoodText, elevenTags, expressiveCallsOn, moodOutsideCallsOn, moodSpeedFactor, moodStrengthOf, openaiMoodLine, xaiMoodText, type CallMood } from './call-mood.ts';
 import { dayShiftMin } from './my-day.ts';
+import { zonedParts } from './planner.ts';
+import { realismSettings } from './conversation-flow.ts';
+import { prosodyForTurn } from './voice-flow.ts';
 import { DEFAULT_VOICE, elevenlabsSpeak, hearLang, isWav, openaiSpeak, openaiTranscribe, speechText, VOICE_VAULT, VoiceError, xaiSpeak, type Audio, type VoiceSettings } from './voice.ts';
 
 const XAI_STT = 'https://api.x.ai/v1/stt';
@@ -147,9 +150,17 @@ export class Speech {
     // T185: on a call, the feeling of what she says (null: read as before; never with another language's words).
     const all = this.#app.settings.get();
     const feelOn = !lang && level !== 'off' && (opts.call ? expressiveCallsOn(all) : opts.reply === true && moodOutsideCallsOn(all));
-    const feel: CallMood | null = feelOn ? callMoodOf(text) : null;
+    const baseFeel: CallMood | null = feelOn ? callMoodOf(text) : null;
     const strength = moodStrengthOf(v);
-    const speed = moodSpeed(her.speed * (v.tts === 'xai' ? moodSpeedFactor(feel, strength) : 1), mood, tone);
+    const vfOn = realismSettings(this.#app).voiceFlow;
+    const now = this.#app.now();
+    const localHour = zonedParts(now, this.#app.settings.get().timeZone).h;
+    const innerSnap = this.#app.inner && innerEnabled(this.#app) ? this.#app.inner.get(now) : undefined;
+    const baseSpeed = moodSpeed(her.speed * (v.tts === 'xai' ? moodSpeedFactor(baseFeel, strength) : 1), mood, tone);
+    const applyProsody = vfOn && feelOn && v.tts !== 'local' && strength !== 'subtle' && !(v.tts === 'xai' && baseFeel);
+    const prosody = prosodyForTurn(baseSpeed, innerSnap, baseFeel, localHour, applyProsody);
+    const feel: CallMood | null = prosody.mood;
+    const speed = prosody.speed;
     // R5: phone calls need PCM (WAV or raw), never MP3.
     if (v.tts === 'openai') return openaiSpeak(v.openai, this.#app.vault.get(VOICE_VAULT.openai), plain, speed, [toneInstructions(mood, tone, level), feel ? openaiMoodLine(feel, strength) : ''].filter(Boolean).join(' ') || undefined, opts.phone ? 'wav' : 'mp3');
     // R2d: an engine gets only the tags its provider documents (expressive.ts engineTags), else plain words.

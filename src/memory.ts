@@ -8,6 +8,7 @@ import type { AppContext } from './chat.ts';
 import { ownerEvidenceConversation, pendingOwnerEvents, type OwnerEvidenceTurn } from './owner-evidence.ts';
 import { bracketNote, DEFAULT_DECAY, type DecayPolicy, matchedWords, type MemoryIntent, type PickNote, pickNote, policyId, type PolicyWithId, PRESET_HALF_LIFE, queryWords, rankMemories } from './memory-rank.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
+import { inferSalience } from './narrative-memory.ts';
 
 /**
  * fact: about the owner. self: something Sara said about her own life/opinions (her continuity).
@@ -57,6 +58,10 @@ export interface Memory {
   archived?: boolean;
   /** EC26: set only on a copy (work or personal); otherwise the source conversation's space. */
   space?: 'work' | 'personal' | null;
+  /** 7.14.0: emotional/personal significance (1–5; null/3 = neutral). */
+  salience?: number | null;
+  /** 7.14.0: optional emotional tag inferred at capture time. */
+  emotion?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -120,6 +125,8 @@ function toMemory(r: Row): Memory {
     useCount: Number(r.use_count ?? 0),
     archived: Boolean(r.archived),
     space: r.space === 'work' || r.space === 'personal' ? r.space : null,
+    salience: r.salience === null || r.salience === undefined ? null : Number(r.salience),
+    emotion: (r.emotion as string | null | undefined) ?? null,
     createdAt: String(r.created_at),
     updatedAt: String(r.updated_at),
   };
@@ -134,15 +141,15 @@ export function ftsQuery(text: string): string | null {
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').replace(/[.!]+$/, '').trim();
 
 /** D1: memories and their word index (versioned: src/db-schema.ts). */
-export const MEMORY_SCHEMA = defineSchema('memory', 1, (db) => {
+export const MEMORY_SCHEMA = defineSchema('memory', 2, (db) => {
   db.exec(SCHEMA);
   const hasOrigin = (db.prepare('PRAGMA table_info(memories)').all() as { name: string }[]).some((c) => c.name === 'origin');
   if (!hasOrigin) {
     db.exec('ALTER TABLE memories ADD COLUMN origin TEXT');
   }
-  // Phase 12 columns (added in place on older databases).
+  // Phase 12 + 7.14.0 columns (added in place on older databases).
   const cols = new Set((db.prepare('PRAGMA table_info(memories)').all() as { name: string }[]).map((c) => c.name));
-  for (const [c, type] of [['on_date', 'TEXT'], ['superseded_by', 'INTEGER'], ['mentioned_on', 'TEXT'], ['resolved_at', 'TEXT'], ['source_doc_id', 'INTEGER'], ['pinned', 'INTEGER NOT NULL DEFAULT 0'], ['last_used_on', 'TEXT'], ['use_count', 'INTEGER NOT NULL DEFAULT 0'], ['archived', 'INTEGER NOT NULL DEFAULT 0'], ['space', 'TEXT']]) if (!cols.has(c)) db.exec(`ALTER TABLE memories ADD COLUMN ${c} ${type}`);
+  for (const [c, type] of [['on_date', 'TEXT'], ['superseded_by', 'INTEGER'], ['mentioned_on', 'TEXT'], ['resolved_at', 'TEXT'], ['source_doc_id', 'INTEGER'], ['pinned', 'INTEGER NOT NULL DEFAULT 0'], ['last_used_on', 'TEXT'], ['use_count', 'INTEGER NOT NULL DEFAULT 0'], ['archived', 'INTEGER NOT NULL DEFAULT 0'], ['space', 'TEXT'], ['salience', 'INTEGER'], ['emotion', 'TEXT']]) if (!cols.has(c)) db.exec(`ALTER TABLE memories ADD COLUMN ${c} ${type}`);
   if (!hasOrigin) db.exec("UPDATE memories SET origin = 'derived' WHERE conversation_id IS NOT NULL OR source_message_id IS NOT NULL OR source_from_id IS NOT NULL OR source_doc_id IS NOT NULL");
 });
 
@@ -156,13 +163,16 @@ export class MemoryStore {
     ensureSchema(db, MEMORY_SCHEMA);
   }
 
-  add(m: { kind: MemoryKind; content: string; conversationId: string | null; sourceMessageId: number | null; sourceFromId?: number | null; happenedOn: string; evidence?: string | null; onDate?: string | null; sourceDocId?: number | null }): Memory {
+  add(m: { kind: MemoryKind; content: string; conversationId: string | null; sourceMessageId: number | null; sourceFromId?: number | null; happenedOn: string; evidence?: string | null; onDate?: string | null; sourceDocId?: number | null; salience?: number | null; emotion?: string | null }): Memory {
     const ts = this.#now().toISOString();
+    const inferred = m.salience === undefined ? inferSalience(m.content, m.kind) : { salience: m.salience, emotion: m.emotion ?? null };
+    const salience = inferred.salience === null || inferred.salience === undefined || inferred.salience === 3 ? null : inferred.salience;
+    const emotion = m.emotion !== undefined ? m.emotion : inferred.emotion;
     const r = this.db
       .prepare(
-        "INSERT INTO memories (kind, content, conversation_id, source_message_id, source_from_id, happened_on, evidence, on_date, source_doc_id, created_at, updated_at, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'derived')",
+        "INSERT INTO memories (kind, content, conversation_id, source_message_id, source_from_id, happened_on, evidence, on_date, source_doc_id, salience, emotion, created_at, updated_at, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'derived')",
       )
-      .run(m.kind, m.content, m.conversationId, m.sourceMessageId, m.sourceFromId ?? null, m.happenedOn, m.evidence ?? null, m.onDate ?? null, m.sourceDocId ?? null, ts, ts);
+      .run(m.kind, m.content, m.conversationId, m.sourceMessageId, m.sourceFromId ?? null, m.happenedOn, m.evidence ?? null, m.onDate ?? null, m.sourceDocId ?? null, salience, emotion, ts, ts);
     return this.get(Number(r.lastInsertRowid))!;
   }
 

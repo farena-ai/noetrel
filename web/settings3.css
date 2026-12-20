@@ -502,3 +502,35 @@
   border-radius: 999px;
   font: 600 11px/1.4 var(--font-ui);
 }
+:root:not([data-palette="classic"]) #settings .rl-box {
+  margin-top: var(--s-4);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--line);
+}
+:root:not([data-palette="classic"]) #settings .rl-list {
+  list-style: none;
+  margin: var(--s-2) 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-15);
+}
+:root:not([data-palette="classic"]) #settings .rl-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-25);
+  border: 1px solid var(--line);
+  border-radius: var(--s3-radius);
+  background: var(--surface-2);
+}
+:root:not([data-palette="classic"]) #settings .rl-item-text {
+  min-width: 0;
+  flex: 1;
+}
+:root:not([data-palette="classic"]) #settings .rl-item-actions {
+  display: flex;
+  gap: var(--s-1);
+  flex-shrink: 0;
+}

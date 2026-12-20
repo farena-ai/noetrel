@@ -219,7 +219,9 @@ export function freshness(m: Memory, policy: DecayPolicy, today: string | undefi
   const from = m.lastUsedOn && m.lastUsedOn > m.happenedOn ? m.lastUsedOn : m.happenedOn;
   const age = Math.max(0, (dayMs(today) - dayMs(from)) / 86_400_000);
   if (!Number.isFinite(age)) return 1;
-  return 0.5 ** (age / policy.halfLifeDays);
+  const sal = m.salience ?? 3;
+  const mult = sal >= 5 ? 2 : sal === 4 ? 1.5 : sal <= 2 ? 0.65 : 1;
+  return 0.5 ** (age / (policy.halfLifeDays * mult));
 }
 
 /** Reuse lift 0–1: log2(1 + uses) / 4, capped (rich-get-richer stays bounded). */
@@ -269,6 +271,9 @@ export function scoreCandidates(cands: Candidate[], policyIn: PolicyWithId | Dec
     // (0.75 + 0.25 f), or a fresher weak match beats an older exact one (--rank: "what's my dog's
     // name" picked "wants a second dog" over "dog … named Biscuit").
     let score = matched ? r * (0.75 + 0.25 * f) + policy.reuseWeight * u : (priors[m.kind] || 0.2) * (0.6 + 0.4 * f) + policy.reuseWeight * u;
+    if (m.salience != null && m.salience !== 3) {
+      score = Math.max(0, score + (m.salience - 3) * 0.04);
+    }
     if (pinned) score = Math.max(score, matched ? PINNED_FLOOR : PINNED_STANDING_FLOOR);
     if (c.included) score = Math.max(score, 1);
     const why: string[] = [];

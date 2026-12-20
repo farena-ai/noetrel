@@ -284,6 +284,8 @@ export interface Settings {
   voice?: Partial<VoiceSettings>;
   /** T185 (C18): on calls her voice carries the feeling of what she says (src/call-mood.ts); missing = off. */
   expressiveCalls?: boolean;
+  /** 7.14.0: per-companion conversational flow, narrative memory, implicit atmosphere and voice flow controls. */
+  realism?: Partial<import('./conversation-flow.ts').RealismSettings>;
   /** Messages Sara starts herself (Phase 4). */
   proactive?: Partial<ProactiveSettings>;
   /** Phase 103 (ST8): her own agenda (per companion, off by default; src/agenda.ts). */

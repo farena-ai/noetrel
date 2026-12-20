@@ -2,6 +2,28 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.14.0",
+   "date": "2026-12-20",
+   "title": "",
+   "items": [
+    {
+     "id": "7-14-0-natural-conversation-flow-per-companion",
+     "kind": "new",
+     "text": "Natural conversation flow per companion with anti-repetition pacing, unified turn briefs, opt-in multi-beat texting and double-text grouping."
+    },
+    {
+     "id": "7-14-0-living-story-arcs-salience-weighted-asso",
+     "kind": "new",
+     "text": "Living story arcs, salience-weighted associative memory, per-companion shared callbacks and cross-channel top-of-mind continuity."
+    },
+    {
+     "id": "7-14-0-implicit-mood-and-energy-reading",
+     "kind": "new",
+     "text": "Implicit mood and energy reading, time-of-day progression, smarter voice pause sensing, exact barge-in cutoff and mood-aware prosody."
+    }
+   ]
+  },
+  {
    "version": "7.13.0",
    "date": "2026-12-20",
    "title": "",
@@ -127,23 +149,6 @@
      "id": "7-12-2-local-speech-recognition-checks-clipped",
      "kind": "fixed",
      "text": "Local speech recognition checks clipped repeats more carefully."
-    }
-   ]
-  },
-  {
-   "version": "7.12.1",
-   "date": "2026-12-19",
-   "title": "",
-   "items": [
-    {
-     "id": "7-12-1-review-unverified-alerts-separately-and",
-     "kind": "new",
-     "text": "Review unverified alerts separately and keep event caches scoped."
-    },
-    {
-     "id": "7-12-1-short-local-recordings-get-a",
-     "kind": "fixed",
-     "text": "Short local recordings get a clearer start."
     }
    ]
   }

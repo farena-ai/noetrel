@@ -1,5 +1,10 @@
 # Roadmap
 
+## 7.14.0 — Conversational realism, narrative memory and natural flow
+
+- Add per-companion Rhythm Governor, Unified Turn Brief, opt-in multi-beat texting and double-text burst grouping.
+- Add salience-weighted associative memory, living story arcs, per-companion shared callbacks/inside jokes, implicit atmosphere reading, cross-channel top-of-mind continuity, time-of-day progression and voice pause/barge-in/prosody realism.
+
 ## 7.13.0 — Per-agent isolation and Settings cleanup
 
 - Keep companion preferences strictly isolated per agent with per-agent inheritable overrides and one-click reset.

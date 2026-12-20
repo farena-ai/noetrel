@@ -11,7 +11,7 @@ import { privateLocalOn } from './net-guard.ts';
 import { onThisComputer } from './private-local.ts';
 import { missedPictureNote } from './picture-reader.ts';
 import { type ChatMessage, type Provider } from './providers/types.ts';
-import { nowLine } from './time-sense.ts';
+import { beforeClock, nowLine } from './time-sense.ts';
 import { SESSION_CONTINUITY_MARK } from './session-continuity.ts';
 import { SHARED_SCENE_MARK } from './shared-scenes-policy.ts';
 import { type Settings } from './settings.ts';
@@ -54,7 +54,12 @@ import { isWorkChannel } from './safety.ts';
 import { languageLine, talkLanguage } from './i18n.ts';
 import { ownerFocused } from './traits.ts';
 import { currentFocus, focusShortNow } from './day-flow/focus.ts';
-import { threadsNote } from './life.ts';
+import { threadsNote, dayPhaseNote } from './life.ts';
+import { analyzeRhythm, buildTurnFlowBrief, CONVERSATION_FLOW_MARK, realismSettings } from './conversation-flow.ts';
+import { narrativeStoreOf } from './narrative-memory.ts';
+import { atmosphereCue, atmosphereStoreOf } from './atmosphere.ts';
+import { zonedParts } from './planner.ts';
+import { band } from './traits.ts';
 import type { SteerState } from './turn-steps.ts';
 import { planMode, workPlanNotes } from './work-plan.ts';
 import { briefSection } from './project-brief.ts';
@@ -172,7 +177,7 @@ export class StepContext {
       const inHist = new Set<ChatMessage>(hist.messages);
       const have = new Set(messages.slice(1).filter((m) => !inHist.has(m)).map((m) => m.content));
       // Phase 85: recorded recall notes are not replayed: the triggers decide again (an eval's "off" stays off).
-      for (const x of opts.replay.extra) if (!have.has(x) && !x.startsWith(RECALL_MARK) && !x.startsWith(OWNER_CUES_MARK) && !x.startsWith(FOLLOW_UP_NOTE_MARK) && !x.startsWith(SESSION_CONTINUITY_MARK) && !x.startsWith(SHARED_SCENE_MARK) && !x.startsWith(PROJECT_NOW_MARK) && !x.startsWith(READ_TOGETHER_MARK)) messages.push(x.startsWith('[Note from the app') ? { role: 'user', content: x } : { role: 'system', content: x });
+      for (const x of opts.replay.extra) if (!have.has(x) && !x.startsWith(RECALL_MARK) && !x.startsWith(OWNER_CUES_MARK) && !x.startsWith(FOLLOW_UP_NOTE_MARK) && !x.startsWith(CONVERSATION_FLOW_MARK) && !x.startsWith(SESSION_CONTINUITY_MARK) && !x.startsWith(SHARED_SCENE_MARK) && !x.startsWith(PROJECT_NOW_MARK) && !x.startsWith(READ_TOGETHER_MARK)) messages.push(x.startsWith('[Note from the app') ? { role: 'user', content: x } : { role: 'system', content: x });
     }
     // Phase 118: a goal round's or a loop tick's note from the app (step 0 only; never stored as his message).
     if (opts.persist?.note && e.step === 0) messages.push({ role: 'user', content: opts.persist.note });
@@ -354,6 +359,50 @@ export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions
   // LINKAWARE: who is linked and who wrote (never what), the owner's own chats only (src/link-aware.ts).
   const linked = directOwnerInput && !opts.group && !opts.externalApp && !opts.outside ? linkedFriendsNote(app) : undefined;
   if (linked) messages.push({ role: 'system', content: linked });
+  // 7.14.0: Unified Conversation Flow Brief (rhythm, implicit atmosphere, living story arcs, shared lore,
+  // cross-channel top-of-mind, and living day phase), strictly isolated per companion & space.
+  // Placed inside the primary system message (never after trailing user/tool turns).
+  if (directOwnerInput && !opts.replay && !opts.group && !opts.externalApp && !opts.outside && !app.demo && !conv.partner && conv.mode === 'chat' && messages.length > 0 && messages[0].role === 'system' && messages[messages.length - 1]?.role === 'user') {
+    const rCfg = realismSettings(app);
+    const now = app.now();
+    const nowMs = now.getTime();
+    const turnSpace = spaceOf(app, conv) === 'work' ? 'work' : 'personal';
+    const inSharedScene = Boolean(store.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='shared_scene_seats'").get() && store.db.prepare('SELECT 1 FROM shared_scene_seats WHERE conversation_id = ? LIMIT 1').get(conv.id));
+    const recent = store.messages(conv.id).slice(-12);
+    const lastUser = [...recent].reverse().find((m) => m.role === 'user');
+    const userText = lastUser?.content ?? '';
+    const snap = rCfg.implicitAtmosphere ? atmosphereStoreOf(store.db).get(conv.id, nowMs) : undefined;
+    const heavyBeat = Boolean(cue) || snap?.wants === 'listen' || snap?.wants === 'space';
+    const rhythm = rCfg.rhythmGovernor
+      ? analyzeRhythm(recent, userText, { casual: true, taskFocused: Boolean(taskFocused), minCuriosity: band(app.persona.traits?.curiosity ?? 5) === 0 })
+      : undefined;
+    const ns = narrativeStoreOf(store.db);
+    const arcs = rCfg.narrativeMemory && !taskFocused && currentSettings.memory?.enabled !== false
+      ? ns.activeArcsNote({ space: turnSpace, privateConvId: conv.private ? conv.id : null, userText, nowMs })
+      : undefined;
+    const lore = rCfg.sharedLore && !taskFocused && !heavyBeat
+      ? ns.matchingLoreNote({ userText, privateConvId: conv.private ? conv.id : null, nowMs, markUsed: true })
+      : undefined;
+    const topOfMind = rCfg.crossChannelMind && !conv.private && !inSharedScene
+      ? ns.topOfMindNote({ channel: conv.channel, conversationId: conv.id, space: turnSpace, nowMs })
+      : undefined;
+    const localHour = zonedParts(now, currentSettings.timeZone).h;
+    const today = localDate(now.toISOString(), currentSettings.timeZone);
+    const dayPhase = rCfg.livingDay && !taskFocused && !heavyBeat && app.life
+      ? dayPhaseNote(app.life.get(today), localHour)
+      : undefined;
+    const flowNote = buildTurnFlowBrief({
+      rhythm,
+      atmosphere: atmosphereCue(snap),
+      topOfMind,
+      arcs,
+      lore,
+      dayPhase,
+    });
+    if (flowNote) {
+      messages[0] = { ...messages[0], content: beforeClock(messages[0].content, flowNote) };
+    }
+  }
 }
 
 /** S6: what the history of one step needs from the turn. */

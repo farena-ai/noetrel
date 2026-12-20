@@ -4208,6 +4208,30 @@
         <p id="bd-excl-count" class="muted small"></p>
         <p id="bd-excl-status" class="muted small" role="status"></p>
       </div>
+      <!-- 7.14.0: Per-companion Conversation flow, narrative memory, atmosphere, and voice realism (web/realism-settings.js). -->
+      <div id="rl-box" class="rl-box" data-noauto data-nodirty>
+        <h3>Conversation flow and realism <button type="button" class="tip" data-tip="Per-companion tuning for conversational pacing, ongoing story arcs, shared callbacks, implicit mood reading and voice flow. Each companion keeps her own choices.">?</button></h3>
+        <label class="row"><input id="rl-rhythm" type="checkbox" checked> Natural pacing and anti-repetition <button type="button" class="tip" data-tip="Prevents trailing question streaks, repeated openings and mismatched long replies on short casual messages, and resets formal register after tool turns.">?</button></label>
+        <label class="row"><input id="rl-narrative" type="checkbox" checked> Living story arcs and associative memory <button type="button" class="tip" data-tip="Links multi-day events into ongoing arcs that auto-resolve when finished, weights emotional significance and pulls related memories via mentioned people.">?</button></label>
+        <label class="row"><input id="rl-lore" type="checkbox" checked> Shared callbacks and inside jokes <button type="button" class="tip" data-tip="Lets this companion lightly reference saved shared jokes, nicknames or stances when relevant, with automatic cooldowns so nothing gets overused.">?</button></label>
+        <label class="row"><input id="rl-atmo" type="checkbox" checked> Implicit mood and energy reading <button type="button" class="tip" data-tip="Notices subtle shifts like sudden brevity drops, late-night quietness or playful bursts without requiring explicit announcements.">?</button></label>
+        <label class="row"><input id="rl-atmo-async" type="checkbox"> Background subtext pass <button type="button" class="tip" data-tip="Off by default. Runs a tiny background pass after casual replies to tune next-turn pacing. Never blocks replies and stays local-only in private chats.">?</button></label>
+        <label class="row"><input id="rl-mind" type="checkbox" checked> Cross-channel top-of-mind memory <button type="button" class="tip" data-tip="Keeps a tiny 4-hour buffer across this companion's own channels so switching from phone or chat apps to web feels seamless. Never crosses private or work walls.">?</button></label>
+        <label class="row"><input id="rl-day" type="checkbox" checked> Time-of-day progression and moment check-ins <button type="button" class="tip" data-tip="Advances her daily note naturally from morning to evening and anchors proactive check-ins to real ongoing arcs with automatic backoff.">?</button></label>
+        <label class="row"><input id="rl-voice" type="checkbox" checked> Voice pause sensing, barge-in cutoff and prosody <button type="button" class="tip" data-tip="Avoids cutting you off mid-thought on calls, truncates interrupted replies to what you actually heard and gently adapts voice pace to mood and time.">?</button></label>
+        <label class="row"><input id="rl-multibeat" type="checkbox"> Split casual replies into short texting beats <button type="button" class="tip" data-tip="Off by default. Lets short casual chat replies arrive in 2–3 natural beats with brief typing pauses instead of one block. Never splits code or lists.">?</button></label>
+        <label>Group rapid back-to-back messages <select id="rl-coalesce"><option value="0">Off (send immediately)</option><option value="1500">1.5 seconds</option><option value="2500">2.5 seconds</option><option value="4000">4 seconds</option></select> <button type="button" class="tip" data-tip="Wait briefly when you send rapid texts in a row so they merge into one natural turn before she replies. Attachments and commands still send immediately.">?</button></label>
+        <h4>Ongoing story arcs <button type="button" class="tip" data-tip="Active multi-day threads this companion is tracking in your personal chat (such as trips, interviews or projects). Mark resolved or remove any item.">?</button></h4>
+        <ul id="rl-arcs-list" class="rl-list"></ul>
+        <h4>Shared callbacks and inside jokes <button type="button" class="tip" data-tip="Running jokes, nicknames or shared stances for this companion alone. Built-in cooldowns keep callbacks rare and natural.">?</button></h4>
+        <div class="add-row">
+          <label>Type <select id="rl-lore-kind"><option value="callback">Callback</option><option value="joke">Inside joke</option><option value="nickname">Nickname</option><option value="stance">Shared opinion</option></select> <button type="button" class="tip" data-tip="Pick how this companion should treat this shared memory when a matching topic comes up.">?</button></label>
+          <label>Note <input id="rl-lore-text" maxlength="260" placeholder="e.g. We joke that pineapple belongs on every pizza"> <button type="button" class="tip" data-tip="A short line describing the inside joke, nickname or shared stance for this companion.">?</button></label>
+          <button id="rl-lore-add" type="button" class="ghost small">Add</button>
+        </div>
+        <ul id="rl-lore-list" class="rl-list"></ul>
+        <p id="rl-status" class="muted small" role="status"></p>
+      </div>
         </section>
         <section class="settings-page desktop-only" data-page="desktop-app" data-group="Connections" data-title="This computer" hidden>
       <p class="muted small page-lead">Settings for the {brand} app on this computer.</p>

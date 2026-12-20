@@ -5,6 +5,12 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.14.0 (2026-12-20)
+
+- New: Natural conversation flow per companion with anti-repetition pacing, unified turn briefs, opt-in multi-beat texting and double-text grouping.
+- New: Living story arcs, salience-weighted associative memory, per-companion shared callbacks and cross-channel top-of-mind continuity.
+- New: Implicit mood and energy reading, time-of-day progression, smarter voice pause sensing, exact barge-in cutoff and mood-aware prosody.
+
 ## 7.13.0 (2026-12-20)
 
 - Fixed: Discord intelligence, expressive calls, alerts, memory tidy, default look and talk language now stay isolated per companion.

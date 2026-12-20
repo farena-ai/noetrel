@@ -24,6 +24,23 @@ export function goodbyeCommand(text) {
   return BYE_RE.test(String(text ?? ''));
 }
 
+const EOT_INCOMPLETE = /\b(?:and|or|but|so|because|since|though|although|while|when|if|that|which|like|wait|um+|uh+|hmm+|er+|well|actually|basically|maybe|just|then|also|plus|still|about|with|for|to|of|in|on|at)\s*,?$/i;
+const EOT_COMPLETE = /^(?:yeah|yep|yes|no|nope|nah|sure|okay|ok|alright|right|got it|sounds good|thanks|thank you|bye|goodbye|stop|cancel|never mind|go ahead|do it|perfect|nice|cool|exactly|true|same|agreed)[.!?]*$/i;
+
+/** 7.14.0: Semantic end-of-turn silence adjustment (matches src/voice-flow.ts). */
+export function assessVoiceEndOfTurn(transcript, baseSilenceMs = 1100) {
+  const s = String(transcript ?? '').trim();
+  const base = Math.max(500, Math.min(3000, Math.round(baseSilenceMs)));
+  if (!s) return base;
+  if (s.endsWith('...') || s.endsWith('…') || s.endsWith(',') || s.endsWith('—') || s.endsWith('-') || EOT_INCOMPLETE.test(s)) {
+    return Math.min(2800, base + 850);
+  }
+  if (EOT_COMPLETE.test(s) || (s.endsWith('?') && s.length >= 6)) {
+    return Math.max(550, base - 350);
+  }
+  return base;
+}
+
 // The server's rule (src/phone-actions.ts voiceMayApprove: the phone rule plus VOICE_NEVER_TOOL),
 // mirrored for what she says; the server decides (test/u4-voice-first.test.ts keeps them equal).
 const PC_ONLY = /^(pc_|browser_|computer_|hands_|desktop_)/;
@@ -65,6 +82,8 @@ export class TalkSession {
     this.timer = null;
     this.sentAt = 0;
     this.her = null;
+    this.lastMessageId = null;
+    this.spokenChars = 0;
   }
 
   #line(who, text) {
@@ -185,11 +204,19 @@ export class TalkSession {
     this.o.onLines(this.lines);
   }
 
+  /** Record the assistant message id and spoken character progress for exact barge-in cutoff. */
+  herMessage(id) {
+    if (Number.isInteger(id) && id > 0) this.lastMessageId = id;
+  }
+
   /** You talked over her: what she was saying stops (the call stops her voice and the turn). */
   interrupted() {
     this.#cancelFiller();
+    const spoken = this.her ? this.her.text.trim().length : this.spokenChars;
+    const msgId = this.lastMessageId;
     if (this.her) this.her.text = `${this.her.text.trim()} …`;
     this.her = null;
+    if (msgId && this.o.onBargeIn) this.o.onBargeIn(msgId, spoken);
   }
 
   /** A card waits for an OK: she says how to answer it; the card is shown by the page. */
@@ -341,6 +368,9 @@ export async function startTalk(opts) {
     stopFiller,
     send: (text) => ctx.send(text),
     answer: (approved) => ctx.api('/talk/answer', { method: 'POST', body: { conversationId: ctx.conversation(), approved } }),
+    onBargeIn: (messageId, spokenChars) => {
+      void ctx.api('/chat/barge-in', { method: 'POST', body: { messageId, spokenChars } }).catch(() => {});
+    },
     end: () => stopTalk('goodbye'),
     onLines: renderLines,
   });

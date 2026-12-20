@@ -196,6 +196,9 @@ import { initTrustReport } from './trust-report.js';
 import { checksCard, checksChip, initRefs, loadPreciseSettings, refChipsSent, savePreciseSettings } from './refs.js';
 import { OWN_PAGES, paintOwnChoices, paintScopeBar } from './own-choices.js';
 const loadWorkflowsSettings = (...args) => import('./workflows-settings.js').then((m) => m.loadWorkflowsSettings(...args));
+let realismCache = { coalesceMs: 0, multiBeat: false, voiceFlow: true };
+const loadRealismSettings = (...args) => import('./realism-settings.js').then((m) => m.loadRealismSettings(...args));
+const syncRealismCache = () => import('./realism-settings.js').then((m) => m.refreshRealismCache(api)).then((r) => { if (r) realismCache = r; }).catch(() => {});
 import { askAside, guardLine, initBusy, refreshPending, renderPending, sayingFold, sendBusy, setBusy, setBusyDefault, steerBubble, typedBusy } from './busy.js';
 import { initNav, placeRail, relabelNav, setMore, setPlaceSources } from './nav.js';
 // T209 D: + New's menu and the Simple or Expert switch (web/main-nav.js, web/ui-level.js).
@@ -3967,6 +3970,27 @@ $('#input').addEventListener('input', () => {
 });
 addEventListener('pagehide', keepDraft);
 
+let coalesceTimer = null;
+let coalesceParts = [];
+function queueOrSend(text) {
+  const win = Number(realismCache?.coalesceMs ?? 0);
+  const eligible = win > 0 && !state.photos.length && !state.docs.length && !state.editing && !talkOn() && !voice.call?.active && !text.startsWith('/') && state.conv?.mode === 'chat';
+  if (!eligible) {
+    if (coalesceTimer) { clearTimeout(coalesceTimer); coalesceTimer = null; }
+    const merged = coalesceParts.length ? [...coalesceParts, text].join('\n') : text;
+    coalesceParts = [];
+    send(merged);
+    return;
+  }
+  coalesceParts.push(text);
+  if (coalesceTimer) clearTimeout(coalesceTimer);
+  coalesceTimer = setTimeout(() => {
+    coalesceTimer = null;
+    const merged = coalesceParts.join('\n').trim();
+    coalesceParts = [];
+    if (merged) send(merged);
+  }, win);
+}
 $('#composer').addEventListener('submit', (e) => {
   e.preventDefault();
   const alt = state.altSend === true;
@@ -3988,7 +4012,7 @@ $('#composer').addEventListener('submit', (e) => {
   }
   $('#input').value = '';
   autosize();
-  send(text);
+  queueOrSend(text);
 });
 // P3FIXES: after a send the chat's draft is gone and the cursor is back in the box (also after clicking Send).
 $('#composer').addEventListener('submit', () => {
@@ -10809,6 +10833,7 @@ function showSettingsTab(page, opts = {}) {
   if (OWN_PAGES[pick]) void paintOwnChoices(pick, { api, t, reload: OWN_RELOAD[pick] });
   if (typeof refreshScopeBar === 'function') void refreshScopeBar(pick);
   if (pick === 'her-workflows' && !isMember()) void loadWorkflowsSettings();
+  if (pick === 'her-relationship' && typeof loadRealismSettings === 'function' && typeof api === 'function') void loadRealismSettings({ api }).then(() => syncRealismCache());
   if (shown.has('ab-when')) void loadWhenSettings();
   if (pick === 'you-automations') void loadAutomations();
   // U4.22: Health log switches (web/health.js).

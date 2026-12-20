@@ -1,5 +1,13 @@
 # Architecture
 
+## Conversational realism, narrative memory, implicit atmosphere and voice flow
+
+`src/conversation-flow.ts` provides a per-companion (`settings.realism` in `COMPANION_KEYS`) Rhythm Governor (preventing trailing question streaks, repeated openings, stock validation openers, length mismatch on short casual turns, and lingering engineering register after tool turns), a Unified Turn Brief (`[Conversation flow v1]`), and opt-in casual multi-beat splitting plus web double-text coalescing.
+
+`src/narrative-memory.ts` adds per-companion SQLite tables (`story_arcs`, `shared_lore`, `working_mind` in each companion's `store.db`) alongside salience/emotion weighting on `memories` (`src/memory.ts` v2, `src/memory-rank.ts`) and 1-hop associative recall (`src/turn-memory.ts`), strictly honoring personal/work and private-conversation boundaries.
+
+`src/atmosphere.ts` tracks rolling implicit conversation atmosphere (zero-latency deterministic signals plus an optional non-blocking post-turn subtext pass that stays local-only in private chats). `src/life.ts` adds time-of-day progression (`dayPhaseNote`) and moment-anchored proactive check-ins on open story arcs. `src/voice-flow.ts`, `src/speech.ts`, `src/routes/realism.ts`, and `web/talk.js` add semantic end-of-turn pause sensing, exact spoken barge-in truncation (`POST /api/chat/barge-in`), and mood/time-coupled prosody.
+
 ## Per-agent settings isolation and Settings panel scope
 
 `src/companions.ts` keeps agent-specific runtime settings (`intelligence`, `expressiveCalls`, `alerts`, `memoryTidy`, `defaultLook`, `talkLanguage` alongside `persona`, `voice`, `memory`, `discord`, `telegram`, `chats`, etc.) in `COMPANION_KEYS` so changes for one companion never affect another. Shared defaults that can be overridden per companion (`historyBudgetMode`, `historyBudgetChars`, `lean`, `nextAsk`, `contradict`, `claimJudge`, `modelNotes`, `turnBudgets`, `longRuns`, `tokenSaver`, `spend`, `sandboxGate`, `securityPass`, `threatModel`, `redteam`, `coAuthor`, `media`, `research`, `board`, `routines`, `helpers`, `teamLimits`) live in `INHERIT_KEYS` with one-click reset via `DELETE /api/companions/current/own`.
