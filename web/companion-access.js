@@ -124,6 +124,15 @@ function renderOther(box, page, v, msg) {
 }
 
 function render(box, page, v, msg = '') {
+  if (v.strict) {
+    box.hidden = false;
+    const kids = [
+      el('p', 'small cacc-own', t('Strict agent isolation is active on this server. Each companion keeps her own accounts, and accounts cannot be shared across companions.')),
+    ];
+    if (msg) kids.push(status(msg));
+    box.replaceChildren(...kids);
+    return;
+  }
   if (v.main || !v.access) renderMain(box, page, v, msg);
   else renderOther(box, page, v, msg);
 }

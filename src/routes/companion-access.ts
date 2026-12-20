@@ -45,6 +45,7 @@ export function createCompanionAccessRoutes(ctx: RouteCtx): RouteHandler {
     const mailList = (mail?.list() ?? []).map((x) => ({ id: x.id, address: x.address, kind: x.kind }));
     const out: Record<string, unknown> = {
       main,
+      strict: strictAgents(),
       name: app.persona.name,
       mainName: p.persona.name,
       // The first companion's accounts are hers (null: no share list of her own).
@@ -89,7 +90,7 @@ export function createCompanionAccessRoutes(ctx: RouteCtx): RouteHandler {
         throw new HttpError(403, 'Agent isolation forbids account sharing.');
       }
       const own = view();
-      return send(res, 200, { main, name: app.persona.name, own: own.own, access: own.access, all: own.all, mail: [], google: {connected:false}, spotify:{connected:false}, home:{connected:false}, companions:[] });
+      return send(res, 200, { main, strict: true, name: app.persona.name, own: own.own, access: own.access, all: own.all, mail: [], google: {connected:false}, spotify:{connected:false}, home:{connected:false}, companions:[] });
     }
     if (method === 'GET') return send(res, 200, view());
     if (method !== 'PUT') throw new HttpError(405, 'Method not allowed');

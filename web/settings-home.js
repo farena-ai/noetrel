@@ -24,7 +24,7 @@ export const SETTINGS_GROUP_INFO = [
  * Expert badge) and directly openable via links, shortcuts and tours.
  */
 export const EXPERT_SETTINGS_PAGES = new Set([
-  'her-work', 'her-companions',
+  'her-work', 'her-workflows',
   'you-tickers', 'you-automations', 'you-details', 'you-upkeep', 'you-business',
   'models-routes', 'models-local', 'models-offline', 'models-mytests', 'ab-budgets',
   'co-computer',

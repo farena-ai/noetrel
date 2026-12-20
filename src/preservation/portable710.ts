@@ -7,6 +7,7 @@ import { runAdapter, verifyService } from './adapters79.ts';
 import { digest } from './vault.ts';
 import { withdrawn } from './reasoning.ts';
 import { validatePolicy, stageFeed, decideFeed, inspectExtracts, type Policy, type Batch } from './review-feed.ts';
+import { signalRefs } from './workflow-signals.ts';
 import { workflowRefs, runWorkflow, type Workflow } from './workflow-timer.ts';
 type Request = Parameters<typeof runAdapter>[1];
 type Service = Parameters<typeof runAdapter>[2][number] & { dependencies: string[] };
@@ -199,6 +200,7 @@ export function provision(h: Host, g: Grant, registry: Service[], key: string, s
         ...retired.flatMap((e) => [e.source, e.revision]),
         ...(g.workflow ? [g.operator, ...workflowRefs(g.workflow, g.reviewer, g.operator)] : []),
         ...(g.policy ? [g.policy.publisher, g.policy.scope] : []),
+        ...(g.policy?.signal ? signalRefs(g.policy.signal) : []),
         ...(g.policy?.alternative ? [g.policy.alternative.original, g.policy.alternative.filter] : []),
         g.reviewer,
         g.registry,
@@ -233,6 +235,7 @@ export function lease(h: Host, p: Program, now: number, due = p.due) {
       ...(g.workflow ? [g.operator, ...workflowRefs(g.workflow, g.reviewer, g.operator)] : []),
       ...retired.flatMap((e) => [e.source, e.revision]),
       ...(g.policy ? [g.policy.publisher, g.policy.scope] : []),
+      ...(g.policy?.signal ? signalRefs(g.policy.signal) : []),
       ...(g.policy?.alternative ? [g.policy.alternative.original, g.policy.alternative.filter] : []),
       g.reviewer,
       g.registry,

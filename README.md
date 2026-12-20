@@ -45,7 +45,7 @@
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 7.12.6 — **Feed request limits** · Feed reviews now respect provider retry times across restarts. [See what changed](#whats-new)
+> **Status:** 7.13.0 — **Agent isolation & Settings** · Switch companions inside Settings with clear scope badges, per-agent isolation and workflow timing controls. [See what changed](#whats-new)
 >
 > See the [latest release](https://github.com/farena-ai/noetrel/releases/latest) for available installers and signing details. [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -266,16 +266,18 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ## What's New
 
+- **7.13.0** · Switch companions inside Settings with clear scope badges, per-agent isolation and workflow timing controls.
+- **7.12.7** · Review reminders, mentions and owner alerts without sending messages.
 - **7.12.6** · Space requests by provider and keep each agent’s history separate.
-- **7.12.5** · Review supplemental stories separately and see how many expired.
-- **7.12.4** · Review alternative headlines privately while keeping unavailable sources visible.
 
 <!-- sara:recent-releases:start -->
 
-Recent releases · 19 December 2026. [Full changelog](CHANGELOG.md) · [All downloads](https://github.com/farena-ai/noetrel/releases).
+Recent releases · 20 December 2026. [Full changelog](CHANGELOG.md) · [All downloads](https://github.com/farena-ai/noetrel/releases).
 
 | Release | What changed for you |
 |---|---|
+| **[7.13.0](https://github.com/farena-ai/noetrel/releases/tag/v7.13.0)** | Per-agent isolation for companion settings, owner-only Workflows and timing controls, and a cleaner Settings panel with a persistent companion switcher, scope badges and filters. |
+| **[7.12.7](https://github.com/farena-ai/noetrel/releases/tag/v7.12.7)** | Expired warnings are excluded when the timer runs. Review reminders, mentions and owner alerts without sending messages. |
 | **[7.12.6](https://github.com/farena-ai/noetrel/releases/tag/v7.12.6)** | Feed reviews now respect provider retry times across restarts. Space requests by provider and keep each agent’s history separate. |
 | **[7.12.5](https://github.com/farena-ai/noetrel/releases/tag/v7.12.5)** | One expired headline no longer hides fresh stories in the same batch. Review supplemental stories separately and see how many expired. |
 | **[7.12.4](https://github.com/farena-ai/noetrel/releases/tag/v7.12.4)** | Timer reports now distinguish delayed finishes from changes in scheduled times. Review alternative headlines privately while keeping unavailable sources visible. |

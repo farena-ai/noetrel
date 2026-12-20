@@ -5,6 +5,17 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.13.0 (2026-12-20)
+
+- Fixed: Discord intelligence, expressive calls, alerts, memory tidy, default look and talk language now stay isolated per companion.
+- New: Manage per-agent workflow timers, safe pause, feed pacing and archive counts in Settings.
+- New: Switch companions inside Settings with clear scope badges, filters and one-click reset to main defaults.
+
+## 7.12.7 (2026-12-20)
+
+- Fixed: Expired warnings are excluded when the timer runs.
+- New: Review reminders, mentions and owner alerts without sending messages.
+
 ## 7.12.6 (2026-12-19)
 
 - Fixed: Feed reviews now respect provider retry times across restarts.

@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.12.6 — **Limites de solicitações** · As verificações respeitam os tempos de espera dos provedores mesmo após reiniciar. [Veja o que mudou](#novidades)
+> **Status:** 7.13.0 — **Isolamento e Configurações** · Alterne entre agentes dentro de Configurações com selos de escopo, isolamento por agente e controle de temporizadores de fluxos. [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,16 +161,18 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
+- **7.13.0** · Alterne entre agentes dentro de Configurações com selos de escopo, isolamento por agente e controle de temporizadores de fluxos.
+- **7.12.7** · Revise lembretes, menções e alertas do proprietário sem enviar mensagens.
 - **7.12.6** · Defina intervalos por provedor e mantenha o histórico de cada agente separado.
-- **7.12.5** · Analise as notícias complementares separadamente e veja quantas expiraram.
-- **7.12.4** · Analise manchetes alternativas em particular sem ocultar as fontes indisponíveis.
 
 <!-- sara:recent-releases:start -->
 
-Versões recentes · 19 de dezembro de 2026. [Histórico completo](CHANGELOG.md) · [Todos os downloads](https://github.com/farena-ai/noetrel/releases).
+Versões recentes · 20 de dezembro de 2026. [Histórico completo](CHANGELOG.md) · [Todos os downloads](https://github.com/farena-ai/noetrel/releases).
 
 | Versão | O que muda para você |
 |---|---|
+| **[7.13.0](https://github.com/farena-ai/noetrel/releases/tag/v7.13.0)** | Isolamento por agente nas configurações, controles de Fluxos e temporização exclusivos do proprietário e painel de Configurações mais limpo com seletor de agente, selos de escopo e filtros. |
+| **[7.12.7](https://github.com/farena-ai/noetrel/releases/tag/v7.12.7)** | Os avisos expirados são excluídos quando o temporizador é executado. Revise lembretes, menções e alertas do proprietário sem enviar mensagens. |
 | **[7.12.6](https://github.com/farena-ai/noetrel/releases/tag/v7.12.6)** | As verificações respeitam os tempos de espera dos provedores mesmo após reiniciar. Defina intervalos por provedor e mantenha o histórico de cada agente separado. |
 | **[7.12.5](https://github.com/farena-ai/noetrel/releases/tag/v7.12.5)** | Uma manchete expirada não oculta mais notícias recentes do mesmo lote. Analise as notícias complementares separadamente e veja quantas expiraram. |
 | **[7.12.4](https://github.com/farena-ai/noetrel/releases/tag/v7.12.4)** | Os relatórios dos temporizadores diferenciam atrasos na conclusão de mudanças de horário. Analise manchetes alternativas em particular sem ocultar as fontes indisponíveis. |

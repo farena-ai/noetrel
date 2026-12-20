@@ -3959,7 +3959,11 @@
     <form method="dialog" class="settings-layout">
       <aside class="settings-nav">
         <h2>Settings</h2>
+        <div id="settings-agent-bar" class="s3-agent-bar" hidden>
+          <label class="s3-agent-label"><span class="s3-agent-cap">Configuring</span> <select id="settings-agent-select" aria-label="Companion"></select></label>
+        </div>
         <div class="s3-search"><input id="settings-search" type="search" placeholder="Search settings" autocomplete="off" aria-label="Search settings"><kbd class="s3-kbd" aria-hidden="true"></kbd></div>
+        <div id="settings-scope-filter" class="s3-scope-filter" role="group" aria-label="Filter settings by scope" hidden></div>
         <nav id="settings-nav-list" aria-label="Settings pages"></nav>
       </aside>
       <div class="settings-main">
@@ -3970,6 +3974,7 @@
           <h2 id="settings-page-title" tabindex="-1"></h2>
           <span id="settings-state" class="s3-chip" role="status"><span class="s3-chip-text">All changes saved</span></span>
         </header>
+        <div id="settings-scope-bar" class="s3-scope-bar" hidden></div>
         <p id="settings-page-desc" class="settings-page-desc" hidden><span id="settings-help-text"></span> <a id="settings-help-link" href="/help" target="_blank" rel="noopener">Read the guide ↗</a></p>
         <div id="settings-howto" class="settings-howto"></div>
         <div class="settings-pages settings-body">
@@ -4355,12 +4360,34 @@
         <p id="atw-status" class="muted small" role="status"></p>
       </div>
         </section>
+    <section class="settings-page" data-page="her-workflows" data-group="Sara" data-title="Workflows and timing" data-owner-only hidden>
+      <div class="wf-page" data-noauto data-nodirty>
+        <p class="muted small page-lead">Reviewed native workflows, per-agent timer alignment, feed pacing cooldowns and sealed archive counts for this companion. Enrollment, signing and activation stay in the offline CLI.</p>
+        <p id="wf-strict-note" class="muted small" hidden></p>
+        <p id="wf-vault-error" class="muted small" hidden></p>
+        <h3>Workflow timer alignment <button type="button" class="tip" data-tip="Choose whether this companion checks due reviewed workflows on the normal poll or aligns due timers to a chosen second of each minute (0–59).">?</button></h3>
+        <div class="add-row">
+          <label>Timer schedule <select id="wf-cadence-mode"><option value="default">Default polling</option><option value="second">Align to a second (0–59)</option></select> <button type="button" class="tip" data-tip="Default polling checks every 15 seconds. Aligning to a second lets this companion wake at an exact second of the minute without changing other companions.">?</button></label>
+          <label>Second of minute <input id="wf-cadence-sec" type="number" min="0" max="59" step="1" value="0" disabled> <button type="button" class="tip" data-tip="Whole second from 0 to 59 when aligned timing is chosen. Only this companion uses this timing.">?</button></label>
+        </div>
+        <p class="small"><button id="wf-cadence-save" type="button">Save timing</button> <button id="wf-refresh" type="button" class="ghost">Refresh</button> <span id="wf-cadence-status" class="muted small" role="status"></span></p>
+        <h3>Reviewed native workflows <button type="button" class="tip" data-tip="Read-only status of this companion’s enrolled native workflows. You can safely pause an active workflow here; enrollment and activation remain offline CLI operations.">?</button></h3>
+        <div id="wf-jobs"></div>
+        <h3>Pending offline reviews <button type="button" class="tip" data-tip="Counts of sealed workflow review records waiting for an explicit owner decision. No raw review content is shown here.">?</button></h3>
+        <p id="wf-reviews" class="muted small"></p>
+        <h3>Provider feed pacing <button type="button" class="tip" data-tip="Per-agent request spacing and retry cooldowns recorded for reviewed feeds. Cooldowns persist across restarts.">?</button></h3>
+        <div id="wf-pacing"></div>
+        <h3>Sealed archives and grants <button type="button" class="tip" data-tip="Read-only counts of this companion’s encrypted historical archives, private history grants, approved identity files and service grants.">?</button></h3>
+        <div id="wf-archives"></div>
+      </div>
+    </section>
         <section class="settings-page" data-page="her-companions" data-group="Sara" data-title="Companions" hidden>
       <p class="muted small page-lead">You can have more than one companion on this server. Each has her own name, character, look, voice, conversations and memories. They share your sign-in, devices, keys, models, tools and backups. Switch between them with ⇄ at the top of the sidebar.</p>
       <ul id="cmp-list" class="cmp-list"></ul>
       <h3>Planner</h3>
       <label>To-dos, reminders and notes <select id="cmp-planner"><option value="separate">Each companion keeps her own</option><option value="shared">One planner, shared by all companions</option></select></label>
       <p id="cmp-planner-note" class="muted small">A change applies after the next restart or update.</p>
+      <p class="small"><button id="cmp-workflows" type="button" class="ghost small" data-owner-only>Workflows and timing</button></p>
       <h3>Add a companion</h3>
       <div class="add-row">
         <label>Name <input id="cmp-name" maxlength="40" autocomplete="off"></label>
@@ -5906,6 +5933,7 @@
       <p id="ca-servers" class="muted small"></p>
         </section>
         <section class="settings-page" data-page="ab-projects" data-group="Projects & building" data-title="Coding projects" data-owner-only hidden>
+      <p class="own-choices small" data-own-choices hidden></p>
       <p class="muted small page-lead">What she knows about the code in each workspace: how to build and test it, its layout and rules, and the notes she keeps (decisions, conventions, commands). She looks again by herself every hour; coding conversations and her team use it.</p>
       <!-- T209 C: the projects first, then how she is while you code (docs/design/T209_SETTINGS.md). -->
       <h3>Your coding projects <button type="button" class="tip" data-tip="Pick the folder that holds your projects. Each project shows how she builds and tests it, its rules and her notes. Look again reads them now; Before you ship tries to break her work in a throwaway copy.">?</button></h3>
@@ -5952,6 +5980,7 @@
         </section>
         <!-- T209 C: the checks on her code (were on Coding projects): loop guard, sandbox, security pass, threat model, red team. -->
         <section class="settings-page" data-page="pj-safety" data-group="Projects & building" data-title="Code safety checks" data-owner-only hidden>
+      <p class="own-choices small" data-own-choices hidden></p>
       <p class="muted small page-lead">How carefully she works on your code: commands tried in a throwaway copy first, a security pass and a threat model after coding turns, and a red team before you ship. Nothing here runs a command for real without your OK.</p>
       <!-- Phase 116 (BR2 §5.8): the loop guard, read-only (fixed in v1). -->
       <h3>Loop guard <button type="button" class="tip" data-tip="If the exact same step fails the same way 3 times in one reply, Sara blocks it and makes her try something else or ask you. It can only stop a step, never run one.">?</button></h3>
@@ -6003,6 +6032,7 @@
       </div>
         </section>
         <section class="settings-page" data-page="ab-budgets" data-group="Models & usage" data-title="A limit for each reply" data-host="dh-usage" data-owner-only hidden>
+      <p class="own-choices small" data-own-choices hidden></p>
       <div id="ab-budgets-form">
       <p class="muted small">A ceiling for each of her replies, so a long task can't run on and on. Near the limit she saves (a cheaper model, fewer tools), then wraps up and tells you what's done and what's left. Going on past it is always your call.</p>
       <h3>Coding chats</h3>
@@ -7889,6 +7919,7 @@
       </div>
         </section>
         <section class="settings-page" data-page="dh-usage" data-group="Models & usage" data-title="Usage and costs" data-owner-only hidden>
+      <p class="own-choices small" data-own-choices hidden></p>
       <div class="add-row" data-nodirty>
         <label>Show <select id="usage-range"><option value="today">Today</option><option value="week">Last 7 days</option><option value="month">Last 30 days</option></select></label>
       </div>

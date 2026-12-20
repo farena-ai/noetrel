@@ -519,6 +519,7 @@ try {
               break;
             }
             case 'review-alerts':
+            case 'prepare-signals':
             case 'prepare-papers':
             case 'prepare-pages':
             case 'prepare-alerts':
@@ -535,6 +536,7 @@ try {
               const rules = extracts ? op.plan : op.rules;
               if (
                 !feed?.policy.sources ||
+                Boolean(feed.policy.signal) !== (op.operation === 'prepare-signals') ||
                 Boolean(feed.policy.alternative) !== (op.operation === 'prepare-alternatives') ||
                 Boolean(feed.policy.papers) !== (op.operation === 'prepare-papers') ||
                 Boolean(feed.policy.pages) !== (op.operation === 'prepare-pages') ||
@@ -564,6 +566,9 @@ try {
                 const evidence = op.plan.claims.map((claim: { source: string }) =>
                   op.plan.evidence.find((row: { source: string }) => row.source === claim.source));
                 output = collection.reviewedItems(feed.policy.sources, evidence, registered.ids);
+              } else if (feed.policy.signal) {
+                const { prepareSignals } = await import('../src/preservation/workflow-signals.ts');
+                output = prepareSignals(rules, feed.policy.signal, feed.policy.sources, op.snapshots, now);
               } else if (feed.policy.alternative) {
                 output = collection.prepareAlternatives(rules, feed.policy.alternative, feed.policy.sources, op.snapshots, now);
               } else if (feed.policy.papers) {

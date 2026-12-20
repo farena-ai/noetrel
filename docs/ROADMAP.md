@@ -1,5 +1,14 @@
 # Roadmap
 
+## 7.13.0 — Per-agent isolation and Settings cleanup
+
+- Keep companion preferences strictly isolated per agent with per-agent inheritable overrides and one-click reset.
+- Add owner-only per-agent Workflows and timing controls in Settings (timer alignment `0–59` seconds, safe pause, feed pacing cooldowns and read-only archive counts) alongside a persistent Settings companion switcher, scope badges and scope filters.
+
+## 7.12.7 — Scheduled reviews
+
+- Review pending items, reminders, local warnings, mentions, room events, image retention and owner alerts in isolated timers. Keep live actions disabled.
+
 ## 7.12.6 — Feed request limits
 
 - Coordinate provider requests across restarts, respect retry times and isolate request records per agent.

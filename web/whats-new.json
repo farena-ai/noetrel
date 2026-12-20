@@ -2,6 +2,47 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.13.0",
+   "date": "2026-12-20",
+   "title": "",
+   "items": [
+    {
+     "id": "7-13-0-manage-per-agent-workflow-timers-safe",
+     "kind": "new",
+     "text": "Manage per-agent workflow timers, safe pause, feed pacing and archive counts in Settings."
+    },
+    {
+     "id": "7-13-0-switch-companions-inside-settings-with",
+     "kind": "new",
+     "text": "Switch companions inside Settings with clear scope badges, filters and one-click reset to main defaults."
+    },
+    {
+     "id": "7-13-0-discord-intelligence-expressive-calls-al",
+     "kind": "fixed",
+     "text": "Discord intelligence, expressive calls, alerts, memory tidy, default look and talk language now stay isolated per companion."
+    }
+   ]
+  },
+  {
+   "version": "7.12.7",
+   "date": "2026-12-20",
+   "title": "",
+   "items": [
+    {
+     "id": "7-12-7-review-reminders-mentions-and-owner",
+     "kind": "new",
+     "text": "Review reminders, mentions and owner alerts without sending messages.",
+     "link": "#view=msgs",
+     "owner": true
+    },
+    {
+     "id": "7-12-7-expired-warnings-are-excluded-when",
+     "kind": "fixed",
+     "text": "Expired warnings are excluded when the timer runs."
+    }
+   ]
+  },
+  {
    "version": "7.12.6",
    "date": "2026-12-19",
    "title": "",
@@ -103,40 +144,6 @@
      "id": "7-12-1-short-local-recordings-get-a",
      "kind": "fixed",
      "text": "Short local recordings get a clearer start."
-    }
-   ]
-  },
-  {
-   "version": "7.12.0",
-   "date": "2026-12-18",
-   "title": "",
-   "items": [
-    {
-     "id": "7-12-0-choose-when-each-agent-checks",
-     "kind": "new",
-     "text": "Choose when each agent checks for due workflows."
-    },
-    {
-     "id": "7-12-0-keep-other-agents-on-their",
-     "kind": "new",
-     "text": "Keep other agents on their existing schedules."
-    }
-   ]
-  },
-  {
-   "version": "7.11.0",
-   "date": "2026-12-18",
-   "title": "",
-   "items": [
-    {
-     "id": "7-11-0-check-which-scheduled-jobs-actually",
-     "kind": "new",
-     "text": "Check which scheduled jobs actually ran during a rehearsal."
-    },
-    {
-     "id": "7-11-0-keep-incomplete-sources-on-hold",
-     "kind": "new",
-     "text": "Keep incomplete sources on hold without losing your place."
     }
    ]
   }

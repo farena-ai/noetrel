@@ -2626,6 +2626,10 @@
     "pj-devloop": [
       "Limits for the debugger and the profiles on a project's Build tab: how long they may run, how many cores they may use, and the fix rounds of a test-first build.",
       "coding"
+    ],
+    "her-workflows": [
+      "Per-agent reviewed workflows, timer alignment (0–59 seconds), feed pacing cooldowns and sealed archive counts. Enrollment and signing stay in the offline CLI.",
+      "start"
     ]
   }
 }

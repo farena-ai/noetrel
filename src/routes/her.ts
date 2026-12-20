@@ -73,7 +73,7 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
       if (!cm) throw new HttpError(404, 'Not found');
       if (opts.demo && method !== 'GET') throw new HttpError(403, 'Not on the demo server.');
       // Phase 67: companions whose model isn't on this computer show as paused in private local mode.
-      const view = () => ({ companions: cm.view(app.companionId ?? 'main').map((x) => ({ ...x, ...(privateLocalOn() && !talksHere(cm.get(x.id)?.app.settings.get() ?? app.settings.get()) ? { pausedLocal: true } : {}) })), planner: app.settings.get().companionPlanner ?? 'separate' });
+      const view = () => ({ companions: cm.view(app.companionId ?? 'main').map((x) => ({ ...x, ...(privateLocalOn() && !talksHere(cm.get(x.id)?.app.settings.get() ?? app.settings.get()) ? { pausedLocal: true } : {}) })), planner: app.settings.get().companionPlanner ?? 'separate', strict: strictAgents() });
       if (!b && method === 'GET') return send(res, 200, await view());
       if (!b && method === 'POST') {
         const body = (await readJson(req)) as { name?: unknown; pronouns?: unknown; from?: unknown };

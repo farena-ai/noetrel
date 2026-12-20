@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 7.12.6 — **Limiti delle richieste** · I controlli rispettano i tempi di attesa dei fornitori anche dopo il riavvio. [Vedi cosa è cambiato](#novità)
+> **Stato:** 7.13.0 — **Isolamento e Impostazioni** · Cambia agente direttamente in Impostazioni con badge di ambito, isolamento per agente e controllo dei timer dei flussi. [Vedi cosa è cambiato](#novità)
 >
 > Consulta i programmi di installazione disponibili e le firme nella [versione più recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,16 +161,18 @@ Guide di un minuto, registrate su un server di prova con un modello locale (in i
 
 ## Novità
 
+- **7.13.0** · Cambia agente direttamente in Impostazioni con badge di ambito, isolamento per agente e controllo dei timer dei flussi.
+- **7.12.7** · Controlla promemoria, menzioni e avvisi del proprietario senza inviare messaggi.
 - **7.12.6** · Distanzia le richieste per fornitore e mantieni separata la cronologia di ogni agente.
-- **7.12.5** · Esamina separatamente le notizie supplementari e controlla quante sono scadute.
-- **7.12.4** · Esamina in privato i titoli alternativi mantenendo visibili le fonti non disponibili.
 
 <!-- sara:recent-releases:start -->
 
-Versioni recenti · 19 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutti i download](https://github.com/farena-ai/noetrel/releases).
+Versioni recenti · 20 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutti i download](https://github.com/farena-ai/noetrel/releases).
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[7.13.0](https://github.com/farena-ai/noetrel/releases/tag/v7.13.0)** | Isolamento per agente nelle impostazioni, controlli Flussi e tempistica riservati al proprietario e pannello Impostazioni più chiaro con selettore di agente, badge di ambito e filtri. |
+| **[7.12.7](https://github.com/farena-ai/noetrel/releases/tag/v7.12.7)** | Gli avvisi scaduti vengono esclusi all’esecuzione del timer. Controlla promemoria, menzioni e avvisi del proprietario senza inviare messaggi. |
 | **[7.12.6](https://github.com/farena-ai/noetrel/releases/tag/v7.12.6)** | I controlli rispettano i tempi di attesa dei fornitori anche dopo il riavvio. Distanzia le richieste per fornitore e mantieni separata la cronologia di ogni agente. |
 | **[7.12.5](https://github.com/farena-ai/noetrel/releases/tag/v7.12.5)** | Un titolo scaduto non nasconde più le notizie recenti dello stesso gruppo. Esamina separatamente le notizie supplementari e controlla quante sono scadute. |
 | **[7.12.4](https://github.com/farena-ai/noetrel/releases/tag/v7.12.4)** | I resoconti dei timer distinguono i ritardi di completamento dalle variazioni di orario. Esamina in privato i titoli alternativi mantenendo visibili le fonti non disponibili. |

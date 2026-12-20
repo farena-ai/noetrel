@@ -2,6 +2,7 @@ import { createPublicKey, verify } from 'node:crypto';
 import type { Host, Program } from './programs.ts';
 import { fingerprint as hash, valid } from './ledger78.ts';
 import { atomic, pin } from './review710.ts';
+import { classifySignal, signalRefs, type Observation, type Rule as SignalRule } from './workflow-signals.ts';
 import { pageChange } from './collection.ts';
 import { withdrawn } from './reasoning.ts';
 
@@ -11,6 +12,7 @@ interface Rule {
   maximum?: number;
 }
 export interface Policy {
+  signal?: SignalRule;
   alternative?: { original: string; filter: string };
   sources?: string[];
   independent?: true;
@@ -35,7 +37,7 @@ export interface Batch {
   account: string;
   due: number;
   captured: number;
-  items: { id: string; source?: string; expires?: number; values: Record<string, number> }[];
+  items: { id: string; signal?: Observation; source?: string; expires?: number; values: Record<string, number> }[];
 }
 interface Binding {
   retired?: number;
@@ -52,6 +54,7 @@ export function validatePolicy(p: Policy | undefined, reviewer: string, operator
     !p ||
     !fields(p, [
       'scope',
+      'signal',
       'publisher',
       'alternative',
       'freshness',
@@ -64,6 +67,7 @@ export function validatePolicy(p: Policy | undefined, reviewer: string, operator
       'pages',
       'papers',
     ]) ||
+    (p.signal !== undefined && (!p.independent || p.papers || p.alerts || p.pages || p.alternative || p.extracts || p.freshness > 900000)) ||
     (p.papers !== undefined && (p.papers !== true || !p.independent || p.alerts || p.extracts || p.pages)) ||
     (p.alerts !== undefined && (p.alerts !== true || !p.independent || p.extracts)) ||
     (p.documents !== undefined && (p.documents !== true || !p.extracts || !p.independent)) ||
@@ -99,10 +103,11 @@ export function validatePolicy(p: Policy | undefined, reviewer: string, operator
   )
     throw Error('Invalid feed policy');
   if (
-    (p.pages || p.papers || p.alerts || p.documents || p.alternative) &&
+    (p.signal || p.pages || p.papers || p.alerts || p.documents || p.alternative) &&
     (p.rules.length !== 1 || p.rules[0].metric !== 'eligible' || p.rules[0].minimum !== 1 || p.rules[0].maximum !== undefined)
   )
     throw Error('Expected eligibility rule');
+  if (p.signal !== undefined) signalRefs(p.signal);
   for (const r of p.rules) {
     if (
       !fields(r, ['metric', 'minimum', 'maximum']) ||
@@ -171,7 +176,7 @@ function check(h: Host, p: Program, b: Binding, input: Batch, key: string, signa
     if (
       !fields(
         item,
-        policy.alerts || policy.alternative ? ['id', 'values', 'source', 'expires'] : policy.independent ? ['id', 'values', 'source'] : ['id', 'values'],
+        policy.signal ? ['id', 'values', 'source', 'signal'] : policy.alerts || policy.alternative ? ['id', 'values', 'source', 'expires'] : policy.independent ? ['id', 'values', 'source'] : ['id', 'values'],
       ) ||
       ((policy.alerts || policy.alternative) && (!Number.isSafeInteger(item.expires) || item.expires! <= input.captured)) ||
       (policy.independent && !input.receipts?.some((r) => r.id === item.source)) ||
@@ -179,10 +184,16 @@ function check(h: Host, p: Program, b: Binding, input: Batch, key: string, signa
       !item.values ||
       Array.isArray(item.values) ||
       Object.keys(item.values).length !== policy.rules.length ||
-      ((policy.alerts || policy.documents || policy.papers || policy.alternative) && item.values.eligible !== 1) ||
+      ((policy.signal || policy.alerts || policy.documents || policy.papers || policy.alternative) && item.values.eligible !== 1) ||
       policy.rules.some((r) => !Object.hasOwn(item.values, r.metric) || !Number.isSafeInteger(item.values[r.metric]))
     )
       throw Error('Invalid feed item');
+    if (policy.signal) {
+      if (!item.signal || item.signal.source !== item.source) throw Error('Missing observation');
+      const result = classifySignal({ agent: h.agent, account: b.account, profile: b.profile, scope: policy.scope },
+        policy.signal, item.signal, input.receipts!.find(r => r.id === item.source)!.observed, input.captured);
+      if (item.id !== result.id || !result.eligible) throw Error('Unverified observation');
+    }
   }
   if (
     typeof key !== 'string' ||
@@ -252,7 +263,9 @@ export function decideFeed(h: Host, p: Program, b: Binding, now: number, due: nu
     const row = h.db.prepare('select payload from review_inputs where occurrence=?').get(occurrence);
     const review: string[] = [];
     const { policy } = b;
-    const supplement = policy.alternative ? { originalCovered: false, reviewOnly: true, delivery: false } : {};
+    const supplement = policy.signal
+      ? { operation: policy.signal.kind, reviewOnly: true, delivery: false, apply: false, ...(b.retired ? { retired: b.retired } : {}) }
+      : policy.alternative ? { originalCovered: false, reviewOnly: true, delivery: false } : {};
     if (!row) return JSON.stringify({ occurrence, status: 'missing', review, ...supplement });
     const { input, key, signature } = JSON.parse(v.unseal(String(row.payload), occurrence)) as {
       input: Batch;
@@ -264,8 +277,14 @@ export function decideFeed(h: Host, p: Program, b: Binding, now: number, due: nu
     if (!fresh) return JSON.stringify({ occurrence, status: 'expired', review, ...supplement });
     if (input.receipts?.some((r) => withdrawn(v, h.agent, [r.id, r.revision])))
       return JSON.stringify({ occurrence, status: 'withdrawn', review, ...supplement });
-    const current = policy.alternative ? input.items.filter((item) => item.expires! > Math.max(now, due)) : input.items;
-    const exclusions = policy.alternative
+    const liveSignals = policy.signal && input.items.map(item =>
+      classifySignal({ agent: h.agent, account: b.account, profile: b.profile, scope: policy.scope },
+        policy.signal!, item.signal!, input.receipts!.find(r => r.id === item.source)!.observed, Math.max(now, due)));
+    if (liveSignals?.some(s => withdrawn(v, h.agent, s.refs)))
+      return JSON.stringify({ occurrence, status: 'withdrawn', review, ...supplement });
+    const current = liveSignals ? input.items.filter((_, i) => liveSignals[i].eligible)
+      : policy.alternative ? input.items.filter((item) => item.expires! > Math.max(now, due)) : input.items;
+    const exclusions = policy.signal || policy.alternative
       ? { ...supplement, expiredItems: input.items.length - current.length }
       : b.retired ? { retired: b.retired } : {};
     if (policy.extracts) {
@@ -302,6 +321,8 @@ export function decideFeed(h: Host, p: Program, b: Binding, now: number, due: nu
         : {};
       return JSON.stringify({ occurrence, status: 'incomplete', coverage: input.coverage, review, ...partial, ...exclusions });
     }
+    if (liveSignals?.length && !current.length)
+      return JSON.stringify({ occurrence, status: 'expired', review, ...exclusions });
     // Deduplicate only matching items. A later update may meet a previously unmet rule.
     const record = h.db.prepare('insert or ignore into review_seen values(?)');
     for (const item of matches) {
@@ -311,7 +332,7 @@ export function decideFeed(h: Host, p: Program, b: Binding, now: number, due: nu
         p.source,
         b.account,
         policy.scope,
-        ...(policy.alternative ? ['alternative', policy.alternative.original] : policy.independent && !policy.papers ? [item.source] : []),
+        ...(policy.signal ? ['signal', policy.signal.kind, item.source] : policy.alternative ? ['alternative', policy.alternative.original] : policy.independent && !policy.papers ? [item.source] : []),
         item.id,
       ]);
       if (record.run(token).changes) review.push(item.id);

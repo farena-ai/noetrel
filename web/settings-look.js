@@ -24,8 +24,11 @@ export function cardStarts(kids) {
  */
 export const ADVANCED = {
   'her-character': 'char-export',
+  'her-look': 'wardrobe',
+  'her-voice': 'interp-prefs',
   'you-details': 'md-v1-make',
   'models-default': 'history-budget',
+  'co-phone': 'tel-chip',
   'co-telegram': 'tg-cmd-native',
   'co-discord': 'dc-bots',
   'co-apps': 'oa-tools',

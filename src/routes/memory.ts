@@ -34,7 +34,7 @@ export function createMemoryRoutes(ctx: RouteCtx): RouteHandler {
           const p = decayPolicy(m);
           return { ...m, recall: recallMode(m), fade: p.preset, decay: { halfLifeDays: p.halfLifeDays, reuseWeight: p.reuseWeight, minStanding: p.minStanding }, policyId: p.id, decayText: explainPolicy(p) };
         };
-        if (method === 'GET') return send(res, 200, { ...withDecay(memorySettings(app)), sharing: app.settings.get().memorySharing ?? 'own' });
+        if (method === 'GET') return send(res, 200, { ...withDecay(memorySettings(app)), sharing: app.settings.get().memorySharing ?? 'own', strict: strictAgents() });
         if (method === 'PUT') {
           const body = await readJson(req);
           if (strictAgents() && body.sharing === 'shared') throw new HttpError(403, 'Agent isolation forbids sharing.');
@@ -53,7 +53,7 @@ export function createMemoryRoutes(ctx: RouteCtx): RouteHandler {
           };
           if (!next.decay) delete next.decay;
           app.settings.update({ memory: { ...next, budgetMoved: true } as MemorySettings, ...(body.sharing === 'shared' || body.sharing === 'own' ? { memorySharing: body.sharing } : {}) });
-          return send(res, 200, { ...withDecay(next), sharing: app.settings.get().memorySharing ?? 'own' });
+          return send(res, 200, { ...withDecay(next), sharing: app.settings.get().memorySharing ?? 'own', strict: strictAgents() });
         }
       }
       // Phase 85 (harness M10): "Not useful" on a "Remembered on her own" chip halves that trigger's

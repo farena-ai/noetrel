@@ -58,9 +58,9 @@ test('128b.1 N29/SETTINGS3: every page id in SETTINGS_ORDER is in exactly one gr
   // Rail entries per group: the pages that stand alone (+ Apps and services in Connections).
   const entries = (g: string) => byGroup.get(g)!.filter(entry).length + (g === 'Connections' ? 1 : 0);
   for (const g of GROUPS) assert.ok(entries(g) <= 10, `${g}: ${entries(g)} entries`);
-  assert.deepEqual(GROUPS.map(entries), [9, 10, 8, 5, 6, 8, 7, 7], '60 entries (desktop-app counts; only the desktop app shows it; T130 adds Tickers, T207 Your day; T209 C: Project defaults, Code safety checks, Shipping code; T212: GPU (remote ComfyUI), Debugging and profiling; T212 K: When the internet drops, My tests)');
+  assert.deepEqual(GROUPS.map(entries), [10, 10, 8, 5, 6, 8, 7, 7], '61 entries (desktop-app counts; only the desktop app shows it; T130 adds Tickers, T207 Your day; T209 C: Project defaults, Code safety checks, Shipping code; T212: GPU (remote ComfyUI), Debugging and profiling; T212 K: When the internet drops, My tests; agent workflows adds Workflows and timing)');
   const want: Record<string, string[]> = {
-    Sara: ['her-character', 'her-relationship', 'her-look', 'her-pictures', 'her-voice', 'her-hey', 'her-calls', 'her-companions', 'her-work'],
+    Sara: ['her-character', 'her-relationship', 'her-look', 'her-pictures', 'her-voice', 'her-hey', 'her-calls', 'her-companions', 'her-work', 'her-workflows'],
     You: ['you-about', 'you-appearance', 'you-briefing', 'you-leave-by', /* T130 */ 'you-tickers', 'ab-when', 'you-automations', /* T207 */ 'you-day', 'you-details', 'you-upkeep', 'you-business', 'you-knows', 'you-adult'],
     'Models & usage': ['models-default', 'models-routes', 'models-providers', 'models-subs', 'models-local', /* T212 */ 'models-gpu', /* T212 K */ 'models-offline', 'models-mytests', 'dh-usage', 'ab-budgets'],
     Connections: ['dh-devices', 'co-phone', 'co-shortcuts', 'desktop-app', 'co-computer', 'co-telegram', 'co-discord', 'co-whatsapp', 'co-signal', 'co-imessage', 'co-matrix', 'co-slack', 'co-teams', 'co-email', 'co-pickup', 'co-continuity', 'ab-mail', 'ab-google', 'ab-home', 'ab-github', 'co-spotify', 'co-tailscale', /* T207 */ 'co-todoist', 'co-notion', 'co-obsidian', 'co-linear', 'ab-search', 'ab-data', 'co-apps', 'co-agents', 'co-hooks'],

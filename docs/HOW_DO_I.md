@@ -2,7 +2,7 @@
 
 <!-- Generated from web/howto.json by node scripts/gen-guide.ts. Edit howto.json, not this file. -->
 
-Every page of the app has a **How do I…?** box at the top with short, step-by-step answers. These are all 337 of
+Every page of the app has a **How do I…?** box at the top with short, step-by-step answers. These are all 339 of
 them in one place. In the app, open the box and press **Show me** to see the control it talks about. New here? Start with
 [Start here](START_HERE.md); writing code with her? [For coders](FOR_CODERS.md).
 
@@ -605,6 +605,20 @@ them in one place. In the app, open the box and press **Show me** to see the con
 1. Press From a file… and choose a companion pack, a character card or a character file.
 2. Read her card: everything that will shape her is on it.
 3. Press Add her: she is a new companion and nobody you have changes.
+
+### Workflows and timing
+
+**How do I align one companion's workflow timers to a specific second?**
+
+1. Open Settings → Sara → Workflows and timing.
+2. Under Workflow timer alignment, switch Timer schedule to Align to a second (0–59).
+3. Enter a second from 0 to 59 and press Save timing. Other companions keep their own schedule.
+
+**How do I pause a reviewed workflow for this companion?**
+
+1. Open Settings → Sara → Workflows and timing.
+2. Under Reviewed native workflows, find the active workflow and press Pause.
+3. Enrollment, signing and reactivation remain offline CLI steps.
 
 ## Settings → You
 

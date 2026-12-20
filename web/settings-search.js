@@ -23,7 +23,8 @@ export const SETTINGS_KEYWORDS = {
   'her-character': ['personality', 'dials', 'sliders', 'name', 'character', 'archetype', 'companion studio', 'swearing', 'cussing', 'profanity', 'sarcasm', 'sass', 'lock adaptations'],
   'her-hey': ['hey sara', 'wake word', 'wakeword', 'push to talk', 'push-to-talk', 'talk tile', 'hands free', 'hotword'],
   'her-voice': ['voice', 'voice notes', 'tts', 'speech', 'local voice', 'kokoro', 'piper', 'hearing'],
-  'her-companions': ['companion packs', 'pack', 'packs', 'share her', 'character card', 'charx', 'tavern', 'store companions'],
+  'her-companions': ['companion packs', 'pack', 'packs', 'share her', 'character card', 'charx', 'tavern', 'store companions', 'switch agent', 'isolation', 'strict'],
+  'her-workflows': ['workflows', 'workflow', 'timing', 'timer', 'cadence', 'second', 'minute alignment', 'feed pacing', 'pacing', 'preservation', 'reviews', 'pending reviews', 'pause workflow', 'archives', 'grants', 'isolation', 'strict'],
   'her-import': ['character card', 'import her', 'bring her'],
   // SETTINGS3: renamed pages keep their old names as search words.
   'you-briefing': ['morning briefing', 'briefing', 'weekly review', 'reminders'],

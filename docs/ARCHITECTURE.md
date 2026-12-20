@@ -1,5 +1,15 @@
 # Architecture
 
+## Per-agent settings isolation and Settings panel scope
+
+`src/companions.ts` keeps agent-specific runtime settings (`intelligence`, `expressiveCalls`, `alerts`, `memoryTidy`, `defaultLook`, `talkLanguage` alongside `persona`, `voice`, `memory`, `discord`, `telegram`, `chats`, etc.) in `COMPANION_KEYS` so changes for one companion never affect another. Shared defaults that can be overridden per companion (`historyBudgetMode`, `historyBudgetChars`, `lean`, `nextAsk`, `contradict`, `claimJudge`, `modelNotes`, `turnBudgets`, `longRuns`, `tokenSaver`, `spend`, `sandboxGate`, `securityPass`, `threatModel`, `redteam`, `coAuthor`, `media`, `research`, `board`, `routines`, `helpers`, `teamLimits`) live in `INHERIT_KEYS` with one-click reset via `DELETE /api/companions/current/own`.
+
+`src/routes/workflows.ts` exposes owner-only, per-agent read-only status, safe Pause/Stop, and timer alignment (`0–59` seconds or default polling) for Settings → Sara → Workflows and timing (`her-workflows`), keeping enrollment, signing, and activation offline in `scripts/preserve.ts`. In the web Settings window (`web/own-choices.js`, `web/settings-nav.js`, `web/app.js`), a persistent agent switcher reloads the current page for the selected companion, every page shows its scope (`Only {name}`, inheriting/custom with reset, or `All agents (Server-wide)` plus `Strict isolation active` when `NOETREL_STRICT_AGENTS=1`), and rail scope filters (`All`, `This agent`, `Server`, `Custom`) narrow navigation and search.
+
+## Signed observations in scheduled reviews
+
+The review-feed timer accepts a single observation rule per approved scope. The collector binds the input to one profile, account, source and agent. The timer checks the submitted facts again, including expiration. A missing source cannot advance the deduplication history. The result contains opaque candidates for inspection. No connector is started by the review. See [Preservation](PRESERVATION.md).
+
 ## Provider request pacing
 
 An offline operator reserves a request window before collection and commits its outcome separately. A local SQLite ledger uses the agent, profile, account and source to group competing filters. Only a current ticket can settle an attempt. There is no network call, grant, scheduler change or coverage receipt in this layer. See [Preservation](PRESERVATION.md).

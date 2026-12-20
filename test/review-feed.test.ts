@@ -1,6 +1,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { prepareSignals, type Rule } from '../src/preservation/workflow-signals.ts';
 import { reserveFeed, finishFeed } from '../src/preservation/feed-pacing.ts';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { join } from 'node:path';
@@ -24,6 +25,7 @@ function setup(
   sources?: string[],
   options: {
     independent?: true;
+    signal?: Rule;
     alternative?: {original:string;filter:string};
     extracts?: true;
     documents?: true;
@@ -33,9 +35,9 @@ function setup(
   } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'feed-'));
-  const db = new DatabaseSync(options.documents || options.alerts || options.papers || options.pages || options.alternative ? join(dir, 'sara.db') : ':memory:');
+  const db = new DatabaseSync(options.documents || options.alerts || options.papers || options.pages || options.alternative || options.signal ? join(dir, 'sara.db') : ':memory:');
   t.after(() => {
-    db.close();
+    if (h.db.isOpen) h.db.close();
     rmSync(dir, { recursive: true, force: true });
   });
   const h = {
@@ -49,7 +51,7 @@ function setup(
   const reviewer = keypair(),
     sender = keypair(),
     profile = digest(agent),
-    due = Date.now() + (options.alerts || options.documents || options.papers || options.pages || options.alternative ? 30000 : 3000);
+    due = Date.now() + (options.alerts || options.documents || options.papers || options.pages || options.alternative || options.signal ? 30000 : 3000);
   const service = {
     agent,
     profile,
@@ -79,7 +81,7 @@ function setup(
     scope: digest('room'),
     freshness: 60000,
     rules:
-      options.documents || options.alerts || options.papers || options.pages || options.alternative
+      options.documents || options.alerts || options.papers || options.pages || options.alternative || options.signal
         ? [{ metric: 'eligible', minimum: 1 }]
         : [
             { metric: 'priority', minimum: 2 },
@@ -1028,4 +1030,160 @@ test('feed pacing CLI rejects unapproved providers and held windows across proce
   assert.equal(workLog(h, job.id).length, 0);
   withdraw(controlVault(h), h.agent, source);
   invoke(reserve, false);
+});
+
+test('seven signed observation types run through native review without writes to the observed service', async (t) => {
+  const source = digest('room position'),
+    owner = digest('verified owner'),
+    region = digest('local region');
+  const rules: Rule[] = [
+    { kind: 'mirror' },
+    { kind: 'reminder' },
+    { kind: 'mention' },
+    { kind: 'channel' },
+    { kind: 'owner-alert', owner },
+    { kind: 'warning', region },
+    { kind: 'retention', retentionMs: 86400000 },
+  ];
+  for (const signal of rules) {
+    const { h, job, batch, due, grant, send, run } = setup(t, 'maple', [source], { independent: true, signal });
+    const base = { agent: h.agent, profile: grant.profile, account: batch.account, scope: batch.scope };
+    const observed = due - 300;
+    const pairs = {
+      mirror: [
+        { pending: true, quiet: false },
+        { pending: true, quiet: true },
+      ],
+      reminder: [
+        { replied: false, due: observed },
+        { replied: true, due: observed },
+      ],
+      mention: [
+        { direct: true, addressed: true, lastNotice: observed - 900000 },
+        { direct: true, addressed: true, lastNotice: observed - 899999 },
+      ],
+      channel: [
+        { room: source, verified: true, bot: false, control: false, author: owner },
+        { room: source, verified: true, bot: true, control: false, author: owner },
+      ],
+      'owner-alert': [
+        { owner, alert: true, quiet: false },
+        { owner, alert: true, quiet: true },
+      ],
+      warning: [
+        { region, severity: 3, expires: due + 1000 },
+        { region: digest('elsewhere'), severity: 4, expires: due + 1000 },
+      ],
+      retention: [
+        { lastUse: observed - 90000000, image: true, pinned: false, link: false },
+        { lastUse: observed - 90000000, image: true, pinned: true, link: false },
+      ],
+    };
+    const items = pairs[signal.kind].map((fields, i) => ({
+      kind: signal.kind,
+      ...fields,
+      id: digest('event' + i),
+      seen: false,
+      at: observed,
+    }));
+    const snapshot = { ...base, id: source, observed, revision: digest('revision'), items } as Parameters<
+      typeof prepareSignals
+    >[3][number];
+    const prepared = prepareSignals(base, signal, [source], [snapshot], batch.captured);
+    assert.equal(prepared.items.length, 1);
+    const item = prepared.items[0];
+    const changed = { ...item, signal: { ...item.signal, facts: { ...item.signal.facts, seen: true } } };
+    assert.throws(() => send({ ...batch, ...prepared, items: [changed] }));
+    assert.throws(() => send({ ...batch, ...prepared, items: [{ ...item, signal: undefined }] }));
+    assert.throws(() =>
+      send({ ...batch, ...prepared, items: [{ ...item, signal: { ...item.signal, profile: digest('foreign') } }] }),
+    );
+    send({ ...batch, ...prepared });
+    changeProgram(h, job.id, 'resume', due);
+    const result = await run(due);
+    assert.deepEqual(result.review, [item.id]);
+    assert.equal(result.operation, signal.kind);
+    assert(result.reviewOnly && result.delivery === false && result.apply === false);
+    assert(!JSON.stringify(result).includes(items[0].id));
+  }
+});
+
+test('missing rooms withhold reviews, recovery and restarts never duplicate them', async (t) => {
+  const a = digest('east'),
+    b = digest('west'),
+    signal = { kind: 'mirror' } as const;
+  const { h, job, batch, grant, due, run, send } = setup(t, 'beech', [a, b], { independent: true, signal });
+  const base = { agent: h.agent, profile: grant.profile, account: batch.account, scope: batch.scope };
+  const facts = { kind: signal.kind, id: digest('pending'), at: due - 60000, seen: false, pending: true, quiet: false };
+  const snapshot = { ...base, id: a, revision: digest('rev'), items: [facts], observed: Date.now() };
+  const prepared = prepareViaCli(h.dir, h.agent, {
+    operation: 'prepare-signals',
+    program: job,
+    rules: base,
+    snapshots: [snapshot],
+  });
+  assert.equal(prepared.coverage?.received, 1);
+  send(prepared);
+  changeProgram(h, job.id, 'resume', due);
+  const partial = await run(due);
+  assert.equal(partial.status, 'incomplete');
+  assert.deepEqual(partial.review, []);
+  assert.deepEqual(partial.missing, [b]);
+  for (const step of [1, 2]) {
+    const at = due + step * 300000;
+    const full = prepareSignals(
+      base,
+      signal,
+      [a, b],
+      [
+        { ...snapshot, observed: at },
+        { ...snapshot, id: b, observed: at, items: [] },
+      ],
+      at,
+    );
+    send({ ...batch, ...full, captured: at, due: at });
+    h.db.close();
+    h.db = new DatabaseSync(join(h.dir, 'sara.db'));
+    const result = await run(at);
+    assert.deepEqual(result.review, step === 1 ? partial.provisional : []);
+    assert.equal(result.status, step === 1 ? 'review' : 'clear');
+  }
+});
+
+test('revoked speakers and expired warnings stay out of the review ledger', async (t) => {
+  for (const kind of ['channel', 'warning'] as const) {
+    const source = digest('room'),
+      author = digest('speaker'),
+      region = digest('region');
+    const signal: Rule = kind === 'channel' ? { kind } : { kind, region };
+    const { h, job, batch, grant, send, due, run } = setup(t, 'linden', [source], { independent: true, signal });
+    const base = { agent: h.agent, profile: grant.profile, account: batch.account, scope: batch.scope };
+    const item =
+      kind === 'channel'
+        ? { kind, author, room: source, verified: true, control: false, bot: false }
+        : { kind, region, severity: 3, expires: due };
+    const snapshot = {
+      ...base,
+      id: source,
+      revision: digest('rev'),
+      observed: batch.captured,
+      items: [{ ...item, id: digest('item'), at: batch.captured, seen: false }],
+    };
+    const prepare = (row: typeof snapshot) => prepareSignals(base, signal, [source], [row], batch.captured);
+    assert.throws(() => prepare({ ...snapshot, agent: 'another' }));
+    assert.equal(prepare({ ...snapshot, items: [...snapshot.items, ...snapshot.items] }).items.length, 1);
+    assert.throws(() => prepare({ ...snapshot, items: [...snapshot.items, { ...snapshot.items[0], seen: true }] }));
+    assert.throws(() => prepare({ ...snapshot, items: [{ ...snapshot.items[0], seen: undefined } as any] }));
+    send({ ...batch, ...prepare(snapshot) });
+    if (kind === 'channel') withdraw(controlVault(h), h.agent, author);
+    changeProgram(h, job.id, 'resume', due);
+    const report = await run(due);
+    if (kind === 'channel') assert.equal(report.status, 'withdrawn');
+    else {
+      assert.equal(report.expiredItems, 1);
+      assert.equal(report.status, 'expired');
+    }
+    assert.deepEqual(report.review, []);
+    assert.equal(h.db.prepare('select count(*) n from review_seen').get()?.n, 0);
+  }
 });

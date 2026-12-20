@@ -194,7 +194,8 @@ import { initModelTests, modelTestsRoutes, modelTestsSettings, onModelTestsEvent
 import { initModelCheckup, openCheckup } from './model-checkup.js';
 import { initTrustReport } from './trust-report.js';
 import { checksCard, checksChip, initRefs, loadPreciseSettings, refChipsSent, savePreciseSettings } from './refs.js';
-import { OWN_PAGES, paintOwnChoices } from './own-choices.js';
+import { OWN_PAGES, paintOwnChoices, paintScopeBar } from './own-choices.js';
+const loadWorkflowsSettings = (...args) => import('./workflows-settings.js').then((m) => m.loadWorkflowsSettings(...args));
 import { askAside, guardLine, initBusy, refreshPending, renderPending, sayingFold, sendBusy, setBusy, setBusyDefault, steerBubble, typedBusy } from './busy.js';
 import { initNav, placeRail, relabelNav, setMore, setPlaceSources } from './nav.js';
 // T209 D: + New's menu and the Simple or Expert switch (web/main-nav.js, web/ui-level.js).
@@ -263,7 +264,7 @@ import { buildServices, tileCaption, tileMark } from './settings-services.js';
 import { drawWhere } from './where-text.js';
 import { loadHomeVoice, wireHomeVoice } from './home-voice.js';
 import { buildOverview } from './settings-overview.js';
-import { buildSettingsHome, buildSettingsNav, clearSettingsSearch, initSettingsNav, matchSettings, OLD_TABS, openGroupOf, paintCrumbs, paintElsewhere, paintSettingsResults, restoreSettingsOrder, setGroupOpen, settingsOrderOf, settingsPages } from './settings-nav.js';
+import { buildSettingsHome, buildSettingsNav, clearSettingsSearch, initSettingsNav, matchSettings, OLD_TABS, openGroupOf, paintCrumbs, paintElsewhere, paintSettingsResults, restoreSettingsOrder, setGroupOpen, setSettingsOwnKeys, settingsOrderOf, settingsPages } from './settings-nav.js';
 import { closeOpenDialogs, initTours, offerFirstTour, queueTourOffer, runTour, tourFromHash } from './tours.js';
 import { initGetStarted, paintToday as paintGetStarted, paintSettingsCard as paintGuideCard } from './get-started.js';
 import { sharedEvents } from './shared-events.js';
@@ -9068,15 +9069,34 @@ initGroups({ api, openConversation, loadConversations, switchCompanion: (id, con
   },
 });
 /** Switches the whole app to another companion (the page reloads as her). */
-async function switchCompanion(id, convId) {
+async function switchCompanion(id, convId, settingsPage = '') {
   const settings = $('#settings');
   if (settings.open && isDirty(settings) && !(await runSave(settings))) return;
   document.cookie = `${COMPANION_COOKIE}=${encodeURIComponent(id)}; path=/; max-age=31536000; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`;
-  if (convId) {
+  if (settingsPage) {
+    location.hash = `view=settings:${encodeURIComponent(settingsPage)}`;
+    location.reload();
+  } else if (convId) {
     location.hash = `c=${convId}`;
     location.reload();
   } else location.href = '/';
 }
+function renderSettingsAgentBar(d = state.companions) {
+  const bar = $('#settings-agent-bar');
+  const sel = $('#settings-agent-select');
+  if (!bar || !sel || !d?.companions?.length) return;
+  const many = d.companions.length > 1;
+  bar.hidden = !many;
+  if (!many) return;
+  sel.replaceChildren(...d.companions.map((c) => new Option(c.main ? `${c.name} (${t('Main')})` : c.name, c.id, c.current, c.current)));
+}
+$('#settings-agent-select')?.addEventListener('change', (e) => {
+  const id = e.target.value;
+  const cur = state.companions?.companions?.find((c) => c.current)?.id;
+  if (!id || id === cur) return;
+  const page = localStorage.getItem('sara.settingsPage') || 'home';
+  void switchCompanion(id, '', page);
+});
 /** Phase 31: a link to another companion's conversation switches to her and opens it there. */
 async function openElsewhere(convId) {
   if (state.conversations.some((c) => c.id === convId)) return false;
@@ -9154,6 +9174,7 @@ async function loadCompanions() {
     return b;
   };
   $('#side-companion-menu').replaceChildren(...companionItems(d), sideItem(t('Her page'), () => void openSara()), sideItem(t('Add or manage companions…'), () => openSettings('her-companions')));
+  renderSettingsAgentBar(d);
   menu.replaceChildren(
     ...companionItems(d),
     (() => {
@@ -9229,8 +9250,11 @@ async function renderCompanionsPage() {
   if (!state.demo) void decorateCompanionRows($('#cmp-list'), { refresh: () => void renderCompanionsPage(), member: isMember() });
   const from = $('#cmp-from');
   from.replaceChildren(new Option(t('A new character (shape them afterwards)'), ''), ...d.companions.map((c) => new Option(`${t('A copy of')} ${c.name}`, c.id)));
-  $('#cmp-planner').value = d.planner;
+  $('#cmp-planner').value = d.strict ? 'separate' : d.planner;
+  $('#cmp-planner').disabled = Boolean(d.strict);
+  if (d.strict) $('#cmp-planner-note').textContent = t('Strict agent isolation is active on this server. Each companion keeps her own planner.');
 }
+$('#cmp-workflows')?.addEventListener('click', () => showSettingsTab('her-workflows', { focus: true }));
 // Phase 128 (PL2b, N16): the Store has companions too.
 $('#cmp-store').addEventListener('click', () => showSettingsTab('ab-store', { focus: true }));
 $('#cmp-add').addEventListener('click', async () => {
@@ -9627,7 +9651,8 @@ async function openMemory(opts = {}) {
   $('#mem-halflife').value = String(Math.min(1095, Math.max(7, state.memDecay.halfLifeDays || 120)));
   showDecay();
   $('#mem-episodes').value = s.episodes ?? 'across';
-  $('#mem-sharing').value = s.sharing ?? 'own';
+  $('#mem-sharing').value = s.strict ? 'own' : (s.sharing ?? 'own');
+  $('#mem-sharing').disabled = Boolean(s.strict);
   $('#mem-sharing-row').hidden = !(state.companions?.companions.length > 1);
   $('#mem-budget').value = String([1000, 2500, 4500].reduce((b, v) => (Math.abs(v - s.injectBudgetChars) < Math.abs(b - s.injectBudgetChars) ? v : b), 2500));
   await loadMemories();
@@ -10782,6 +10807,8 @@ function showSettingsTab(page, opts = {}) {
   if (pick === 'ab-precise') void loadPreciseSettings();
   // T62: a second companion's own models, thinking, edit checks and tool rules, or the main one's (web/own-choices.js).
   if (OWN_PAGES[pick]) void paintOwnChoices(pick, { api, t, reload: OWN_RELOAD[pick] });
+  if (typeof refreshScopeBar === 'function') void refreshScopeBar(pick);
+  if (pick === 'her-workflows' && !isMember()) void loadWorkflowsSettings();
   if (shown.has('ab-when')) void loadWhenSettings();
   if (pick === 'you-automations') void loadAutomations();
   // U4.22: Health log switches (web/health.js).
@@ -10846,6 +10873,7 @@ function showSettingsHome(group = '', opts = {}) {
   for (const b of document.querySelectorAll('#settings-nav-list [data-page]')) b.setAttribute('aria-current', String(b.dataset.page === 'home'));
   $('#settings-page-title').textContent = t('Overview');
   paintCrumbs(null);
+  if ($('#settings-scope-bar')) $('#settings-scope-bar').hidden = true;
   $('#settings-help-text').textContent = t('Everything about Sara, in one place. Changes save as you make them.');
   $('#settings-help-link').href = '/help#start';
   $('#settings-page-desc').hidden = false;
@@ -11228,7 +11256,48 @@ $('#companion-on')?.addEventListener('change', async (e) => {
 });
 
 // T62: reading a page again after a companion goes back to the main companion's choices.
-const OWN_RELOAD = { 'models-default': () => loadSettingsPages(), 'models-routes': () => renderRoutes(), 'ab-tools': () => loadTools(), 'ab-precise': () => loadPreciseSettings() };
+const OWN_RELOAD = {
+  'models-default': () => loadSettingsPages(),
+  'models-routes': () => renderRoutes(),
+  'ab-tools': () => loadTools(),
+  'ab-precise': () => loadPreciseSettings(),
+  'pj-safety': () => Promise.all([loadSandboxGate(), loadSecPass(), loadThreatModel(), loadRedTeam()]),
+  'dh-usage': () => loadBudgets(),
+  'ab-budgets': () => loadBudgets(),
+  'ab-projects': () => Promise.all([loadCodeProjects(), loadProjectDials()]),
+};
+async function refreshScopeBar(page) {
+  const bar = $('#settings-scope-bar');
+  if (!bar) return;
+  if (!page || page === 'home' || page === 'co-services') {
+    bar.hidden = true;
+    return;
+  }
+  const own = await api('/companions/current/own').catch(() => null);
+  const strict = Boolean(state.companions?.strict);
+  const name = own?.name || currentIdentity().name;
+  const mainName = own?.mainName || name;
+  const isMain = own ? Boolean(own.main) : true;
+  const keys = own?.own ?? [];
+  setSettingsOwnKeys(isMain ? [] : keys);
+  paintScopeBar(bar, page, {
+    t,
+    name,
+    mainName,
+    isMain,
+    own: keys,
+    strict,
+    owner: own ? Boolean(own.owner) : !isMember() && !state.demo,
+    onReset: async (drop) => {
+      await api(`/companions/current/own?keys=${drop.join(',')}`, { method: 'DELETE' });
+      await OWN_RELOAD[page]?.();
+      if (OWN_PAGES[page]) await paintOwnChoices(page, { api, t, reload: OWN_RELOAD[page] });
+      await refreshScopeBar(page);
+      buildSettingsNav();
+      openGroupOf(page);
+    },
+  });
+}
 
 // Each Settings page saves only its own part (H1): a change to the time zone no longer rewrites
 // tool permissions or reconnects the Discord/Telegram bots. Pages not listed save themselves.

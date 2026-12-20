@@ -10,10 +10,13 @@ import { slashCommands } from './slash.js';
 import { crumbsFor, filterSettingsForLevel, homeModel, isExpertSetting } from './settings-home.js';
 import { cardify, paintToc } from './settings-look.js';
 import { getLevel, onLevel, setLevel } from './ui-level.js';
+import { hasOwnOverride, pageScope } from './own-choices.js';
 
 const $ = (sel) => document.querySelector(sel);
 /** What app.js lends this module (el, isMember, openSearchPlace, pageLead, showSettingsTab). */
 let ctx = null;
+let scopeFilter = 'all';
+let currentOwnKeys = [];
 const isMember = (...a) => ctx.isMember(...a);
 const el = (...a) => ctx.el(...a);
 const showSettingsTab = (...a) => ctx.showSettingsTab(...a);
@@ -83,7 +86,7 @@ const WAS_S3 = new Set(['Her', 'Models', 'Chat apps', 'Add-ons', 'Coding', 'Data
 // The order of the pages inside each group. Page ids stay the same: links, tips, tours and tests use them.
 // A merged page follows its host; tile pages follow the group's own pages in tile order.
 const SETTINGS_ORDER = [
-  'her-character', 'her-relationship', 'her-look', 'her-pictures', 'her-voice', 'her-hey', 'her-calls', 'her-companions', 'her-work',
+  'her-character', 'her-relationship', 'her-look', 'her-pictures', 'her-voice', 'her-hey', 'her-calls', 'her-companions', 'her-work', 'her-workflows',
   'you-about', 'you-appearance', 'you-briefing', 'you-leave-by', 'you-tickers', 'ab-when', 'you-automations', 'you-day', 'you-details', 'you-upkeep', 'you-business', 'you-knows', 'you-adult',
   'models-default', 'models-routes', 'models-providers', 'models-subs', 'models-local', /* T212 */ 'models-gpu', /* T212 K */ 'models-offline', 'models-mytests', 'dh-usage', 'ab-budgets',
   // Connections: the tiles of Apps and services first (search breaks ties in this order; T89: "tailscale"
@@ -137,6 +140,51 @@ export function entryOf(page) {
   if (sec.dataset.host) return entryOf(sec.dataset.host);
   return sec.dataset.tile ? SERVICES : page;
 }
+export function matchesScopeFilter(pageId, filter = scopeFilter, ownKeys = currentOwnKeys) {
+  if (!filter || filter === 'all') return true;
+  const sc = pageScope(pageId);
+  if (filter === 'agent') return sc === 'agent' || sc === 'inherit';
+  if (filter === 'server') return sc === 'server';
+  if (filter === 'custom') return hasOwnOverride(pageId, ownKeys);
+  return true;
+}
+export function setSettingsOwnKeys(keys = []) {
+  currentOwnKeys = Array.isArray(keys) ? keys : [];
+  paintScopeFilterBar();
+}
+export function setSettingsScopeFilter(next = 'all') {
+  scopeFilter = ['all', 'agent', 'server', 'custom'].includes(next) ? next : 'all';
+  paintScopeFilterBar();
+  if (ctx) {
+    buildSettingsNav();
+    const cur = localStorage.getItem('sara.settingsPage');
+    if (cur) openGroupOf(cur);
+    const q = $('#settings-search')?.value?.trim();
+    if (q) paintSettingsResults(q);
+  }
+}
+export function paintScopeFilterBar() {
+  const bar = $('#settings-scope-filter');
+  if (!bar || !ctx) return;
+  const opts = [
+    ['all', t('All')],
+    ['agent', t('This agent')],
+    ['server', t('Server')],
+    ...(currentOwnKeys.length ? [['custom', t('Custom')]] : []),
+  ];
+  if (scopeFilter === 'custom' && !currentOwnKeys.length) scopeFilter = 'all';
+  bar.replaceChildren(
+    ...opts.map(([id, label]) => {
+      const b = el('button', 's3-sf-btn', label);
+      b.type = 'button';
+      b.dataset.scopeFilter = id;
+      b.setAttribute('aria-pressed', String(scopeFilter === id));
+      b.addEventListener('click', () => setSettingsScopeFilter(id));
+      return b;
+    }),
+  );
+  bar.hidden = false;
+}
 export function buildSettingsNav() {
   const nav = $('#settings-nav-list');
   const groups = new Map();
@@ -144,7 +192,8 @@ export function buildSettingsNav() {
   const level = typeof getLevel === 'function' ? getLevel() : 'expert';
   // One entry per page (a page listed twice once showed up twice at the end of the list).
   const allPages = settingsPages().sort((x, y) => order(x) - order(y));
-  const pages = typeof filterSettingsForLevel === 'function' ? filterSettingsForLevel(allPages, level) : allPages;
+  const leveled = typeof filterSettingsForLevel === 'function' ? filterSettingsForLevel(allPages, level) : allPages;
+  const pages = scopeFilter === 'all' ? leveled : allPages.filter((p) => matchesScopeFilter(p.dataset.page));
   for (const sec of pages) {
     if (seen.has(sec.dataset.page)) continue;
     seen.add(sec.dataset.page);
@@ -152,7 +201,7 @@ export function buildSettingsNav() {
     if (ownEntry(sec)) groups.get(sec.dataset.group).push(sec);
   }
   // SETTINGS3: Apps and services leads Connections when any of its tiles is there for this person.
-  const tiles = allPages.filter((p) => p.dataset.tile);
+  const tiles = allPages.filter((p) => p.dataset.tile && matchesScopeFilter(p.dataset.page));
   if (tiles.length) {
     const hub = { dataset: { page: SERVICES, title: 'Apps and services', group: tiles[0].dataset.group } };
     if (!groups.has(hub.dataset.group)) groups.set(hub.dataset.group, []);
@@ -185,47 +234,68 @@ export function buildSettingsNav() {
         return b;
       })()
     : null;
-  nav.replaceChildren(
-    home,
-    ...[...groups].filter(([, secs]) => secs.length).sort(([x], [y]) => rank(x) - rank(y)).map(([g, secs], gi) => {
-      const box = el('div', 'settings-nav-group');
-      box.dataset.group = g;
-      const head = el('button', 'settings-nav-head');
-      head.type = 'button';
-      const listId = `settings-group-${gi}`;
-      head.setAttribute('aria-controls', listId);
-      const info = SETTINGS_GROUPS.find((x) => x.name === g);
-      head.append(lineIcon(info?.icon ?? 'M4 6h16M4 12h16M4 18h16', 'sng-icon'), el('span', 'sng-name', t(g)), el('span', 'sng-count', String(secs.length)), lineIcon('M9 6l6 6-6 6', 'sng-chev'));
-      const items = el('div', 'settings-nav-items');
-      items.id = listId;
-      // SETTINGS3: the group's name opens its first page (and shows its pages under it).
-      head.addEventListener('click', () => {
-        const open = !box.classList.contains('open');
-        setGroupOpen(box, open);
-        // Phones drill down: Settings › group (its pages listed here) › page.
-        const wide = typeof matchMedia === 'function' && matchMedia('(min-width: 721px)').matches;
-        if (open && wide && !box.querySelector('[aria-current="true"]')) showSettingsTab(secs[0].dataset.page, { focus: true });
-      });
-      for (const sec of secs) {
-        if (SETTINGS_SUB[sec.dataset.page]) items.append(el('div', 'settings-nav-sub', t(SETTINGS_SUB[sec.dataset.page])));
-        const b = el('button', 'settings-nav-item', t(sec.dataset.title));
-        b.type = 'button';
-        b.dataset.page = sec.dataset.page;
-        b.addEventListener('click', () => {
-          if ($('#settings-search').value) {
-            $('#settings-search').value = '';
-            clearSettingsSearch();
-          }
-          showSettingsTab(sec.dataset.page, { focus: true });
-        });
-        items.append(b);
+  const SYSTEM_ZONE = new Set(['Projects & building', 'Privacy & system', 'Household']);
+  const sortedGroups = [...groups].filter(([, secs]) => secs.length).sort(([x], [y]) => rank(x) - rank(y));
+  const groupBoxes = sortedGroups.map(([g, secs], gi) => {
+    const box = el('div', 'settings-nav-group');
+    box.dataset.group = g;
+    const head = el('button', 'settings-nav-head');
+    head.type = 'button';
+    const listId = `settings-group-${gi}`;
+    head.setAttribute('aria-controls', listId);
+    const info = SETTINGS_GROUPS.find((x) => x.name === g);
+    head.append(lineIcon(info?.icon ?? 'M4 6h16M4 12h16M4 18h16', 'sng-icon'), el('span', 'sng-name', t(g)), el('span', 'sng-count', String(secs.length)), lineIcon('M9 6l6 6-6 6', 'sng-chev'));
+    const items = el('div', 'settings-nav-items');
+    items.id = listId;
+    // SETTINGS3: the group's name opens its first page (and shows its pages under it).
+    head.addEventListener('click', () => {
+      const open = !box.classList.contains('open');
+      setGroupOpen(box, open);
+      // Phones drill down: Settings › group (its pages listed here) › page.
+      const wide = typeof matchMedia === 'function' && matchMedia('(min-width: 721px)').matches;
+      if (open && wide && !box.querySelector('[aria-current="true"]')) showSettingsTab(secs[0].dataset.page, { focus: true });
+    });
+    for (const sec of secs) {
+      if (SETTINGS_SUB[sec.dataset.page]) items.append(el('div', 'settings-nav-sub', t(SETTINGS_SUB[sec.dataset.page])));
+      const b = el('button', 'settings-nav-item');
+      b.type = 'button';
+      b.dataset.page = sec.dataset.page;
+      b.append(el('span', 'sng-item-label', t(sec.dataset.title)));
+      if (typeof hasOwnOverride === 'function' && hasOwnOverride(sec.dataset.page, currentOwnKeys)) {
+        b.append(el('span', 's3-custom-dot', t('Custom')));
       }
-      box.append(head, items);
+      b.addEventListener('click', () => {
+        if ($('#settings-search').value) {
+          $('#settings-search').value = '';
+          clearSettingsSearch();
+        }
+        showSettingsTab(sec.dataset.page, { focus: true });
+      });
+      items.append(b);
+    }
+    box.append(head, items);
       setGroupOpen(box, false, false);
       return box;
-    }),
-    ...(levelBtn ? [levelBtn] : []),
-  );
+  });
+  if (scopeFilter !== 'all') for (const box of groupBoxes) setGroupOpen(box, true, false);
+  const navNodes = [home];
+  let paintedAgentZone = false;
+  let paintedSystemZone = false;
+  for (const box of groupBoxes) {
+    const g = box.dataset.group;
+    if (!paintedAgentZone && !SYSTEM_ZONE.has(g)) {
+      navNodes.push(el('div', 's3-nav-zone', t('Companion & everyday')));
+      paintedAgentZone = true;
+    }
+    if (!paintedSystemZone && SYSTEM_ZONE.has(g)) {
+      navNodes.push(el('div', 's3-nav-zone', t('Server & system')));
+      paintedSystemZone = true;
+    }
+    navNodes.push(box);
+  }
+  if (levelBtn) navNodes.push(levelBtn);
+  nav.replaceChildren(...navNodes);
+  paintScopeFilterBar();
 }
 /**
  * V3 §2: the Settings home: every page under its group's name and one-line purpose. Drawn each time it
@@ -506,7 +576,8 @@ function paintHits(raw, pages) {
 
 /** Metadata only: choosing a result never dispatches a settings input/change event. */
 export function paintSettingsResults(raw, { focus = false } = {}) {
-  const pages = settingsPages();
+  const all = settingsPages();
+  const pages = scopeFilter === 'all' || typeof matchesScopeFilter !== 'function' ? all : all.filter((p) => matchesScopeFilter(p.dataset.page));
   const ranked = matchSettings(raw, pages);
   for (const p of document.querySelectorAll('#settings .settings-page')) p.hidden = true;
   if ($('#settings-home')) $('#settings-home').hidden = true;
@@ -520,6 +591,10 @@ export function paintSettingsResults(raw, { focus = false } = {}) {
     a.href = '/' + '#' + `view=settings:${p.dataset.page}`;
     a.dataset.result = p.dataset.page;
     const title = el('strong', '', t(p.dataset.title));
+    if (typeof pageScope === 'function') {
+      const sc = pageScope(p.dataset.page);
+      title.append(' ', el('span', `s3-res-scope s3-scope-${sc}`, sc === 'server' ? t('Server') : t('This agent')));
+    }
     if (simple && typeof isExpertSetting === 'function' && isExpertSetting(p.dataset.page)) title.append(' ', el('span', 's3-expert-badge', t('Expert')));
     a.append(el('span', 'muted small', `${t(p.dataset.group)} › ${t(p.dataset.title)}`), title, el('span', 'muted small', t(ctx.help()[p.dataset.page]?.[0] ?? p.dataset.title)));
     a.addEventListener('click', (e) => {

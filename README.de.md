@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.12.6 — **Anfragelimits für Feeds** · Feed-Prüfungen beachten die Wartezeiten der Anbieter auch nach einem Neustart. [Was sich geändert hat](#was-ist-neu)
+> **Status:** 7.13.0 — **Agenten-Isolation & Einstellungen** · Wechsle in den Einstellungen zwischen Agenten mit klaren Bereichs-Badges, strikter Isolation und Workflow-Taktung. [Was sich geändert hat](#was-ist-neu)
 >
 > Verfügbare Installationsprogramme und Angaben zur Signatur findest du in der [aktuellen Version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,16 +161,18 @@ Einminütige Anleitungen, aufgenommen auf einem Testserver mit einem lokalen Mod
 
 ## Was ist neu
 
+- **7.13.0** · Wechsle in den Einstellungen zwischen Agenten mit klaren Bereichs-Badges, strikter Isolation und Workflow-Taktung.
+- **7.12.7** · Erinnerungen, Erwähnungen und Hinweise für den Inhaber prüfen, ohne Nachrichten zu senden.
 - **7.12.6** · Legen Sie Anfrageabstände pro Anbieter fest. Die Verläufe bleiben je Agent getrennt.
-- **7.12.5** · Prüfen Sie ergänzende Meldungen separat und sehen Sie, wie viele abgelaufen sind.
-- **7.12.4** · Prüfen Sie alternative Schlagzeilen privat. Nicht verfügbare Quellen bleiben sichtbar.
 
 <!-- sara:recent-releases:start -->
 
-Aktuelle Releases · 19. Dezember 2026. [Vollständiges Änderungsprotokoll](CHANGELOG.md) · [Alle Downloads](https://github.com/farena-ai/noetrel/releases).
+Aktuelle Releases · 20. Dezember 2026. [Vollständiges Änderungsprotokoll](CHANGELOG.md) · [Alle Downloads](https://github.com/farena-ai/noetrel/releases).
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[7.13.0](https://github.com/farena-ai/noetrel/releases/tag/v7.13.0)** | Strikt isolierte Einstellungen je Agent, eigene Seite für Workflows und Taktung sowie aufgeräumte Einstellungen mit dauerhaftem Agenten-Umschalter, Bereichs-Badges und Filtern. |
+| **[7.12.7](https://github.com/farena-ai/noetrel/releases/tag/v7.12.7)** | Abgelaufene Warnungen werden bei der Ausführung ausgeschlossen. Erinnerungen, Erwähnungen und Hinweise für den Inhaber prüfen, ohne Nachrichten zu senden. |
 | **[7.12.6](https://github.com/farena-ai/noetrel/releases/tag/v7.12.6)** | Feed-Prüfungen beachten die Wartezeiten der Anbieter auch nach einem Neustart. Legen Sie Anfrageabstände pro Anbieter fest. Die Verläufe bleiben je Agent getrennt. |
 | **[7.12.5](https://github.com/farena-ai/noetrel/releases/tag/v7.12.5)** | Eine abgelaufene Schlagzeile verdeckt keine aktuellen Beiträge derselben Lieferung mehr. Prüfen Sie ergänzende Meldungen separat und sehen Sie, wie viele abgelaufen sind. |
 | **[7.12.4](https://github.com/farena-ai/noetrel/releases/tag/v7.12.4)** | Timerberichte unterscheiden jetzt verspätete Abschlüsse von geänderten Startterminen. Prüfen Sie alternative Schlagzeilen privat. Nicht verfügbare Quellen bleiben sichtbar. |

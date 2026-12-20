@@ -24,7 +24,7 @@
 
 **Mettre à jour :** sur un serveur Linux, `sudo noetrel update` (sauvegarde d’abord, revient en arrière s’il ne répond pas) · Docker : `sudo git pull && sudo docker compose up -d --build` · apps Windows et Mac : Réglages → Données et santé → Mises à jour · Android : Google Play. [Mettre à niveau](docs/INSTALL.md#upgrading).
 
-> **État :** 7.12.6 — **Limites de requêtes** · Les vérifications respectent les délais des fournisseurs même après un redémarrage. [Voir les nouveautés](#quoi-de-neuf)
+> **État :** 7.13.0 — **Isolation et Réglages** · Changez d’agent dans les Réglages avec des badges de portée, une isolation par agent et le réglage des minuteurs de flux. [Voir les nouveautés](#quoi-de-neuf)
 >
 > Consultez les programmes d’installation et leurs signatures dans la [dernière version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,16 +161,18 @@ Des tutoriels d'une minute, enregistrés sur un serveur de test avec un modèle 
 
 ## Quoi de neuf
 
+- **7.13.0** · Changez d’agent dans les Réglages avec des badges de portée, une isolation par agent et le réglage des minuteurs de flux.
+- **7.12.7** · Vérifiez les rappels, les mentions et les alertes du propriétaire sans envoyer de messages.
 - **7.12.6** · Espacez les requêtes par fournisseur et séparez les historiques des agents.
-- **7.12.5** · Examinez les articles complémentaires séparément et consultez le nombre d’articles expirés.
-- **7.12.4** · Examinez les autres titres en privé tout en gardant les sources indisponibles visibles.
 
 <!-- sara:recent-releases:start -->
 
-Versions récentes · 19 décembre 2026. [Journal complet](CHANGELOG.md) · [Tous les téléchargements](https://github.com/farena-ai/noetrel/releases).
+Versions récentes · 20 décembre 2026. [Journal complet](CHANGELOG.md) · [Tous les téléchargements](https://github.com/farena-ai/noetrel/releases).
 
 | Version | Ce qui change pour vous |
 |---|---|
+| **[7.13.0](https://github.com/farena-ai/noetrel/releases/tag/v7.13.0)** | Isolation renforcée des réglages par agent, page Flux et minutage réservée au propriétaire et panneau des Réglages clarifié avec sélecteur d’agent, badges de portée et filtres. |
+| **[7.12.7](https://github.com/farena-ai/noetrel/releases/tag/v7.12.7)** | Les alertes expirées sont exclues lors de l’exécution du minuteur. Vérifiez les rappels, les mentions et les alertes du propriétaire sans envoyer de messages. |
 | **[7.12.6](https://github.com/farena-ai/noetrel/releases/tag/v7.12.6)** | Les vérifications respectent les délais des fournisseurs même après un redémarrage. Espacez les requêtes par fournisseur et séparez les historiques des agents. |
 | **[7.12.5](https://github.com/farena-ai/noetrel/releases/tag/v7.12.5)** | Un titre expiré ne masque plus les articles récents du même lot. Examinez les articles complémentaires séparément et consultez le nombre d’articles expirés. |
 | **[7.12.4](https://github.com/farena-ai/noetrel/releases/tag/v7.12.4)** | Les rapports des minuteries distinguent les fins tardives des changements d’horaire. Examinez les autres titres en privé tout en gardant les sources indisponibles visibles. |

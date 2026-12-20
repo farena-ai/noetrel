@@ -462,3 +462,23 @@ On a trusted host, use the existing `program ROOT AGENT OPERATION_JSON SHA256 --
 2. Make one bounded collection attempt outside the transaction, under the applicable source authorization. Finish within two minutes. A crashed attempt holds the window for at least two minutes and at least the requested spacing. Local tools can call `reserveFeed` and `finishFeed` from `src/preservation/feed-pacing.ts` with their own isolated host and trusted source boundary.
 3. Use `finish-feed` with the same boundary, returned `ticket` and `result` containing numeric HTTP `status` and optional `retryAfter` header text. Use zero for a timeout or invalid response. A failure backs off exponentially from at least one minute up to six hours. Longer provider deadlines and configured spacing take precedence. Validated success or 304 resets the error count. Neither operation retries automatically.
 4. Preserve incomplete results. Validate freshness and process authorized evidence through the normal signed review separately. A cooldown, an index date or a cached result cannot substitute for current coverage. Previously collected records and the original service remain untouched.
+
+## Prepare scheduled observations
+
+Use a separate signed review-feed grant for each agent, profile, account and scope. Set `independent` to true, list the allowed source digests, choose a freshness limit of at most 900000 ms and use the single rule `{"metric":"eligible","minimum":1}`. Add one `signal` object to the policy. This operation cannot be combined with other collection modes.
+
+| Signal kind | Additional policy fields | Observed fields and conditions |
+| --- | --- | --- |
+| mirror | None | pending true and quiet false |
+| reminder | None | replied false and due at or before observation |
+| mention | None | direct and addressed true, lastNotice null or at least 15 minutes earlier |
+| warning | region digest | Same region, integer severity of 3 or more and expires in the future |
+| channel | None | room equal to source digest, verified true, author digest, bot and control false |
+| retention | retentionMs of at least 86400000 | image true, link and pinned false, lastUse older than the retention period |
+| owner-alert | owner digest | Same owner, alert true and quiet false |
+
+Use the existing offline program command and `operation` set to `prepare-signals`. Supply the enrolled program, a new output path, rules containing agent, profile, account and scope, and snapshots. Each snapshot repeats these four fields plus id (source digest), revision (digest), observed and items. Every item has kind, id (stable opaque digest), at (observation event time), seen (boolean) and the observed fields above. All times are integer Unix milliseconds. Pass only the listed fields. Use hashes for identifying references and never submit message text, paths, tokens or coordinates. A retention observation timestamps the inspection separately from lastUse.
+
+The trusted local collector supplies actual observations. Sign the prepared batch with the existing publisher key and use `submit-feed` for the active occurrence. Inspect `log` after the timer runs. One day is the maximum item age. Unknown fields, conflicting copies of one item, wrong owners and mismatched rooms fail closed. An event with an expired review window cannot consume its ID. Supply a fresh observation when a rule is not yet satisfied. Split scopes above 40 candidates. Use at most 10000 input items in total.
+
+A missing source yields provisional IDs only. Full recovery can return eligible events once. The encrypted record contains the signed observations. Only opaque IDs appear in the decision. The application cannot infer whether a publisher inspected a real account. No message, file deletion, external cursor advance, or permission change follows from a result.
