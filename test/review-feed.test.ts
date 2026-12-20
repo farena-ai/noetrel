@@ -872,3 +872,70 @@ test('substitute receipts cannot impersonate a failed source, override local rul
     assert.throws(() => send(make(due + 900000)));
   }
 });
+
+test('one expired supplemental headline cannot hide fresh matches or consume the expired story', async (t) => {
+  const id = digest('local-news');
+  const alternative = { original: digest('offline'), filter: digest('filter') };
+  const { h, job, send, batch, due } = setup(t, 'maple', [id], { independent: true, alternative });
+  const article = (name: string, expires: number) => ({ id: digest(name), source: id, expires, values: { eligible: 1 } });
+  const submit = (at: number, lifetime: number, lag = 0) =>
+    send({
+      ...batch,
+      filter: alternative.filter,
+      due: at,
+      captured: at - lag,
+      receipts: [{ id, observed: at - lag, revision: digest('revision') }],
+      items: [article('short', at + lifetime), article('long', at + 90000)],
+    });
+  const tick = async (at: number, delay = 0) => {
+    await dispatch(h, 'timer', at + delay);
+    const result = JSON.parse(String(workLog(h, job.id).find((r) => 'due' in r && r.due === at)?.result));
+    assert.equal(result.originalCovered, false);
+    assert.equal(result.reviewOnly, true);
+    assert.equal(result.delivery, false);
+    return result;
+  };
+  submit(due, 500);
+  changeProgram(h, job.id, 'resume', due);
+  const first = await tick(due, 500);
+  assert.equal(first.status, 'alternative');
+  assert.equal(first.expiredItems, 1);
+  assert.deepEqual(first.review, [digest('long')]);
+  submit(due + 300000, 0, 100);
+  const second = await tick(due + 300000);
+  assert.equal(second.expiredItems, 1);
+  assert.deepEqual(second.review, []);
+  submit(due + 600000, 5000);
+  assert.deepEqual((await tick(due + 600000)).review, [digest('short')]);
+  assert.equal((await tick(due + 900000)).status, 'missing');
+});
+
+test('supplemental review keeps stale captures, expired batches and incomplete coverage on hold', async (t) => {
+  const id = digest('press');
+  const alternative = { original: digest('community'), filter: digest('rules') };
+  const { h, job, send, batch, due } = setup(t, 'spruce', [id, digest('other')], { independent: true, alternative });
+  const make = (at: number, lag: number) => ({
+    ...batch,
+    filter: alternative.filter,
+    due: at,
+    captured: at - lag,
+    coverage: { expected: 2, received: 1, reason: 'missing' as const },
+    receipts: [{ id, observed: at - lag, revision: digest('capture') }],
+    items: [1000, 2000].map((ms) => ({ id: digest(String(ms)), source: id, expires: at + ms, values: { eligible: 1 } })),
+  });
+  assert.throws(() => send(make(due, 60000)));
+  send(make(due, 0));
+  changeProgram(h, job.id, 'resume', due);
+  await dispatch(h, 'timer', due + 1000);
+  const partial = JSON.parse(String(workLog(h, job.id)[0].result));
+  assert.equal(partial.status, 'incomplete');
+  assert.deepEqual(partial.review, []);
+  assert.deepEqual(partial.provisional, [digest('2000')]);
+  assert.equal(partial.expiredItems, 1);
+  send(make(due + 300000, 0));
+  await dispatch(h, 'timer', due + 302000);
+  const expired = JSON.parse(String(workLog(h, job.id).find((r) => 'due' in r && r.due === due + 300000)?.result));
+  assert.equal(expired.status, 'expired');
+  assert.equal(expired.originalCovered, false);
+  assert.deepEqual(expired.review, []);
+});

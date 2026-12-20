@@ -1,5 +1,9 @@
 # Architecture
 
+## Supplemental feed freshness
+
+The per-agent review-feed monitor verifies the complete signed payload before selection. Capture and receipt age apply to the whole batch. Only supplemental stories use individual expiration during review. Alerts retain their all-current rule. Partial coverage cannot consume seen markers. See [Preservation](PRESERVATION.md).
+
 ## Alternative sources and timer evidence
 
 An independent review-feed grant binds the unavailable source and the private filter fingerprint. Candidate receipts cannot satisfy the original inventory. The monitor stores scoped identifiers, rejects withdrawn dependencies and leaves partial batches unconsumed. The separate interval trace reads one timer segment and never writes scheduler state. See [Preservation](PRESERVATION.md).

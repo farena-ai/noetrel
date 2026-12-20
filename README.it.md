@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 7.12.4 — **Fonti alternative sul traffico** · I resoconti dei timer distinguono i ritardi di completamento dalle variazioni di orario. [Vedi cosa è cambiato](#novità)
+> **Stato:** 7.12.5 — **Fonti supplementari** · Un titolo scaduto non nasconde più le notizie recenti dello stesso gruppo. [Vedi cosa è cambiato](#novità)
 >
 > Consulta i programmi di installazione disponibili e le firme nella [versione più recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guide di un minuto, registrate su un server di prova con un modello locale (in i
 
 ## Novità
 
+- **7.12.5** · Esamina separatamente le notizie supplementari e controlla quante sono scadute.
 - **7.12.4** · Esamina in privato i titoli alternativi mantenendo visibili le fonti non disponibili.
 - **7.12.3** · Esamina i riepiloghi salvati e valuta ogni modifica proposta separatamente.
-- **7.12.2** · Esamina offline i riepiloghi, le modifiche proposte e gli scostamenti dei timer di ogni agente.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versioni recenti · 19 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutt
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[7.12.5](https://github.com/farena-ai/noetrel/releases/tag/v7.12.5)** | Un titolo scaduto non nasconde più le notizie recenti dello stesso gruppo. Esamina separatamente le notizie supplementari e controlla quante sono scadute. |
 | **[7.12.4](https://github.com/farena-ai/noetrel/releases/tag/v7.12.4)** | I resoconti dei timer distinguono i ritardi di completamento dalle variazioni di orario. Esamina in privato i titoli alternativi mantenendo visibili le fonti non disponibili. |
 | **[7.12.3](https://github.com/farena-ai/noetrel/releases/tag/v7.12.3)** | I timer degli agenti possono attivarsi al secondo scelto per evitare ritardi cumulativi. Esamina i riepiloghi salvati e valuta ogni modifica proposta separatamente. |
 | **[7.12.2](https://github.com/farena-ai/noetrel/releases/tag/v7.12.2)** | Il riconoscimento vocale locale controlla meglio le ripetizioni troncate. Esamina offline i riepiloghi, le modifiche proposte e gli scostamenti dei timer di ogni agente. |

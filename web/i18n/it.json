@@ -1,4 +1,6 @@
 {
+  "One expired headline no longer hides fresh stories in the same batch.": "Un titolo scaduto non nasconde più le notizie recenti dello stesso gruppo.",
+  "Review supplemental stories separately and see how many expired.": "Esamina separatamente le notizie supplementari e controlla quante sono scadute.",
   "Timer reports now distinguish delayed finishes from changes in scheduled times.": "I resoconti dei timer distinguono i ritardi di completamento dalle variazioni di orario.",
   "Review alternative headlines privately while keeping unavailable sources visible.": "Esamina in privato i titoli alternativi mantenendo visibili le fonti non disponibili.",
   "Agent timers can wake at the selected second and avoid accumulating delays.": "I timer degli agenti possono attivarsi al secondo scelto per evitare ritardi cumulativi.",
@@ -30058,8 +30060,6 @@
   "Use a fictional topic with a summary approved for one chat only.": "Usa un argomento inventato con un riepilogo approvato per una sola chat.",
   "Ask about the same topic in that chat and a different channel.": "Chiedi dello stesso argomento in quella chat e in un altro canale.",
   "Only the approved chat should recall the test detail.": "Solo la chat autorizzata dovrebbe ricordare il dettaglio di prova.",
-  "Keep selected memories in private chats.": "Riserva alcuni ricordi alle chat private.",
-  "Check each agent’s style and scheduled work offline.": "Verifica offline lo stile e le attività programmate di ogni agente.",
   "Find exact matches in an agent’s memories first.": "Trova prima le corrispondenze esatte nei ricordi di un agente.",
   "Review historical records and test workflows offline.": "Esamina i dati storici e prova i flussi di lavoro offline.",
   "Check exact matches in memory": "Verifica le corrispondenze esatte nella memoria",

@@ -217,7 +217,10 @@ function check(h: Host, p: Program, b: Binding, input: Batch, key: string, signa
   }
   const oldest = Math.min(input.captured, ...(input.receipts ?? []).map((r) => r.observed));
   const evaluated = Math.max(now, due);
-  return evaluated - oldest < policy.freshness && (!(policy.alerts || policy.alternative) || input.items.every((item) => item.expires! > evaluated));
+  if (evaluated - oldest >= policy.freshness) return false;
+  // Supplemental stories expire independently. Alert batches still require every alert to be current.
+  if (policy.alternative) return !input.items.length || input.items.some((item) => item.expires! > evaluated);
+  return !policy.alerts || input.items.every((item) => item.expires! > evaluated);
 }
 function init(h: Host) {
   h.db.exec(
@@ -248,7 +251,9 @@ export function decideFeed(h: Host, p: Program, b: Binding, now: number, due: nu
     const occurrence = hash([p.portable, due]);
     const row = h.db.prepare('select payload from review_inputs where occurrence=?').get(occurrence);
     const review: string[] = [];
-    if (!row) return JSON.stringify({ occurrence, status: 'missing', review });
+    const { policy } = b;
+    const supplement = policy.alternative ? { originalCovered: false, reviewOnly: true, delivery: false } : {};
+    if (!row) return JSON.stringify({ occurrence, status: 'missing', review, ...supplement });
     const { input, key, signature } = JSON.parse(v.unseal(String(row.payload), occurrence)) as {
       input: Batch;
       key: string;
@@ -256,12 +261,12 @@ export function decideFeed(h: Host, p: Program, b: Binding, now: number, due: nu
     };
     const fresh = check(h, p, b, input, key, signature, now, due);
     h.db.prepare('delete from review_inputs where occurrence=?').run(occurrence);
-    if (!fresh) return JSON.stringify({ occurrence, status: 'expired', review });
+    if (!fresh) return JSON.stringify({ occurrence, status: 'expired', review, ...supplement });
     if (input.receipts?.some((r) => withdrawn(v, h.agent, [r.id, r.revision])))
-      return JSON.stringify({ occurrence, status: 'withdrawn', review });
-    const { policy } = b;
+      return JSON.stringify({ occurrence, status: 'withdrawn', review, ...supplement });
+    const current = policy.alternative ? input.items.filter((item) => item.expires! > Math.max(now, due)) : input.items;
     const exclusions = policy.alternative
-      ? { originalCovered: false, reviewOnly: true, delivery: false }
+      ? { ...supplement, expiredItems: input.items.length - current.length }
       : b.retired ? { retired: b.retired } : {};
     if (policy.extracts) {
       const find = h.db.prepare('select body from review_extracts where id=?');
@@ -282,7 +287,7 @@ export function decideFeed(h: Host, p: Program, b: Binding, now: number, due: nu
         });
       if (!verified) return JSON.stringify({ occurrence, status: 'unverified', review });
     }
-    const matches = input.items.filter(
+    const matches = current.filter(
       (item) =>
         !withdrawn(v, h.agent, [item.id]) &&
         policy.rules.every((r) => item.values[r.metric] >= (r.minimum ?? -Infinity) && item.values[r.metric] <= (r.maximum ?? Infinity)),

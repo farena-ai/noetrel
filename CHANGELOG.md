@@ -5,6 +5,11 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.12.5 (2026-12-19)
+
+- Fixed: One expired headline no longer hides fresh stories in the same batch.
+- New: Review supplemental stories separately and see how many expired.
+
 ## 7.12.4 (2026-12-19)
 
 - Fixed: Timer reports now distinguish delayed finishes from changes in scheduled times.

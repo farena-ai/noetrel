@@ -1,5 +1,9 @@
 # Roadmap
 
+## 7.12.5 — Supplemental reviews
+
+- Keep current stories when another headline expires. Report expired counts without treating a supplement as primary coverage.
+
 ## 7.12.4 — Alternative feeds and timer diagnostics
 
 - Review a separate public feed using private place and incident filters. Keep the original gap visible. Explain unmatched timer observations per agent without changing schedules.

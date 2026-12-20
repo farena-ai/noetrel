@@ -24,7 +24,7 @@
 
 **Mettre à jour :** sur un serveur Linux, `sudo noetrel update` (sauvegarde d’abord, revient en arrière s’il ne répond pas) · Docker : `sudo git pull && sudo docker compose up -d --build` · apps Windows et Mac : Réglages → Données et santé → Mises à jour · Android : Google Play. [Mettre à niveau](docs/INSTALL.md#upgrading).
 
-> **État :** 7.12.4 — **Sources alternatives d’information routière** · Les rapports des minuteries distinguent les fins tardives des changements d’horaire. [Voir les nouveautés](#quoi-de-neuf)
+> **État :** 7.12.5 — **Flux complémentaires** · Un titre expiré ne masque plus les articles récents du même lot. [Voir les nouveautés](#quoi-de-neuf)
 >
 > Consultez les programmes d’installation et leurs signatures dans la [dernière version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Des tutoriels d'une minute, enregistrés sur un serveur de test avec un modèle 
 
 ## Quoi de neuf
 
+- **7.12.5** · Examinez les articles complémentaires séparément et consultez le nombre d’articles expirés.
 - **7.12.4** · Examinez les autres titres en privé tout en gardant les sources indisponibles visibles.
 - **7.12.3** · Consultez les résumés enregistrés et décidez séparément de chaque modification proposée.
-- **7.12.2** · Vérifiez hors ligne les résumés, les modifications proposées et les décalages horaires de chaque agent.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versions récentes · 19 décembre 2026. [Journal complet](CHANGELOG.md) · [Tou
 
 | Version | Ce qui change pour vous |
 |---|---|
+| **[7.12.5](https://github.com/farena-ai/noetrel/releases/tag/v7.12.5)** | Un titre expiré ne masque plus les articles récents du même lot. Examinez les articles complémentaires séparément et consultez le nombre d’articles expirés. |
 | **[7.12.4](https://github.com/farena-ai/noetrel/releases/tag/v7.12.4)** | Les rapports des minuteries distinguent les fins tardives des changements d’horaire. Examinez les autres titres en privé tout en gardant les sources indisponibles visibles. |
 | **[7.12.3](https://github.com/farena-ai/noetrel/releases/tag/v7.12.3)** | Les minuteurs des agents peuvent se déclencher à la seconde choisie pour éviter les retards cumulés. Consultez les résumés enregistrés et décidez séparément de chaque modification proposée. |
 | **[7.12.2](https://github.com/farena-ai/noetrel/releases/tag/v7.12.2)** | La reconnaissance vocale locale vérifie mieux les répétitions tronquées. Vérifiez hors ligne les résumés, les modifications proposées et les décalages horaires de chaque agent. |

@@ -2,6 +2,23 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.12.5",
+   "date": "2026-12-19",
+   "title": "",
+   "items": [
+    {
+     "id": "7-12-5-review-supplemental-stories-separately-a",
+     "kind": "new",
+     "text": "Review supplemental stories separately and see how many expired."
+    },
+    {
+     "id": "7-12-5-one-expired-headline-no-longer",
+     "kind": "fixed",
+     "text": "One expired headline no longer hides fresh stories in the same batch."
+    }
+   ]
+  },
+  {
    "version": "7.12.4",
    "date": "2026-12-19",
    "title": "",
@@ -122,23 +139,6 @@
      "id": "7-10-0-review-historical-records-and-test",
      "kind": "new",
      "text": "Review historical records and test workflows offline."
-    }
-   ]
-  },
-  {
-   "version": "7.9.0",
-   "date": "2026-12-17",
-   "title": "",
-   "items": [
-    {
-     "id": "7-9-0-keep-selected-memories-in-private",
-     "kind": "new",
-     "text": "Keep selected memories in private chats."
-    },
-    {
-     "id": "7-9-0-check-each-agents-style-and",
-     "kind": "new",
-     "text": "Check each agent’s style and scheduled work offline."
     }
    ]
   }
