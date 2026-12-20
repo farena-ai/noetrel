@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.12.5 — **Ergänzende Quellen** · Eine abgelaufene Schlagzeile verdeckt keine aktuellen Beiträge derselben Lieferung mehr. [Was sich geändert hat](#was-ist-neu)
+> **Status:** 7.12.6 — **Anfragelimits für Feeds** · Feed-Prüfungen beachten die Wartezeiten der Anbieter auch nach einem Neustart. [Was sich geändert hat](#was-ist-neu)
 >
 > Verfügbare Installationsprogramme und Angaben zur Signatur findest du in der [aktuellen Version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Einminütige Anleitungen, aufgenommen auf einem Testserver mit einem lokalen Mod
 
 ## Was ist neu
 
+- **7.12.6** · Legen Sie Anfrageabstände pro Anbieter fest. Die Verläufe bleiben je Agent getrennt.
 - **7.12.5** · Prüfen Sie ergänzende Meldungen separat und sehen Sie, wie viele abgelaufen sind.
 - **7.12.4** · Prüfen Sie alternative Schlagzeilen privat. Nicht verfügbare Quellen bleiben sichtbar.
-- **7.12.3** · Prüfe gespeicherte Zusammenfassungen und entscheide über jeden Änderungsvorschlag einzeln.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Aktuelle Releases · 19. Dezember 2026. [Vollständiges Änderungsprotokoll](CHA
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[7.12.6](https://github.com/farena-ai/noetrel/releases/tag/v7.12.6)** | Feed-Prüfungen beachten die Wartezeiten der Anbieter auch nach einem Neustart. Legen Sie Anfrageabstände pro Anbieter fest. Die Verläufe bleiben je Agent getrennt. |
 | **[7.12.5](https://github.com/farena-ai/noetrel/releases/tag/v7.12.5)** | Eine abgelaufene Schlagzeile verdeckt keine aktuellen Beiträge derselben Lieferung mehr. Prüfen Sie ergänzende Meldungen separat und sehen Sie, wie viele abgelaufen sind. |
 | **[7.12.4](https://github.com/farena-ai/noetrel/releases/tag/v7.12.4)** | Timerberichte unterscheiden jetzt verspätete Abschlüsse von geänderten Startterminen. Prüfen Sie alternative Schlagzeilen privat. Nicht verfügbare Quellen bleiben sichtbar. |
 | **[7.12.3](https://github.com/farena-ai/noetrel/releases/tag/v7.12.3)** | Agenten können zur gewählten Sekunde starten und so zunehmende Verzögerungen vermeiden. Prüfe gespeicherte Zusammenfassungen und entscheide über jeden Änderungsvorschlag einzeln. |

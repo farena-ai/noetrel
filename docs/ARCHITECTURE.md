@@ -1,5 +1,9 @@
 # Architecture
 
+## Provider request pacing
+
+An offline operator reserves a request window before collection and commits its outcome separately. A local SQLite ledger uses the agent, profile, account and source to group competing filters. Only a current ticket can settle an attempt. There is no network call, grant, scheduler change or coverage receipt in this layer. See [Preservation](PRESERVATION.md).
+
 ## Supplemental feed freshness
 
 The per-agent review-feed monitor verifies the complete signed payload before selection. Capture and receipt age apply to the whole batch. Only supplemental stories use individual expiration during review. Alerts retain their all-current rule. Partial coverage cannot consume seen markers. See [Preservation](PRESERVATION.md).

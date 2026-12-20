@@ -1,4 +1,6 @@
 {
+  "Feed reviews now respect provider retry times across restarts.": "As verificações respeitam os tempos de espera dos provedores mesmo após reiniciar.",
+  "Space requests by provider and keep each agent’s history separate.": "Defina intervalos por provedor e mantenha o histórico de cada agente separado.",
   "One expired headline no longer hides fresh stories in the same batch.": "Uma manchete expirada não oculta mais notícias recentes do mesmo lote.",
   "Review supplemental stories separately and see how many expired.": "Analise as notícias complementares separadamente e veja quantas expiraram.",
   "Timer reports now distinguish delayed finishes from changes in scheduled times.": "Os relatórios dos temporizadores diferenciam atrasos na conclusão de mudanças de horário.",
@@ -30060,8 +30062,9 @@
   "Use a fictional topic with a summary approved for one chat only.": "Use um assunto fictício com um resumo aprovado para apenas uma conversa.",
   "Ask about the same topic in that chat and a different channel.": "Pergunte sobre o mesmo assunto nessa conversa e em outro canal.",
   "Only the approved chat should recall the test detail.": "Só a conversa autorizada deve lembrar o detalhe de teste.",
-  "Find exact matches in an agent’s memories first.": "Veja primeiro as correspondências exatas nas memórias de um agente.",
-  "Review historical records and test workflows offline.": "Revise o histórico e teste os fluxos de trabalho offline.",
+  "Compare feed provider retry times": "Comparar tempos de espera do provedor",
+  "Open the fictional example and ask when the next request is allowed.": "Abra o exemplo fictício e pergunte quando a próxima solicitação será permitida.",
+  "The next request waits until 10:30, even after the restart.": "A próxima solicitação aguarda até as 10h30, mesmo após a reinicialização.",
   "Check exact matches in memory": "Verifique correspondências exatas na memória",
   "Choose a harmless saved note and copy its exact wording.": "Escolha uma nota salva sem dados sensíveis e copie o texto exato.",
   "Send those words in a new chat with the same agent.": "Envie essas palavras em uma nova conversa com o mesmo agente.",

@@ -24,7 +24,7 @@
 
 **Actualizar:** en un servidor Linux, `sudo noetrel update` (antes hace una copia de seguridad y vuelve atrás si el servidor no responde) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows y Mac: Ajustes → Datos y salud → Actualizaciones · Android: Google Play. [Cómo actualizar](docs/INSTALL.md#upgrading).
 
-> **Estado:** 7.12.5 — **Fuentes complementarias** · Un titular caducado ya no oculta noticias recientes del mismo lote. [Ver qué cambió](#novedades)
+> **Estado:** 7.12.6 — **Límites de solicitudes** · Las revisiones respetan los tiempos de espera de cada proveedor incluso tras reiniciar. [Ver qué cambió](#novedades)
 >
 > Consulta los instaladores y sus firmas en la [última versión](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guías de un minuto, grabadas en un servidor de prueba con un modelo local (en i
 
 ## Novedades
 
+- **7.12.6** · Espacia las solicitudes por proveedor y mantén separado el historial de cada agente.
 - **7.12.5** · Revisa las noticias complementarias por separado y consulta cuántas han caducado.
 - **7.12.4** · Revisa titulares alternativos en privado sin ocultar las fuentes no disponibles.
-- **7.12.3** · Revisa los resúmenes guardados y decide sobre cada cambio propuesto por separado.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versiones recientes · 19 de diciembre de 2026. [Historial completo](CHANGELOG.m
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[7.12.6](https://github.com/farena-ai/noetrel/releases/tag/v7.12.6)** | Las revisiones respetan los tiempos de espera de cada proveedor incluso tras reiniciar. Espacia las solicitudes por proveedor y mantén separado el historial de cada agente. |
 | **[7.12.5](https://github.com/farena-ai/noetrel/releases/tag/v7.12.5)** | Un titular caducado ya no oculta noticias recientes del mismo lote. Revisa las noticias complementarias por separado y consulta cuántas han caducado. |
 | **[7.12.4](https://github.com/farena-ai/noetrel/releases/tag/v7.12.4)** | Los informes de los temporizadores distinguen los retrasos al finalizar de los cambios de horario. Revisa titulares alternativos en privado sin ocultar las fuentes no disponibles. |
 | **[7.12.3](https://github.com/farena-ai/noetrel/releases/tag/v7.12.3)** | Los temporizadores de cada agente pueden activarse en el segundo elegido para evitar retrasos acumulados. Revisa los resúmenes guardados y decide sobre cada cambio propuesto por separado. |

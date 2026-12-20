@@ -1,5 +1,9 @@
 # Roadmap
 
+## 7.12.6 — Feed request limits
+
+- Coordinate provider requests across restarts, respect retry times and isolate request records per agent.
+
 ## 7.12.5 — Supplemental reviews
 
 - Keep current stories when another headline expires. Report expired counts without treating a supplement as primary coverage.

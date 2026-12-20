@@ -2,6 +2,26 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.12.6",
+   "date": "2026-12-19",
+   "title": "",
+   "items": [
+    {
+     "id": "7-12-6-space-requests-by-provider-and",
+     "kind": "new",
+     "text": "Space requests by provider and keep each agent’s history separate."
+    },
+    {
+     "id": "7-12-6-feed-reviews-now-respect-provider",
+     "kind": "fixed",
+     "text": "Feed reviews now respect provider retry times across restarts.",
+     "try": [
+      "feed-retry"
+     ]
+    }
+   ]
+  },
+  {
    "version": "7.12.5",
    "date": "2026-12-19",
    "title": "",
@@ -117,28 +137,6 @@
      "id": "7-11-0-keep-incomplete-sources-on-hold",
      "kind": "new",
      "text": "Keep incomplete sources on hold without losing your place."
-    }
-   ]
-  },
-  {
-   "version": "7.10.0",
-   "date": "2026-12-17",
-   "title": "",
-   "items": [
-    {
-     "id": "7-10-0-find-exact-matches-in-an",
-     "kind": "new",
-     "text": "Find exact matches in an agent’s memories first.",
-     "link": "#view=memory",
-     "owner": true,
-     "try": [
-      "exact-memory"
-     ]
-    },
-    {
-     "id": "7-10-0-review-historical-records-and-test",
-     "kind": "new",
-     "text": "Review historical records and test workflows offline."
     }
    ]
   }

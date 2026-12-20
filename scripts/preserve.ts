@@ -24,7 +24,7 @@ import { relay, verifyResponse } from '../src/preservation/relay.ts';
 
 import { sealQueue, openQueue } from '../src/preservation/records.ts';
 import { reconcileQueues, decide, readSnapshot, resolveIdentity } from '../src/preservation/recovery.ts';
-import { withdraw, deadlines } from '../src/preservation/reasoning.ts';
+import { withdraw, withdrawn, deadlines } from '../src/preservation/reasoning.ts';
 import { digest, readonlyDB } from '../src/preservation/vault.ts';
 import { assess, simulate, clinicalCheck, matrix, activity, replay, compileWork } from '../src/preservation/qualification.ts';
 import {
@@ -503,6 +503,21 @@ try {
               emit({ count: entries.length });
               break;
             }
+            case 'reserve-feed':
+            case 'finish-feed': {
+              const now = Date.now();
+              const active = reviewState(h).find((row) => row.id === op.program.id && row.version === op.program.version);
+              if (!active || !['suspended', 'ready'].includes(active.state)) throw Error('No pending occurrence');
+              const { feed } = (await import('../src/preservation/portable710.ts')).lease(h, op.program, Math.max(now, active.due), active.due);
+              if (!feed?.policy.sources?.includes(op.source) || withdrawn(controlVault(h), id, [op.source]))
+                throw Error('Unavailable feed source');
+              const source = { agent: id, account: feed.account, profile: feed.profile, source: op.source };
+              const pacing = await import('../src/preservation/feed-pacing.ts');
+              emit(op.operation === 'reserve-feed'
+                ? pacing.reserveFeed(h, source, op.spacingMs, now)
+                : pacing.finishFeed(h, source, op.ticket, op.result, now));
+              break;
+            }
             case 'review-alerts':
             case 'prepare-papers':
             case 'prepare-pages':
@@ -813,7 +828,7 @@ try {
             default:
               changeProgram(h, op.id, op.operation, Date.now(), op.occurrence);
           }
-          emit(reviewState(h));
+          if (op.operation !== 'reserve-feed' && op.operation !== 'finish-feed') emit(reviewState(h));
           break;
         }
         if (command === 'reconcile') {

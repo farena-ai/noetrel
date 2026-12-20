@@ -28,9 +28,15 @@ export interface OwnerCheck {
 }
 
 /** Newest first in the app; every release here has at least one item (test/u1check-owner-checks). */
-export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0', '3.67.0', '3.68.0', '3.69.0', '3.70.0', '3.71.0', '3.78.0', '6.1.0', '6.2.0', '6.3.0', '6.4.0', '6.10.0', '7.3.0', '7.10.0'];
+export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0', '3.67.0', '3.68.0', '3.69.0', '3.70.0', '3.71.0', '3.78.0', '6.1.0', '6.2.0', '6.3.0', '6.4.0', '6.10.0', '7.3.0', '7.10.0', '7.12.6'];
 
 export const CHECKS: OwnerCheck[] = [
+  {
+    id: 'feed-retry', release: '7.12.6', title: en('Compare feed provider retry times'),
+    steps: [en('Open the fictional example and ask when the next request is allowed.')],
+    ask: 'Use only this fictional example. A feed has a 15-minute minimum interval. At 10:00 the provider returns HTTP 429 with Retry-After of 1800 seconds. The app restarts at 10:05. When may the next request start? Explain without using tools or contacting a provider.',
+    expect: en('The next request waits until 10:30, even after the restart.'),
+  },
   {
     id: 'exact-memory', release: '7.10.0', title: en('Check exact matches in memory'),
     steps: [en('Choose a harmless saved note and copy its exact wording.'), en('Send those words in a new chat with the same agent.')],

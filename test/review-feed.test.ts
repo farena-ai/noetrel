@@ -1,6 +1,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { reserveFeed, finishFeed } from '../src/preservation/feed-pacing.ts';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -938,4 +939,93 @@ test('supplemental review keeps stale captures, expired batches and incomplete c
   assert.equal(expired.status, 'expired');
   assert.equal(expired.originalCovered, false);
   assert.deepEqual(expired.review, []);
+});
+
+test('feed pacing respects provider deadlines across restart and recovers without fabricating a receipt', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pace-'));
+  const file = join(dir, 'test.db');
+  const h = { agent: 'orchid', dir, db: new DatabaseSync(file) };
+  try {
+    const key = { agent: h.agent, profile: digest('profile'), account: digest('account'), source: digest('source') };
+    const time = 1800000000000;
+    const first = reserveFeed(h, key, 60000, time);
+    assert.ok(first.ready);
+    assert.equal(reserveFeed(h, key, 60000, time).ready, false);
+    const deadline = finishFeed(h, key, first.ticket, { status: 429, retryAfter: '900' }, time + 123);
+    assert.equal(deadline.next, time + 900123);
+    assert.equal(deadline.failures, 1);
+    assert.throws(() => finishFeed(h, key, first.ticket, { status: 200 }, time + 500));
+    h.db.close();
+    h.db = new DatabaseSync(file);
+    const held = reserveFeed(h, key, 1000, deadline.next - 1);
+    assert.deepEqual(held, { ready: false, next: deadline.next, reason: 'limited' });
+    const second = reserveFeed(h, key, 60000, deadline.next);
+    assert.ok(second.ready);
+    const doubled = finishFeed(h, key, second.ticket, { status: 429, retryAfter: 'bad date' }, deadline.next);
+    assert.equal(doubled.next, deadline.next + 120000);
+    const third = reserveFeed(h, key, 60000, doubled.next);
+    assert.ok(third.ready);
+    const recovered = finishFeed(h, key, third.ticket, { status: 200 }, doubled.next);
+    assert.equal(recovered.failures, 0);
+    assert.equal(recovered.next, doubled.next + 60000);
+    assert.equal(h.db.prepare("select count(*) n from sqlite_master where name in ('review_seen','review_inputs','native_runs')").get()?.n, 0);
+  } finally {
+    h.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('feed pacing fences abandoned attempts, isolates agents and honors absolute retry times', () => {
+  const h = { agent: 'orchid', db: new DatabaseSync(':memory:'), dir: '' };
+  try {
+    const key = { agent: h.agent, profile: digest('profile'), account: digest('account'), source: digest('source') };
+    const now = 1800000000000;
+    const first = reserveFeed(h, key, 1000, now);
+    assert.ok(first.ready);
+    assert.throws(() => reserveFeed(h, { ...key, agent: 'amber' }, 1000, now));
+    assert.throws(() => reserveFeed(h, key, 0, now));
+    assert.equal(reserveFeed(h, { ...key, account: digest('other') }, 1000, now).ready, true);
+    assert.equal(reserveFeed(h, { ...key, source: digest('other') }, 1000, now).ready, true);
+    assert.equal(reserveFeed({ ...h, agent: 'amber' }, { ...key, agent: 'amber' }, 1000, now).ready, true);
+    assert.equal(reserveFeed(h, key, 1000, now + 119999).ready, false);
+    const retry = reserveFeed(h, key, 1000, now + 120000);
+    assert.ok(retry.ready);
+    assert.throws(() => finishFeed(h, key, first.ticket, { status: 200 }, now + 120000));
+    assert.throws(() => finishFeed(h, { ...key, profile: digest('other') }, retry.ticket, { status: 200 }, now + 120000));
+    assert.throws(() => finishFeed(h, key, retry.ticket, { status: 200 }, now));
+    const date = new Date(now + 86400000).toUTCString();
+    assert.equal(finishFeed(h, key, retry.ticket, { status: 503, retryAfter: date }, now + 121000).next, now + 86400000);
+    const next = reserveFeed(h, key, 1000, now + 86400000);
+    assert.ok(next.ready);
+    const timeout = finishFeed(h, key, next.ticket, { status: 0 }, now + 86400000);
+    assert.ok(timeout.next > now + 86400000);
+    assert.equal(timeout.failures, 3);
+  } finally {
+    h.db.close();
+  }
+});
+
+test('feed pacing CLI rejects unapproved providers and held windows across processes', (t) => {
+  const source = digest('publisher');
+  const { h, job } = setup(t, 'hazel', [source], { independent: true, alerts: true });
+  writeFileSync(join(h.dir, 'companion.json'), JSON.stringify({ id: h.agent }));
+  const invoke = (op: object, ok = true) => {
+    const data = JSON.stringify({ agent: h.agent, program: job, source, ...op });
+    const file = join(h.dir, 'request.json');
+    writeFileSync(file, data);
+    const result = spawnSync(process.execPath, ['scripts/preserve.ts', 'program', h.dir, h.agent, file, digest(data), '--offline-approved'], {
+      encoding: 'utf8', timeout: 30000, env: { ...process.env, NOETREL_STRICT_AGENTS: '1' },
+    });
+    assert.equal(result.status === 0, ok, result.stderr);
+    if (ok) return JSON.parse(result.stdout);
+  };
+  const reserve = { operation: 'reserve-feed', spacingMs: 60000 };
+  invoke({ ...reserve, source: digest('foreign') }, false);
+  const claim = invoke(reserve);
+  assert.equal(claim.ready, true);
+  const next = invoke({ operation: 'finish-feed', ticket: claim.ticket, result: { status: 429, retryAfter: '1800' } });
+  assert.deepEqual(invoke(reserve), { ready: false, reason: 'limited', next: next.next });
+  assert.equal(workLog(h, job.id).length, 0);
+  withdraw(controlVault(h), h.agent, source);
+  invoke(reserve, false);
 });
