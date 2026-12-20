@@ -55,7 +55,7 @@ import { languageLine, talkLanguage } from './i18n.ts';
 import { ownerFocused } from './traits.ts';
 import { currentFocus, focusShortNow } from './day-flow/focus.ts';
 import { threadsNote, dayPhaseNote } from './life.ts';
-import { analyzeRhythm, buildTurnFlowBrief, CONVERSATION_FLOW_MARK, realismSettings } from './conversation-flow.ts';
+import { analyzeRhythm, buildTurnFlowBrief, CONVERSATION_FLOW_MARK, realismScope, realismSettings, stripSpeakerPrefix } from './conversation-flow.ts';
 import { narrativeStoreOf } from './narrative-memory.ts';
 import { atmosphereCue, atmosphereStoreOf } from './atmosphere.ts';
 import { zonedParts } from './planner.ts';
@@ -359,36 +359,40 @@ export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions
   // LINKAWARE: who is linked and who wrote (never what), the owner's own chats only (src/link-aware.ts).
   const linked = directOwnerInput && !opts.group && !opts.externalApp && !opts.outside ? linkedFriendsNote(app) : undefined;
   if (linked) messages.push({ role: 'system', content: linked });
-  // 7.14.0: Unified Conversation Flow Brief (rhythm, implicit atmosphere, living story arcs, shared lore,
-  // cross-channel top-of-mind, and living day phase), strictly isolated per companion & space.
+  // 7.14.1: Unified Conversation Flow Brief, strictly scoped by conversation trust level:
+  // - owner-full (1:1 web/DM): rhythm, atmosphere, arcs, lore, cross-channel mind, living day
+  // - owner-work (Discord work server channel): rhythm, atmosphere, work-space arcs & work-space mind only
+  // - room (Discord server channels, Telegram groups, multi-companion group chats): room-scoped rhythm & deterministic atmosphere ONLY
   // Placed inside the primary system message (never after trailing user/tool turns).
-  if (directOwnerInput && !opts.replay && !opts.group && !opts.externalApp && !opts.outside && !app.demo && !conv.partner && conv.mode === 'chat' && messages.length > 0 && messages[0].role === 'system' && messages[messages.length - 1]?.role === 'user') {
+  const rScope = realismScope(app, conv, opts, directOwnerInput);
+  if (rScope !== 'none' && messages.length > 0 && messages[0].role === 'system' && messages[messages.length - 1]?.role !== 'tool') {
     const rCfg = realismSettings(app);
     const now = app.now();
     const nowMs = now.getTime();
-    const turnSpace = spaceOf(app, conv) === 'work' ? 'work' : 'personal';
-    const inSharedScene = Boolean(store.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='shared_scene_seats'").get() && store.db.prepare('SELECT 1 FROM shared_scene_seats WHERE conversation_id = ? LIMIT 1').get(conv.id));
+    const turnSpace = rScope === 'owner-work' || spaceOf(app, conv) === 'work' ? 'work' : 'personal';
+    const inSharedScene = Boolean(store.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='scene_seats'").get() && store.db.prepare('SELECT 1 FROM scene_seats WHERE conversation_id = ? LIMIT 1').get(conv.id));
     const recent = store.messages(conv.id).slice(-12);
     const lastUser = [...recent].reverse().find((m) => m.role === 'user');
-    const userText = lastUser?.content ?? '';
+    const userText = stripSpeakerPrefix(lastUser?.content ?? '');
     const snap = rCfg.implicitAtmosphere ? atmosphereStoreOf(store.db).get(conv.id, nowMs) : undefined;
     const heavyBeat = Boolean(cue) || snap?.wants === 'listen' || snap?.wants === 'space';
     const rhythm = rCfg.rhythmGovernor
       ? analyzeRhythm(recent, userText, { casual: true, taskFocused: Boolean(taskFocused), minCuriosity: band(app.persona.traits?.curiosity ?? 5) === 0 })
       : undefined;
-    const ns = narrativeStoreOf(store.db);
-    const arcs = rCfg.narrativeMemory && !taskFocused && currentSettings.memory?.enabled !== false
+    const allowOwnerNarrative = rScope === 'owner-full' || rScope === 'owner-work';
+    const ns = allowOwnerNarrative ? narrativeStoreOf(store.db) : undefined;
+    const arcs = ns && rCfg.narrativeMemory && !taskFocused && currentSettings.memory?.enabled !== false
       ? ns.activeArcsNote({ space: turnSpace, privateConvId: conv.private ? conv.id : null, userText, nowMs })
       : undefined;
-    const lore = rCfg.sharedLore && !taskFocused && !heavyBeat
+    const lore = ns && rScope === 'owner-full' && rCfg.sharedLore && !taskFocused && !heavyBeat
       ? ns.matchingLoreNote({ userText, privateConvId: conv.private ? conv.id : null, nowMs, markUsed: true })
       : undefined;
-    const topOfMind = rCfg.crossChannelMind && !conv.private && !inSharedScene
+    const topOfMind = ns && rCfg.crossChannelMind && !conv.private && !inSharedScene
       ? ns.topOfMindNote({ channel: conv.channel, conversationId: conv.id, space: turnSpace, nowMs })
       : undefined;
     const localHour = zonedParts(now, currentSettings.timeZone).h;
     const today = localDate(now.toISOString(), currentSettings.timeZone);
-    const dayPhase = rCfg.livingDay && !taskFocused && !heavyBeat && app.life
+    const dayPhase = rScope === 'owner-full' && rCfg.livingDay && !taskFocused && !heavyBeat && app.life
       ? dayPhaseNote(app.life.get(today), localHour)
       : undefined;
     const flowNote = buildTurnFlowBrief({

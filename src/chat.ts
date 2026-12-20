@@ -26,7 +26,7 @@ import { turnHooks } from './turn-hooks.ts';
 import { smallTalk } from './expression.ts';
 import { continuity } from './companion-continuity.ts';
 import { actionStatusHint, conversationVoice, quietReplyHint, quietReaction, replyFocus } from './conversation-voice.ts';
-import { realismSettings, splitNaturalBeats, type NaturalBeat } from './conversation-flow.ts';
+import { realismScope, realismSettings, splitNaturalBeats, stripSpeakerPrefix, type NaturalBeat } from './conversation-flow.ts';
 import { narrativeStoreOf } from './narrative-memory.ts';
 import { observeDeterministicAtmosphere, refreshAtmosphereAsync } from './atmosphere.ts';
 import { zonedParts } from './planner.ts';
@@ -2664,27 +2664,29 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   let innerState = directOwnerInput && app.inner && innerEnabled(app) && !workNow
     ? (Object.hasOwn(opts, 'resume') ? app.inner.get() : app.inner.onOwnerMessage(text, gapHours, now, app.persona.name))
     : undefined;
-  if (directOwnerInput && !opts.replay && !opts.resume && !opts.group && !app.demo && !conv.partner && conv.mode === 'chat') {
+  const rScope = realismScope(app, conv, opts, directOwnerInput);
+  if (rScope !== 'none' && !opts.resume) {
     const rCfg = realismSettings(app);
     const curS = app.settings.get();
-    const turnSpace = workNow ? 'work' : 'personal';
+    const cleanText = stripSpeakerPrefix(text);
+    const turnSpace = rScope === 'owner-work' || workNow ? 'work' : 'personal';
     const day = localDate(now.toISOString(), curS.timeZone);
     let hasHeavyOpenArc = false;
-    if (rCfg.narrativeMemory && curS.memory?.enabled !== false) {
+    if ((rScope === 'owner-full' || rScope === 'owner-work') && rCfg.narrativeMemory && curS.memory?.enabled !== false && cleanText) {
       try {
         const ns = narrativeStoreOf(store.db);
-        ns.observeMessage(text, { day, nowIso: now.toISOString(), space: turnSpace, privateConvId: conv.private ? conv.id : null });
+        ns.observeMessage(cleanText, { day, nowIso: now.toISOString(), space: turnSpace, privateConvId: conv.private ? conv.id : null });
         hasHeavyOpenArc = ns.listArcs({ status: 'open', space: turnSpace, privateConvId: conv.private ? conv.id : null, limit: 6 }).some((a) => a.salience >= 5);
       } catch (err) {
         console.warn(`narrative arcs: ${(err as Error).message}`);
       }
     }
-    if (rCfg.implicitAtmosphere) {
+    if (rCfg.implicitAtmosphere && cleanText) {
       try {
         observeDeterministicAtmosphere(store.db, {
           conversationId: conv.id,
           recent: store.messages(conv.id).slice(-8),
-          userText: text,
+          userText: cleanText,
           localHour: zonedParts(now, curS.timeZone).h,
           now,
           hasHeavyOpenArc,
@@ -3995,38 +3997,10 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   // C1: what goes on her last message when the turn ends (src/turn-steps.ts), then done.
   lastAssistantId = yield* finishTurn({ app, store, conv, opts, rec, s, text, userMsg, signal, meter, nudge, autoSkill, mentionHits, pluginSteps, checks, memMark, model, provider, lastAssistantId, pendingAttachments: Boolean(pendingImages.length || pendingProof.length || pendingFiles.length), takeImages, addAssistantMessage });
   let beats: NaturalBeat[] | undefined;
+  const finalMsg = lastAssistantId ? store.messageById(lastAssistantId) : undefined;
   if (!conv.partner && !checkpointExternal && !opts.editor && !opts.replay && !opts.group && !app.member && !app.demo) {
-    const finalMsg = lastAssistantId ? store.messageById(lastAssistantId) : undefined;
     if (observeQuality && chatVoice && finalMsg?.content && !finalMsg.meta?.blocked && !signal.aborted && directOwnerInput) {
       offerRating(app, userMsg.id, finalMsg, provider.config.id + '/' + model);
-    }
-    if (directOwnerInput && conv.mode === 'chat' && finalMsg?.content && !finalMsg.meta?.blocked && !signal.aborted) {
-      const rCfg = realismSettings(app);
-      if (rCfg.crossChannelMind && !conv.private) {
-        try {
-          const inScene = Boolean(store.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='shared_scene_seats'").get() && store.db.prepare('SELECT 1 FROM shared_scene_seats WHERE conversation_id = ? LIMIT 1').get(conv.id));
-          if (!inScene) {
-            const snippet = `${text.replace(/\s+/g, ' ').slice(0, 75)} -> ${finalMsg.content.replace(/\s+/g, ' ').slice(0, 85)}`;
-            narrativeStoreOf(store.db).recordWorkingBeat({
-              channel: conv.channel,
-              conversationId: conv.id,
-              space: workNow ? 'work' : 'personal',
-              summary: snippet,
-              nowIso: app.now().toISOString(),
-            });
-          }
-        } catch {
-          /* best-effort working memory */
-        }
-      }
-      if (rCfg.multiBeat && !isTaskFocused(proactive)) {
-        const split = splitNaturalBeats(finalMsg.content, { enabled: true, casual: true });
-        if (split.length > 1) beats = split;
-      }
-      if (rCfg.implicitAtmosphere && rCfg.asyncAtmosphere) {
-        const recentSnap = store.messages(conv.id).slice(-6);
-        void refreshAtmosphereAsync(app, conv, recentSnap).catch(() => {});
-      }
     }
     observeTurnForSelfImprovement(app, {
       conversationId: conv.id,
@@ -4037,6 +4011,34 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       ...(conv.mode === 'coding' ? { codingCheck: checkedResult() ?? 'unchecked' } : {}),
       receipts: receipts.map((r) => ({ name: r.name, status: r.status, output: r.output })),
     });
+  }
+  if ((rScope === 'owner-full' || rScope === 'owner-work') && !opts.editor && finalMsg?.content && !finalMsg.meta?.blocked && !signal.aborted) {
+    const rCfg = realismSettings(app);
+    if (rCfg.crossChannelMind && !conv.private) {
+      try {
+        const inScene = Boolean(store.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='scene_seats'").get() && store.db.prepare('SELECT 1 FROM scene_seats WHERE conversation_id = ? LIMIT 1').get(conv.id));
+        if (!inScene) {
+          const snippet = `${stripSpeakerPrefix(text).replace(/\s+/g, ' ').slice(0, 75)} -> ${finalMsg.content.replace(/\s+/g, ' ').slice(0, 85)}`;
+          narrativeStoreOf(store.db).recordWorkingBeat({
+            channel: conv.channel,
+            conversationId: conv.id,
+            space: rScope === 'owner-work' || workNow ? 'work' : 'personal',
+            summary: snippet,
+            nowIso: app.now().toISOString(),
+          });
+        }
+      } catch {
+        /* best-effort working memory */
+      }
+    }
+    if (rScope === 'owner-full' && rCfg.multiBeat && !isTaskFocused(proactive)) {
+      const split = splitNaturalBeats(finalMsg.content, { enabled: true, casual: true });
+      if (split.length > 1) beats = split;
+    }
+    if (rScope === 'owner-full' && rCfg.implicitAtmosphere && rCfg.asyncAtmosphere) {
+      const recentSnap = store.messages(conv.id).slice(-6);
+      void refreshAtmosphereAsync(app, conv, recentSnap).catch(() => {});
+    }
   }
   yield beats ? { type: 'done', messageId: lastAssistantId, beats } : { type: 'done', messageId: lastAssistantId };
   } finally {

@@ -8,7 +8,9 @@ import test from 'node:test';
 import { OwnerAuth } from '../src/auth.ts';
 import { atmosphereCue, atmosphereStoreOf, observeDeterministicAtmosphere } from '../src/atmosphere.ts';
 import { CompanionSettings } from '../src/companions.ts';
-import { analyzeRhythm, buildTurnFlowBrief, cleanRealism, CONVERSATION_FLOW_MARK, splitNaturalBeats } from '../src/conversation-flow.ts';
+import { analyzeRhythm, buildTurnFlowBrief, cleanRealism, CONVERSATION_FLOW_MARK, realismScope, splitNaturalBeats, stripSpeakerPrefix } from '../src/conversation-flow.ts';
+import { naturalParts } from '../src/bridges/pace.ts';
+import { runTurn } from '../src/chat.ts';
 import { dayPhaseNote } from '../src/life.ts';
 import { MemoryStore } from '../src/memory.ts';
 import { scoreCandidates } from '../src/memory-rank.ts';
@@ -238,4 +240,167 @@ test('Per-agent isolation & HTTP API: realism settings, arcs, lore, and barge-in
   // HTML + CSS + UI wiring sanity
   const html = readFileSync(join(ROOT, 'web', 'index.html'), 'utf8');
   assert.ok(html.includes('id="rl-box"') && html.includes('id="rl-coalesce"') && html.includes('id="rl-lore-add"'));
+});
+
+test('7.14.1: realismScope matrix, speaker-prefix stripping, groupFrom filtering, and bridge multiBeat', () => {
+  const baseApp = { demo: false, member: undefined, offRecord: false };
+  assert.equal(realismScope(baseApp, { mode: 'chat', channel: 'web', partner: null }, {}, true), 'owner-full');
+  assert.equal(realismScope(baseApp, { mode: 'chat', channel: 'discord-nsfw', partner: null }, {}, true), 'owner-full');
+  assert.equal(realismScope(baseApp, { mode: 'chat', channel: 'discord-work-nsfw', partner: null }, {}, false), 'owner-work');
+  assert.equal(realismScope(baseApp, { mode: 'chat', channel: 'discord-work', partner: null }, {}, false), 'owner-work');
+  assert.equal(realismScope(baseApp, { mode: 'chat', channel: 'discord-work-nsfw', partner: null }, { partnerAuthor: { platform: 'discord', id: 'u2' } }, false), 'none');
+  assert.equal(realismScope(baseApp, { mode: 'chat', channel: 'discord-nsfw', partner: 'people in a Discord channel' }, {}, false), 'room');
+  assert.equal(realismScope(baseApp, { mode: 'chat', channel: 'telegram', partner: 'group chat' }, {}, false), 'room');
+  assert.equal(realismScope(baseApp, { mode: 'chat', channel: 'group', partner: null }, { group: { ownerTurn: true, crisis: false, adult: false, others: ['Stacy'], otherIds: ['stacy'], approvals: true, note: 'room' } }, false), 'room');
+  assert.equal(realismScope(baseApp, { mode: 'chat', channel: 'group', partner: null }, { group: { ownerTurn: false, crisis: false, adult: false, others: ['Stacy'], otherIds: ['stacy'], approvals: false, handoff: true, note: 'handoff' } }, false), 'none');
+  assert.equal(realismScope(baseApp, { mode: 'chat', channel: 'discord-nsfw', partner: 'people in a Discord channel' }, { discordTurn: { bot: true, social: true, direct: false, farewell: false } }, false), 'none');
+  assert.equal(realismScope(baseApp, { mode: 'chat', channel: 'discord-nsfw', partner: 'people in a Discord channel' }, { discordTurn: { bot: false, social: true, direct: false, farewell: true } }, false), 'none');
+  assert.equal(realismScope({ ...baseApp, demo: true }, { mode: 'chat', channel: 'discord-nsfw', partner: 'people' }, {}, false), 'none');
+
+  assert.equal(stripSpeakerPrefix('[Frank]: lol that is wild'), 'lol that is wild');
+  assert.equal(stripSpeakerPrefix('plain message'), 'plain message');
+
+  // Group chat rhythm tracks only this companion's own assistant rows (ignoring groupFrom peers)
+  const groupHist: StoredMessage[] = [
+    fakeMsg(1, 'user', 'how is everyone?'),
+    fakeMsg(2, 'assistant', 'Stacy asks: what are you up to?', { groupFrom: { id: 'stacy', name: 'Stacy' } }),
+    fakeMsg(3, 'assistant', 'Stacy asks again: did you eat?', { groupFrom: { id: 'stacy', name: 'Stacy' } }),
+    fakeMsg(4, 'assistant', 'Good over here, just chilling.'),
+  ];
+  const groupRhythm = analyzeRhythm(groupHist, 'same here', { casual: true, taskFocused: false });
+  assert.equal(groupRhythm.questionStreak, 0);
+
+  // Discord/Telegram naturalParts honors opt-in multiBeat without changing default behavior
+  const casual = 'Oh wait really? That actually sounds way better than what we had planned.';
+  assert.deepEqual(naturalParts(casual, 5, false), [casual]);
+  const split = naturalParts(casual, 5, true);
+  assert.equal(split.length, 2);
+  assert.equal(split[0], 'Oh wait really?');
+});
+
+test('7.14.1: Discord server channel & group chat get room-scoped realism with zero owner leakage; discord-work stays strictly work-scoped', async (t) => {
+  const { dir, cleanup } = tempDir();
+  const fixedNow = new Date('2026-12-20T18:00:00Z');
+  const app = makeApp(dir, { now: fixedNow });
+  app.settings.update({
+    providers: [{ id: 'p', label: 'Fake', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:1', defaultModel: 'fake-small' }],
+    defaultProviderId: 'p',
+    defaultModel: 'fake-small',
+    disclosureAcceptedAt: fixedNow.toISOString(),
+    setupDone: true,
+  });
+  t.after(() => {
+    app.store.close();
+    cleanup();
+  });
+
+  // Seed private personal lore, personal story arc, and personal working mind (must NEVER leak to Discord server or work rooms)
+  const ns = narrativeStoreOf(app.store.db);
+  ns.addLore({ kind: 'joke', content: 'SECRET_PERSONAL_LORE_PENGUIN', triggers: ['penguin', 'coffee'], nowIso: fixedNow.toISOString() });
+  ns.observeMessage('I have a huge dental surgery coming up next week and I am anxious about penguin recovery', {
+    day: '2026-12-20',
+    nowIso: fixedNow.toISOString(),
+    space: 'personal',
+    privateConvId: null,
+  });
+  ns.recordWorkingBeat({
+    channel: 'web',
+    conversationId: 'private-web-1',
+    space: 'personal',
+    summary: 'SECRET_PERSONAL_MIND_TOPIC -> comforted about dental surgery',
+    nowIso: fixedNow.toISOString(),
+  });
+  // Seed a work-space working beat from web (should be visible in discord-work-nsfw, NEVER in discord-nsfw partner room)
+  ns.recordWorkingBeat({
+    channel: 'web',
+    conversationId: 'work-web-1',
+    space: 'work',
+    summary: 'WORK_MIND_DEPLOY_CHECK -> verified release checklist',
+    nowIso: fixedNow.toISOString(),
+  });
+
+  // 1) Discord server channel (partner room: discord-nsfw)
+  const serverConv = app.store.createConversation({
+    title: 'Discord: lounge',
+    channel: 'discord-nsfw',
+    channelKey: 'chan-999',
+    partner: 'people in a Discord channel',
+    mode: 'chat',
+  });
+  app.store.addMessage(serverConv.id, 'user', '[Frank]: hey');
+  app.store.addMessage(serverConv.id, 'assistant', 'Yeah totally! What are you up to today?');
+  app.store.addMessage(serverConv.id, 'user', '[Frank]: grabbing coffee');
+  app.store.addMessage(serverConv.id, 'assistant', 'Yeah nice! Did you try that new roast?');
+
+  app.requests.length = 0;
+  for await (const _ev of runTurn(app, serverConv.id, '[Frank]: haha penguin coffee!!', new AbortController().signal, {
+    partnerAuthor: { platform: 'discord', id: 'u-frank', name: 'Frank', owner: true },
+  })) { /* drain */ }
+
+  const serverSys = String(app.requests.at(-1)?.messages[0]?.content ?? '');
+  assert.ok(serverSys.includes(CONVERSATION_FLOW_MARK), 'Discord server channel should receive room-scoped flow brief');
+  assert.ok(/ended with questions/i.test(serverSys), 'Discord server channel should receive Rhythm Governor cues');
+  assert.ok(/playful/i.test(serverSys), 'Discord server channel should receive room-scoped deterministic atmosphere');
+  assert.ok(!serverSys.includes('SECRET_PERSONAL_LORE_PENGUIN'), 'Personal lore must NEVER leak into Discord server channel');
+  assert.ok(!serverSys.includes('SECRET_PERSONAL_MIND_TOPIC'), 'Personal working_mind must NEVER leak into Discord server channel');
+  assert.ok(!serverSys.includes('WORK_MIND_DEPLOY_CHECK'), 'Work working_mind must NEVER leak into Discord partner room');
+  assert.ok(!serverSys.includes('dental surgery'), 'Personal story arcs must NEVER leak into Discord server channel');
+  // Atmosphere row created for serverConv, but no working_mind row written from serverConv
+  assert.ok(atmosphereStoreOf(app.store.db).get(serverConv.id, fixedNow.getTime()));
+  const serverMindRows = app.store.db.prepare('SELECT COUNT(*) AS c FROM working_mind WHERE conversation_id = ?').get(serverConv.id) as { c: number };
+  assert.equal(serverMindRows.c, 0);
+
+  // 2) Discord owner work room (discord-work-nsfw, partner: null)
+  const workConv = app.store.createConversation({
+    title: 'Discord work: ops',
+    channel: 'discord-work-nsfw',
+    channelKey: 'chan-work-1',
+    partner: null,
+    mode: 'chat',
+  });
+  app.store.addMessage(workConv.id, 'user', '[Frank]: checking servers');
+  app.store.addMessage(workConv.id, 'assistant', 'Yeah looks clean! Want me to check logs?');
+  app.store.addMessage(workConv.id, 'user', '[Frank]: sure');
+  app.store.addMessage(workConv.id, 'assistant', 'Yeah on it! Should I check metrics too?');
+
+  app.requests.length = 0;
+  for await (const _ev of runTurn(app, workConv.id, '[Frank]: penguin coffee check', new AbortController().signal, {
+    roomNote: 'Room context',
+  })) { /* drain */ }
+
+  const workSys = String(app.requests.at(-1)?.messages[0]?.content ?? '');
+  assert.ok(workSys.includes(CONVERSATION_FLOW_MARK), 'discord-work-nsfw should receive work-scoped flow brief');
+  assert.ok(/ended with questions/i.test(workSys), 'discord-work-nsfw should receive Rhythm Governor cues');
+  assert.ok(workSys.includes('WORK_MIND_DEPLOY_CHECK'), 'discord-work-nsfw should bridge work-space working_mind');
+  assert.ok(!workSys.includes('SECRET_PERSONAL_LORE_PENGUIN'), 'Personal lore must NEVER leak into discord-work-nsfw');
+  assert.ok(!workSys.includes('SECRET_PERSONAL_MIND_TOPIC'), 'Personal working_mind must NEVER leak into discord-work-nsfw');
+  assert.ok(!workSys.includes('dental surgery'), 'Personal arcs must NEVER leak into discord-work-nsfw');
+  const workMindRows = app.store.db.prepare("SELECT space FROM working_mind WHERE conversation_id = ?").all(workConv.id) as { space: string }[];
+  assert.equal(workMindRows.length, 1);
+  assert.equal(workMindRows[0].space, 'work');
+
+  // 3) Multi-companion group chat
+  const groupConv = app.store.createConversation({
+    title: 'Lounge Group',
+    channel: 'group',
+    partner: null,
+    mode: 'chat',
+  });
+  app.store.addMessage(groupConv.id, 'user', 'hey team');
+  app.store.addMessage(groupConv.id, 'assistant', 'Oh hey! How was your morning?');
+  app.store.addMessage(groupConv.id, 'assistant', 'Stacy here, ready to roll.', { groupFrom: { id: 'stacy', name: 'Stacy' } });
+  app.store.addMessage(groupConv.id, 'user', 'good so far');
+  app.store.addMessage(groupConv.id, 'assistant', 'Oh nice! Did you grab lunch yet?');
+  app.store.addMessage(groupConv.id, 'user', 'haha yeah penguin coffee!!', { group: true });
+
+  app.requests.length = 0;
+  for await (const _ev of runTurn(app, groupConv.id, 'haha yeah penguin coffee!!', new AbortController().signal, {
+    group: { ownerTurn: true, crisis: false, adult: false, others: ['Stacy'], otherIds: ['stacy'], approvals: true, note: 'Group lounge' },
+  })) { /* drain */ }
+
+  const groupSys = String(app.requests.at(-1)?.messages[0]?.content ?? '');
+  assert.ok(groupSys.includes(CONVERSATION_FLOW_MARK), 'Group chat should receive room-scoped flow brief');
+  assert.ok(/ended with questions/i.test(groupSys), 'Group chat should catch companion own question streak');
+  assert.ok(!groupSys.includes('SECRET_PERSONAL_LORE_PENGUIN'), 'Personal lore must NEVER leak into group chat');
+  assert.ok(!groupSys.includes('SECRET_PERSONAL_MIND_TOPIC'), 'Personal working_mind must NEVER leak into group chat');
 });

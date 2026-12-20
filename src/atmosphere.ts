@@ -13,6 +13,7 @@ import { complete } from './life.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { onThisComputer } from './private-local.ts';
 import { resolveChain } from './chat.ts';
+import { stripSpeakerPrefix } from './conversation-flow.ts';
 
 export type AtmosphereWants = 'listen' | 'banter' | 'solve' | 'company' | 'space' | 'neutral';
 
@@ -116,13 +117,15 @@ export function observeDeterministicAtmosphere(
   db: DatabaseSync,
   input: { conversationId: string; recent: readonly StoredMessage[]; userText: string; localHour: number; now: Date; hasHeavyOpenArc?: boolean },
 ): AtmosphereSnapshot | undefined {
-  const text = input.userText.trim();
+  const text = stripSpeakerPrefix(input.userText);
   if (!text) return undefined;
   const store = atmosphereStoreOf(db);
   const existing = store.get(input.conversationId, input.now.getTime());
 
-  const prevUser = input.recent.filter((m) => m.role === 'user' && m.content.trim().length > 0).slice(-6, -1);
-  const avgLen = prevUser.length >= 2 ? prevUser.reduce((n, m) => n + m.content.trim().length, 0) / prevUser.length : 0;
+  const prevUser = input.recent
+    .filter((m) => m.role === 'user' && stripSpeakerPrefix(m.content).length > 0)
+    .slice(-6, -1);
+  const avgLen = prevUser.length >= 2 ? prevUser.reduce((n, m) => n + stripSpeakerPrefix(m.content).length, 0) / prevUser.length : 0;
   const brevityDrop = avgLen >= 70 && text.length <= Math.max(20, avgLen * 0.3) && !/[!?]/.test(text);
   const playfulBurst = /(?:😂|🤣|😆|\blmao\b|\blol\b|\bhaha+\b|!{2,})/iu.test(text);
   const lateNight = input.localHour >= 23 || input.localHour < 5;

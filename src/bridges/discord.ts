@@ -28,6 +28,7 @@ import { detectCrisis, detectMinorSexualContent, disclosureText, MINOR_BLOCK_REP
 import { asksAboutFile, EARLIER_MAX_AGE_MS, EARLIER_MESSAGES, isPaste, isVideo, pickEarlier, RecentFiles, takeSharedFiles, withShared, type ChatFile, type EarlierCandidate, type Shared } from './chat-files.ts';
 import { speechOf } from '../speech.ts';
 import { isSafetyText, paceLikeTyping, naturalParts, reactionEmoji, reactionMedia, typingPaced } from './pace.ts';
+import { realismSettings } from '../conversation-flow.ts';
 import { identityOf } from '../persona.ts';
 import type { Conversation } from '../store.ts';
 import { takeChatDocument, type SharedDoc } from '../library/intake.ts';
@@ -2553,7 +2554,7 @@ export class DiscordBridge {
         const reacted = await this.#rest('PUT', `/channels/${channelId}/messages/${where.msgId}/reactions/${encodeURIComponent(emoji)}/@me`).then(() => true, () => false);
         if (reacted) continue;
       }
-      for (const part of human ? naturalParts(t, texting) : [t]) {
+      for (const part of human ? naturalParts(t, texting, realismSettings(app).multiBeat) : [t]) {
         if (human) {
           const w0 = Date.now();
           await paceLikeTyping(app, part, since, () => void this.#rest('POST', `/channels/${channelId}/typing`).catch(() => undefined));

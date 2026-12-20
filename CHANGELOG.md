@@ -5,6 +5,12 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.14.1 (2026-12-20)
+
+- Fixed: Discord server channels and multi-companion group chats now use room-scoped conversation pacing and mood cues without sharing private owner memory.
+- Fixed: Discord work channels now support work-scoped pacing and cross-channel continuity, and opt-in multi-beat texting works on Discord and Telegram.
+- Fixed: Shared scenes stay isolated from cross-channel working memory.
+
 ## 7.14.0 (2026-12-20)
 
 - New: Natural conversation flow per companion with anti-repetition pacing, unified turn briefs, opt-in multi-beat texting and double-text grouping.

@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.14.0 — **Gesprächsfluss & Realismus** · Natürliches Tempo, laufende Themenbögen, assoziatives Gedächtnis, implizites Stimmungsgespür und Sprachfluss pro Agent. [Was sich geändert hat](#was-ist-neu)
+> **Status:** 7.14.1 — **Discord- & Gruppen-Realismus** · Raumbezogenes Pacing und Stimmungshinweise in Discord-Kanälen und Gruppenchats, Arbeitskanal-Kontinuität und strikte Szenen-Isolation. [Was sich geändert hat](#was-ist-neu)
 >
 > Verfügbare Installationsprogramme und Angaben zur Signatur findest du in der [aktuellen Version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Einminütige Anleitungen, aufgenommen auf einem Testserver mit einem lokalen Mod
 
 ## Was ist neu
 
+- **7.14.1** · Raumbezogenes Pacing und Stimmungshinweise in Discord-Kanälen und Gruppenchats, Arbeitskanal-Kontinuität und Szenen-Isolation.
 - **7.14.0** · Natürliches Tempo, laufende Themenbögen, assoziatives Gedächtnis, implizites Stimmungsgespür und Sprachfluss pro Agent.
 - **7.13.0** · Wechsle in den Einstellungen zwischen Agenten mit klaren Bereichs-Badges, strikter Isolation und Workflow-Taktung.
-- **7.12.7** · Erinnerungen, Erwähnungen und Hinweise für den Inhaber prüfen, ohne Nachrichten zu senden.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Aktuelle Releases · 20. Dezember 2026. [Vollständiges Änderungsprotokoll](CHA
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[7.14.1](https://github.com/farena-ai/noetrel/releases/tag/v7.14.1)** | Raumbezogenes Gesprächs-Pacing und Stimmungshinweise in Discord-Serverkanälen und Gruppenchats ohne Datenabfluss, Arbeitskanal-Kontinuität, Multi-Beat-Texte und Szenen-Isolation. |
 | **[7.14.0](https://github.com/farena-ai/noetrel/releases/tag/v7.14.0)** | Natürlicher Gesprächsfluss pro Agent, laufende Themenbögen, gewichtetes assoziatives Gedächtnis, gemeinsame Insider, implizites Stimmungsgespür, Kanal-Kontinuität und präzisere Sprachpausen/Prosodie. |
 | **[7.13.0](https://github.com/farena-ai/noetrel/releases/tag/v7.13.0)** | Strikt isolierte Einstellungen je Agent, eigene Seite für Workflows und Taktung sowie aufgeräumte Einstellungen mit dauerhaftem Agenten-Umschalter, Bereichs-Badges und Filtern. |
 | **[7.12.7](https://github.com/farena-ai/noetrel/releases/tag/v7.12.7)** | Abgelaufene Warnungen werden bei der Ausführung ausgeschlossen. Erinnerungen, Erwähnungen und Hinweise für den Inhaber prüfen, ohne Nachrichten zu senden. |

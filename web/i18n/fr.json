@@ -9,8 +9,6 @@
   "Review alternative headlines privately while keeping unavailable sources visible.": "Examinez les autres titres en privé tout en gardant les sources indisponibles visibles.",
   "Agent timers can wake at the selected second and avoid accumulating delays.": "Les minuteurs des agents peuvent se déclencher à la seconde choisie pour éviter les retards cumulés.",
   "Review saved summaries and decide on each proposed change separately.": "Consultez les résumés enregistrés et décidez séparément de chaque modification proposée.",
-  "Local speech recognition checks clipped repeats more carefully.": "La reconnaissance vocale locale vérifie mieux les répétitions tronquées.",
-  "Review agent summaries, proposed changes and timer drift offline.": "Vérifiez hors ligne les résumés, les modifications proposées et les décalages horaires de chaque agent.",
   "Event recall": "Rappel des événements",
   "Eligible chats and shared events": "Discussions autorisées et événements partagés",
   "Current chat only": "Discussion actuelle uniquement",
@@ -30174,5 +30172,8 @@
   "Shared lore item not found.": "Clin d’œil partagé introuvable.",
   "Natural conversation flow per companion with anti-repetition pacing, unified turn briefs, opt-in multi-beat texting and double-text grouping.": "Fluidité de conversation par agent avec rythme anti-répétition, contexte unifié par tour, découpage optionnel en courts messages et regroupement des envois rapides.",
   "Living story arcs, salience-weighted associative memory, per-companion shared callbacks and cross-channel top-of-mind continuity.": "Fils de vie actifs, mémoire associative pondérée, clins d’œil partagés par agent et continuité immédiate entre canaux.",
-  "Implicit mood and energy reading, time-of-day progression, smarter voice pause sensing, exact barge-in cutoff and mood-aware prosody.": "Lecture implicite de l’humeur et de l’énergie, évolution de la journée, détection plus fine des pauses vocales, coupure exacte et prosodie nuancée."
+  "Implicit mood and energy reading, time-of-day progression, smarter voice pause sensing, exact barge-in cutoff and mood-aware prosody.": "Lecture implicite de l’humeur et de l’énergie, évolution de la journée, détection plus fine des pauses vocales, coupure exacte et prosodie nuancée.",
+  "Discord server channels and multi-companion group chats now use room-scoped conversation pacing and mood cues without sharing private owner memory.": "Les salons serveur Discord et les groupes à plusieurs compagnons utilisent désormais un rythme et des indices d’ambiance propres au salon sans partager de mémoire privée.",
+  "Discord work channels now support work-scoped pacing and cross-channel continuity, and opt-in multi-beat texting works on Discord and Telegram.": "Les salons de travail Discord prennent désormais en charge le rythme et la continuité professionnelle entre canaux, et les réponses en plusieurs bulles fonctionnent sur Discord et Telegram.",
+  "Shared scenes stay isolated from cross-channel working memory.": "Les scènes partagées restent isolées de la mémoire de travail inter-canaux."
 }

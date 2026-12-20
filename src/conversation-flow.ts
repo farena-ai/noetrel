@@ -3,9 +3,9 @@
  * Pure deterministic hot-path logic (zero extra model latency). Per-companion settings live under
  * `settings.realism` (in COMPANION_KEYS, isolated per agent).
  */
-import type { AppContext } from './chat.ts';
+import type { AppContext, TurnOptions } from './chat.ts';
 import type { Settings } from './settings.ts';
-import type { StoredMessage } from './store.ts';
+import type { Conversation, StoredMessage } from './store.ts';
 
 export const CONVERSATION_FLOW_MARK = '[Conversation flow v1]\n';
 
@@ -75,6 +75,42 @@ export function realismSettings(app: Pick<AppContext, 'settings'>): RealismSetti
   return cleanRealism((app.settings.get() as Settings & { realism?: Partial<RealismSettings> }).realism);
 }
 
+export type RealismScope = 'none' | 'room' | 'owner-work' | 'owner-full';
+
+/** Strip leading `[Speaker]: ` tags added by Discord server / shared-room bridges. */
+export function stripSpeakerPrefix(text: string): string {
+  return String(text ?? '').replace(/^\s*\[[^\]]{1,60}\]:\s*/, '').trim();
+}
+
+/**
+ * Determine which conversational realism layers are safe and appropriate for a turn:
+ * - `'owner-full'`: 1:1 owner chats (web, Discord DM, Telegram DM) -> full stack.
+ * - `'owner-work'`: owner-authenticated Discord work rooms -> rhythm + atmosphere + work-space arcs & working_mind (never personal lore/arcs/mind).
+ * - `'room'`: Discord server channels, Telegram groups, and multi-companion group chats -> strictly room-scoped rhythm & deterministic atmosphere ONLY (zero owner private memory/arcs/lore/mind).
+ * - `'none'`: demo, replay, external/outside apps, bot turns, farewells, handoffs, or non-chat modes.
+ */
+export function realismScope(
+  app: Pick<AppContext, 'demo' | 'member' | 'offRecord'>,
+  conv: Pick<Conversation, 'mode' | 'channel' | 'partner'>,
+  opts: Pick<TurnOptions, 'replay' | 'group' | 'externalApp' | 'outside' | 'partnerAuthor' | 'untrusted' | 'clientHistory' | 'recorder' | 'discordTurn'>,
+  directOwnerInput: boolean,
+): RealismScope {
+  if (app.demo || app.offRecord || conv.mode !== 'chat') return 'none';
+  if (opts.replay || opts.externalApp || opts.outside || opts.untrusted || opts.clientHistory || opts.recorder) return 'none';
+  if (opts.discordTurn?.bot || opts.discordTurn?.farewell) return 'none';
+  if (directOwnerInput && !opts.group && !conv.partner) return 'owner-full';
+  if (!app.member && !conv.partner && !opts.partnerAuthor && !opts.group && /^discord-work(?:-nsfw)?$/.test(conv.channel)) {
+    return 'owner-work';
+  }
+  if (
+    (conv.partner && /^(?:discord|telegram)(?:-nsfw)?$/.test(conv.channel))
+    || (opts.group && !opts.group.handoff)
+  ) {
+    return 'room';
+  }
+  return 'none';
+}
+
 const STOCK_OPENERS = /^(?:yeah|yes|oh|honestly|totally|absolutely|definitely|great|sure|well|actually|that['’]s such a|i totally|i completely|i hear you|you['’]re so right)\b/i;
 
 function openingToken(text: string): string {
@@ -117,7 +153,9 @@ export function analyzeRhythm(
   };
   if (!opts.casual || opts.taskFocused) return empty;
   const tail = recent.slice(-10);
-  const assistantReplies = tail.filter((m) => m.role === 'assistant' && m.content.trim().length > 0).slice(-5);
+  const assistantReplies = tail
+    .filter((m) => m.role === 'assistant' && m.content.trim().length > 0 && !(m.meta && typeof m.meta === 'object' && 'groupFrom' in m.meta && m.meta.groupFrom))
+    .slice(-5);
   if (!assistantReplies.length) return empty;
 
   let questionStreak = 0;
@@ -142,7 +180,7 @@ export function analyzeRhythm(
     else break;
   }
 
-  const trimmedUser = userText.trim();
+  const trimmedUser = stripSpeakerPrefix(userText);
   const shortCasual = trimmedUser.length > 0 && trimmedUser.length <= 65 && !trimmedUser.includes('?') && !trimmedUser.includes('\n');
   const avgAssistantLen = assistantReplies.slice(-3).reduce((n, m) => n + m.content.length, 0) / Math.min(3, assistantReplies.length);
   const lengthMismatch = shortCasual && avgAssistantLen >= 180 && avgAssistantLen > trimmedUser.length * 4;

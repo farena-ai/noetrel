@@ -1,5 +1,10 @@
 # Roadmap
 
+## 7.14.1 — Discord, group, and work-channel realism scoping
+
+- Enable room-scoped Rhythm Governor and deterministic atmosphere cues in Discord server channels, Telegram groups, and multi-companion group chats with zero owner private leakage.
+- Enable work-scoped pacing, story arcs, and cross-channel continuity in owner Discord work channels, wire opt-in multi-beat texting into Discord and Telegram bridges, and enforce `scene_seats` isolation on shared scenes.
+
 ## 7.14.0 — Conversational realism, narrative memory and natural flow
 
 - Add per-companion Rhythm Governor, Unified Turn Brief, opt-in multi-beat texting and double-text burst grouping.

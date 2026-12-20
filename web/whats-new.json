@@ -2,6 +2,28 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.14.1",
+   "date": "2026-12-20",
+   "title": "",
+   "items": [
+    {
+     "id": "7-14-1-discord-server-channels-and-multi-compan",
+     "kind": "fixed",
+     "text": "Discord server channels and multi-companion group chats now use room-scoped conversation pacing and mood cues without sharing private owner memory."
+    },
+    {
+     "id": "7-14-1-discord-work-channels-now-support",
+     "kind": "fixed",
+     "text": "Discord work channels now support work-scoped pacing and cross-channel continuity, and opt-in multi-beat texting works on Discord and Telegram."
+    },
+    {
+     "id": "7-14-1-shared-scenes-stay-isolated-from",
+     "kind": "fixed",
+     "text": "Shared scenes stay isolated from cross-channel working memory."
+    }
+   ]
+  },
+  {
    "version": "7.14.0",
    "date": "2026-12-20",
    "title": "",
@@ -132,23 +154,6 @@
      "id": "7-12-3-agent-timers-can-wake-at",
      "kind": "fixed",
      "text": "Agent timers can wake at the selected second and avoid accumulating delays."
-    }
-   ]
-  },
-  {
-   "version": "7.12.2",
-   "date": "2026-12-19",
-   "title": "",
-   "items": [
-    {
-     "id": "7-12-2-review-agent-summaries-proposed-changes",
-     "kind": "new",
-     "text": "Review agent summaries, proposed changes and timer drift offline."
-    },
-    {
-     "id": "7-12-2-local-speech-recognition-checks-clipped",
-     "kind": "fixed",
-     "text": "Local speech recognition checks clipped repeats more carefully."
     }
    ]
   }

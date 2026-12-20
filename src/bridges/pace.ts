@@ -8,6 +8,7 @@ import type { AppContext } from '../chat.ts';
 import { isWorkChannel, MINOR_BLOCK_REPLY } from '../safety.ts';
 import { ALL_CRISIS_LINES } from '../crisis-lines.ts';
 import { partBreaks } from '../../web/human-typing.js';
+import { splitNaturalBeats } from '../conversation-flow.ts';
 
 // Only owner-configured native file IDs can be selected by a single emoji.
 export function reactionMedia(dir: string, bridge: 'discord' | 'telegram', key: string, emoji: string): { kind: 'sticker' | 'animation'; id: string } | undefined {
@@ -26,7 +27,11 @@ export function reactionEmoji(text: string): boolean {
   return ['👍', '❤', '❤️', '😁', '🎉', '🔥', '🤔', '👏', '🤣', '😂'].includes(text.trim());
 }
 
-export function naturalParts(text: string, level: number): string[] {
+export function naturalParts(text: string, level: number, multiBeat = false): string[] {
+  if (multiBeat) {
+    const beats = splitNaturalBeats(text, { enabled: true, casual: true });
+    if (beats.length > 1) return beats.map((b) => b.text);
+  }
   if (level >= 8 && text.length <= 300 && !/[`#]|https?:|^[-*>]/m.test(text)) {
     const parts = text.trim().split(/\n\s*\n/);
     if (parts.length === 2 && parts.every(p => p.trim().length >= 5)) return parts;
