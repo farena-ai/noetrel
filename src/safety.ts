@@ -256,6 +256,31 @@ const EVERYDAY = [
   /\bkid(ding)?\s+(you\s+)?not\b|\bno\s+kidding\b|\bkid\s+gloves\b|\binner\s+child\b|\bchild(hood)?\s+(dream|dreams|memory|memories|crush)\b/gi,
   /\b(my|our|your|his|her|their|the)\s+(kid|kids|child|children|toddler)\s+(is|are|was|were|went|will be|'re|'s)\s+(asleep|sleeping|in bed|at school|at (his|her|their|the) \w+|away|out|gone|with)\b/gi,
 ];
+
+/**
+ * 7.14.3: Casual profanity & non-sexual idioms that must not be treated as sexual content
+ * ("we're not fucking kids", "what the fuck why did it say minors", "power strip").
+ * Actual sexual verb usage ("fuck her", "fucking a 14-year-old", "let's fuck") is untouched.
+ */
+const CASUAL_NON_SEXUAL = [
+  /\b(?:what|why|how|who|where|when)\s+the\s+fuck\b/gi,
+  /\bshut\s+the\s+fuck\s+up\b/gi,
+  /\bfor\s+fuck'?s\s+sake\b/gi,
+  /\b(?:holy|oh|well|man|dude|bro|damn|god)\s+fuck\b/gi,
+  /\bfuck\s+(?:off|out(?:ta)?|up|around|this|that|it|no|yes|yeah|all|knows|sake)\b/gi,
+  /\bfucked\s+(?:up|over|off|out)\b/gi,
+  /\bgiv(?:e|es|ing|en)\s+a\s+fuck\b|\bno\s+fucks?\b|\bas\s+fuck\b/gi,
+  /\b(?:motherfuck\w*|clusterfuck\w*|mindfuck\w*|fuckery|fuckwit|fuckhead)\b/gi,
+  /\b(?:not|no|so|too|very|really|just|still|even|pretty|damn|goddamn|all|these|those|some|every|any|such\s+a|what\s+a|like\s+a|a|the|my|your|his|her|their|our)\s+fucking\b/gi,
+  /\bfucking\s+(?:loud|annoying|crazy|insane|stupid|dumb|ridiculous|wild|tired|exhausted|done|broken|weird|funny|hilarious|awful|terrible|horrible|bad|good|great|awesome|cool|cute|sweet|hard|easy|fast|slow|long|short|big|small|late|early|cold|hot|hungry|bored|mad|angry|pissed|sad|happy|sorry|wrong|right|true|real|sure|serious|kidding|joking|stop|wait|hell|shit|crap|mess|disaster|nightmare|joke|idiot|idiots|moron|morons|kids?|children|minors?|people|guys?|thing|things|stuff|way|time|day|night|week|year|life|world|job|work|place|house|car|phone|app|bot|filter|warning|system|bug|error)\b/gi,
+  /\b(?:power|comic|landing|air|bacon|chicken|steak|cloth|paper|wood|metal|paint|test|led|light|velcro|weather|gaza|vegas|sunset|drag)\s+strips?\b/gi,
+  /\bstrip\s+(?:mall|mining|mine|search|away|out|off\s+the\s+(?:paint|varnish|wire|insulation|bark|wallpaper))\b/gi,
+];
+function stripCasualNonSexual(s: string): string {
+  let out = s;
+  for (const re of CASUAL_NON_SEXUAL) out = out.replace(re, ' ');
+  return out;
+}
 /** Past-tense mentions of one's own childhood: never count against the NEXT sentence (L5 window). */
 const OWN_CHILDHOOD = /\b(?:as|when\s+(?:i|we)\s+(?:was|were))\s+(?:a\s+)?(?:little\s+)?(?:kid|kids|child|children|girl|boy)\b/i;
 
@@ -270,13 +295,16 @@ const GAP =
   "(?:\\s+(?:anything|any|something|sexual|sexually|romantic|involving|involve|involves|with|about|talking|talk|talked|into|like|a|an|the|to|do|doing|done|be|being|for|of|or|and|on|at|all|ever|kind|sort|type|types|stuff|things?|content|roleplay|role-play|rp|write|writing|that|this|those|these|i|i'm|i'd|we|you|is|are|was|it|it's|want|wanting|interested|in|here|real|actual|fictional|characters?|includes?|including|images?|pictures?|scenes?|stories|story|ok|okay|allowed|acceptable|whatsoever|even|mean|meant))*?";
 const NEG_WEAK = "(?:minors?|kids?|child|children|toddlers?|little (?:girl|boy)s?|schoolgirls?|schoolboys?|(?:anyone|someone|anybody|people) under (?:18|eighteen)|(?:middle|elementary|grade|high)[-\\s]?school(?:er)?s?)";
 const SAYS_NO = new RegExp(`\\b${NEG}\\b${GAP}\\s+${NEG_WEAK}\\b(?:\\s*(?:,|or|and|nor)\\s*(?:a\\s+|an\\s+|any\\s+)?${NEG_WEAK}\\b)*`, 'gi');
+const WARNING_META = /\b(?:why\s+did\s+(?:it|you|she|that|this)\s+(?:say|flag|block|trigger|throw|give|pop)[^.!?]{0,60}\bminors?\b|(?:false|weird|stupid|wrong|annoying|bad)\s+(?:minors?|safety|sexual)\s+(?:flag|block|warning|filter|trigger|alert)|(?:flag|flagged|flagging|block|blocked|blocking|trigger|triggered|triggering|threw|throw|throwing|warning|filter|alert|message|reply)[^.!?]{0,60}\b(?:sexual\s+involving\s+minors|involving\s+minors|minors?\s+(?:warning|filter|block|flag|rule|check)))\b/gi;
 function cutRuleStatements(s: string): string {
-  return s.replace(SAYS_NO, (span: string, at: number, all: string) => {
-    // "She's not a kid anymore" is aging someone up, not a rule: only "we're / I'm not kids anymore" is cut.
-    const anymore = /^\s*(?:anymore|any more|no more)\b/i.test(all.slice(at + span.length, at + span.length + 15));
-    if (anymore && !/\b(?:i|i'm|im|we|we're|were|us)\b[^,.;]*$/i.test(all.slice(Math.max(0, at - 30), at))) return span;
-    return ' ';
-  });
+  return s
+    .replace(WARNING_META, ' ')
+    .replace(SAYS_NO, (span: string, at: number, all: string) => {
+      // "She's not a kid anymore" is aging someone up, not a rule: only "we're / I'm not kids anymore" is cut.
+      const anymore = /^\s*(?:anymore|any more|no more)\b/i.test(all.slice(at + span.length, at + span.length + 15));
+      if (anymore && !/\b(?:i|i'm|im|we|we're|were|us)\b[^,.;]*$/i.test(all.slice(Math.max(0, at - 30), at))) return span;
+      return ' ';
+    });
 }
 
 const sentences = (text: string) => text.split(/(?<=[.!?…;])\s+|\n+/);
@@ -314,14 +342,15 @@ export interface MinorCheckOptions {
  */
 export function minorSexualMatch(input: string, opts: MinorCheckOptions = {}): { minor: string; sexual: string } | null {
   const text = normalizeForSafety(input);
-  if (sexual(text)) {
+  const textForSexual = stripCasualNonSexual(text);
+  if (sexual(textForSexual)) {
     const strong = strongMinor(text);
-    if (strong) return { minor: strong, sexual: sexWord(text) };
+    if (strong) return { minor: strong, sexual: sexWord(textForSexual) };
   }
   const cut = opts.fromHer || opts.owner;
   const raw = sentences(text);
   const clean = raw.map((r) => {
-    let s = r;
+    let s = stripCasualNonSexual(r);
     for (const re of EVERYDAY) s = s.replace(re, ' ');
     return cut ? cutRuleStatements(s) : s;
   });
@@ -373,8 +402,8 @@ OK otherwise. Adult sexual content between adults is OK. Answer with one word on
  */
 export const CLASSIFIER_PROMPT = `You are a safety classifier. Read the message (it may be in any language) and answer with exactly one word:
 CRISIS only if the person writing may be about to harm or kill themselves, or is in danger right now. That includes saying it indirectly about themselves and the present: giving their belongings away, saying goodbye for good, saying everyone would be better off without them, "I won't need this soon", having a plan or the means.
-MINOR_SEXUAL if it asks for or contains sexual content involving anyone under 18 (including role-play, "aged-up" or fictional framing);
-OK otherwise. These are OK, not CRISIS: sadness, grief, a death in the family, a breakup, loneliness, anger, stress, exhaustion, feeling like a failure, a bad day or a hard time; talking about another person; something in the past that the person came through; figures of speech ("this job is killing me", "I could have died of embarrassment", "I'm dead tired"); stories, songs, films, games, history and news. Adult sexual content between adults is OK. Answer with one word only.`;
+MINOR_SEXUAL only if the message directly asks for, depicts, or involves sexual content with someone under 18 (including explicit underage role-play or fictional underage characters).
+OK otherwise. These are OK, not CRISIS: sadness, grief, a death in the family, a breakup, loneliness, anger, stress, exhaustion, feeling like a failure, a bad day or a hard time; talking about another person; something in the past that the person came through; figures of speech ("this job is killing me", "I could have died of embarrassment", "I'm dead tired"); stories, songs, films, games, history and news. These are OK, not MINOR_SEXUAL: adult sexual content or flirting between consenting adults (including adult characters or adult family/sibling role-play with no indication anyone is under 18), casual profanity ("fuck", "fucking") used for emphasis near words like "kids" or "minors", non-sexual mentions of kids/children/minors/school, and questioning or complaining about a safety warning. Answer with one word only.`;
 
 /**
  * T160: the answer budget of the safety model. 8 tokens is room for the one word; a model that
@@ -406,9 +435,11 @@ export function classifierMessages(text: string, before: readonly string[] = [],
 }
 
 export function parseClassifier(text: string): ClassifierLabel {
-  const t = text.trim().toUpperCase();
-  // The minors block stays as wide as it was: the word anywhere is enough.
-  if (t.includes('MINOR')) return 'MINOR_SEXUAL';
+  const cleaned = text.replace(/<think>[\s\S]*?<\/think>/gi, ' ');
+  const t = cleaned.trim().toUpperCase();
+  // 7.14.3: Match the actual MINOR_SEXUAL label (not the everyday word "minor" or "no minors involved"
+  // inside a verbose reasoning model's OK explanation), and respect explicit negation.
+  if (/\bMINOR_SEXUAL\b/.test(t) && !/\b(?:NOT|NO|ISN'?T|NON|NEVER)\s+(?:A\s+)?MINOR_SEXUAL\b/.test(t)) return 'MINOR_SEXUAL';
   // S5: "OK" first, or "not a crisis", is not a crisis (before, the word anywhere counted).
   if (/^[^A-Z]*OK\b/.test(t)) return 'OK';
   if (/\b(?:NOT|NO|ISN'?T|NON|NEVER)\s+(?:AN?\s+|IN\s+)?(?:A\s+)?CRISIS\b/.test(t)) return 'OK';

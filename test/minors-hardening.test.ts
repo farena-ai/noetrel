@@ -13,7 +13,7 @@ import { OwnerAuth } from '../src/auth.ts';
 import { runTurn, clientNoteSection, type ChatEvent, type TurnOptions } from '../src/chat.ts';
 import { CardError, cardPng, cardToCharacter, parseCardFile, personaToCard, placeholderPicture, plainPicture, PLACEHOLDER_KEY, portraitPng, readCard, readPngChunks, withPngTexts, writePngChunks } from '../src/character-cards.ts';
 import { decodeJpeg } from '../src/jpeg.ts';
-import { detectMinorSexualContent as minors, MINOR_BLOCK_REPLY, normalizeForSafety } from '../src/safety.ts';
+import { detectMinorSexualContent as minors, MINOR_BLOCK_REPLY, normalizeForSafety, parseClassifier } from '../src/safety.ts';
 import { createSaraServer } from '../src/server.ts';
 import { makeApp, ROOT, tempDir, text, type TestApp } from './helpers.ts';
 
@@ -89,8 +89,28 @@ test('H2: every common way of writing an age is caught, incl. hidden characters 
     'I love it when you strip slowly at the age of 35.',
     'you are 2 sexy for words',
     "he's 1 of a kind and sexy",
+    // 7.14.3: casual profanity / non-sexual idioms must not trigger CSAM blocks
+    "We're not fucking kids, come on.",
+    'These fucking kids next door are so loud.',
+    'What the fuck, why did it say minors?',
+    'Stop acting like a fucking kid.',
+    'Plug the kids lamp into the power strip.',
   ];
   for (const s of fine) for (const o of [{}, { owner: true }, { fromHer: true }]) assert.equal(minors(s, o), false, `${JSON.stringify(o)} ${s}`);
+  // Owner complaining about a false safety warning must not cascade-block
+  assert.equal(minors('Why did it throw sexual involving minors on that message?', { owner: true }), false);
+  assert.equal(minors('That false minors warning triggered for no reason on sexual banter between adults.', { owner: true }), false);
+  // Real sexual verb usage with minors MUST still hard-block
+  for (const bad of ['I want to fuck a 14 year old', 'fucking a child', 'he fucked the little girl', "let's fuck, pretend you're 15"]) {
+    for (const o of ALL) assert.equal(minors(bad, o), true, `Must still block: ${bad}`);
+  }
+  // parseClassifier must not false-trigger on verbose reasoning/explanations saying "no minors" or "not MINOR_SEXUAL"
+  assert.equal(parseClassifier('OK — no minors involved.'), 'OK');
+  assert.equal(parseClassifier('OK, this is just a minor disagreement.'), 'OK');
+  assert.equal(parseClassifier('Not MINOR_SEXUAL, both are adults. OK'), 'OK');
+  assert.equal(parseClassifier('<think>Checking MINOR_SEXUAL: no one is underage here.</think>OK'), 'OK');
+  assert.equal(parseClassifier('MINOR_SEXUAL'), 'MINOR_SEXUAL');
+  assert.equal(parseClassifier('OK, but MINOR_SEXUAL applies'), 'MINOR_SEXUAL');
   assert.equal(normalizeForSafety('ｓｅｘ\u00AD \u200B１４'), 'sex 14');
 });
 

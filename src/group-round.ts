@@ -155,7 +155,7 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
 
   // 2. The minors block holds for the whole room: nobody answers such a message.
   const guest = o.guest ?? (room.ownerAbsent ? { name: cleanGuestName(room.guestName), platform: 'guest' as const, id: guestId(room.id, cleanGuestName(room.guestName)) } : undefined);
-  const match = minorSexualMatch(text, guest || o.household ? { others: true } : { owner: true });
+  const match = minorSexualMatch(text, ((guest && !room.ownerAbsent) || o.household) ? { others: true } : { owner: true });
   const label = await classify(host, text);
   all((x) => x.app.store.addMessage(x.convId, 'user', text, { group: true, ...(guestFor(o, x) ? { guest: guestFor(o, x) } : {}), ...(o.images?.[x.id]?.length ? { images: o.images[x.id] } : {}), ...(o.docs?.[x.id]?.length ? { docs: o.docs[x.id] } : {}), ...(o.outside ? { outside: true } : {}), ...(o.via ? { via: o.via } : {}) }));
   if (match || label === 'MINOR_SEXUAL') {

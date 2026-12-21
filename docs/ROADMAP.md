@@ -1,5 +1,9 @@
 # Roadmap
 
+## 7.14.3 — Safety false-positive precision
+
+- Reduced false-positive minor-safety blocks on casual profanity, warning complaints and verbose safety-model explanations while preserving strict CSAM hard blocks.
+
 ## 7.14.2 — Loyalty configuration hardening
 
 - Loyalty configuration hardened with internal features.

@@ -5,8 +5,6 @@
   "Review reminders, mentions and owner alerts without sending messages.": "Controlla promemoria, menzioni e avvisi del proprietario senza inviare messaggi.",
   "One expired headline no longer hides fresh stories in the same batch.": "Un titolo scaduto non nasconde più le notizie recenti dello stesso gruppo.",
   "Review supplemental stories separately and see how many expired.": "Esamina separatamente le notizie supplementari e controlla quante sono scadute.",
-  "Timer reports now distinguish delayed finishes from changes in scheduled times.": "I resoconti dei timer distinguono i ritardi di completamento dalle variazioni di orario.",
-  "Review alternative headlines privately while keeping unavailable sources visible.": "Esamina in privato i titoli alternativi mantenendo visibili le fonti non disponibili.",
   "Event recall": "Ricordo degli eventi",
   "Eligible chats and shared events": "Chat consentite ed eventi condivisi",
   "Current chat only": "Solo chat corrente",
@@ -30189,5 +30187,6 @@
   "Owner-absent group rooms cannot be linked to Telegram or Discord.": "Le stanze di gruppo senza proprietario non possono essere collegate a Telegram o Discord.",
   "Loyalty configuration hardened with internal features.": "Configurazione della fedeltà rafforzata con funzioni interne.",
   "The name companions see on your messages in this room instead of yours.": "Il nome che i compagni vedono sui tuoi messaggi in questa stanza al posto del tuo.",
-  "A short note telling companions who this guest is or how they know them.": "Una breve nota che dice ai compagni chi è questo ospite o come lo conoscono."
+  "A short note telling companions who this guest is or how they know them.": "Una breve nota che dice ai compagni chi è questo ospite o come lo conoscono.",
+  "Reduced false-positive safety blocks on casual profanity, warning complaints and verbose safety-model explanations while keeping hard protection for minors intact.": "Meno falsi blocchi su parolacce comuni, segnalazioni sugli avvisi e risposte prolisse del modello di sicurezza, mantenendo intatta la protezione dei minori."
 }

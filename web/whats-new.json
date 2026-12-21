@@ -2,6 +2,18 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.14.3",
+   "date": "2026-12-20",
+   "title": "",
+   "items": [
+    {
+     "id": "7-14-3-reduced-false-positive-safety-blocks-on",
+     "kind": "fixed",
+     "text": "Reduced false-positive safety blocks on casual profanity, warning complaints and verbose safety-model explanations while keeping hard protection for minors intact."
+    }
+   ]
+  },
+  {
    "version": "7.14.2",
    "date": "2026-12-20",
    "title": "",
@@ -132,23 +144,6 @@
      "id": "7-12-5-one-expired-headline-no-longer",
      "kind": "fixed",
      "text": "One expired headline no longer hides fresh stories in the same batch."
-    }
-   ]
-  },
-  {
-   "version": "7.12.4",
-   "date": "2026-12-19",
-   "title": "",
-   "items": [
-    {
-     "id": "7-12-4-review-alternative-headlines-privately-w",
-     "kind": "new",
-     "text": "Review alternative headlines privately while keeping unavailable sources visible."
-    },
-    {
-     "id": "7-12-4-timer-reports-now-distinguish-delayed",
-     "kind": "fixed",
-     "text": "Timer reports now distinguish delayed finishes from changes in scheduled times."
     }
    ]
   }

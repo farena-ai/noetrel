@@ -5,8 +5,6 @@
   "Review reminders, mentions and owner alerts without sending messages.": "Revisa recordatorios, menciones y alertas del propietario sin enviar mensajes.",
   "One expired headline no longer hides fresh stories in the same batch.": "Un titular caducado ya no oculta noticias recientes del mismo lote.",
   "Review supplemental stories separately and see how many expired.": "Revisa las noticias complementarias por separado y consulta cuántas han caducado.",
-  "Timer reports now distinguish delayed finishes from changes in scheduled times.": "Los informes de los temporizadores distinguen los retrasos al finalizar de los cambios de horario.",
-  "Review alternative headlines privately while keeping unavailable sources visible.": "Revisa titulares alternativos en privado sin ocultar las fuentes no disponibles.",
   "Event recall": "Recuerdo de eventos",
   "Eligible chats and shared events": "Chats permitidos y eventos compartidos",
   "Current chat only": "Solo el chat actual",
@@ -30189,5 +30187,6 @@
   "Owner-absent group rooms cannot be linked to Telegram or Discord.": "Las salas grupales sin propietario no se pueden vincular con Telegram ni Discord.",
   "Loyalty configuration hardened with internal features.": "Configuración de lealtad reforzada con funciones internas.",
   "The name companions see on your messages in this room instead of yours.": "El nombre que los acompañantes ven en tus mensajes en esta sala en lugar del tuyo.",
-  "A short note telling companions who this guest is or how they know them.": "Una breve nota que indica a los acompañantes quién es este invitado o cómo lo conocen."
+  "A short note telling companions who this guest is or how they know them.": "Una breve nota que indica a los acompañantes quién es este invitado o cómo lo conocen.",
+  "Reduced false-positive safety blocks on casual profanity, warning complaints and verbose safety-model explanations while keeping hard protection for minors intact.": "Menos falsos bloqueos ante groserías cotidianas, quejas sobre advertencias y respuestas largas del modelo de seguridad, manteniendo intacta la protección de menores."
 }

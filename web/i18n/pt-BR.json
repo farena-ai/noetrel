@@ -5,8 +5,6 @@
   "Review reminders, mentions and owner alerts without sending messages.": "Revise lembretes, menções e alertas do proprietário sem enviar mensagens.",
   "One expired headline no longer hides fresh stories in the same batch.": "Uma manchete expirada não oculta mais notícias recentes do mesmo lote.",
   "Review supplemental stories separately and see how many expired.": "Analise as notícias complementares separadamente e veja quantas expiraram.",
-  "Timer reports now distinguish delayed finishes from changes in scheduled times.": "Os relatórios dos temporizadores diferenciam atrasos na conclusão de mudanças de horário.",
-  "Review alternative headlines privately while keeping unavailable sources visible.": "Analise manchetes alternativas em particular sem ocultar as fontes indisponíveis.",
   "Event recall": "Lembrança de eventos",
   "Eligible chats and shared events": "Chats permitidos e eventos compartilhados",
   "Current chat only": "Apenas o chat atual",
@@ -30189,5 +30187,6 @@
   "Owner-absent group rooms cannot be linked to Telegram or Discord.": "Salas de grupo sem proprietário não podem ser vinculadas ao Telegram ou Discord.",
   "Loyalty configuration hardened with internal features.": "Configuração de lealdade reforçada com recursos internos.",
   "The name companions see on your messages in this room instead of yours.": "O nome que os companheiros veem nas suas mensagens nesta sala em vez do seu.",
-  "A short note telling companions who this guest is or how they know them.": "Uma breve nota dizendo aos companheiros quem é este convidado ou como o conhecem."
+  "A short note telling companions who this guest is or how they know them.": "Uma breve nota dizendo aos companheiros quem é este convidado ou como o conhecem.",
+  "Reduced false-positive safety blocks on casual profanity, warning complaints and verbose safety-model explanations while keeping hard protection for minors intact.": "Menos bloqueios falsos em palavrões comuns, reclamações sobre avisos e respostas longas do modelo de segurança, mantendo intacta a proteção a menores."
 }

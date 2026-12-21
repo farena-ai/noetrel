@@ -5,8 +5,6 @@
   "Review reminders, mentions and owner alerts without sending messages.": "Erinnerungen, Erwähnungen und Hinweise für den Inhaber prüfen, ohne Nachrichten zu senden.",
   "One expired headline no longer hides fresh stories in the same batch.": "Eine abgelaufene Schlagzeile verdeckt keine aktuellen Beiträge derselben Lieferung mehr.",
   "Review supplemental stories separately and see how many expired.": "Prüfen Sie ergänzende Meldungen separat und sehen Sie, wie viele abgelaufen sind.",
-  "Timer reports now distinguish delayed finishes from changes in scheduled times.": "Timerberichte unterscheiden jetzt verspätete Abschlüsse von geänderten Startterminen.",
-  "Review alternative headlines privately while keeping unavailable sources visible.": "Prüfen Sie alternative Schlagzeilen privat. Nicht verfügbare Quellen bleiben sichtbar.",
   "Event recall": "Ereignisse abrufen",
   "Eligible chats and shared events": "Zulässige Chats und gemeinsame Ereignisse",
   "Current chat only": "Nur aktueller Chat",
@@ -30189,5 +30187,6 @@
   "Owner-absent group rooms cannot be linked to Telegram or Discord.": "Gruppenräume ohne Inhaber können nicht mit Telegram oder Discord verknüpft werden.",
   "Loyalty configuration hardened with internal features.": "Loyalitätskonfiguration mit internen Funktionen gehärtet.",
   "The name companions see on your messages in this room instead of yours.": "Der Name, den Begleiter in diesem Raum statt deines Namens an deinen Nachrichten sehen.",
-  "A short note telling companions who this guest is or how they know them.": "Ein kurzer Hinweis für Begleiter, wer dieser Gast ist oder woher sie ihn kennen."
+  "A short note telling companions who this guest is or how they know them.": "Ein kurzer Hinweis für Begleiter, wer dieser Gast ist oder woher sie ihn kennen.",
+  "Reduced false-positive safety blocks on casual profanity, warning complaints and verbose safety-model explanations while keeping hard protection for minors intact.": "Weniger Fehlalarme bei alltäglichen Kraftausdrücken, Rückfragen zu Warnungen und ausführlichen Antworten des Sicherheitsmodells bei gleichbleibendem Jugendschutz."
 }

@@ -2720,7 +2720,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   // web/phone/desktop app. API keys (/v1, MCP ask_sara), Home Assistant, the lines and notes an app
   // sends, and other people get none; other people's weak words also count next to a sexual sentence.
   const external = (opts as { externalApp?: boolean }).externalApp === true || Boolean(opts.outside) || ['api', 'mcp', 'home-assistant', 'alexa', 'a2a', 'webhook'].includes(conv.channel);
-  const ownerApp = !conv.partner && !external;
+  const ownerApp = (!conv.partner || opts.partnerAuthor?.owner === true) && !external;
   // W5.5: what started this turn, kept on every timeline row it makes (src/action-why.ts).
   const turnCause: ActionCause = (() => {
     const link = userMsg ? { messageId: userMsg.id, at: userMsg.createdAt } : {};

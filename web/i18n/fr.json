@@ -5,8 +5,6 @@
   "Review reminders, mentions and owner alerts without sending messages.": "Vérifiez les rappels, les mentions et les alertes du propriétaire sans envoyer de messages.",
   "One expired headline no longer hides fresh stories in the same batch.": "Un titre expiré ne masque plus les articles récents du même lot.",
   "Review supplemental stories separately and see how many expired.": "Examinez les articles complémentaires séparément et consultez le nombre d’articles expirés.",
-  "Timer reports now distinguish delayed finishes from changes in scheduled times.": "Les rapports des minuteries distinguent les fins tardives des changements d’horaire.",
-  "Review alternative headlines privately while keeping unavailable sources visible.": "Examinez les autres titres en privé tout en gardant les sources indisponibles visibles.",
   "Event recall": "Rappel des événements",
   "Eligible chats and shared events": "Discussions autorisées et événements partagés",
   "Current chat only": "Discussion actuelle uniquement",
@@ -30189,5 +30187,6 @@
   "Owner-absent group rooms cannot be linked to Telegram or Discord.": "Les salons de groupe sans propriétaire ne peuvent pas être liés à Telegram ou Discord.",
   "Loyalty configuration hardened with internal features.": "Configuration de loyauté renforcée avec des fonctions internes.",
   "The name companions see on your messages in this room instead of yours.": "Le nom que les compagnons voient sur vos messages dans ce salon au lieu du vôtre.",
-  "A short note telling companions who this guest is or how they know them.": "Une courte note indiquant aux compagnons qui est cet invité ou comment ils le connaissent."
+  "A short note telling companions who this guest is or how they know them.": "Une courte note indiquant aux compagnons qui est cet invité ou comment ils le connaissent.",
+  "Reduced false-positive safety blocks on casual profanity, warning complaints and verbose safety-model explanations while keeping hard protection for minors intact.": "Moins de faux blocages sur les jurons courants, les remarques sur les avertissements et les réponses détaillées du modèle de sécurité, tout en gardant intacte la protection des mineurs."
 }

@@ -45,7 +45,7 @@
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 7.14.2 — **Loyalty hardening** · Loyalty configuration hardened with internal features. [See what changed](#whats-new)
+> **Status:** 7.14.3 — **Safety precision** · Fewer false-positive safety blocks on casual profanity and verbose classifier output while keeping hard protection for minors intact. [See what changed](#whats-new)
 >
 > See the [latest release](https://github.com/farena-ai/noetrel/releases/latest) for available installers and signing details. [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -266,9 +266,9 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ## What's New
 
+- **7.14.3** · Reduced false-positive safety blocks on casual profanity, warning complaints and verbose safety-model explanations.
 - **7.14.2** · Loyalty configuration hardened with internal features.
 - **7.14.1** · Room-scoped pacing and mood cues in Discord channels and group chats, work-channel continuity, and strict shared-scene isolation.
-- **7.14.0** · Natural pacing, living story arcs, associative memory, implicit mood reading and voice call flow per companion.
 
 <!-- sara:recent-releases:start -->
 
@@ -276,6 +276,7 @@ Recent releases · 20 December 2026. [Full changelog](CHANGELOG.md) · [All down
 
 | Release | What changed for you |
 |---|---|
+| **[7.14.3](https://github.com/farena-ai/noetrel/releases/tag/v7.14.3)** | Reduced false-positive safety blocks on casual profanity, warning complaints and verbose safety-model explanations while keeping hard protection for minors intact. |
 | **[7.14.2](https://github.com/farena-ai/noetrel/releases/tag/v7.14.2)** | Loyalty configuration hardened with internal features. |
 | **[7.14.1](https://github.com/farena-ai/noetrel/releases/tag/v7.14.1)** | Room-scoped conversation pacing and mood cues in Discord server channels and multi-companion group chats (zero private leakage), work-channel continuity, bridge multi-beat texting and shared-scene isolation. |
 | **[7.14.0](https://github.com/farena-ai/noetrel/releases/tag/v7.14.0)** | Per-companion natural conversation flow, living story arcs, salience-weighted associative memory, shared callbacks, implicit mood reading, cross-channel continuity and voice barge-in/pause sensing. |

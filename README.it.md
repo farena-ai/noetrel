@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 7.14.2 — **Rafforzamento fedeltà** · Configurazione della fedeltà rafforzata con funzioni interne. [Vedi cosa è cambiato](#novità)
+> **Stato:** 7.14.3 — **Precisione sicurezza** · Meno falsi blocchi su parolacce comuni e risposte prolisse del modello di sicurezza, protezione dei minori intatta. [Vedi cosa è cambiato](#novità)
 >
 > Consulta i programmi di installazione disponibili e le firme nella [versione più recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guide di un minuto, registrate su un server di prova con un modello locale (in i
 
 ## Novità
 
+- **7.14.3** · Meno falsi blocchi su parolacce comuni, segnalazioni sugli avvisi e risposte prolisse del modello di sicurezza.
 - **7.14.2** · Configurazione della fedeltà rafforzata con funzioni interne.
 - **7.14.1** · Ritmo e tono per stanza nei canali Discord e nei gruppi, continuità di lavoro e isolamento delle scene condivise.
-- **7.14.0** · Ritmo naturale, archi narrativi vivi, memoria associativa, lettura implicita dell’umore e flusso vocale per agente.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versioni recenti · 20 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutt
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[7.14.3](https://github.com/farena-ai/noetrel/releases/tag/v7.14.3)** | Meno falsi blocchi su parolacce comuni, segnalazioni sugli avvisi e risposte prolisse del modello di sicurezza, mantenendo intatta la protezione dei minori. |
 | **[7.14.2](https://github.com/farena-ai/noetrel/releases/tag/v7.14.2)** | Configurazione della fedeltà rafforzata con funzioni interne. |
 | **[7.14.1](https://github.com/farena-ai/noetrel/releases/tag/v7.14.1)** | Ritmo e segnali di tono per stanza nei canali Discord e nei gruppi con più compagni senza condividere memoria privata, continuità nei canali di lavoro e isolamento delle scene condivise. |
 | **[7.14.0](https://github.com/farena-ai/noetrel/releases/tag/v7.14.0)** | Flusso di conversazione naturale per agente, archi narrativi vivi, memoria associativa ponderata, richiami condivisi, lettura implicita dell’umore, continuità tra canali e pause/taglio vocale. |

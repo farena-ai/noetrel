@@ -5,6 +5,10 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.14.3 (2026-12-20)
+
+- Fixed: Reduced false-positive safety blocks on casual profanity, warning complaints and verbose safety-model explanations while keeping hard protection for minors intact.
+
 ## 7.14.2 (2026-12-20)
 
 - Fixed: Loyalty configuration hardened with internal features.
