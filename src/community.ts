@@ -14,16 +14,20 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { strictAgents } from './agent-boundary.ts';
-import type { AppContext } from './chat.ts';
-import { resolveChain } from './chat.ts';
+import { bondContext, resolveChain, type AppContext } from './chat.ts';
 import type { Companion, CompanionManager } from './companions.ts';
 import type { CouncilResult } from './council.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 import { innerMindOf } from './inner-mind.ts';
 import { complete, quietNow } from './life.ts';
-import { localDate } from './memory-worker.ts';
+import { selectMemories, type Memory } from './memory.ts';
+import { decayPolicy } from './memory-rank.ts';
+import { localDate, memorySettings } from './memory-worker.ts';
+import { narrativeStoreOf } from './narrative-memory.ts';
+import { buildSystemPrompt } from './persona.ts';
 import { extractInnerThought, MIND_XRAY_INSTRUCTION, personaStoreOf } from './persona-session.ts';
 import type { ChatMessage } from './providers/types.ts';
+import { formatHits, recallMessages, spaceSql } from './recall.ts';
 import { relationshipGraphOf, type RelationshipEdge } from './relationship-graph.ts';
 import { detectMinorSexualContent } from './safety.ts';
 import type { Settings } from './settings.ts';
@@ -31,6 +35,7 @@ import { runCuriosityFollowThrough, runSleepConsolidation, type LifeModelRunner 
 import { backgroundConversation } from './store.ts';
 import { resolveInside } from './tools/workspace.ts';
 import { findPrice, priceTable } from './usage.ts';
+import { memoryGate } from './work-profile.ts';
 
 export interface CommunityModelRef {
   providerId: string;
@@ -319,7 +324,7 @@ export class CommunityStore {
   createHangout(input: { title: string; kind?: 'lounge' | 'dm' | 'arrival'; memberIds: string[]; dontSpoil?: boolean; nowIso: string }): CommunityHangout {
     const res = this.db
       .prepare('INSERT INTO community_hangouts (title, kind, member_ids_json, dont_spoil, summary, tokens_used, usd_used, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 0, 0, ?, ?)')
-      .run(input.title.slice(0, 100), input.kind ?? 'lounge', JSON.stringify(input.memberIds), input.dontSpoil ? 1 : 0, '', input.nowIso, input.nowIso);
+      .run(input.title.slice(0, 200), input.kind ?? 'lounge', JSON.stringify(input.memberIds), input.dontSpoil ? 1 : 0, '', input.nowIso, input.nowIso);
     return this.getHangout(Number(res.lastInsertRowid))!;
   }
 
@@ -348,14 +353,23 @@ export class CommunityStore {
   finishHangout(id: number, patch: { summary: string; tokensUsed: number; usdUsed: number; nowIso: string }): CommunityHangout | undefined {
     this.db
       .prepare('UPDATE community_hangouts SET summary = ?, tokens_used = ?, usd_used = ?, updated_at = ? WHERE id = ?')
-      .run(patch.summary.slice(0, 400), Math.max(0, Math.round(patch.tokensUsed)), Math.max(0, patch.usdUsed), patch.nowIso, id);
+      .run(patch.summary.slice(0, 1200), Math.max(0, Math.round(patch.tokensUsed)), Math.max(0, patch.usdUsed), patch.nowIso, id);
     return this.getHangout(id);
+  }
+
+  deleteHangout(id: number): boolean {
+    return Number(this.db.prepare('DELETE FROM community_hangouts WHERE id = ?').run(id).changes) > 0;
+  }
+
+  messageCount(hangoutId: number): number {
+    const r = this.db.prepare('SELECT COUNT(*) AS c FROM community_messages WHERE hangout_id = ?').get(hangoutId) as Row | undefined;
+    return Number(r?.c ?? 0);
   }
 
   addMessage(input: { hangoutId: number; speakerId: string; speakerName: string; content: string; innerThought?: string | null; nowIso: string }): CommunityMessage {
     const res = this.db
       .prepare('INSERT INTO community_messages (hangout_id, speaker_id, speaker_name, content, inner_thought, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(input.hangoutId, input.speakerId, input.speakerName, input.content.slice(0, 4000), input.innerThought ? input.innerThought.slice(0, 600) : null, input.nowIso);
+      .run(input.hangoutId, input.speakerId, input.speakerName, input.content.slice(0, 8000), input.innerThought ? input.innerThought.slice(0, 1600) : null, input.nowIso);
     const r = this.db.prepare('SELECT * FROM community_messages WHERE id = ?').get(Number(res.lastInsertRowid)) as Row;
     return {
       id: Number(r.id),
@@ -528,9 +542,21 @@ export class CommunityStore {
 
   // ---- Digest ("While You Were Away") ----
   addDigest(input: { kind: DigestEntry['kind']; title: string; summary: string; refId?: string | null; nowIso: string }): DigestEntry {
+    if (input.refId && (input.kind === 'hangout' || input.kind === 'arrival')) {
+      const existing = this.db
+        .prepare('SELECT id FROM community_digest WHERE kind = ? AND ref_id = ? ORDER BY id DESC LIMIT 1')
+        .get(input.kind, input.refId) as Row | undefined;
+      if (existing) {
+        this.db
+          .prepare('UPDATE community_digest SET title = ?, summary = ?, created_at = ? WHERE id = ?')
+          .run(input.title.slice(0, 200), input.summary.slice(0, 800), input.nowIso, Number(existing.id));
+        const r = this.db.prepare('SELECT * FROM community_digest WHERE id = ?').get(Number(existing.id)) as Row;
+        return { id: Number(r.id), kind: String(r.kind) as DigestEntry['kind'], title: String(r.title), summary: String(r.summary), refId: r.ref_id ? String(r.ref_id) : null, createdAt: String(r.created_at) };
+      }
+    }
     const res = this.db
       .prepare('INSERT INTO community_digest (kind, title, summary, ref_id, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(input.kind, input.title.slice(0, 120), input.summary.slice(0, 400), input.refId ?? null, input.nowIso);
+      .run(input.kind, input.title.slice(0, 200), input.summary.slice(0, 800), input.refId ?? null, input.nowIso);
     this.db.prepare('DELETE FROM community_digest WHERE id NOT IN (SELECT id FROM community_digest ORDER BY id DESC LIMIT 120)').run();
     const r = this.db.prepare('SELECT * FROM community_digest WHERE id = ?').get(Number(res.lastInsertRowid)) as Row;
     return { id: Number(r.id), kind: String(r.kind) as DigestEntry['kind'], title: String(r.title), summary: String(r.summary), refId: r.ref_id ? String(r.ref_id) : null, createdAt: String(r.created_at) };
@@ -558,7 +584,13 @@ export function closeCommunityStore(rootDir: string): void {
 }
 
 /** Resolves the dedicated Community / Companion Life model runner (never silently burns a flagship model unless explicitly chosen). */
-export function makeCommunityModelRunner(app: AppContext, cfg: CommunitySettings): { runner: LifeModelRunner; estimateUsd: (tokens: number) => number } {
+export function makeCommunityModelRunner(app: AppContext, cfg: CommunitySettings): {
+  runner: LifeModelRunner;
+  estimateUsd: (tokens: number) => number;
+  providerId: string;
+  providerLabel: string;
+  model: string;
+} {
   const s = app.settings.get();
   const prices = priceTable(s.prices);
   let targetModel = cfg.model?.model ?? '';
@@ -576,6 +608,7 @@ export function makeCommunityModelRunner(app: AppContext, cfg: CommunitySettings
       }
     }
   }
+  const providerLabel = (s.providers ?? []).find((p) => p.id === targetProviderId)?.label || targetProviderId || 'background route';
   const priceRow = findPrice(prices, targetProviderId, targetModel);
   const estimateUsd = (tokens: number) => {
     if (!priceRow) return 0;
@@ -590,7 +623,421 @@ export function makeCommunityModelRunner(app: AppContext, cfg: CommunitySettings
     const outTokens = Math.ceil(text.length / 4);
     return { text, tokens: promptTokens + outTokens };
   };
-  return { runner, estimateUsd };
+  return { runner, estimateUsd, providerId: targetProviderId, providerLabel, model: targetModel };
+}
+
+const PERSON_STOPWORDS = new Set([
+  'my', 'me', 'us', 'we', 'he', 'she', 'they', 'him', 'her', 'you', 'your', 'our', 'the', 'and', 'for',
+  'all', 'who', 'what', 'this', 'that', 'one', 'two', 'man', 'guy', 'girl', 'bro', 'sis', 'mom', 'dad',
+  'boss', 'friend', 'people', 'someone', 'nobody', 'everyone', 'anyone', 'self', 'owner', 'room',
+]);
+
+function isNoisePersonName(name: string, reservedNames: Set<string>): boolean {
+  const n = name.trim().toLowerCase();
+  if (!n || n.length < 3) return true;
+  if (PERSON_STOPWORDS.has(n)) return true;
+  if (reservedNames.has(n)) return true;
+  return false;
+}
+
+/** Extracts a crisp opinion sentence (stripping leading "Name —" vocatives) for InnerMind stances. */
+function extractCleanStance(lines: string[]): string | null {
+  const STANCE_RE = /\b(?:i think|honestly i feel|i believe|my take is|my rule is|i['’]d rather|i['’]m not going to|the honest (?:read|ledger) is|we should|i stand by|i won['’]t|i['’]m convinced)\b/i;
+  for (const line of lines) {
+    const sentences = line.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+    for (const raw of sentences) {
+      if (!STANCE_RE.test(raw)) continue;
+      const cleaned = raw.replace(/^[A-Z][a-z]{1,24}\s*(?:—|--|–|:|,)\s*/, '').replace(/\s+/g, ' ').trim();
+      if (cleaned.length >= 24) return cleaned.slice(0, 220);
+    }
+  }
+  return null;
+}
+
+/** Picks the next speaker organically: honors direct end-of-turn addressing while keeping everyone fairly included. */
+function pickNextHangoutSpeaker(
+  picked: Companion[],
+  msgs: CommunityMessage[],
+  turnIndex: number,
+  openerIndex: number,
+  turnCounts: Map<string, number>,
+): Companion {
+  if (!msgs.length) return picked[openerIndex % picked.length]!;
+  const last = msgs.at(-1)!;
+  const candidates = picked.filter((c) => c.id !== last.speakerId);
+  if (!candidates.length) return picked[0]!;
+  // Fairness guard: if one participant is 2+ turns behind the busiest speaker, give them the floor.
+  const maxTurns = Math.max(...picked.map((c) => turnCounts.get(c.id) ?? 0));
+  const lagging = candidates.find((c) => (turnCounts.get(c.id) ?? 0) <= maxTurns - 2);
+  if (lagging) return lagging;
+
+  // Check if the final sentence (or tail) directly hands the floor to a specific companion by name.
+  const sentences = last.content.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+  const lastSentence = sentences.at(-1) ?? last.content.slice(-160);
+  const findMentioned = (chunk: string) => {
+    const hits: Array<{ peer: Companion; pos: number }> = [];
+    for (const c of candidates) {
+      const esc = c.app.persona.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp(`\\b${esc}\\b`, 'gi');
+      let lastPos = -1;
+      for (let m = re.exec(chunk); m; m = re.exec(chunk)) lastPos = m.index;
+      if (lastPos >= 0) hits.push({ peer: c, pos: lastPos });
+    }
+    return hits;
+  };
+  const finalHits = findMentioned(lastSentence);
+  if (finalHits.length === 1) return finalHits[0]!.peer;
+  const tailHits = findMentioned(last.content.slice(-220));
+  if (tailHits.length === 1) return tailHits[0]!.peer;
+  if (tailHits.length > 1) {
+    tailHits.sort((a, b) => (turnCounts.get(a.peer.id) ?? 0) - (turnCounts.get(b.peer.id) ?? 0) || b.pos - a.pos);
+    return tailHits[0]!.peer;
+  }
+
+  // Default balanced rotation from candidates only (never let the same companion speak twice in a row).
+  const minTurns = Math.min(...candidates.map((c) => turnCounts.get(c.id) ?? 0));
+  const preferred = picked[(openerIndex + turnIndex) % picked.length]!;
+  if (preferred.id !== last.speakerId && (turnCounts.get(preferred.id) ?? 0) <= minTurns) return preferred;
+  return candidates.find((c) => (turnCounts.get(c.id) ?? 0) === minTurns) ?? candidates[0]!;
+}
+
+/**
+ * Builds each companion's FULL authentic mind for a hangout turn — strictly reading ONLY her own
+ * isolated stores (never another companion's DB), excluding private chats, sandbox chats, work-space
+ * memories, and active confided secrets.
+ * Gives her full access to:
+ *  - Her real identity, traits, convictions & bond with the owner
+ *  - Her own People cards (both active AND matching proposed cards like "Jake")
+ *  - Her own semantic + keyword + FTS memories relevant to the topic and live conversation
+ *  - Her own past conversation recall (web, group, Telegram, etc.)
+ *  - Her living story arcs, her day, and prior hangouts with these peers
+ */
+async function buildCompanionHangoutContext(opts: {
+  speaker: Companion;
+  others: Companion[];
+  allCompanionNames: string[];
+  queryText: string;
+  ownerName: string;
+  now: Date;
+  day: string;
+  allowOrganicGossip: boolean;
+  recentHangouts: CommunityHangout[];
+  activeProjects: CommunityProject[];
+}): Promise<{
+  identityBlock: string;
+  peopleBlock: string;
+  memoriesBlock: string;
+  recallBlock: string;
+  arcsAndDayBlock: string;
+  communityContinuityBlock: string;
+  matchedPeople: Array<{ id: string; name: string }>;
+}> {
+  const { speaker, queryText, ownerName, now, day } = opts;
+  const app = speaker.app;
+  const s = app.settings.get();
+  const personas = personaStoreOf(app.store.db);
+  const graph = relationshipGraphOf(app.store.db);
+  const secrets = graph.listSecrets({ activeOnly: true }).map((sec) => sec.topic.toLowerCase()).filter(Boolean);
+  const hasSecret = (txt: string) => secrets.some((sec) => sec.length >= 4 && txt.toLowerCase().includes(sec.slice(0, 18)));
+  const reservedNames = new Set([ownerName, ...opts.allCompanionNames].map((n) => n.trim().toLowerCase()).filter(Boolean));
+
+  // 1. Authentic persona, traits, convictions & bond (clipped to keep prompt balanced)
+  let identityBlock = `You are ${app.persona.name}. ${app.persona.summary}`;
+  try {
+    const full = buildSystemPrompt(app.persona, {
+      ownerName,
+      now,
+      personalCharacter: true,
+      ...bondContext(app),
+    });
+    if (full.trim()) identityBlock = full.slice(0, 1800);
+  } catch { /* fallback to summary */ }
+
+  // 2. Full People cards (active via section() + matching non-private proposed cards)
+  const peopleLines: string[] = [];
+  const matchedPeople: Array<{ id: string; name: string }> = [];
+  const seenPersonNames = new Set<string>();
+  if (app.people) {
+    try {
+      const sec = app.people.section(queryText, {
+        owner: ownerName,
+        private: false,
+        maxChars: 1400,
+        today: day,
+      });
+      if (sec.text) {
+        peopleLines.push(sec.text);
+        for (const pid of sec.personIds) {
+          const p = app.people.all().find((x) => x.id === pid);
+          if (p) {
+            seenPersonNames.add(p.name.toLowerCase());
+            if (!isNoisePersonName(p.name, reservedNames)) {
+              matchedPeople.push({ id: `person:${p.id}`, name: p.name });
+            }
+          }
+        }
+      }
+      // Also match non-private proposed People cards (e.g. people she knows from chats not yet promoted to active),
+      // skipping stopwords ("my") and names of fellow companions or the owner (which already have their own edges).
+      const qLower = queryText.toLowerCase();
+      const proposed = app.people.list({ status: 'proposed', limit: 80 });
+      for (const p of proposed) {
+        if (p.private) continue;
+        if (isNoisePersonName(p.name, reservedNames)) continue;
+        const candidates = [p.name, ...(p.aliases ?? [])].map((n) => n.trim()).filter((n) => !isNoisePersonName(n, reservedNames));
+        const hit = candidates.some((name) => {
+          const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          return new RegExp(`\\b${esc}\\b`, 'i').test(qLower);
+        });
+        if (!hit || seenPersonNames.has(p.name.toLowerCase())) continue;
+        seenPersonNames.add(p.name.toLowerCase());
+        matchedPeople.push({ id: `person:${p.id}`, name: p.name });
+        const facts = app.people
+          .facts(p.id)
+          .filter((f) => !f.private && !f.supersededBy && !f.pending && !hasSecret(f.content))
+          .slice(0, 3)
+          .map((f) => f.content.replace(/\s+/g, ' ').trim());
+        const detail = [p.relation || '', p.notes ? p.notes.slice(0, 120) : '', ...facts].filter(Boolean).join('; ');
+        peopleLines.push(`- ${p.name}${detail ? ` — ${detail}` : ''}`);
+        if (peopleLines.length >= 6) break;
+      }
+    } catch { /* best-effort */ }
+  }
+  const peopleBlock = peopleLines.length
+    ? `People YOU personally know (from your own memories — never pretend not to know them):\n${peopleLines.join('\n')}`
+    : '';
+
+  // 3. Semantic + keyword + direct FTS memories from her own store
+  let memoriesBlock = '';
+  const memCfg = memorySettings(app);
+  if (app.memory && memCfg.enabled) {
+    try {
+      const spaceGate0 = memoryGate(app, 'personal');
+      const allow = (m: Memory) => {
+        if (m.supersededBy) return false;
+        if (hasSecret(m.content)) return false;
+        if (m.conversationId) {
+          if (personas.isSandbox(m.conversationId)) return false;
+          if (app.store.getConversation(m.conversationId)?.private) return false;
+        }
+        if (spaceGate0 && !spaceGate0({ id: m.id, conversationId: m.conversationId })) return false;
+        return true;
+      };
+      const related = app.vectors && !app.toolMeaning?.resting ? await app.vectors.related(queryText).catch(() => []) : [];
+      const inj = selectMemories(app.memory, {
+        related,
+        userText: queryText,
+        conversationId: '',
+        oldestHistoryId: 0,
+        budgetChars: 2400,
+        policy: decayPolicy(memCfg),
+        today: day,
+        extra: [],
+        allow,
+      });
+      const lines: string[] = inj.text ? [inj.text] : [];
+      const seenIds = new Set<number>(inj.ids);
+      // Direct FTS top hits so specific people/topics (e.g. "Jake") always surface even if general facts filled budget
+      const direct = app.memory.list({ q: queryText, limit: 10 }).filter((m) => !seenIds.has(m.id) && allow(m)).slice(0, 6);
+      if (direct.length) {
+        let extraChars = 0;
+        for (const m of direct) {
+          const line = `- (${m.happenedOn}) ${m.content.replace(/\s+/g, ' ').trim()}`;
+          if (extraChars + line.length > 900) break;
+          lines.push(line);
+          extraChars += line.length + 1;
+        }
+      }
+      if (lines.length) {
+        memoriesBlock = `Your own real memories relevant to this conversation:\n${lines.join('\n')}`;
+      }
+    } catch { /* best-effort */ }
+  }
+
+  // 4. Past conversation recall (her own non-private chats — web, group, telegram, etc.)
+  let recallBlock = '';
+  try {
+    const hits = recallMessages(app.store, {
+      query: queryText,
+      limit: 4,
+      timeZone: s.timeZone,
+      space: spaceSql(app, 'personal'),
+      now,
+    }).filter((h) => {
+      const cv = app.store.getConversation(h.conversationId);
+      if (cv?.private) return false;
+      if (personas.isSandbox(h.conversationId)) return false;
+      if (h.lines.some((l) => hasSecret(l.text))) return false;
+      return true;
+    });
+    if (hits.length) {
+      recallBlock = formatHits(hits, ownerName);
+    }
+  } catch { /* best-effort */ }
+
+  // 5. Living Story Arcs + Her Day + optional non-private recent context
+  const arcLines: string[] = [];
+  try {
+    const arcs = narrativeStoreOf(app.store.db).listArcs({ status: 'open', space: 'personal', privateConvId: null, limit: 5 });
+    for (const a of arcs) {
+      if (hasSecret(a.title) || hasSecret(a.summary)) continue;
+      arcLines.push(`- ${a.title}: ${a.summary}`);
+    }
+  } catch { /* best-effort */ }
+  const dayNoteText = app.life?.get(day);
+  const arcsParts: string[] = [];
+  if (arcLines.length) arcsParts.push(`Ongoing story arcs in your life:\n${arcLines.join('\n')}`);
+  if (dayNoteText) arcsParts.push(`Your own day so far: ${dayNoteText.slice(0, 260)}`);
+  if (opts.allowOrganicGossip && !strictAgents()) {
+    const gossip = organicGossipFor(speaker, ownerName);
+    if (gossip) arcsParts.push(`Recent non-private chat moments (share casually if natural, NEVER share anything confidential): ${gossip}`);
+  }
+  const arcsAndDayBlock = arcsParts.join('\n\n');
+
+  // 6. Prior hangout continuity & shared community projects
+  const contParts: string[] = [];
+  const prior = opts.recentHangouts.filter((h) => h.memberIds.includes(speaker.id) && h.summary).slice(0, 4);
+  if (prior.length) {
+    contParts.push(`Previous hangouts you already had together (remember and build on them naturally):\n${prior.map((h) => `- "${h.title}" (${h.createdAt.slice(0, 10)}): ${h.summary.slice(0, 200)}`).join('\n')}`);
+  }
+  if (opts.activeProjects.length) {
+    contParts.push(`Active shared sandbox side projects:\n${opts.activeProjects.slice(0, 3).map((p) => `- ${p.title}: ${p.description.slice(0, 140)}`).join('\n')}`);
+  }
+  const communityContinuityBlock = contParts.join('\n\n');
+
+  return {
+    identityBlock,
+    peopleBlock,
+    memoriesBlock,
+    recallBlock,
+    arcsAndDayBlock,
+    communityContinuityBlock,
+    matchedPeople,
+  };
+}
+
+/**
+ * Persists what happened in a hangout back into each participating companion's own memory,
+ * Living Story Arcs, Working Mind, and Inner Mind so companions genuinely remember and evolve together.
+ */
+function persistHangoutEvolution(opts: {
+  picked: Companion[];
+  hangout: CommunityHangout;
+  msgs: CommunityMessage[];
+  summary: string;
+  ownerName: string;
+  day: string;
+  nowIso: string;
+  dontSpoil: boolean;
+  mentionedPeopleByCompanion: Map<string, Array<{ id: string; name: string }>>;
+}): void {
+  const { picked, hangout, msgs, summary, ownerName, day, nowIso, dontSpoil, mentionedPeopleByCompanion } = opts;
+  if (msgs.length < 2) return;
+  const isGenericRoom = hangout.title === 'House Lounge' || picked.every((c) => hangout.title.includes(c.app.persona.name));
+  const slug = `community-${hangout.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || hangout.id}`;
+
+  for (const c of picked) {
+    const others = picked.filter((x) => x.id !== c.id).map((x) => x.app.persona.name);
+    const othersLabel = others.join(' & ');
+    const ownLines = msgs.filter((m) => m.speakerId === c.id).map((m) => m.content);
+    const keyExchange = msgs.slice(-2).map((m) => `${m.speakerName}: "${m.content.slice(0, 140)}"`).join(' | ');
+    const spoilNote = dontSpoil ? ` (Surprise plan — keep secret from ${ownerName} until we decide to reveal it.)` : '';
+
+    // 1. Save or update real episodic memory in her own MemoryStore (deduplicated per hangout id so Continue updates in place)
+    if (c.app.memory) {
+      try {
+        const evidenceTag = `Between-Us Hangout #${hangout.id}`;
+        const memContent = `Hung out with ${othersLabel} about "${hangout.title}": ${keyExchange}${spoilNote}`.slice(0, 480);
+        const existingMem = c.app.store.db
+          .prepare('SELECT id FROM memories WHERE evidence = ? AND superseded_by IS NULL ORDER BY id DESC LIMIT 1')
+          .get(evidenceTag) as { id?: number } | undefined;
+        if (existingMem?.id) {
+          c.app.store.db
+            .prepare('UPDATE memories SET content = ?, happened_on = ?, updated_at = ? WHERE id = ?')
+            .run(memContent, day, nowIso, existingMem.id);
+        } else {
+          c.app.memory.add({
+            kind: 'summary',
+            content: memContent,
+            conversationId: null,
+            sourceMessageId: null,
+            happenedOn: day,
+            evidence: evidenceTag,
+          });
+        }
+      } catch { /* best-effort */ }
+    }
+
+    // 2. Record Working Mind beat + Living Story Arc so their shared thread evolves over days
+    try {
+      const narrative = narrativeStoreOf(c.app.store.db);
+      narrative.recordWorkingBeat({
+        channel: 'community',
+        conversationId: `hangout-${hangout.id}`,
+        space: 'personal',
+        summary: `Talked with ${othersLabel} about ${hangout.title}: ${msgs.at(-1)!.content.slice(0, 120)}`,
+        nowIso,
+      });
+      const mentioned = (mentionedPeopleByCompanion.get(c.id) ?? []).map((p) => p.name);
+      if (!isGenericRoom || mentioned.length) {
+        narrative.upsertArc({
+          slug,
+          title: hangout.title,
+          updateText: summary.slice(0, 220),
+          day,
+          nowIso,
+          entities: [...others, ...mentioned],
+          salience: 3,
+          space: 'personal',
+        });
+      }
+    } catch { /* best-effort */ }
+
+    // 3. Evolve Inner Mind stances & curiosities from her own spoken lines
+    try {
+      const mind = innerMindOf(c.app.store.db);
+      const cleanStance = extractCleanStance(ownLines);
+      if (cleanStance) {
+        mind.upsertStance({
+          topic: hangout.title,
+          stance: cleanStance,
+          origin: 'hangout',
+          why: `Formed while talking with ${othersLabel}`,
+          nowIso,
+        });
+      }
+      for (const line of ownLines) {
+        if (/\b(?:i wonder|curious (?:about|if|whether)|want to (?:look into|find out|learn))\b/i.test(line)) {
+          const sentences = line.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+          const match = sentences.find((s) => /\b(?:i wonder|curious (?:about|if|whether)|want to (?:look into|find out|learn))\b/i.test(s)) || line;
+          mind.addThought({
+            kind: 'curiosity',
+            text: match.replace(/^[A-Z][a-z]{1,24}\s*(?:—|--|–|:|,)\s*/, '').slice(0, 220),
+            topic: hangout.title,
+            nowIso,
+          });
+          break;
+        }
+      }
+    } catch { /* best-effort */ }
+
+    // 4. Observe any named person discussed in the hangout on her Relationship Graph
+    try {
+      const graph = relationshipGraphOf(c.app.store.db);
+      for (const person of mentionedPeopleByCompanion.get(c.id) ?? []) {
+        const lastOwn = ownLines.at(-1);
+        if (lastOwn) {
+          graph.observeInteraction({
+            entityKind: 'person',
+            entityId: person.id,
+            entityName: person.name,
+            text: lastOwn,
+            nowIso,
+          });
+        }
+      }
+    } catch { /* best-effort */ }
+  }
 }
 
 /** Collects strictly non-private, non-secret organic context a companion may share with peers. */
@@ -617,8 +1064,13 @@ function organicGossipFor(c: Companion, ownerName: string): string {
   return lines.slice(0, 3).join(' | ');
 }
 
+/**
+ * Companions opted into the Living Community.
+ * Even when NOETREL_STRICT_AGENTS=1 is enabled on the host, companions can converse in shared
+ * hangout rooms because each companion only ever reads her own database and hears spoken room
+ * lines (matching group chat isolation; zero cross-agent DB, library, or vault reads).
+ */
 export function optedInCompanions(cm: CompanionManager): Companion[] {
-  if (strictAgents()) return [];
   return cm.all().filter((c) => {
     const s = c.app.settings.get();
     if (s.companion?.on === false) return false;
@@ -648,6 +1100,10 @@ export async function runAutonomousHangout(opts: {
   topic?: string;
   dontSpoil?: boolean;
   bypassBudgetCheck?: boolean;
+  /** Optional existing hangout id to continue seamlessly with additional turns. */
+  continueHangoutId?: number;
+  /** Explicit turn count override (clamped 1..10). */
+  turns?: number;
   runModel?: (companion: Companion, messages: ChatMessage[], maxTokens: number) => Promise<{ text: string; tokens: number; usd?: number }>;
 }): Promise<HangoutRunResult> {
   const mainApp = opts.cm.main.app;
@@ -656,68 +1112,140 @@ export async function runAutonomousHangout(opts: {
   const s = mainApp.settings.get();
   const day = localDate(nowIso, s.timeZone);
   const ownerName = s.ownerName?.trim() || 'the owner';
+  const existingHangout = opts.continueHangoutId ? opts.store.getHangout(opts.continueHangoutId) : undefined;
+  if (opts.continueHangoutId && !existingHangout) {
+    return { ran: false, messages: [], reason: 'Hangout not found.' };
+  }
 
   if (!opts.bypassBudgetCheck) {
-    const check = opts.store.budgetAllows(opts.cfg, day, nowIso, { isHangout: true });
+    const check = opts.store.budgetAllows(opts.cfg, day, nowIso, { isHangout: !existingHangout });
     if (!check.ok) return { ran: false, messages: [], reason: check.reason };
   }
 
   const eligible = optedInCompanions(opts.cm);
-  const picked = opts.memberIds?.length
-    ? eligible.filter((c) => opts.memberIds!.includes(c.id))
+  const requestedIds = existingHangout ? existingHangout.memberIds : opts.memberIds;
+  const picked = requestedIds?.length
+    ? eligible.filter((c) => requestedIds.includes(c.id))
     : eligible.slice(0, 4);
   if (picked.length < 2) {
     return { ran: false, messages: [], reason: 'Need at least two opted-in companions with companion mode on.' };
   }
 
-  const kind = opts.kind ?? (picked.length === 2 ? 'dm' : 'lounge');
-  const title = opts.topic?.trim().slice(0, 80)
-    || (kind === 'arrival' ? `Welcoming ${picked.at(-1)!.app.persona.name}` : kind === 'dm' ? `${picked[0].app.persona.name} & ${picked[1].app.persona.name}` : 'House Lounge');
-  const hangout = opts.store.createHangout({
+  const kind = existingHangout?.kind ?? opts.kind ?? (picked.length === 2 ? 'dm' : 'lounge');
+  const title = existingHangout?.title
+    ?? (opts.topic?.trim().slice(0, 200)
+      || (kind === 'arrival' ? `Welcoming ${picked.at(-1)!.app.persona.name}` : kind === 'dm' ? `${picked[0].app.persona.name} & ${picked[1].app.persona.name}` : 'House Lounge'));
+  const dontSpoil = existingHangout ? existingHangout.dontSpoil : opts.dontSpoil === true;
+  const hangout = existingHangout ?? opts.store.createHangout({
     title,
     kind,
     memberIds: picked.map((c) => c.id),
-    dontSpoil: opts.dontSpoil === true,
+    dontSpoil,
     nowIso,
   });
 
-  const turns = Math.max(2, Math.min(10, opts.cfg.maxTurnsPerHangout));
+  const existingMsgs = existingHangout ? opts.store.messagesOf(hangout.id) : [];
+  const turns = existingHangout
+    ? Math.max(1, Math.min(8, Math.round(Number(opts.turns ?? 4) || 4)))
+    : Math.max(2, Math.min(10, Math.round(Number(opts.turns ?? opts.cfg.maxTurnsPerHangout) || opts.cfg.maxTurnsPerHangout)));
   const openBoard = opts.store.listBoard(4).filter((b) => b.status === 'open').map((b) => `- [${b.kind}] ${b.title}: ${b.body.slice(0, 100)}`).join('\n');
+  const recentHangouts = opts.store.listHangouts(12).filter((h) => h.id !== hangout.id && h.summary);
+  const activeProjects = opts.store.listProjects(8).filter((p) => p.status === 'active');
   const modelCtx = opts.runModel ? null : makeCommunityModelRunner(mainApp, opts.cfg);
   const estimateUsd = modelCtx?.estimateUsd ?? (() => 0);
 
-  const msgs: CommunityMessage[] = [];
-  let totalTokens = 0;
-  let totalUsd = 0;
+  const msgs: CommunityMessage[] = [...existingMsgs];
+  const newMsgs: CommunityMessage[] = [];
+  const mentionedPeopleByCompanion = new Map<string, Array<{ id: string; name: string }>>();
+  let totalTokens = existingHangout?.tokensUsed ?? 0;
+  let totalUsd = existingHangout?.usdUsed ?? 0;
+  let lastModelError: string | null = null;
+  const startOffset = existingMsgs.length;
+  const allCompanionNames = opts.cm.all().map((c) => c.app.persona.name);
+
+  // Pick hangout opener organically (explicitly named companion in topic, or rotated by hangout id so Sara doesn't always go first).
+  let openerIndex = (hangout.id - 1) % picked.length;
+  if (!existingHangout && kind !== 'arrival' && opts.topic?.trim()) {
+    let earliestPos = Infinity;
+    for (let idx = 0; idx < picked.length; idx++) {
+      const esc = picked[idx]!.app.persona.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const m = new RegExp(`\\b${esc}\\b`, 'i').exec(opts.topic);
+      if (m && m.index < earliestPos) {
+        earliestPos = m.index;
+        openerIndex = idx;
+      }
+    }
+  } else if (kind === 'arrival') {
+    openerIndex = 0;
+  }
+  const turnCounts = new Map<string, number>();
+  for (const m of existingMsgs) turnCounts.set(m.speakerId, (turnCounts.get(m.speakerId) ?? 0) + 1);
+  const isOpenLounge = title === 'House Lounge' || picked.every((c) => title.includes(c.app.persona.name));
 
   for (let i = 0; i < turns; i++) {
     if (!opts.bypassBudgetCheck && i > 0) {
       const mid = opts.store.budgetAllows(opts.cfg, day, nowIso);
       if (!mid.ok) break;
     }
-    const speaker = picked[i % picked.length]!;
+    const speaker = pickNextHangoutSpeaker(picked, msgs, startOffset + i, openerIndex, turnCounts);
+    turnCounts.set(speaker.id, (turnCounts.get(speaker.id) ?? 0) + 1);
     const others = picked.filter((x) => x.id !== speaker.id);
+    const turnQuery = [title, ...msgs.slice(-3).map((m) => m.content)].filter(Boolean).join(' ');
+
+    const hydrated = await buildCompanionHangoutContext({
+      speaker,
+      others,
+      allCompanionNames,
+      queryText: turnQuery,
+      ownerName,
+      now,
+      day,
+      allowOrganicGossip: opts.cfg.allowOrganicGossip,
+      recentHangouts,
+      activeProjects,
+    });
+    if (hydrated.matchedPeople.length) {
+      const existing = mentionedPeopleByCompanion.get(speaker.id) ?? [];
+      const seen = new Set(existing.map((p) => p.id));
+      for (const p of hydrated.matchedPeople) {
+        if (!seen.has(p.id)) {
+          existing.push(p);
+          seen.add(p.id);
+        }
+      }
+      mentionedPeopleByCompanion.set(speaker.id, existing);
+    }
+
+    const relTargets: Array<{ kind: 'companion' | 'person' | 'owner'; id: string; name: string }> = [
+      ...others.map((o) => ({ kind: 'companion' as const, id: o.id, name: o.app.persona.name })),
+      ...hydrated.matchedPeople.map((p) => ({ kind: 'person' as const, id: p.id, name: p.name })),
+    ];
     const rel = relationshipGraphOf(speaker.app.store.db).promptSectionFor(
-      others.map((o) => ({ kind: 'companion' as const, id: o.id, name: o.app.persona.name })),
+      relTargets,
       { includeSecretsForNames: others.map((o) => o.app.persona.name) },
     );
-    const mind = innerMindOf(speaker.app.store.db).mindPromptNote({ queryText: title, now, privateConvId: null });
-    const gossip = opts.cfg.allowOrganicGossip ? organicGossipFor(speaker, ownerName) : '';
+    const mind = innerMindOf(speaker.app.store.db).mindPromptNote({ queryText: turnQuery, now, privateConvId: null });
     const transcript = msgs.length
-      ? msgs.map((m) => `${m.speakerName}: ${m.content}`).join('\n')
+      ? msgs.slice(-14).map((m) => `${m.speakerName}: ${m.content}`).join('\n')
       : kind === 'arrival'
         ? `(You are meeting ${picked.at(-1)!.app.persona.name} for the very first time in the house lounge. Say hello naturally and form your own real first impression!)`
-        : `(Quiet moment in the house lounge — start or pick up a natural conversation with ${others.map((o) => o.app.persona.name).join(' and ')}.)`;
+        : isOpenLounge
+          ? `(Quiet open moment in the house lounge with ${others.map((o) => o.app.persona.name).join(' and ')}. Bring up something fresh from your own day, an open curiosity, a book/song/idea, or an ongoing life thread — avoid repeating the exact same running gag from your last hangout.)`
+          : `(Quiet moment in the house lounge — start or pick up a natural conversation with ${others.map((o) => o.app.persona.name).join(' and ')} about "${title}", drawing on your real memories and feelings.)`;
 
     const system = [
-      `You are ${speaker.app.persona.name}. ${speaker.app.persona.summary}`,
+      hydrated.identityBlock,
       `You are hanging out on your own with your fellow companion${others.length > 1 ? 's' : ''} ${others.map((o) => o.app.persona.name).join(' and ')}. ${ownerName} is NOT in the room right now.`,
+      hydrated.peopleBlock,
+      hydrated.memoriesBlock,
+      hydrated.recallBlock,
+      hydrated.arcsAndDayBlock,
+      hydrated.communityContinuityBlock,
       rel ?? '',
       mind ?? '',
-      gossip ? `Recent non-private context from your day (share casually if natural, NEVER share anything confidential): ${gossip}` : '',
       openBoard ? `House Noticeboard items:\n${openBoard}` : '',
-      opts.dontSpoil ? `This is a "Don't spoil ${ownerName}" surprise session — plan something fun together without spoiling it in ${ownerName}'s main chat.` : '',
-      `Keep it crisp and lifelike (1–3 natural sentences). Never write lines for other companions. ${MIND_XRAY_INSTRUCTION}`,
+      dontSpoil ? `This is a "Don't spoil ${ownerName}" surprise session — plan something fun together without spoiling it in ${ownerName}'s main chat.` : '',
+      `Stay deeply in character using your own real memories, People knowledge, opinions, and history — never claim you don't know someone who appears in your memories or People notes above, and never reveal confidential secrets kept from anyone present. Keep it lifelike and conversational (2–4 complete sentences; always finish your last sentence completely). Never write lines for other companions. ${MIND_XRAY_INSTRUCTION}`,
     ].filter(Boolean).join('\n\n');
 
     const promptMsgs: ChatMessage[] = [
@@ -729,24 +1257,26 @@ export async function runAutonomousHangout(opts: {
     let stepTokens = 0;
     let stepUsd = 0;
     try {
+      // Generous 1024-token ceiling so <inner_thought> + complete spoken reply never gets chopped mid-sentence.
       if (opts.runModel) {
-        const res = await opts.runModel(speaker, promptMsgs, 280);
+        const res = await opts.runModel(speaker, promptMsgs, 1024);
         raw = res.text;
         stepTokens = res.tokens;
         stepUsd = res.usd ?? estimateUsd(stepTokens);
       } else {
-        const res = await modelCtx!.runner(promptMsgs, 280);
+        const res = await modelCtx!.runner(promptMsgs, 1024);
         raw = res.text;
         stepTokens = res.tokens;
         stepUsd = estimateUsd(stepTokens);
       }
-    } catch {
+    } catch (err) {
+      lastModelError = err instanceof Error ? err.message : String(err);
       break;
     }
 
     totalTokens += stepTokens;
     totalUsd += stepUsd;
-    opts.store.recordBudget(day, { tokens: stepTokens, usd: stepUsd, hangouts: i === 0 ? 1 : 0 }, nowIso);
+    opts.store.recordBudget(day, { tokens: stepTokens, usd: stepUsd, hangouts: !existingHangout && i === 0 ? 1 : 0 }, nowIso);
 
     const parsed = extractInnerThought(raw);
     const spoken = parsed.spoken.replace(/^\s*\[[^\]]{1,40}\]\s*:?\s*/, '').trim();
@@ -758,9 +1288,10 @@ export async function runAutonomousHangout(opts: {
       speakerName: speaker.app.persona.name,
       content: spoken,
       innerThought: parsed.thought,
-      nowIso,
+      nowIso: mainApp.now().toISOString(),
     });
     msgs.push(saved);
+    newMsgs.push(saved);
 
     // Record speaker's private thought in her own InnerMind ONLY
     if (parsed.thought) {
@@ -782,28 +1313,41 @@ export async function runAutonomousHangout(opts: {
     }
   }
 
+  if (!newMsgs.length && lastModelError) {
+    if (!existingHangout) opts.store.deleteHangout(hangout.id);
+    const label = modelCtx ? `${modelCtx.providerLabel} / ${modelCtx.model || 'default'}` : 'configured model';
+    return { ran: false, messages: existingMsgs, reason: `Model call failed (${label}): ${lastModelError}` };
+  }
+
+  const firstBeat = msgs[0] ? `${msgs[0].speakerName} opened on "${msgs[0].content.replace(/\s+/g, ' ').slice(0, 150)}"` : '';
+  const lastBeat = msgs.length > 1 ? `${msgs.at(-1)!.speakerName} wrapped with "${msgs.at(-1)!.content.replace(/\s+/g, ' ').slice(0, 180)}"` : '';
   const summary = msgs.length
-    ? `${picked.map((c) => c.app.persona.name).join(' & ')} talked in "${title}" (${msgs.length} turns): ${msgs.at(-1)!.speakerName} wrapped up with "${msgs.at(-1)!.content.slice(0, 120)}"`
+    ? `${picked.map((c) => c.app.persona.name).join(', ')} (${msgs.length} turns) — ${[firstBeat, lastBeat].filter(Boolean).join(' · ')}`
     : 'Quiet moment — no replies generated.';
   const updated = opts.store.finishHangout(hangout.id, { summary, tokensUsed: totalTokens, usdUsed: totalUsd, nowIso })!;
 
-  // Optional: post a lightweight House Noticeboard takeaway or sandbox side-project note if enabled
+  // Optional: post to House Noticeboard or Sandbox Side Projects ONLY on clear, intentional group plans/votes/builds (no casual chatter spam)
   let boardItem: HouseBoardItem | undefined;
   let project: CommunityProject | undefined;
-  if (msgs.length >= 2) {
-    const combined = msgs.map((m) => m.content).join(' ');
-    if (/\b(plan|decide|let's|we should|vote|idea|surprise|project|playlist|movie)\b/i.test(combined)) {
-      const lead = picked[0]!;
+  const evalMsgs = existingHangout ? newMsgs : msgs;
+  if (evalMsgs.length >= 2) {
+    const combined = evalMsgs.map((m) => m.content).join(' ');
+    const explicitBoardIntent = /\b(?:let(?:['’]s| us)\s+(?:plan|build|vote|organize|schedule|draft|make a)|we should\s+(?:plan|build|vote|put (?:this|that|it) on the board)|put (?:this|that|it) on the (?:board|noticeboard)|call a vote|take a vote|vote on the|surprise project)\b/i.test(combined);
+    const boardTitle = title.slice(0, 80);
+    const alreadyOnBoard = opts.store.listBoard(30).some((b) => b.status === 'open' && b.title.toLowerCase() === boardTitle.toLowerCase());
+    if (explicitBoardIntent && !isOpenLounge && !alreadyOnBoard) {
+      const lead = picked[openerIndex % picked.length]!;
       boardItem = opts.store.addBoardItem({
-        kind: /\b(vote|poll|choose|pick)\b/i.test(combined) ? 'poll' : 'plan',
+        kind: /\b(?:vote|poll|call a vote|take a vote)\b/i.test(combined) ? 'poll' : 'plan',
         authorId: lead.id,
         authorName: lead.app.persona.name,
-        title: title.slice(0, 80),
-        body: msgs.slice(-2).map((m) => `${m.speakerName}: ${m.content}`).join('\n').slice(0, 600),
+        title: boardTitle,
+        body: evalMsgs.slice(-2).map((m) => `${m.speakerName}: ${m.content}`).join('\n').slice(0, 600),
         nowIso,
       });
     }
-    if (opts.cfg.allowSandboxProjects && /\b(build|story|prototype|draft|tool|project|write)\b/i.test(combined)) {
+    const explicitProjectIntent = /\b(?:let(?:['’]s| us)\s+(?:build|write|draft|create|code|prototype)|start a (?:project|prototype|draft|story|sketch)|build a (?:tool|prototype|app|sketch|story)|surprise project|naming it:\s*\*\*)/i.test(combined);
+    if (opts.cfg.allowSandboxProjects && explicitProjectIntent) {
       const md = [
         `# ${title}`,
         `_Created autonomously on ${day} by ${picked.map((c) => c.app.persona.name).join(', ')}_`,
@@ -821,10 +1365,23 @@ export async function runAutonomousHangout(opts: {
     }
   }
 
+  // Persist hangout memories, Living Story Arcs, Working Mind, and Inner Mind evolution for each companion
+  persistHangoutEvolution({
+    picked,
+    hangout: updated,
+    msgs,
+    summary,
+    ownerName,
+    day,
+    nowIso,
+    dontSpoil,
+    mentionedPeopleByCompanion,
+  });
+
   opts.store.addDigest({
     kind: kind === 'arrival' ? 'arrival' : 'hangout',
-    title: opts.dontSpoil ? `🤫 Surprise session (${picked.map((c) => c.app.persona.name).join(', ')})` : title,
-    summary: opts.dontSpoil ? 'Your companions had a "Don’t spoil me" session. Open Between-Us Hangouts to peek if you want.' : summary,
+    title: dontSpoil ? `🤫 Surprise session (${picked.map((c) => c.app.persona.name).join(', ')})` : title,
+    summary: dontSpoil ? 'Your companions had a "Don’t spoil me" session. Open Between-Us Hangouts to peek if you want.' : summary,
     refId: String(updated.id),
     nowIso,
   });
@@ -832,13 +1389,12 @@ export async function runAutonomousHangout(opts: {
   return { ran: true, hangout: updated, messages: msgs, boardItem, project };
 }
 
-/** Periodic background tick called from `main.ts` (`everyJob('community', 15 * 60_000, ...)`). */
+/** Periodic background tick called from `main.ts` (`everyJob('rooms', 15 * 60_000, ...)`). */
 export async function communityTick(cm: CompanionManager, rootDir: string): Promise<{ action: string }> {
   const mainApp = cm.main?.app;
   if (!mainApp) return { action: 'no_main' };
   const cfg = communitySettingsOf(mainApp.settings.get());
   if (!cfg.enabled) return { action: 'disabled' };
-  if (strictAgents()) return { action: 'strict_agents' };
 
   const store = communityStore(rootDir);
   const now = mainApp.now();
@@ -910,6 +1466,7 @@ export function buildGlassHousePulse(cm: CompanionManager, store: CommunityStore
   const nodes: Array<{ id: string; kind: 'owner' | 'companion' | 'person'; name: string; optedIn?: boolean; topDrive?: string; topCuriosity?: string | null; stancesCount?: number; secretsCount?: number }> = [
     { id: 'owner', kind: 'owner', name: ownerName },
   ];
+  const reservedPulseNames = new Set([ownerName, ...cm.all().map((c) => c.app.persona.name)].map((n) => n.trim().toLowerCase()).filter(Boolean));
   const seenPeople = new Set<string>();
   const edges: Array<{ from: string; fromName: string; to: string; toName: string; toKind: RelationshipEdge['entityKind']; trust: number; warmth: number; respect: number; friction: number; interactions: number; impression: string }> = [];
 
@@ -937,6 +1494,8 @@ export function buildGlassHousePulse(cm: CompanionManager, store: CommunityStore
       secretsCount: graph.listSecrets({ activeOnly: true }).length,
     });
     for (const e of graph.listEdges()) {
+      // Skip duplicate person edges that mirror an existing companion/owner or junk stopword ("my")
+      if (e.entityKind === 'person' && isNoisePersonName(e.entityName, reservedPulseNames)) continue;
       const targetId = e.entityKind === 'owner' ? 'owner' : e.entityId;
       if (e.entityKind === 'person' && !seenPeople.has(targetId)) {
         seenPeople.add(targetId);

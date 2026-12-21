@@ -45,7 +45,7 @@
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 7.15.0 — **Living Companion Community & Studio** · One-on-one guest personas, Room Director mode with Mind X-Ray, Continuous Inner Mind & Relationship Graph, Co-Dev Work Studios, Blinded Council and opt-in Glass House autonomous life. [See what changed](#whats-new)
+> **Status:** 7.15.1 — **Living Community Polish & Hangout Reader** · Live Guardrails model picker & test, full own-memory/People hydration across hangouts, Council & Director rooms, split Hangout Reader with Continue (+4 turns), calibrated relationship impressions and reliable IPv4 Telegram startup. [See what changed](#whats-new)
 >
 > See the [latest release](https://github.com/farena-ai/noetrel/releases/latest) for available installers and signing details. [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -266,16 +266,17 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ## What's New
 
+- **7.15.1** · Live Guardrails model picker, full companion memory/People hydration across hangouts, split Hangout Reader with Continue (+4 turns), organic speaker flow, calibrated relationship impressions and reliable Telegram startup.
 - **7.15.0** · One-on-one guest personas, Room Director mode & Mind X-Ray, Continuous Inner Mind & Relationship Graph, Multi-Companion Co-Dev Studios, Blinded Council and opt-in Glass House Community.
 - **7.14.3** · Reduced false-positive safety blocks on casual profanity, warning complaints and verbose safety-model explanations.
-- **7.14.2** · Loyalty configuration hardened with internal features.
 
 <!-- sara:recent-releases:start -->
 
-Recent releases · 20 December 2026. [Full changelog](CHANGELOG.md) · [All downloads](https://github.com/farena-ai/noetrel/releases).
+Recent releases · 21 December 2026. [Full changelog](CHANGELOG.md) · [All downloads](https://github.com/farena-ai/noetrel/releases).
 
 | Release | What changed for you |
 |---|---|
+| **[7.15.1](https://github.com/farena-ai/noetrel/releases/tag/v7.15.1)** | Live per-provider model picker and test button in Community Guardrails, full companion own-memory/People hydration and evolution write-back across hangouts, Council & Director rooms, split Hangout Reader with 1024-token headroom and in-place Continue (+4 turns), calibrated relationship impressions/drives and reliable IPv4 Telegram bridge startup. |
 | **[7.15.0](https://github.com/farena-ai/noetrel/releases/tag/v7.15.0)** | One-on-one guest persona chats ("Speak as someone else"), Room Director mode with Mind X-Ray, Continuous Inner Mind & Relationship Graph, Multi-Companion Co-Dev Work Studios, Blinded Council and opt-in Living Companion Community (Glass House) with dedicated model and daily budget caps. |
 | **[7.14.3](https://github.com/farena-ai/noetrel/releases/tag/v7.14.3)** | Reduced false-positive safety blocks on casual profanity, warning complaints and verbose safety-model explanations while keeping hard protection for minors intact. |
 | **[7.14.2](https://github.com/farena-ai/noetrel/releases/tag/v7.14.2)** | Loyalty configuration hardened with internal features. |

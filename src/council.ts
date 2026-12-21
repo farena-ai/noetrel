@@ -8,13 +8,19 @@
  * Stage 3 (Consensus + Minority Dissent): Synthesizes a clear Majority Consensus Plan while
  *   explicitly preserving Minority Dissenting Opinions and position shifts.
  */
-import type { AppContext } from './chat.ts';
+import { bondContext, type AppContext } from './chat.ts';
 import type { Companion } from './companions.ts';
 import { innerMindOf } from './inner-mind.ts';
 import { complete } from './life.ts';
+import { selectMemories } from './memory.ts';
+import { decayPolicy } from './memory-rank.ts';
+import { localDate, memorySettings } from './memory-worker.ts';
+import { personaStoreOf } from './persona-session.ts';
 import type { ChatMessage } from './providers/types.ts';
+import { formatHits, recallMessages, spaceSql } from './recall.ts';
 import { relationshipGraphOf } from './relationship-graph.ts';
 import { backgroundConversation } from './store.ts';
+import { memoryGate } from './work-profile.ts';
 
 export interface CouncilPosition {
   companionId: string;
@@ -96,18 +102,78 @@ export async function* runBlindedCouncil(opts: {
 
   const blinded: CouncilPosition[] = await Promise.all(
     list.map(async (c): Promise<CouncilPosition> => {
+      const s = c.app.settings.get();
+      const ownerName = s.ownerName?.trim() || 'the owner';
+      const now = c.app.now();
+      const today = localDate(now.toISOString(), s.timeZone);
+      const memCfg = memorySettings(c.app);
+      const personas = personaStoreOf(c.app.store.db);
+      const secrets = relationshipGraphOf(c.app.store.db).listSecrets({ activeOnly: true }).map((sec) => sec.topic.toLowerCase()).filter(Boolean);
+      const hasSecret = (txt: string) => secrets.some((sec) => sec.length >= 4 && txt.toLowerCase().includes(sec.slice(0, 18)));
       const stances = innerMindOf(c.app.store.db).matchingStances(question, 2);
-      const stanceHint = stances.length ? `Your existing views relevant here: ${stances.map((s) => `${s.topic}: ${s.stance}`).join('; ')}.` : '';
+      const stanceHint = stances.length ? `Your existing views relevant here: ${stances.map((st) => `${st.topic}: ${st.stance}`).join('; ')}.` : '';
+      let peopleHint = '';
+      if (c.app.people) {
+        try {
+          const sec = c.app.people.section(question, { owner: ownerName, private: false, maxChars: 900, today });
+          if (sec.text) peopleHint = `People you know:\n${sec.text}`;
+        } catch { /* best-effort */ }
+      }
+      let memHint = '';
+      if (c.app.memory && memCfg.enabled) {
+        try {
+          const spaceGate0 = memoryGate(c.app, 'personal');
+          const related = c.app.vectors && !c.app.toolMeaning?.resting ? await c.app.vectors.related(question).catch(() => []) : [];
+          const allow = (m: { id: number; conversationId: string | null; content: string; supersededBy?: number | null }) => {
+            if (m.supersededBy) return false;
+            if (hasSecret(m.content)) return false;
+            if (m.conversationId) {
+              if (personas.isSandbox(m.conversationId)) return false;
+              if (c.app.store.getConversation(m.conversationId)?.private) return false;
+            }
+            if (spaceGate0 && !spaceGate0({ id: m.id, conversationId: m.conversationId })) return false;
+            return true;
+          };
+          const inj = selectMemories(c.app.memory, {
+            related,
+            userText: question,
+            conversationId: '',
+            oldestHistoryId: 0,
+            budgetChars: 1400,
+            policy: decayPolicy(memCfg),
+            today,
+            extra: [],
+            allow,
+          });
+          if (inj.text) memHint = `Your own memories relevant here:\n${inj.text}`;
+        } catch { /* best-effort */ }
+      }
+      let recallHint = '';
+      try {
+        const hits = recallMessages(c.app.store, {
+          query: question,
+          limit: 2,
+          timeZone: s.timeZone,
+          space: spaceSql(c.app, 'personal'),
+          now,
+        }).filter((h) => !c.app.store.getConversation(h.conversationId)?.private && !personas.isSandbox(h.conversationId) && !h.lines.some((l) => hasSecret(l.text)));
+        if (hits.length) recallHint = formatHits(hits, ownerName);
+      } catch { /* best-effort */ }
+      const bond = bondContext(c.app);
       const msgs: ChatMessage[] = [
         {
           role: 'system',
           content: [
             `You are ${c.app.persona.name}. ${c.app.persona.summary}`,
+            bond.otherCompanions.length ? `Fellow companions on this server: ${bond.otherCompanions.join(', ')}.` : '',
+            peopleHint,
+            memHint,
+            recallHint,
             stanceHint,
             'You are participating in a BLINDED Council deliberation — you have NOT seen any other companion’s answer.',
-            'Give your completely independent, honest stance. Do NOT hedge just to be agreeable.',
+            'Give your completely independent, honest stance grounded in your real memories and judgment. Do NOT hedge just to be agreeable.',
             'Reply in compact JSON: {"stance":"1 crisp sentence recommendation","reasoning":"2-3 concise sentences why","topRisk":"1 sentence biggest risk or blind spot","confidence":"high|medium|low"}.',
-          ].filter(Boolean).join('\n'),
+          ].filter(Boolean).join('\n\n'),
         },
         { role: 'user', content: `Council Question: ${question}` },
       ];

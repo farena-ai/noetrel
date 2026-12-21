@@ -5,6 +5,13 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.15.1 (2026-12-21)
+
+- New: Community Guardrails now offer a live per-provider model picker, one-click model testing, clearer failure feedback and strict-agent hangout support.
+- New: Split Hangout Reader with clickable Pulse digest, expand-all Mind X-Ray, in-place Continue (+4 turns) and 1024-token turn headroom without mid-sentence cutoffs.
+- Fixed: Between-Us Hangouts, Blinded Council and Room Director rooms now hydrate full companion memories, People cards and past chats and persist post-hangout evolution.
+- Fixed: Organic hangout speaker flow, evolving relationship impressions, damped drives, cleaner Noticeboard/project filtering and reliable IPv4 Telegram startup retries.
+
 ## 7.15.0 (2026-12-21)
 
 - New: One-on-one guest persona chats ("Speak as someone else") with Sandbox or Canon modes, scenario branching, and Room Director mode with stage cues, private whispers, autonomous turns and Mind X-Ray.

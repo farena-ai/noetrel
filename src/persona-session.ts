@@ -195,17 +195,27 @@ export const MIND_XRAY_INSTRUCTION =
 export function extractInnerThought(raw: string): { thought: string | null; spoken: string } {
   const text = String(raw ?? '');
   const m = /<inner_thought>([\s\S]*?)<\/inner_thought>/i.exec(text);
-  if (!m) {
-    // Handle unclosed tag gracefully so private thought text never leaks into spoken reply.
-    const open = /<inner_thought>([\s\S]*)$/i.exec(text);
-    if (open) {
-      const before = text.slice(0, open.index).trim();
-      const thought = open[1].trim().slice(0, 600) || null;
-      return { thought, spoken: before || text.replace(/<\/?inner_thought>/gi, '').trim() };
-    }
-    return { thought: null, spoken: text };
+  if (m) {
+    const thought = m[1].replace(/\s+/g, ' ').trim().slice(0, 1200) || null;
+    const spoken = `${text.slice(0, m.index)}${text.slice(m.index + m[0].length)}`.replace(/<\/?inner_thought>/gi, '').trim();
+    return { thought, spoken: spoken || text.replace(/<\/?inner_thought>/gi, '').trim() };
   }
-  const thought = m[1].replace(/\s+/g, ' ').trim().slice(0, 600) || null;
-  const spoken = `${text.slice(0, m.index)}${text.slice(m.index + m[0].length)}`.trim();
-  return { thought, spoken: spoken || text.replace(/<\/?inner_thought>/gi, '').trim() };
+  // Handle orphan closing tag (model omitted opening <inner_thought> and emitted "thought...</inner_thought>reply")
+  const close = /<\/inner_thought>/i.exec(text);
+  if (close) {
+    const before = text.slice(0, close.index).replace(/<\/?inner_thought>/gi, '').replace(/\s+/g, ' ').trim();
+    const after = text.slice(close.index + close[0].length).replace(/<\/?inner_thought>/gi, '').trim();
+    if (after) {
+      return { thought: before ? before.slice(0, 1200) : null, spoken: after };
+    }
+    return { thought: null, spoken: before };
+  }
+  // Handle unclosed opening tag gracefully so private thought text never leaks into spoken reply.
+  const open = /<inner_thought>([\s\S]*)$/i.exec(text);
+  if (open) {
+    const before = text.slice(0, open.index).trim();
+    const thought = open[1].replace(/\s+/g, ' ').trim().slice(0, 1200) || null;
+    return { thought, spoken: before || text.replace(/<\/?inner_thought>/gi, '').trim() };
+  }
+  return { thought: null, spoken: text };
 }

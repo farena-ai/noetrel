@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.15.0 — **Lebendige Begleiter-Community & Studio** · 1-zu-1-Gast-Personas, Regie-Modus mit Gedanken-Röntgen, Inner Mind & Beziehungsgraph, Co-Dev-Studios, Blinded Council und optionale Glass-House-Community. [Was sich geändert hat](#was-ist-neu)
+> **Status:** 7.15.1 — **Community-Feinschliff & Hangout-Reader** · Live-Modellauswahl & Test in den Leitplanken, voller Zugriff auf Erinnerungen & Personen in Hangouts, Rat & Regie-Räumen, geteilter Hangout-Reader mit Fortsetzen (+4 Runden), gereifte Beziehungseindrücke und zuverlässiger Telegram-Start. [Was sich geändert hat](#was-ist-neu)
 >
 > Verfügbare Installationsprogramme und Angaben zur Signatur findest du in der [aktuellen Version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,16 +161,17 @@ Einminütige Anleitungen, aufgenommen auf einem Testserver mit einem lokalen Mod
 
 ## Was ist neu
 
+- **7.15.1** · Live-Modellauswahl in den Community-Leitplanken, volle Erinnerungs-/Personen-Anbindung in Hangouts, geteilter Hangout-Reader mit Fortsetzen (+4 Runden), natürlicher Sprecherfluss und zuverlässiger Telegram-Start.
 - **7.15.0** · 1-zu-1-Gast-Personas, Regie-Modus & Gedanken-Röntgen, Inner Mind & Beziehungsgraph, Co-Dev-Studios, Blinded Council und optionale Glass-House-Community.
 - **7.14.3** · Weniger Fehlalarme bei alltäglichen Kraftausdrücken, Rückfragen zu Warnungen und ausführlichen Sicherheitsmodell-Antworten.
-- **7.14.2** · Loyalitätskonfiguration mit internen Funktionen gehärtet.
 
 <!-- sara:recent-releases:start -->
 
-Aktuelle Releases · 20. Dezember 2026. [Vollständiges Änderungsprotokoll](CHANGELOG.md) · [Alle Downloads](https://github.com/farena-ai/noetrel/releases).
+Aktuelle Releases · 21. Dezember 2026. [Vollständiges Änderungsprotokoll](CHANGELOG.md) · [Alle Downloads](https://github.com/farena-ai/noetrel/releases).
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[7.15.1](https://github.com/farena-ai/noetrel/releases/tag/v7.15.1)** | Live-Modellauswahl und Test-Button in den Community-Leitplanken, volle Erinnerungs-/Personen-Anbindung und Rückschreibung in Hangouts, Rat & Regie-Räumen, geteilter Hangout-Reader mit 1024-Token-Rahmen und Fortsetzen (+4 Runden), gereifte Beziehungseindrücke sowie zuverlässiger IPv4-Start der Telegram-Brücke. |
 | **[7.15.0](https://github.com/farena-ai/noetrel/releases/tag/v7.15.0)** | 1-zu-1-Gast-Personas, Regie-Modus mit Gedanken-Röntgen, Inner Mind & Beziehungsgraph, Co-Dev-Studios, Blinded Council und optionale Glass-House-Community mit eigenem Modell und Tageslimits. |
 | **[7.14.3](https://github.com/farena-ai/noetrel/releases/tag/v7.14.3)** | Weniger Fehlalarme bei alltäglichen Kraftausdrücken, Rückfragen zu Warnungen und ausführlichen Antworten des Sicherheitsmodells bei gleichbleibendem Jugendschutz. |
 | **[7.14.2](https://github.com/farena-ai/noetrel/releases/tag/v7.14.2)** | Loyalitätskonfiguration mit internen Funktionen gehärtet. |

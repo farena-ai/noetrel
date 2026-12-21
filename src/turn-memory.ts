@@ -62,13 +62,14 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
   // Phase 101 (ST6, STAPLES §9.6): people cards never leave her space. Other apps' turns (/v1, MCP,
   // Home Assistant), other agents (A2A, even with shared notes) and external/normal group chats get
   // no memory linked to a person and no note, "last time" or recalled line that names one.
-  // 7.14.2 / 7.15.0: owner-absent local simulation rooms & 1-on-1 guest persona chats stay strictly inside
-  // the owner's local app so the companion retains her real memories, People knowledge, and history with the guest.
+  // 7.14.2 / 7.15.0: owner-absent local simulation / Director rooms & 1-on-1 guest persona chats stay strictly inside
+  // the owner's local app so the companion retains her real memories, People knowledge, and history.
   const ownerAbsentGuest = Boolean((opts.group?.ownerAbsent || opts.soloGuest) && opts.partnerAuthor?.platform === 'guest');
+  const ownerAbsentLocal = Boolean(opts.group?.ownerAbsent || ownerAbsentGuest);
   const guestName = ownerAbsentGuest ? (opts.soloGuest?.guestName?.trim() || opts.partnerAuthor?.name?.trim() || '') : '';
   const guestHint = ownerAbsentGuest ? (opts.soloGuest?.guestContext?.trim() || opts.group?.guestContext?.trim() || '') : '';
   const memQuery = ownerAbsentGuest && guestName ? [guestName, guestHint, text].filter(Boolean).join(' ') : text;
-  const peopleGate = app.people && (external || (opts.group && !ownerAbsentGuest)) ? app.people.gate() : undefined;
+  const peopleGate = app.people && (external || (opts.group && !ownerAbsentLocal)) ? app.people.gate() : undefined;
   // EC26: work and personal notes never meet (a copy by the owner is the only way across).
   const turnSpace = spaceOf(app, conv);
   const spaceGate0 = memoryGate(app, turnSpace);

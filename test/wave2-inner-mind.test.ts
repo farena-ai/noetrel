@@ -39,10 +39,26 @@ test('Wave 2: RelationshipGraph evolves per-entity edges, organic arrival baseli
     entityKind: 'companion',
     entityId: 'stacy',
     entityName: 'Stacy',
-    text: 'Stop it, that was really pushy and wrong.',
+    text: 'Stop it, that was really pushy and rude.',
     nowIso: new Date(now.getTime() + 120_000).toISOString(),
   });
   assert.ok(afterFriction.friction > afterWarm.friction);
+
+  // Playful banter ("roast", "fair hit", "not wrong") cools friction rather than spiking it,
+  // and starter "Just met ..." impressions automatically evolve once interactions >= 4.
+  let latest = afterFriction;
+  for (let i = 0; i < 3; i++) {
+    latest = graph.observeInteraction({
+      entityKind: 'companion',
+      entityId: 'stacy',
+      entityName: 'Stacy',
+      text: 'Haha fair hit — you are not wrong, roast me all you want.',
+      nowIso: new Date(now.getTime() + (180 + i * 60) * 1000).toISOString(),
+    });
+  }
+  assert.ok(latest.interactions >= 5);
+  assert.ok(latest.friction < afterFriction.friction, 'Playful banter should cool friction, not spike it');
+  assert.doesNotMatch(latest.impression, /^Just met\b/i, 'Starter impression must evolve after 4+ interactions');
 
   // Detect and store explicit confidence
   const conf = detectConfidence("Don't tell Stacy about the surprise anniversary trip to Tokyo.");
@@ -75,6 +91,17 @@ test('Wave 2: InnerMind tracks drives, evolving stances with revision history, p
   assert.ok(d1.curiosity > d0.curiosity);
   assert.ok(d1.creative > d0.creative);
   assert.ok(d1.autonomy > d0.autonomy);
+
+  // Repeated bursts stay asymptotically bounded below 1.0 instead of pinning every drive at 1.0
+  let damped = d1;
+  for (let i = 0; i < 12; i++) {
+    damped = mind.observeTurnForDrives({
+      text: 'I wonder how to design a creative new prototype together with friends!',
+      now: new Date(now.getTime() + (i + 1) * 60_000),
+    });
+  }
+  assert.ok(damped.curiosity < 1, 'Drives should grow asymptotically instead of pegging at 1.0');
+  assert.ok(damped.pride < damped.curiosity, 'Inactive drives should stay distinctly lower than active drives');
 
   // Evolving stance preserves history of how her mind changed
   mind.upsertStance({ topic: 'Microservices', stance: 'Overkill for small self-hosted apps', nowIso: now.toISOString() });

@@ -217,11 +217,14 @@ export class InnerMindStore {
   observeTurnForDrives(input: { text: string; replyText?: string; now: Date; taskCompleted?: boolean }): CompanionDrives {
     const d = this.drives(input.now);
     const combined = `${input.text}\n${input.replyText ?? ''}`;
-    if (CURIOSITY_RE.test(combined)) d.curiosity = clamp(d.curiosity + 0.08);
-    if (CREATIVE_RE.test(combined)) d.creative = clamp(d.creative + 0.09);
-    if (PRIDE_RE.test(combined) || input.taskCompleted) d.pride = clamp(d.pride + 0.1);
-    if (CONNECT_RE.test(combined)) d.connection = clamp(d.connection + 0.08);
-    if (AUTONOMY_RE.test(combined)) d.autonomy = clamp(d.autonomy + 0.09);
+    // Asymptotic lift + mild resting pull on inactive drives keeps each companion's top drive distinct rather than pegging all five at 1.0.
+    const bump = (v: number, step: number) => clamp(v + step * Math.max(0.12, 1 - v));
+    const ease = (v: number, rest: number) => clamp(v + (rest - v) * 0.04);
+    d.curiosity = CURIOSITY_RE.test(combined) ? bump(d.curiosity, 0.07) : ease(d.curiosity, 0.58);
+    d.creative = CREATIVE_RE.test(combined) ? bump(d.creative, 0.08) : ease(d.creative, 0.52);
+    d.pride = (PRIDE_RE.test(combined) || input.taskCompleted) ? bump(d.pride, 0.09) : ease(d.pride, 0.54);
+    d.connection = CONNECT_RE.test(combined) ? bump(d.connection, 0.07) : ease(d.connection, 0.56);
+    d.autonomy = AUTONOMY_RE.test(combined) ? bump(d.autonomy, 0.08) : ease(d.autonomy, 0.5);
     d.updatedAt = input.now.toISOString();
     this.saveDrives(d);
     return d;

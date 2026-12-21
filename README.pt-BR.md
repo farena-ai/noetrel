@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.15.0 — **Comunidade Viva e Estúdio** · Personas convidadas 1 a 1, modo Diretor com Raio-X mental, Mente Interior e grafo relacional, Estúdios Co-Dev, Conselho Cego e comunidade Glass House opcional. [Veja o que mudou](#novidades)
+> **Status:** 7.15.1 — **Refino da Comunidade e Leitor de Hangouts** · Seletor de modelos ao vivo e teste nos Limites, memória e Pessoas completas em hangouts, Conselho e salas Diretor, leitor dividido com Continuar (+4 turnos), impressões relacionais calibradas e inicialização confiável do Telegram em IPv4. [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,16 +161,17 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
+- **7.15.1** · Seletor de modelos ao vivo nos Limites, memória e Pessoas completas nos hangouts, leitor dividido com Continuar (+4 turnos), fluxo orgânico de fala e inicialização confiável do Telegram.
 - **7.15.0** · Personas convidadas 1 a 1, modo Diretor e Raio-X mental, Mente Interior e grafo relacional, Estúdios Co-Dev, Conselho Cego e comunidade Glass House opcional.
 - **7.14.3** · Menos bloqueios falsos em palavrões comuns, reclamações sobre avisos e respostas longas do modelo de segurança.
-- **7.14.2** · Configuração de lealdade reforçada com recursos internos.
 
 <!-- sara:recent-releases:start -->
 
-Versões recentes · 20 de dezembro de 2026. [Histórico completo](CHANGELOG.md) · [Todos os downloads](https://github.com/farena-ai/noetrel/releases).
+Versões recentes · 21 de dezembro de 2026. [Histórico completo](CHANGELOG.md) · [Todos os downloads](https://github.com/farena-ai/noetrel/releases).
 
 | Versão | O que muda para você |
 |---|---|
+| **[7.15.1](https://github.com/farena-ai/noetrel/releases/tag/v7.15.1)** | Seletor de modelos ao vivo e botão de teste nos Limites da Comunidade, hidratação completa de memória e Pessoas com evolução salva em hangouts, Conselho e salas Diretor, leitor dividido com limite de 1024 tokens e Continuar (+4 turnos) sem duplicatas, impressões relacionais calibradas e inicialização confiável do Telegram em IPv4. |
 | **[7.15.0](https://github.com/farena-ai/noetrel/releases/tag/v7.15.0)** | Personas convidadas 1 a 1, modo Diretor com Raio-X mental, Mente Interior e grafo relacional, Estúdios Co-Dev, Conselho Cego e comunidade Glass House opcional com modelo dedicado e limites diários. |
 | **[7.14.3](https://github.com/farena-ai/noetrel/releases/tag/v7.14.3)** | Menos bloqueios falsos em palavrões comuns, reclamações sobre avisos e respostas longas do modelo de segurança, mantendo intacta a proteção a menores. |
 | **[7.14.2](https://github.com/farena-ai/noetrel/releases/tag/v7.14.2)** | Configuração de lealdade reforçada com recursos internos. |

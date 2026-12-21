@@ -91,19 +91,54 @@ function parseJsonStrings(raw: unknown): string[] {
   }
 }
 
+const WARM_RE = /\b(love|appreciate|thank(?:s| you)|sweet|awesome|glad|happy|miss(?:ed)?|good to see|great job|nice work|proud|brilliant|smart|haha|lmao|lol|fond)\b/i;
+const TRUST_RE = /\b(honest|trust|confide|between us|secret|vulnerable|scared|worried|personal|advice|count on you|got your back)\b/i;
+const RESPECT_RE = /\b(good point|fair enough|fair hit|you(?:['’]re| were) right|smart call|(?:great|brilliant|sharp) (?:catch|point|idea|call)|clean fix|well said|solid idea|respect|impressed)\b/i;
+const FRICTION_RE = /\b(annoying|disagree|stupid|stop it|shut up|frustrat\w+|selfish|rude|pushy|back off|crossed a line|unfair|harsh)\b/i;
+const PLAYFUL_CONTEXT_RE = /\b(haha|lmao|lol|joking|teasing|roast|banter|fair hit|my bad|i was wrong|not wrong|get wrong)\b/i;
+const REPAIR_RE = /\b(sorry|apologize|my bad|didn['’]t mean|forgive|peace|make up|fair point|fair hit|you['’]re right)\b/i;
+const STARTER_IMPRESSION_RE = /^Just met\b/i;
+
+function autoImpressionFor(e: { entityName: string; trust: number; warmth: number; respect: number; friction: number; interactions: number }): string {
+  if (e.interactions < 4) return `Getting to know ${e.entityName} — early impressions still forming.`;
+  if (e.warmth >= 0.72 && e.trust >= 0.72 && e.friction < 0.25) {
+    return `Close, trusted rhythm with ${e.entityName} — easy warmth and honest shorthand.`;
+  }
+  if (e.trust >= 0.65 && e.friction >= 0.35) {
+    return `High trust with ${e.entityName}, mixed with sharp back-and-forth friction.`;
+  }
+  if (e.warmth >= 0.58 && e.trust >= 0.55) {
+    return `Comfortable, familiar rapport with ${e.entityName} — real trust and distinct banter.`;
+  }
+  if (e.trust < 0.35 || e.friction >= 0.45) {
+    return `Guarded dynamic with ${e.entityName} after recent tension.`;
+  }
+  return `Familiar peer — steady, grounded dynamic with ${e.entityName}.`;
+}
+
 function toEdge(r: Row): RelationshipEdge {
+  const entityName = String(r.entity_name);
+  const trust = clamp(Number(r.trust ?? 0.5));
+  const warmth = clamp(Number(r.warmth ?? 0.5));
+  const respect = clamp(Number(r.respect ?? 0.5));
+  const friction = clamp(Number(r.friction ?? 0));
+  const interactions = Math.max(0, Number(r.interactions ?? 0));
+  const rawImpression = String(r.impression ?? '');
+  const impression = interactions >= 4 && STARTER_IMPRESSION_RE.test(rawImpression)
+    ? autoImpressionFor({ entityName, trust, warmth, respect, friction, interactions })
+    : rawImpression;
   return {
     entityKind: (r.entity_kind === 'owner' || r.entity_kind === 'companion' ? r.entity_kind : 'person') as EntityKind,
     entityId: String(r.entity_id),
-    entityName: String(r.entity_name),
-    trust: clamp(Number(r.trust ?? 0.5)),
-    warmth: clamp(Number(r.warmth ?? 0.5)),
-    respect: clamp(Number(r.respect ?? 0.5)),
-    friction: clamp(Number(r.friction ?? 0)),
+    entityName,
+    trust,
+    warmth,
+    respect,
+    friction,
     loyalty: clamp(Number(r.loyalty ?? 0.5)),
-    impression: String(r.impression ?? ''),
+    impression,
     insideNotes: parseJsonStrings(r.inside_notes),
-    interactions: Math.max(0, Number(r.interactions ?? 0)),
+    interactions,
     firstMetAt: String(r.first_met_at),
     lastInteractionAt: String(r.last_interaction_at),
   };
@@ -120,12 +155,6 @@ function toSecret(r: Row): CompanionSecret {
     revealedAt: r.revealed_at ? String(r.revealed_at) : null,
   };
 }
-
-const WARM_RE = /\b(love|appreciate|thank(?:s| you)|sweet|awesome|glad|happy|miss(?:ed)?|good to see|great job|nice work|proud|brilliant|smart|haha|lmao|lol)\b/i;
-const TRUST_RE = /\b(honest|trust|confide|between us|secret|vulnerable|scared|worried|personal|advice|count on you|got your back)\b/i;
-const RESPECT_RE = /\b(good point|fair enough|you were right|smart call|(?:great|brilliant|sharp) (?:catch|point|idea|call)|clean fix|well said|solid idea|respect|impressed)\b/i;
-const FRICTION_RE = /\b(annoying|disagree|wrong|stupid|stop it|shut up|frustrat\w+|selfish|rude|pushy|back off|crossed a line|unfair|harsh|argument)\b/i;
-const REPAIR_RE = /\b(sorry|apologize|my bad|didn't mean|forgive|peace|make up|fair point)\b/i;
 
 /** Detects an explicit owner confidence ("keep this between us", "don't tell Stacy about ..."). */
 export function detectConfidence(text: string): { topic: string; summary: string; keepFrom: string[] } | null {
@@ -243,34 +272,48 @@ export class RelationshipGraphStore {
     let loyalty = cur.loyalty;
 
     const t = String(input.text ?? '');
+    const playful = PLAYFUL_CONTEXT_RE.test(t);
+    const hasFriction = FRICTION_RE.test(t) && !playful;
+    // Asymptotic growth keeps metrics responsive over weeks instead of saturating at 1.0 in a single evening.
+    const lift = (v: number, delta: number) => clamp(v + delta * Math.max(0.15, 1 - v));
     if (WARM_RE.test(t)) {
-      warmth = clamp(warmth + 0.035);
-      trust = clamp(trust + 0.012);
+      warmth = lift(warmth, 0.032);
+      trust = lift(trust, 0.014);
+      friction = clamp(friction - 0.035);
     }
     if (TRUST_RE.test(t)) {
-      trust = clamp(trust + 0.04);
-      loyalty = clamp(loyalty + (input.entityKind === 'owner' ? 0.025 : 0.015));
+      trust = lift(trust, 0.036);
+      loyalty = lift(loyalty, input.entityKind === 'owner' ? 0.025 : 0.015);
     }
     if (RESPECT_RE.test(t)) {
-      respect = clamp(respect + 0.04);
-      trust = clamp(trust + 0.015);
+      respect = lift(respect, 0.038);
+      trust = lift(trust, 0.016);
+      friction = clamp(friction - 0.03);
     }
-    if (FRICTION_RE.test(t)) {
-      friction = clamp(friction + 0.14);
-      warmth = clamp(warmth - 0.045);
-      trust = clamp(trust - 0.025);
+    if (hasFriction) {
+      friction = clamp(friction + 0.08);
+      warmth = clamp(warmth - 0.035);
+      trust = clamp(trust - 0.02);
     }
     if (REPAIR_RE.test(t)) {
-      friction = clamp(friction - 0.18);
-      warmth = clamp(warmth + 0.03);
-      trust = clamp(trust + 0.02);
+      friction = clamp(friction - 0.16);
+      warmth = lift(warmth, 0.03);
+      trust = lift(trust, 0.02);
     }
-    // Small organic familiarity growth with steady positive interaction
-    if (!FRICTION_RE.test(t)) {
-      warmth = clamp(warmth + 0.005);
-      trust = clamp(trust + 0.004);
+    // Small organic familiarity growth + gentle friction cooling on calm exchanges
+    if (!hasFriction) {
+      warmth = lift(warmth, 0.005);
+      trust = lift(trust, 0.004);
+      friction = clamp(friction - 0.018);
     }
     if (friction < 0.02) friction = 0;
+
+    const nextInteractions = cur.interactions + 1;
+    const entityName = input.entityName.slice(0, 60) || cur.entityName;
+    let impression = cur.impression;
+    if (nextInteractions >= 4 && (!impression || STARTER_IMPRESSION_RE.test(impression))) {
+      impression = autoImpressionFor({ entityName, trust, warmth, respect, friction, interactions: nextInteractions });
+    }
 
     const notes = input.note
       ? [input.note.replace(/\s+/g, ' ').trim().slice(0, 140), ...cur.insideNotes.filter((n) => n !== input.note)].slice(0, 8)
@@ -280,17 +323,19 @@ export class RelationshipGraphStore {
       .prepare(`
         UPDATE relationship_edges
         SET entity_name = ?, trust = ?, warmth = ?, respect = ?, friction = ?, loyalty = ?,
-            inside_notes = ?, interactions = interactions + 1, last_interaction_at = ?
+            impression = ?, inside_notes = ?, interactions = ?, last_interaction_at = ?
         WHERE entity_kind = ? AND entity_id = ?
       `)
       .run(
-        input.entityName.slice(0, 60) || cur.entityName,
+        entityName,
         trust,
         warmth,
         respect,
         friction,
         loyalty,
+        impression,
         JSON.stringify(notes),
+        nextInteractions,
         input.nowIso,
         input.entityKind,
         input.entityId,
@@ -350,7 +395,8 @@ export class RelationshipGraphStore {
       const e = this.getEdge(t.kind, t.id);
       if (!e || (e.interactions === 0 && !e.impression)) continue;
       const feel = describeEdge(e);
-      const tail = e.impression ? ` (${e.impression})` : e.insideNotes[0] ? ` (remembered: ${e.insideNotes[0]})` : '';
+      const effectiveImp = e.interactions >= 4 && STARTER_IMPRESSION_RE.test(e.impression) ? autoImpressionFor(e) : e.impression;
+      const tail = effectiveImp ? ` (${effectiveImp})` : e.insideNotes[0] ? ` (remembered: ${e.insideNotes[0]})` : '';
       lines.push(`- ${e.entityName}: ${feel}${tail}`);
     }
     if (opts.includeSecretsForNames?.length) {

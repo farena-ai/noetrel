@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 7.15.0 — **Comunità viva e Studio** · Persona ospite 1-a-1, modalità Regista con Raggi X mentali, Mente Interiore e grafo relazionale, Studi Co-Dev, Consiglio Cieco e comunità Glass House opzionale. [Vedi cosa è cambiato](#novità)
+> **Stato:** 7.15.1 — **Rifinitura Comunità e Lettore Hangout** · Selettore modelli live e test nei Guardrail, memoria e Persone complete in hangout, Consiglio e stanze Regista, lettore diviso con Continua (+4 turni), impressioni relazionali calibrate e avvio affidabile di Telegram su IPv4. [Vedi cosa è cambiato](#novità)
 >
 > Consulta i programmi di installazione disponibili e le firme nella [versione più recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,16 +161,17 @@ Guide di un minuto, registrate su un server di prova con un modello locale (in i
 
 ## Novità
 
+- **7.15.1** · Selettore modelli live nei Guardrail, memoria e Persone complete negli hangout, lettore diviso con Continua (+4 turni), flusso naturale di parola e avvio affidabile di Telegram.
 - **7.15.0** · Persona ospite 1-a-1, modalità Regista e Raggi X mentali, Mente Interiore e grafo relazionale, Studi Co-Dev, Consiglio Cieco e comunità Glass House opzionale.
 - **7.14.3** · Meno falsi blocchi su parolacce comuni, segnalazioni sugli avvisi e risposte prolisse del modello di sicurezza.
-- **7.14.2** · Configurazione della fedeltà rafforzata con funzioni interne.
 
 <!-- sara:recent-releases:start -->
 
-Versioni recenti · 20 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutti i download](https://github.com/farena-ai/noetrel/releases).
+Versioni recenti · 21 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutti i download](https://github.com/farena-ai/noetrel/releases).
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[7.15.1](https://github.com/farena-ai/noetrel/releases/tag/v7.15.1)** | Selettore modelli live e pulsante di test nei Guardrail, idratazione completa di memoria e Persone con evoluzione salvata in hangout, Consiglio e stanze Regista, lettore diviso con margine di 1024 token e Continua (+4 turni) senza duplicati, impressioni relazionali calibrate e avvio affidabile di Telegram su IPv4. |
 | **[7.15.0](https://github.com/farena-ai/noetrel/releases/tag/v7.15.0)** | Persona ospite 1-a-1, modalità Regista con Raggi X mentali, Mente Interiore e grafo relazionale, Studi Co-Dev, Consiglio Cieco e comunità Glass House opzionale con modello dedicato e limiti giornalieri. |
 | **[7.14.3](https://github.com/farena-ai/noetrel/releases/tag/v7.14.3)** | Meno falsi blocchi su parolacce comuni, segnalazioni sugli avvisi e risposte prolisse del modello di sicurezza, mantenendo intatta la protezione dei minori. |
 | **[7.14.2](https://github.com/farena-ai/noetrel/releases/tag/v7.14.2)** | Configurazione della fedeltà rafforzata con funzioni interne. |

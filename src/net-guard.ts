@@ -11,7 +11,12 @@
 //
 // A loopback Ollama can still reach the internet on Sara's behalf (downloading a model, an
 // Ollama Cloud model, its web search), so those requests are blocked too (`ollamaEgress`).
+import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { enf } from './i18n.ts';
+
+// Node 24's 250ms Happy Eyeballs default fails dual-stack hosts (such as api.telegram.org) on
+// IPv4-only servers when the cold IPv4 TCP handshake takes >250ms and IPv6 fails with ENETUNREACH.
+setDefaultAutoSelectFamilyAttemptTimeout(2500);
 
 /** The error every blocked request fails with. `code` lets callers tell it apart. */
 export class PrivateLocalError extends Error {

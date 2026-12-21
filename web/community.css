@@ -102,9 +102,9 @@
 
 /* ---- Glass House Community Dialog ---- */
 dialog.community-dialog {
-  width: min(1040px, 96vw);
+  width: min(1180px, 96vw);
   max-width: 96vw;
-  max-height: 92vh;
+  max-height: 94vh;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -116,7 +116,7 @@ dialog.community-dialog {
 .comm-shell {
   display: flex;
   flex-direction: column;
-  height: min(86vh, 780px);
+  height: min(90vh, 860px);
 }
 
 .comm-head {
@@ -340,4 +340,215 @@ dialog.community-dialog {
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 6px;
+}
+
+/* ---- Enhanced Guardrails & Dedicated Model Tab ---- */
+.comm-settings-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.comm-model-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.comm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.comm-model-pick-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.comm-model-pick-row select,
+.comm-model-pick-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.comm-callout {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px dashed var(--border);
+  background: var(--bg);
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.comm-status-ok {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.comm-status-err {
+  color: var(--danger, var(--accent));
+  font-weight: 600;
+}
+
+.comm-save-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+/* ---- Full-Context Hangout Split Reader & Clickable Digest ---- */
+.comm-hangout-compose {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.comm-hangout-compose input[type="text"] {
+  flex: 1 1 320px;
+  min-width: 220px;
+}
+
+.comm-hangout-split {
+  display: grid;
+  grid-template-columns: minmax(250px, 310px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 780px) {
+  .comm-hangout-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.comm-hangout-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 580px;
+  overflow: auto;
+}
+
+.comm-hangout-card {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.comm-hangout-card:hover {
+  border-color: var(--accent);
+}
+
+.comm-hangout-card[aria-current="true"] {
+  border-color: var(--accent);
+  background: var(--surface-2, var(--panel));
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.comm-hangout-card-title {
+  font-weight: 600;
+  font-size: 0.9rem;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.comm-reader {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  min-height: 440px;
+  max-height: 620px;
+  overflow: hidden;
+}
+
+.comm-reader-head {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.comm-reader-title {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.comm-reader-scroll {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.comm-turn-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.comm-turn-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.comm-turn-num {
+  font-size: 0.74rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.comm-turn-text {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.comm-outcomes {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.comm-digest-summary {
+  margin: 0;
+  line-height: 1.45;
+  word-break: break-word;
 }

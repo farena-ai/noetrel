@@ -1,5 +1,11 @@
 # Roadmap
 
+## 7.15.1 — Living Community memory depth, Hangout Reader & Telegram reliability
+
+- Add live per-provider model picker, one-click test button, clearer error feedback and strict-agent hangout support in Community Guardrails.
+- Hydrate full per-companion own memories, active/proposed People cards and past chats across Between-Us Hangouts, Blinded Council and Room Director rooms, persist post-hangout evolution and raise turn headroom to 1024 tokens.
+- Add Split Hangout Reader with clickable Pulse digest, Mind X-Ray expand-all, deduplicated Continue (+4 turns), organic speaker rotation/addressing, calibrated relationship impressions/drives and reliable IPv4 Telegram bridge startup.
+
 ## 7.15.0 — Living Multi-Companion Community, Inner Mind & Co-Dev Studio
 
 - Add 1-on-1 guest persona chats ("Speak as someone else", Sandbox vs. Canon, scenario branching) and Room Director mode (neutral stage cues, private whispers, autonomous multi-turn steps and Mind X-Ray).

@@ -23,6 +23,17 @@ let ctx = {
 
 let activeTab = 'pulse';
 let selectedMindCompanion = null;
+let selectedHangoutId = null;
+let showAllXray = false;
+
+function formatShortTime(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  } catch {
+    return String(iso).slice(0, 16);
+  }
+}
 
 function makeEl(tag, cls, text) {
   const n = document.createElement(tag);
@@ -365,7 +376,8 @@ async function renderPulseTab(body) {
     runNow.disabled = true;
     runNow.textContent = t('Running hangout…');
     try {
-      await ctx.api('/community/hangouts/run', { method: 'POST', body: {} });
+      const created = await ctx.api('/community/hangouts/run', { method: 'POST', body: {} });
+      if (created?.hangout?.id) selectedHangoutId = created.hangout.id;
       activeTab = 'hangouts';
       paintTabBar();
       await renderActiveTab();
@@ -387,7 +399,7 @@ async function renderPulseTab(body) {
 
   topGrid.append(webCard, budgetCard);
 
-  // Card 3: While You Were Away Digest
+  // Card 3: While You Were Away Digest (clickable cards that jump straight to full context!)
   const digestCard = makeEl('section', 'comm-card');
   digestCard.append(makeEl('h3', '', t('While You Were Away')));
   const ul = makeEl('ul', 'comm-list');
@@ -398,8 +410,52 @@ async function renderPulseTab(body) {
     for (const d of items) {
       const li = makeEl('li', 'comm-item');
       const hd = makeEl('div', 'comm-item-head');
-      hd.append(makeEl('strong', '', d.title), makeEl('span', 'comm-pill', d.kind));
-      li.append(hd, makeEl('p', 'small', d.summary));
+      const meta = makeEl('div', 'comm-row');
+      meta.append(makeEl('span', 'comm-pill', d.kind), makeEl('span', 'muted small', formatShortTime(d.createdAt)));
+      hd.append(makeEl('strong', '', d.title), meta);
+      li.append(hd, makeEl('p', 'small comm-digest-summary', d.summary));
+
+      const jumpRow = makeEl('div', 'comm-row');
+      if ((d.kind === 'hangout' || d.kind === 'arrival') && d.refId) {
+        const openBtn = makeEl('button', 'ghost small', t('Open full transcript'));
+        openBtn.type = 'button';
+        openBtn.addEventListener('click', () => {
+          selectedHangoutId = Number(d.refId);
+          activeTab = 'hangouts';
+          paintTabBar();
+          void renderActiveTab();
+        });
+        jumpRow.append(openBtn);
+      } else if (d.kind === 'board' || d.kind === 'project') {
+        const openBtn = makeEl('button', 'ghost small', t('Open Noticeboard & Projects'));
+        openBtn.type = 'button';
+        openBtn.addEventListener('click', () => {
+          activeTab = 'board';
+          paintTabBar();
+          void renderActiveTab();
+        });
+        jumpRow.append(openBtn);
+      } else if (d.kind === 'council') {
+        const openBtn = makeEl('button', 'ghost small', t('Open Blinded Council'));
+        openBtn.type = 'button';
+        openBtn.addEventListener('click', () => {
+          activeTab = 'council';
+          paintTabBar();
+          void renderActiveTab();
+        });
+        jumpRow.append(openBtn);
+      } else if (d.kind === 'sleep' && d.refId) {
+        const openBtn = makeEl('button', 'ghost small', t('Open Inner Mind'));
+        openBtn.type = 'button';
+        openBtn.addEventListener('click', () => {
+          selectedMindCompanion = d.refId;
+          activeTab = 'mind';
+          paintTabBar();
+          void renderActiveTab();
+        });
+        jumpRow.append(openBtn);
+      }
+      if (jumpRow.childElementCount) li.append(jumpRow);
       ul.append(li);
     }
   }
@@ -409,12 +465,17 @@ async function renderPulseTab(body) {
 
 async function renderHangoutsTab(body) {
   const data = await ctx.api('/community/hangouts');
-  const card = makeEl('section', 'comm-card');
-  const bar = makeEl('div', 'comm-row');
+  const hangouts = data.hangouts ?? [];
+  if (!selectedHangoutId || !hangouts.some((h) => h.id === selectedHangoutId)) {
+    selectedHangoutId = hangouts[0]?.id ?? null;
+  }
+
+  const topCard = makeEl('section', 'comm-card');
+  const bar = makeEl('div', 'comm-hangout-compose');
   const topicInp = makeEl('input');
   topicInp.type = 'text';
-  topicInp.maxLength = 80;
-  topicInp.placeholder = t('Optional topic (e.g. Weekend ideas, Studio music)…');
+  topicInp.maxLength = 200;
+  topicInp.placeholder = t('Optional topic or scenario (e.g. Talk about Jake, Weekend ideas, Studio music)…');
   const spoilLbl = makeEl('label', 'row small');
   const spoilCb = makeEl('input');
   spoilCb.type = 'checkbox';
@@ -426,7 +487,11 @@ async function renderHangoutsTab(body) {
     goBtn.disabled = true;
     statusP.textContent = t('Companions are talking…');
     try {
-      await ctx.api('/community/hangouts/run', { method: 'POST', body: { topic: topicInp.value.trim() || undefined, dontSpoil: spoilCb.checked } });
+      const created = await ctx.api('/community/hangouts/run', {
+        method: 'POST',
+        body: { topic: topicInp.value.trim() || undefined, dontSpoil: spoilCb.checked },
+      });
+      if (created?.hangout?.id) selectedHangoutId = created.hangout.id;
       await renderActiveTab();
     } catch (err) {
       statusP.textContent = err.message;
@@ -434,45 +499,181 @@ async function renderHangoutsTab(body) {
     }
   });
   bar.append(topicInp, spoilLbl, goBtn);
-  card.append(makeEl('h3', '', t('Between-Us Hangouts')), bar, statusP);
+  topCard.append(makeEl('h3', '', t('Between-Us Hangouts')), bar, statusP);
 
-  const list = makeEl('ul', 'comm-list');
-  const hangouts = data.hangouts ?? [];
   if (!hangouts.length) {
-    list.append(makeEl('li', 'muted small', t('No autonomous hangouts yet.')));
+    topCard.append(makeEl('p', 'muted small', t('No autonomous hangouts yet. Start one above to see the full conversation, private Mind X-Ray thoughts, and saved takeaways here.')));
+    body.replaceChildren(topCard);
+    return;
   }
-  for (const h of hangouts) {
-    const li = makeEl('li', 'comm-item');
-    const hd = makeEl('div', 'comm-item-head');
+
+  const split = makeEl('div', 'comm-hangout-split');
+  const listEl = makeEl('ul', 'comm-hangout-list');
+  const reader = makeEl('section', 'comm-reader');
+
+  const renderReader = async (hangoutId, revealSpoiler = false) => {
+    reader.replaceChildren(makeEl('div', 'comm-reader-scroll', t('Loading full hangout transcript…')));
+    let det;
+    try {
+      det = await ctx.api(`/community/hangouts/${hangoutId}${revealSpoiler ? '?reveal=1' : ''}`);
+    } catch (err) {
+      reader.replaceChildren(makeEl('div', 'comm-reader-scroll', err.message));
+      return;
+    }
+    const h = det.hangout;
+    const msgs = det.messages ?? [];
     const who = (h.members ?? []).map((m) => m.name).join(', ');
-    hd.append(makeEl('strong', '', `${h.title} (${who})`), makeEl('span', 'comm-pill', `${h.tokensUsed} tok · $${Number(h.usdUsed).toFixed(3)}`));
-    li.append(hd, makeEl('p', 'muted small', h.dontSpoil ? t('Spoiler-shielded surprise session.') : h.summary));
-    const viewBtn = makeEl('button', 'ghost small', h.dontSpoil ? t('Peek anyway (spoilers)') : t('Read transcript & Mind X-Ray'));
-    viewBtn.type = 'button';
-    const transcriptBox = makeEl('div', 'comm-council-box');
-    transcriptBox.hidden = true;
-    viewBtn.addEventListener('click', async () => {
-      if (!transcriptBox.hidden) {
-        transcriptBox.hidden = true;
-        return;
+
+    const head = makeEl('div', 'comm-reader-head');
+    const titleRow = makeEl('div', 'comm-item-head');
+    titleRow.append(
+      makeEl('h3', 'comm-reader-title', h.title),
+      makeEl('span', 'comm-pill comm-pill-strong', t('{n} turns · {tok} tok · ${usd}', { n: h.messageCount ?? msgs.length, tok: (h.tokensUsed ?? 0).toLocaleString(), usd: Number(h.usdUsed ?? 0).toFixed(3) })),
+    );
+    const metaRow = makeEl('div', 'comm-row');
+    metaRow.append(
+      makeEl('span', 'comm-pill', who),
+      makeEl('span', 'muted small', formatShortTime(h.createdAt)),
+    );
+
+    const actions = makeEl('div', 'comm-row');
+    const xrayBtn = makeEl('button', 'ghost small', showAllXray ? t('Collapse Mind X-Ray') : t('Show all Mind X-Ray'));
+    xrayBtn.type = 'button';
+    const copyBtn = makeEl('button', 'ghost small', t('Copy transcript'));
+    copyBtn.type = 'button';
+    const contBtn = makeEl('button', 'small', t('Continue (+4 turns)'));
+    contBtn.type = 'button';
+    const readerStatus = makeEl('span', 'muted small');
+    actions.append(xrayBtn, copyBtn, contBtn, readerStatus);
+    head.append(titleRow, metaRow, actions);
+
+    const scroll = makeEl('div', 'comm-reader-scroll');
+
+    if (det.spoilerShielded) {
+      const shield = makeEl('div', 'comm-callout');
+      shield.append(makeEl('p', 'small', t('This hangout is spoiler-shielded so your companions can plan a surprise.')));
+      const peekBtn = makeEl('button', 'ghost small', t('Reveal full transcript (spoilers)'));
+      peekBtn.type = 'button';
+      peekBtn.addEventListener('click', () => void renderReader(hangoutId, true));
+      shield.append(peekBtn);
+      scroll.append(shield);
+      xrayBtn.disabled = true;
+      copyBtn.disabled = true;
+    } else {
+      if (!msgs.length) {
+        scroll.append(makeEl('p', 'muted small', t('No messages recorded in this hangout.')));
       }
-      const det = await ctx.api(`/community/hangouts/${h.id}?reveal=1`);
-      transcriptBox.replaceChildren(
-        ...(det.messages ?? []).map((m) => {
-          const row = makeEl('div', 'comm-item');
-          row.append(makeEl('strong', 'small', m.speakerName));
-          if (m.innerThought) attachInnerThought(row, m.innerThought);
-          row.append(makeEl('p', 'small', m.content));
-          return row;
-        }),
+      for (let i = 0; i < msgs.length; i++) {
+        const m = msgs[i];
+        const card = makeEl('article', 'comm-turn-card');
+        const tHead = makeEl('div', 'comm-turn-head');
+        tHead.append(
+          makeEl('strong', 'small', m.speakerName),
+          makeEl('span', 'comm-turn-num', t('Turn {n} · {time}', { n: i + 1, time: formatShortTime(m.createdAt) })),
+        );
+        card.append(tHead);
+        if (m.innerThought) {
+          attachInnerThought(card, m.innerThought);
+          const detEl = card.querySelector('.mind-xray-bubble');
+          if (detEl && showAllXray) detEl.open = true;
+        }
+        card.append(makeEl('p', 'comm-turn-text', m.content));
+        scroll.append(card);
+      }
+
+      // Full Outcomes & Evolution Context Footer
+      const outcomes = makeEl('div', 'comm-outcomes');
+      outcomes.append(
+        makeEl('h4', '', t('Context & Outcomes Saved')),
+        makeEl('p', 'muted small', t('Saved to episodic memory, Living Story Arcs, Inner Mind, and Relationship Graphs for: {who}.', { who })),
       );
-      transcriptBox.hidden = false;
+      if ((det.boardItems ?? []).length) {
+        for (const bi of det.boardItems) {
+          const item = makeEl('div', 'comm-callout');
+          item.append(makeEl('strong', 'small', t('Noticeboard ({kind}): {title}', { kind: bi.kind, title: bi.title })), makeEl('p', 'small', bi.body));
+          outcomes.append(item);
+        }
+      }
+      if ((det.projects ?? []).length) {
+        for (const pr of det.projects) {
+          const item = makeEl('div', 'comm-callout');
+          item.append(makeEl('strong', 'small', t('Sandbox Project: {title}', { title: pr.title })), makeEl('p', 'small', pr.description));
+          outcomes.append(item);
+        }
+      }
+      scroll.append(outcomes);
+    }
+
+    xrayBtn.addEventListener('click', () => {
+      showAllXray = !showAllXray;
+      xrayBtn.textContent = showAllXray ? t('Collapse Mind X-Ray') : t('Show all Mind X-Ray');
+      for (const dEl of scroll.querySelectorAll('.mind-xray-bubble')) dEl.open = showAllXray;
     });
-    li.append(viewBtn, transcriptBox);
-    list.append(li);
+
+    copyBtn.addEventListener('click', async () => {
+      const lines = [
+        `${h.title} (${who})`,
+        '',
+        ...msgs.map((m, idx) => [
+          `#${idx + 1} ${m.speakerName}:`,
+          ...(m.innerThought ? [`  [Mind X-Ray] ${m.innerThought}`] : []),
+          `  ${m.content}`,
+        ].join('\n')),
+      ].join('\n');
+      try {
+        await navigator.clipboard.writeText(lines);
+        readerStatus.textContent = t('Copied full transcript.');
+      } catch {
+        readerStatus.textContent = t('Could not copy automatically.');
+      }
+    });
+
+    contBtn.addEventListener('click', async () => {
+      contBtn.disabled = true;
+      readerStatus.textContent = t('Continuing hangout…');
+      try {
+        await ctx.api(`/community/hangouts/${hangoutId}/continue`, { method: 'POST', body: { turns: 4 } });
+        selectedHangoutId = hangoutId;
+        await renderActiveTab();
+      } catch (err) {
+        readerStatus.textContent = err.message;
+        contBtn.disabled = false;
+      }
+    });
+
+    reader.replaceChildren(head, scroll);
+  };
+
+  const paintSelection = () => {
+    for (const btn of listEl.querySelectorAll('.comm-hangout-card')) {
+      btn.setAttribute('aria-current', Number(btn.dataset.hid) === selectedHangoutId ? 'true' : 'false');
+    }
+  };
+
+  for (const h of hangouts) {
+    const li = makeEl('li');
+    const cardBtn = makeEl('button', 'comm-hangout-card');
+    cardBtn.type = 'button';
+    cardBtn.dataset.hid = String(h.id);
+    cardBtn.setAttribute('aria-current', h.id === selectedHangoutId ? 'true' : 'false');
+    const who = (h.members ?? []).map((m) => m.name).join(', ');
+    cardBtn.append(
+      makeEl('span', 'comm-hangout-card-title', h.title),
+      makeEl('span', 'muted small', who),
+      makeEl('span', 'muted small', t('{n} turns · {time}', { n: h.messageCount ?? 0, time: formatShortTime(h.createdAt) })),
+    );
+    cardBtn.addEventListener('click', () => {
+      selectedHangoutId = h.id;
+      paintSelection();
+      void renderReader(h.id, false);
+    });
+    li.append(cardBtn);
+    listEl.append(li);
   }
-  card.append(list);
-  body.replaceChildren(card);
+
+  split.append(listEl, reader);
+  body.replaceChildren(topCard, split);
+  if (selectedHangoutId) void renderReader(selectedHangoutId, false);
 }
 
 async function renderBoardProjectsTab(body) {
@@ -770,14 +971,13 @@ async function renderMindTab(body) {
   body.replaceChildren(pickBar, grid);
 }
 
+const CUSTOM_MODEL_SENTINEL = '__custom__';
+
 async function renderSettingsTab(body) {
   const data = await ctx.api('/community/settings');
   const s = data.settings;
-  const card = makeEl('section', 'comm-card');
-  card.append(
-    makeEl('h3', '', t('Autonomous Living Community & Cost Guardrails')),
-    makeEl('p', 'muted small', t('Off by default. Point autonomous companion life at a local Ollama or low-cost model and cap daily tokens and dollars so it never surprises your bill.')),
-  );
+  const providers = data.providers ?? [];
+  const stack = makeEl('div', 'comm-settings-stack');
 
   const checkRow = (label, checked, tip) => {
     const lbl = makeEl('label', 'row');
@@ -791,32 +991,203 @@ async function renderSettingsTab(body) {
     return { lbl, cb };
   };
 
-  const en = checkRow(t('Enable autonomous companion-to-companion life'), s.enabled, t('Lets opted-in companions have short periodic hangouts, post to the House Noticeboard, and evolve relationships while you are away.'));
-  const quiet = checkRow(t('Respect my quiet hours & Do Not Disturb'), s.respectQuietHours, t('Pauses autonomous hangouts during your sleep hours and Do Not Disturb windows.'));
-  const gossip = checkRow(t('Allow organic updates between companions'), s.allowOrganicGossip, t('Companions may casually mention non-private updates from your day to each other; private chats, sandbox chats, work walls, and secrets are never shared.'));
-  const proj = checkRow(t('Allow autonomous sandbox side projects'), s.allowSandboxProjects, t('Lets companions write small creative drafts or prototypes inside an isolated community-projects folder without touching your real workspaces.'));
-  const webCur = checkRow(t('Allow autonomous curiosity web searches'), s.allowWebCuriosity, t('Lets companions follow up on open curiosities with read-only web searches during idle ticks.'));
-  const sleep = checkRow(t('Run nightly sleep / dream consolidation'), s.sleepConsolidation, t('Once per night during quiet hours, each opted-in companion reflects on the day, updates stances, and saves monthly evolution snapshots.'));
+  // ---- Card 1: Master Switch & Dedicated Model Picker ----
+  const modelCard = makeEl('section', 'comm-card');
+  const mHead = makeEl('div', 'comm-item-head');
+  const enabledPill = makeEl('span', s.enabled ? 'comm-pill comm-pill-strong' : 'comm-pill', s.enabled ? t('Autonomous Life: ON') : t('Autonomous Life: OFF'));
+  mHead.append(makeEl('h3', '', t('Autonomous Living Community & Dedicated Model')), enabledPill);
+  modelCard.append(
+    mHead,
+    makeEl('p', 'muted small', t('Off by default. Point autonomous companion life at a local Ollama, Basalt, or low-cost model and cap daily tokens and dollars so it never surprises your bill.')),
+  );
 
-  const grid = makeEl('div', 'comm-form-grid');
+  const en = checkRow(t('Enable autonomous companion-to-companion life'), s.enabled, t('Lets opted-in companions have short periodic hangouts, post to the House Noticeboard, and evolve relationships while you are away.'));
+  en.cb.addEventListener('change', () => {
+    enabledPill.className = en.cb.checked ? 'comm-pill comm-pill-strong' : 'comm-pill';
+    enabledPill.textContent = en.cb.checked ? t('Autonomous Life: ON') : t('Autonomous Life: OFF');
+  });
+
+  const modelGrid = makeEl('div', 'comm-model-grid');
+
+  // Provider select
+  const pWrap = makeEl('label', 'comm-field');
+  pWrap.append(makeEl('span', 'small', t('Dedicated Community Life provider')));
   const provSel = makeEl('select');
   provSel.append(Object.assign(document.createElement('option'), { value: '', textContent: t('Follow background model route') }));
-  for (const p of data.providers ?? []) {
+  for (const p of providers) {
     provSel.append(Object.assign(document.createElement('option'), { value: p.id, textContent: `${p.label}${p.local ? ' (local)' : ''}` }));
   }
   provSel.value = s.model?.providerId ?? '';
+  pWrap.append(provSel);
 
-  const modelInp = makeEl('input');
-  modelInp.type = 'text';
-  modelInp.placeholder = t('Model id (e.g. llama3.2, gpt-4o-mini)');
-  modelInp.value = s.model?.model ?? '';
+  // Live Model select + Refresh + optional custom model ID input
+  const mWrap = makeEl('div', 'comm-field');
+  mWrap.append(makeEl('span', 'small', t('Dedicated Community Life model')));
+  const pickRow = makeEl('div', 'comm-model-pick-row');
+  const modelSel = makeEl('select');
+  modelSel.setAttribute('aria-label', t('Dedicated Community Life model'));
+  const refreshBtn = makeEl('button', 'ghost small', t('Refresh'));
+  refreshBtn.type = 'button';
+  refreshBtn.title = t('Fetch the live list of available models from this provider');
+  pickRow.append(modelSel, refreshBtn);
+
+  const customInp = makeEl('input');
+  customInp.type = 'text';
+  customInp.placeholder = t('Enter custom model ID (e.g. qwen4, llama3.2)…');
+  customInp.hidden = true;
+  customInp.setAttribute('aria-label', t('Custom model ID'));
+  const modelHint = makeEl('p', 'muted small');
+  mWrap.append(pickRow, customInp, modelHint);
+
+  const selectedModelValue = () => {
+    if (!provSel.value) return '';
+    if (modelSel.value === CUSTOM_MODEL_SENTINEL) return customInp.value.trim();
+    return modelSel.value.trim();
+  };
+
+  const syncCustomInputVisibility = () => {
+    const isCustom = Boolean(provSel.value) && modelSel.value === CUSTOM_MODEL_SENTINEL;
+    customInp.hidden = !isCustom;
+  };
+
+  const populateModels = (models, desiredModel, note) => {
+    modelSel.replaceChildren();
+    if (!provSel.value) {
+      modelSel.disabled = true;
+      refreshBtn.disabled = true;
+      modelSel.append(Object.assign(document.createElement('option'), { value: '', textContent: t('Uses background route automatically') }));
+      customInp.hidden = true;
+      const fb = data.resolvedFallback;
+      modelHint.textContent = fb
+        ? t('Background route currently uses {p} · {m}.', { p: fb.providerLabel, m: fb.model })
+        : t('Uses your default Background model route from Settings → Models.');
+      return;
+    }
+    modelSel.disabled = false;
+    refreshBtn.disabled = false;
+    const unique = [...new Set((models ?? []).map((x) => String(x).trim()).filter(Boolean))];
+    for (const id of unique) {
+      modelSel.append(Object.assign(document.createElement('option'), { value: id, textContent: id }));
+    }
+    modelSel.append(Object.assign(document.createElement('option'), { value: CUSTOM_MODEL_SENTINEL, textContent: t('Custom model ID…') }));
+
+    const p = providers.find((x) => x.id === provSel.value);
+    const target = (desiredModel || '').trim();
+    if (target && unique.includes(target)) {
+      modelSel.value = target;
+      customInp.value = '';
+    } else if (target) {
+      modelSel.value = CUSTOM_MODEL_SENTINEL;
+      customInp.value = target;
+    } else if (p?.defaultModel && unique.includes(p.defaultModel)) {
+      modelSel.value = p.defaultModel;
+      customInp.value = '';
+    } else if (unique.length) {
+      modelSel.value = unique[0];
+      customInp.value = '';
+    } else {
+      modelSel.value = CUSTOM_MODEL_SENTINEL;
+      customInp.value = p?.defaultModel ?? '';
+    }
+    syncCustomInputVisibility();
+    modelHint.textContent = note || (unique.length
+      ? t('{n} models available from {p}.', { n: unique.length, p: p?.label || provSel.value })
+      : t('Could not list models automatically — type a custom model ID or click Refresh.'));
+  };
+
+  let loadSeq = 0;
+  const loadProviderModels = async (fresh, desiredModel) => {
+    const pid = provSel.value;
+    const seq = ++loadSeq;
+    if (!pid) {
+      populateModels([], '', '');
+      return;
+    }
+    const p = providers.find((x) => x.id === pid);
+    if (!fresh && Array.isArray(p?.cachedModels) && p.cachedModels.length) {
+      populateModels(p.cachedModels, desiredModel, '');
+    } else {
+      modelSel.disabled = true;
+      refreshBtn.disabled = true;
+      modelHint.textContent = t('Loading models from {p}…', { p: p?.label || pid });
+    }
+    try {
+      const path = fresh ? `/providers/${encodeURIComponent(pid)}/models/refresh` : `/providers/${encodeURIComponent(pid)}/models`;
+      const res = await ctx.api(path, { method: fresh ? 'POST' : 'GET' });
+      if (seq !== loadSeq) return;
+      const list = Array.isArray(res?.models) ? res.models : Array.isArray(res?.entries) ? res.entries.map((e) => e.id) : [];
+      if (p) p.cachedModels = list;
+      populateModels(list, desiredModel ?? selectedModelValue(), '');
+    } catch (err) {
+      if (seq !== loadSeq) return;
+      const cached = Array.isArray(p?.cachedModels) ? p.cachedModels : [];
+      populateModels(cached, desiredModel ?? selectedModelValue(), t('Could not reach {p} ({msg}) — you can still enter a custom model ID.', { p: p?.label || pid, msg: err.message }));
+    }
+  };
+
   provSel.addEventListener('change', () => {
-    const p = (data.providers ?? []).find((x) => x.id === provSel.value);
-    if (p?.defaultModel && !modelInp.value.trim()) modelInp.value = p.defaultModel;
+    const p = providers.find((x) => x.id === provSel.value);
+    void loadProviderModels(false, p?.defaultModel ?? '');
   });
+  modelSel.addEventListener('change', syncCustomInputVisibility);
+  refreshBtn.addEventListener('click', () => void loadProviderModels(true, selectedModelValue()));
+
+  modelGrid.append(pWrap, mWrap);
+
+  // One-click Test Model bar
+  const testRow = makeEl('div', 'comm-row');
+  const testBtn = makeEl('button', 'ghost small', t('Test model'));
+  testBtn.type = 'button';
+  const testStatus = makeEl('span', 'muted small');
+  testBtn.addEventListener('click', async () => {
+    const pid = provSel.value;
+    const mid = selectedModelValue();
+    if (pid && !mid) {
+      testStatus.className = 'small comm-status-err';
+      testStatus.textContent = t('Pick or enter a model before testing.');
+      return;
+    }
+    testBtn.disabled = true;
+    testStatus.className = 'muted small';
+    testStatus.textContent = t('Testing model connection…');
+    try {
+      const res = await ctx.api('/community/settings/test-model', {
+        method: 'POST',
+        body: { providerId: pid || undefined, model: mid || undefined },
+      });
+      if (res.ok) {
+        testStatus.className = 'small comm-status-ok';
+        testStatus.textContent = t('Ready · {p} / {m} replied in {ms} ms.', { p: res.providerLabel, m: res.model, ms: res.latencyMs });
+      } else {
+        testStatus.className = 'small comm-status-err';
+        testStatus.textContent = t('Failed · {msg}', { msg: res.error || t('Unknown model error') });
+      }
+    } catch (err) {
+      testStatus.className = 'small comm-status-err';
+      testStatus.textContent = /503/.test(String(err.message))
+        ? t('Server is restarting — please try again in a moment.')
+        : err.message;
+    } finally {
+      testBtn.disabled = false;
+    }
+  });
+  testRow.append(testBtn, testStatus);
+
+  modelCard.append(en.lbl, modelGrid, testRow);
+  void loadProviderModels(false, s.model?.model ?? '');
+
+  // ---- Card 2: Daily Cost & Cadence Guardrails ----
+  const capsCard = makeEl('section', 'comm-card');
+  const capsHead = makeEl('div', 'comm-item-head');
+  const b = data.budget;
+  capsHead.append(
+    makeEl('h3', '', t('Daily Cost & Pace Guardrails')),
+    ...(b ? [makeEl('span', 'comm-pill', t('Today: {tok} tok · ${usd} · {h} hangouts', { tok: b.tokens.toLocaleString(), usd: Number(b.usd).toFixed(3), h: b.hangouts }))] : []),
+  );
+  capsCard.append(capsHead);
 
   const numField = (label, val, step, min, max) => {
-    const w = makeEl('label');
+    const w = makeEl('label', 'comm-field');
     w.append(makeEl('span', 'small', label));
     const inp = makeEl('input');
     inp.type = 'number';
@@ -828,18 +1199,31 @@ async function renderSettingsTab(body) {
     return { w, inp };
   };
 
-  const pWrap = makeEl('label');
-  pWrap.append(makeEl('span', 'small', t('Dedicated Community Life provider')), provSel);
-  const mWrap = makeEl('label');
-  mWrap.append(makeEl('span', 'small', t('Dedicated Community Life model')), modelInp);
+  const capsGrid = makeEl('div', 'comm-form-grid');
   const tokF = numField(t('Daily token cap'), s.dailyTokenCap, 1000, 2000, 2000000);
   const usdF = numField(t('Daily USD cap ($)'), s.dailyUsdCap, 0.05, 0, 100);
   const maxHF = numField(t('Max hangouts per day'), s.maxHangoutsPerDay, 1, 1, 24);
   const maxTF = numField(t('Max turns per hangout'), s.maxTurnsPerHangout, 1, 2, 10);
   const cadF = numField(t('Cadence (minutes between hangouts)'), s.cadenceMinutes, 15, 30, 1440);
-  grid.append(pWrap, mWrap, tokF.w, usdF.w, maxHF.w, maxTF.w, cadF.w);
+  capsGrid.append(tokF.w, usdF.w, maxHF.w, maxTF.w, cadF.w);
+  capsCard.append(capsGrid);
 
-  // Per-companion participation checkboxes
+  // ---- Card 3: Privacy & Behavior Guardrails ----
+  const privCard = makeEl('section', 'comm-card');
+  privCard.append(makeEl('h3', '', t('Privacy & Behavior Guardrails')));
+  const quiet = checkRow(t('Respect my quiet hours & Do Not Disturb'), s.respectQuietHours, t('Pauses autonomous hangouts during your sleep hours and Do Not Disturb windows.'));
+  const gossip = checkRow(t('Allow organic updates between companions'), s.allowOrganicGossip, t('Companions may casually mention non-private updates from your day to each other; private chats, sandbox chats, work walls, and secrets are never shared.'));
+  const proj = checkRow(t('Allow autonomous sandbox side projects'), s.allowSandboxProjects, t('Lets companions write small creative drafts or prototypes inside an isolated community-projects folder without touching your real workspaces.'));
+  const webCur = checkRow(t('Allow autonomous curiosity web searches'), s.allowWebCuriosity, t('Lets companions follow up on open curiosities with read-only web searches during idle ticks.'));
+  const sleep = checkRow(t('Run nightly sleep / dream consolidation'), s.sleepConsolidation, t('Once per night during quiet hours, each opted-in companion reflects on the day, updates stances, and saves monthly evolution snapshots.'));
+  privCard.append(quiet.lbl, gossip.lbl, proj.lbl, webCur.lbl, sleep.lbl);
+  if (data.strictAgents) {
+    privCard.append(makeEl('p', 'comm-callout', t('Strict agent isolation is enabled on this server: companions can talk in shared hangouts, while private stores, files, and cross-chat organic updates remain strictly separated.')));
+  }
+
+  // ---- Card 4: Participating Companions & Save ----
+  const partCard = makeEl('section', 'comm-card');
+  partCard.append(makeEl('h3', '', t('Participating companions')));
   const partWrap = makeEl('div', 'comm-row');
   const optMap = {};
   for (const c of data.companions ?? []) {
@@ -852,12 +1236,23 @@ async function renderSettingsTab(body) {
     lbl.append(cb, document.createTextNode(` ${c.name}${c.companionOn ? '' : ` (${t('companion mode off')})`}`));
     partWrap.append(lbl);
   }
+  partCard.append(partWrap);
 
+  const saveBar = makeEl('div', 'comm-save-bar');
   const saveBtn = makeEl('button', 'small', t('Save Community Settings'));
   saveBtn.type = 'button';
-  const statusP = makeEl('p', 'muted small');
+  const statusP = makeEl('span', 'muted small');
   saveBtn.addEventListener('click', async () => {
+    const pid = provSel.value;
+    const mid = selectedModelValue();
+    if (pid && !mid) {
+      statusP.className = 'small comm-status-err';
+      statusP.textContent = t('Pick a model for the selected provider, or switch to Follow background model route.');
+      return;
+    }
     saveBtn.disabled = true;
+    statusP.className = 'muted small';
+    statusP.textContent = t('Saving…');
     const optIn = {};
     for (const [cid, cb] of Object.entries(optMap)) optIn[cid] = cb.checked;
     try {
@@ -866,7 +1261,7 @@ async function renderSettingsTab(body) {
         body: {
           settings: {
             enabled: en.cb.checked,
-            model: provSel.value && modelInp.value.trim() ? { providerId: provSel.value, model: modelInp.value.trim() } : null,
+            model: pid && mid ? { providerId: pid, model: mid } : null,
             dailyTokenCap: Number(tokF.inp.value),
             dailyUsdCap: Number(usdF.inp.value),
             maxHangoutsPerDay: Number(maxHF.inp.value),
@@ -881,16 +1276,22 @@ async function renderSettingsTab(body) {
           optIn,
         },
       });
+      statusP.className = 'small comm-status-ok';
       statusP.textContent = t('Saved.');
     } catch (err) {
-      statusP.textContent = err.message;
+      statusP.className = 'small comm-status-err';
+      statusP.textContent = /503/.test(String(err.message))
+        ? t('Server is restarting — please try saving again in a moment.')
+        : err.message;
     } finally {
       saveBtn.disabled = false;
     }
   });
+  saveBar.append(saveBtn, statusP);
+  partCard.append(saveBar);
 
-  card.append(en.lbl, grid, quiet.lbl, gossip.lbl, proj.lbl, webCur.lbl, sleep.lbl, makeEl('h4', '', t('Participating companions')), partWrap, makeEl('div', 'comm-row'), saveBtn, statusP);
-  body.replaceChildren(card);
+  stack.append(modelCard, capsCard, privCard, partCard);
+  body.replaceChildren(stack);
 }
 
 export function initCommunity(deps) {

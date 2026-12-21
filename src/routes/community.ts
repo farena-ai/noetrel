@@ -2,6 +2,7 @@
  * 7.15.0 Wave 4: Living Community, Blinded Council, Inner Mind & Glass House REST/SSE Routes.
  * Strictly owner-only (refused on demo & household member spaces).
  */
+import { strictAgents } from '../agent-boundary.ts';
 import {
   buildGlassHousePulse,
   cleanCommunitySettings,
@@ -13,6 +14,7 @@ import {
 import { runBlindedCouncil } from '../council.ts';
 import { HttpError, readJson, SECURITY_HEADERS, send } from '../http.ts';
 import { innerMindOf } from '../inner-mind.ts';
+import { localDate } from '../memory-worker.ts';
 import { relationshipGraphOf } from '../relationship-graph.ts';
 import { runCuriosityFollowThrough, runSleepConsolidation } from '../sleep-consolidation.ts';
 import { savePersona } from '../studio.ts';
@@ -38,28 +40,63 @@ export function createCommunityRoutes(ctx: RouteCtx): RouteHandler {
     }
 
     // 2. Community Settings & Dedicated Model Guardrails
-    if (sub === 'settings' && !p2) {
-      if (method === 'GET') {
+    if (sub === 'settings') {
+      if (!p2 && method === 'GET') {
         const s = mainApp.settings.get();
         const cfg = communitySettingsOf(s);
+        const nowIso = mainApp.now().toISOString();
+        const day = localDate(nowIso, s.timeZone);
+        const budget = store.budgetFor(day, nowIso);
         const companions = cm.all().map((c) => ({
           id: c.id,
           name: c.app.persona.name,
           companionOn: c.app.settings.get().companion?.on !== false,
           optedIn: c.app.settings.get().communityOptIn !== false,
         }));
-        const providers = (s.providers ?? []).map((p) => ({
-          id: p.id,
-          label: p.label,
-          local: p.local === true,
-          defaultModel: p.defaultModel ?? '',
-        }));
-        return send(res, 200, { settings: cfg, companions, providers });
+        const providers = (s.providers ?? []).map((p) => {
+          const cached = mainApp.modelCatalog?.view(p.id)?.models ?? [];
+          return {
+            id: p.id,
+            label: p.label,
+            kind: p.kind,
+            local: p.local === true,
+            defaultModel: p.defaultModel ?? '',
+            cachedModels: cached,
+          };
+        });
+        let resolvedFallback: { providerId: string; providerLabel: string; model: string } | null = null;
+        try {
+          const fb = makeCommunityModelRunner(mainApp, { ...cfg, model: null });
+          if (fb.providerId && fb.model) {
+            resolvedFallback = { providerId: fb.providerId, providerLabel: fb.providerLabel, model: fb.model };
+          }
+        } catch { /* best-effort */ }
+        return send(res, 200, {
+          settings: cfg,
+          companions,
+          providers,
+          resolvedFallback,
+          strictAgents: strictAgents(),
+          budget: {
+            ...budget,
+            tokenCap: cfg.dailyTokenCap,
+            usdCap: cfg.dailyUsdCap,
+            hangoutCap: cfg.maxHangoutsPerDay,
+          },
+        });
       }
-      if (method === 'PUT') {
+      if (!p2 && method === 'PUT') {
         const body = await readJson(req);
         const cur = communitySettingsOf(mainApp.settings.get());
-        const patch = body.settings && typeof body.settings === 'object' ? body.settings : body;
+        const patch = body.settings && typeof body.settings === 'object' ? (body.settings as Record<string, unknown>) : body;
+        if (patch.model && typeof patch.model === 'object') {
+          const m = patch.model as Record<string, unknown>;
+          const pid = String(m.providerId ?? '').trim();
+          const mid = String(m.model ?? '').trim();
+          if (pid && !mid) {
+            throw new HttpError(400, 'Pick a model for the selected provider, or switch to Follow background model route.');
+          }
+        }
         const next = cleanCommunitySettings(patch, cur);
         mainApp.settings.update({ community: next });
         if (body.optIn && typeof body.optIn === 'object') {
@@ -80,13 +117,55 @@ export function createCommunityRoutes(ctx: RouteCtx): RouteHandler {
           })),
         });
       }
+      if (p2 === 'test-model' && !p3 && method === 'POST') {
+        const body = await readJson(req).catch(() => ({}) as Record<string, unknown>);
+        const cur = communitySettingsOf(mainApp.settings.get());
+        const pid = String(body.providerId ?? '').trim();
+        const mid = String(body.model ?? '').trim();
+        if (pid && !mid) {
+          throw new HttpError(400, 'Pick or enter a model before testing.');
+        }
+        const testCfg = { ...cur, model: pid && mid ? { providerId: pid, model: mid } : null };
+        const t0 = Date.now();
+        try {
+          const runnerCtx = makeCommunityModelRunner(mainApp, testCfg);
+          const out = await runnerCtx.runner(
+            [
+              { role: 'system', content: 'You are verifying model connectivity. Reply concisely.' },
+              { role: 'user', content: 'Reply with OK.' },
+            ],
+            24,
+          );
+          const reply = out.text.trim();
+          if (!reply) throw new Error('Model returned an empty reply.');
+          return send(res, 200, {
+            ok: true,
+            providerId: runnerCtx.providerId,
+            providerLabel: runnerCtx.providerLabel,
+            model: runnerCtx.model,
+            latencyMs: Date.now() - t0,
+            reply: reply.slice(0, 80),
+          });
+        } catch (err) {
+          const label = (mainApp.settings.get().providers ?? []).find((p) => p.id === pid)?.label || pid || 'background route';
+          return send(res, 200, {
+            ok: false,
+            providerId: pid,
+            providerLabel: label,
+            model: mid,
+            latencyMs: Date.now() - t0,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
     }
 
     // 3. Autonomous Between-Us Hangouts
     if (sub === 'hangouts') {
       if (!p2 && method === 'GET') {
-        const list = store.listHangouts(30).map((h) => ({
+        const list = store.listHangouts(50).map((h) => ({
           ...h,
+          messageCount: store.messageCount(h.id),
           members: h.memberIds.map((id) => ({ id, name: cm.get(id)?.app.persona.name ?? id })),
         }));
         return send(res, 200, { hangouts: list });
@@ -98,6 +177,7 @@ export function createCommunityRoutes(ctx: RouteCtx): RouteHandler {
         const kind = body.kind === 'dm' || body.kind === 'arrival' ? body.kind : undefined;
         const topic = typeof body.topic === 'string' ? body.topic : undefined;
         const dontSpoil = body.dontSpoil === true;
+        const turns = body.turns !== undefined ? Number(body.turns) : undefined;
         const resRun = await runAutonomousHangout({
           cm,
           store,
@@ -105,11 +185,29 @@ export function createCommunityRoutes(ctx: RouteCtx): RouteHandler {
           ...(memberIds?.length ? { memberIds } : {}),
           ...(kind ? { kind } : {}),
           ...(topic ? { topic } : {}),
+          ...(turns && Number.isFinite(turns) ? { turns } : {}),
           dontSpoil,
           bypassBudgetCheck: body.ignoreCap === true,
         });
         if (!resRun.ran) throw new HttpError(400, resRun.reason ?? 'Could not run hangout.');
         return send(res, 201, resRun);
+      }
+      if (p2 && p3 === 'continue' && method === 'POST') {
+        const id = Number(p2);
+        if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Invalid hangout id.');
+        const body = await readJson(req).catch(() => ({}) as Record<string, unknown>);
+        const cfg = communitySettingsOf(mainApp.settings.get());
+        const turns = body.turns !== undefined ? Number(body.turns) : 4;
+        const resRun = await runAutonomousHangout({
+          cm,
+          store,
+          cfg,
+          continueHangoutId: id,
+          turns,
+          bypassBudgetCheck: body.ignoreCap === true,
+        });
+        if (!resRun.ran) throw new HttpError(400, resRun.reason ?? 'Could not continue hangout.');
+        return send(res, 200, resRun);
       }
       if (p2 && !p3 && method === 'GET') {
         const id = Number(p2);
@@ -118,10 +216,20 @@ export function createCommunityRoutes(ctx: RouteCtx): RouteHandler {
         if (!hangout) throw new HttpError(404, 'Hangout not found.');
         const q = new URL(req.url ?? '/', 'http://x').searchParams;
         const reveal = q.get('reveal') === '1';
-        const messages = hangout.dontSpoil && !reveal ? [] : store.messagesOf(id);
+        const allMsgs = store.messagesOf(id);
+        const messages = hangout.dontSpoil && !reveal ? [] : allMsgs;
+        const shortTitle = hangout.title.slice(0, 80).toLowerCase();
+        const boardItems = store.listBoard(40).filter((b) => b.title.toLowerCase() === shortTitle);
+        const projects = store.listProjects(30).filter((p) => p.title.toLowerCase() === hangout.title.toLowerCase() || p.title.toLowerCase() === shortTitle);
         return send(res, 200, {
-          hangout: { ...hangout, members: hangout.memberIds.map((mid) => ({ id: mid, name: cm.get(mid)?.app.persona.name ?? mid })) },
+          hangout: {
+            ...hangout,
+            messageCount: allMsgs.length,
+            members: hangout.memberIds.map((mid) => ({ id: mid, name: cm.get(mid)?.app.persona.name ?? mid })),
+          },
           messages,
+          boardItems,
+          projects,
           spoilerShielded: hangout.dontSpoil && !reveal,
         });
       }

@@ -2,6 +2,42 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.15.1",
+   "date": "2026-12-21",
+   "title": "",
+   "items": [
+    {
+     "id": "7-15-1-community-guardrails-now-offer-a",
+     "kind": "new",
+     "text": "Community Guardrails now offer a live per-provider model picker, one-click model testing, clearer failure feedback and strict-agent hangout support.",
+     "link": "#view=msgs",
+     "owner": true,
+     "try": [
+      "community-reader"
+     ]
+    },
+    {
+     "id": "7-15-1-split-hangout-reader-with-clickable",
+     "kind": "new",
+     "text": "Split Hangout Reader with clickable Pulse digest, expand-all Mind X-Ray, in-place Continue (+4 turns) and 1024-token turn headroom without mid-sentence cutoffs.",
+     "try": [
+      "community-reader"
+     ]
+    },
+    {
+     "id": "7-15-1-between-us-hangouts-blinded-council-and",
+     "kind": "fixed",
+     "text": "Between-Us Hangouts, Blinded Council and Room Director rooms now hydrate full companion memories, People cards and past chats and persist post-hangout evolution."
+    },
+    {
+     "id": "7-15-1-organic-hangout-speaker-flow-evolving",
+     "kind": "fixed",
+     "text": "Organic hangout speaker flow, evolving relationship impressions, damped drives, cleaner Noticeboard/project filtering and reliable IPv4 Telegram startup retries.",
+     "link": "#view=meetings"
+    }
+   ]
+  },
+  {
    "version": "7.15.0",
    "date": "2026-12-21",
    "title": "",
@@ -136,26 +172,6 @@
      "id": "7-12-7-expired-warnings-are-excluded-when",
      "kind": "fixed",
      "text": "Expired warnings are excluded when the timer runs."
-    }
-   ]
-  },
-  {
-   "version": "7.12.6",
-   "date": "2026-12-19",
-   "title": "",
-   "items": [
-    {
-     "id": "7-12-6-space-requests-by-provider-and",
-     "kind": "new",
-     "text": "Space requests by provider and keep each agent’s history separate."
-    },
-    {
-     "id": "7-12-6-feed-reviews-now-respect-provider",
-     "kind": "fixed",
-     "text": "Feed reviews now respect provider retry times across restarts.",
-     "try": [
-      "feed-retry"
-     ]
     }
    ]
   }

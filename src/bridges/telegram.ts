@@ -307,15 +307,33 @@ export class TelegramBridge {
       this.#error = 'Paused in private local mode.';
       return;
     }
-    try {
-      const bot = await this.#call<TgUser>('getMe');
-      if (run !== this.#run) return;
-      this.#bot = bot;
-      this.#error = undefined;
-    } catch (err) {
-      if (run === this.#run) this.#error = (err as Error).message.replace(this.#token ?? '', '***');
-      return;
+    const isTransientNetError = (err: unknown) => {
+      const msg = String((err as Error)?.message ?? '');
+      const code = String((err as { cause?: { code?: string }; code?: string })?.cause?.code ?? (err as { code?: string })?.code ?? '');
+      return /\b(?:fetch failed|ETIMEDOUT|ECONNRESET|EAI_AGAIN|ECONNREFUSED|UND_ERR_)\b/i.test(`${msg} ${code}`);
+    };
+    let bot: TgUser | undefined;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        bot = await this.#call<TgUser>('getMe');
+        break;
+      } catch (err) {
+        if (run !== this.#run) return;
+        if (attempt < 2 && !privateLocalOn() && isTransientNetError(err)) {
+          await new Promise<void>((r) => {
+            const h = setTimeout(r, (attempt + 1) * 600);
+            h.unref?.();
+          });
+          if (run !== this.#run || privateLocalOn()) return;
+          continue;
+        }
+        this.#error = (err as Error).message.replace(this.#token ?? '', '***');
+        return;
+      }
     }
+    if (!bot || run !== this.#run) return;
+    this.#bot = bot;
+    this.#error = undefined;
     // T92: two restarts at once each started a poll loop, and the first could never be stopped
     // (two loops can be handed the same update). Only the latest restart starts one.
     if (run !== this.#run) return;

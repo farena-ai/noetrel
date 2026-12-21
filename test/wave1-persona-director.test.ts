@@ -26,6 +26,11 @@ test('Wave 1: extractInnerThought cleanly strips <inner_thought> and preserves s
   const unclosed = extractInnerThought('Sure thing! <inner_thought>Secret note');
   assert.equal(unclosed.thought, 'Secret note');
   assert.equal(unclosed.spoken, 'Sure thing!');
+
+  const orphanClose = extractInnerThought('He is testing my loyalty quietly here.</inner_thought>\nHey — good to hear from you.');
+  assert.equal(orphanClose.thought, 'He is testing my loyalty quietly here.');
+  assert.equal(orphanClose.spoken, 'Hey — good to hear from you.');
+  assert.doesNotMatch(orphanClose.spoken, /inner_thought/i);
 });
 
 test('Wave 1: 1-on-1 Persona chat retains real memory/People/recall, isolates tools, enforces exclusivity, and streams Mind X-Ray', async (t) => {
