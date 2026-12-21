@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.14.1 — **Realismo no Discord e grupos** · Ritmo e sinais de clima por sala em canais do Discord e grupos, continuidade em canais de trabalho e isolamento de cenas compartilhadas. [Veja o que mudou](#novidades)
+> **Status:** 7.14.2 — **Reforço de lealdade** · Configuração de lealdade reforçada com recursos internos. [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
+- **7.14.2** · Configuração de lealdade reforçada com recursos internos.
 - **7.14.1** · Ritmo e clima por sala em canais do Discord e grupos, continuidade em canais de trabalho e isolamento de cenas compartilhadas.
 - **7.14.0** · Ritmo natural, arcos vivos, memória associativa, leitura implícita de humor e fluxo de voz por agente.
-- **7.13.0** · Alterne entre agentes dentro de Configurações com selos de escopo, isolamento por agente e controle de temporizadores de fluxos.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versões recentes · 20 de dezembro de 2026. [Histórico completo](CHANGELOG.md)
 
 | Versão | O que muda para você |
 |---|---|
+| **[7.14.2](https://github.com/farena-ai/noetrel/releases/tag/v7.14.2)** | Configuração de lealdade reforçada com recursos internos. |
 | **[7.14.1](https://github.com/farena-ai/noetrel/releases/tag/v7.14.1)** | Ritmo de conversa e sinais de clima restritos à sala em servidores Discord e grupos com vários companheiros sem vazar memória privada, continuidade em canais de trabalho e isolamento de cenas compartilhadas. |
 | **[7.14.0](https://github.com/farena-ai/noetrel/releases/tag/v7.14.0)** | Fluxo natural de conversa por agente, arcos vivos, memória associativa ponderada, referências compartilhadas, leitura implícita de humor, continuidade entre canais e pausas/corte de voz. |
 | **[7.13.0](https://github.com/farena-ai/noetrel/releases/tag/v7.13.0)** | Isolamento por agente nas configurações, controles de Fluxos e temporização exclusivos do proprietário e painel de Configurações mais limpo com seletor de agente, selos de escopo e filtros. |

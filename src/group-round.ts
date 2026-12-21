@@ -15,7 +15,7 @@ import { detectCrisis, disclosureDue, disclosureText, MINOR_BLOCK_REPLY, minorSe
 import { crisisLines } from './crisis-lines.ts';
 import type { ChildProfile } from './family.ts';
 import { AheadTurn, type VoiceAheadEvent, type VoiceRoomCall } from './voice-room.ts';
-import { banterSpeaker, fallbackSpeaker, groupNote, guestLine, guestOf, MAX_DIRECT_REPLIES, otherLine, ownerLine, parseMentions, parseRouterAnswer, PASS_RE, planSpeakers, replyCap, ROUTER_SYSTEM, routerPrompt, type GroupGuest, type GroupRoom, type GroupRooms, type Speaker } from './group.ts';
+import { banterSpeaker, cleanGuestName, fallbackSpeaker, groupNote, guestId, guestLine, guestOf, MAX_DIRECT_REPLIES, otherLine, ownerLine, parseMentions, parseRouterAnswer, PASS_RE, planSpeakers, replyCap, ROUTER_SYSTEM, routerPrompt, type GroupGuest, type GroupRoom, type GroupRooms, type Speaker } from './group.ts';
 
 /** One member of the room for this round: her app and her copy of the conversation. */
 export interface RoundMember {
@@ -107,6 +107,10 @@ const ownerOf = (m: RoundMember, h?: HouseholdRound) => (h && m.person ? h.names
 /** C25: who wrote the line, as one member sees it: a bridge guest, another person of the household, or her own person (undefined). */
 function guestFor(o: RoundOptions, m: RoundMember): GroupGuest | undefined {
   if (o.guest) return o.guest;
+  if (o.room.ownerAbsent) {
+    const name = cleanGuestName(o.room.guestName);
+    return { name, platform: 'guest', id: guestId(o.room.id, name) };
+  }
   const h = o.household;
   if (!h || m.person === h.sender) return undefined;
   return { name: h.names[h.sender] || 'someone', platform: 'household', id: h.sender };
@@ -150,7 +154,7 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
   }
 
   // 2. The minors block holds for the whole room: nobody answers such a message.
-  const guest = o.guest;
+  const guest = o.guest ?? (room.ownerAbsent ? { name: cleanGuestName(room.guestName), platform: 'guest' as const, id: guestId(room.id, cleanGuestName(room.guestName)) } : undefined);
   const match = minorSexualMatch(text, guest || o.household ? { others: true } : { owner: true });
   const label = await classify(host, text);
   all((x) => x.app.store.addMessage(x.convId, 'user', text, { group: true, ...(guestFor(o, x) ? { guest: guestFor(o, x) } : {}), ...(o.images?.[x.id]?.length ? { images: o.images[x.id] } : {}), ...(o.docs?.[x.id]?.length ? { docs: o.docs[x.id] } : {}), ...(o.outside ? { outside: true } : {}), ...(o.via ? { via: o.via } : {}) }));
@@ -209,7 +213,8 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
   if (!command && plan.next !== room.next) rooms.update(room.id, { next: plan.next });
   let speakers = command ? mentioned : plan.speakers;
   if (!speakers) {
-    const prompt = routerPrompt(owner, room.title, members.map((m) => ({ name: m.speaker.name, about: m.app.persona.summary })), recentLines(viewer, owner));
+    const speakerLabel = room.ownerAbsent ? (guest?.name ?? cleanGuestName(room.guestName)) : owner;
+    const prompt = routerPrompt(speakerLabel, room.title, members.map((m) => ({ name: m.speaker.name, about: m.app.persona.summary })), recentLines(viewer, owner));
     let answer = '';
     try {
       answer = o.route ? await o.route(prompt) : await complete(host, host.store.getConversation(viewer.convId)!, [{ role: 'system', content: ROUTER_SYSTEM }, { role: 'user', content: prompt }], 24, 'quick');
@@ -271,11 +276,31 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     // 2026-11-28: the others' ids, for her exclusivity (src/exclusivity.ts).
     const otherIds = members.filter((x) => x !== m).map((x) => x.id);
     // C24: only the owner's own message may start a tool that needs his OK (the card goes to him).
-    const group: GroupTurn = { ownerTurn: !guest && !reacted.has(m.id) && mode !== 'banter', crisis, adult, others, otherIds, approvals: !guest && mode !== 'banter', note: groupNote({ name: m.speaker.name, owner: mine, title: room.title, others, mode, lastSpeaker: members.find((x) => x.id === spoken.at(-1))?.speaker.name, ...(o.where ? { where: o.where } : {}), ...(guest ? { guest: guest.name } : {}), ...(household ? { household } : {}) }) + (o.voice ? ` ${o.voice.note}` : '') };
+    const group: GroupTurn = {
+      ownerTurn: !guest && !reacted.has(m.id) && mode !== 'banter',
+      crisis,
+      adult,
+      others,
+      otherIds,
+      approvals: !guest && mode !== 'banter',
+      ...(room.ownerAbsent ? { ownerAbsent: true, ...(room.guestContext ? { guestContext: room.guestContext } : {}), ...(room.guestLiveAlerts ? { guestLiveAlerts: true } : {}) } : {}),
+      note: groupNote({
+        name: m.speaker.name,
+        owner: mine,
+        title: room.title,
+        others,
+        mode,
+        lastSpeaker: members.find((x) => x.id === spoken.at(-1))?.speaker.name,
+        ...(o.where ? { where: o.where } : {}),
+        ...(guest ? { guest: guest.name } : {}),
+        ...(room.ownerAbsent ? { ownerAbsent: true, ...(room.guestContext ? { guestContext: room.guestContext } : {}) } : {}),
+        ...(household ? { household } : {}),
+      }) + (o.voice ? ` ${o.voice.note}` : ''),
+    };
     if (referenceId) group.referenceId = referenceId;
     else if (sharedHistory) group.sharedHistory = true;
     // C25: a child in a household room: every turn is kid-safe and uses no tools.
-    const extra: TurnOptions = { group, ...(o.readOnce ? { readOnce: o.readOnce } : {}), ...(guest ? { noTools: true, partnerAuthor: { platform: guest.platform, id: guest.id, name: guest.name } } : {}), ...(h?.kidSafe ? { kidSafe: h.kidSafe, noTools: true } : {}) };
+    const extra: TurnOptions = { group, ...(o.readOnce ? { readOnce: o.readOnce } : {}), ...(guest ? { ...(room.ownerAbsent ? {} : { noTools: true }), partnerAuthor: { platform: guest.platform, id: guest.id, name: guest.name } } : {}), ...(h?.kidSafe ? { kidSafe: h.kidSafe, noTools: true } : {}) };
     if (o.coverage?.length) extra.attachmentCoverage = o.coverage;
     if (command) {
       group.handoff = true;

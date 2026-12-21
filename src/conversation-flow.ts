@@ -141,7 +141,7 @@ export interface RhythmAnalysis {
 export function analyzeRhythm(
   recent: readonly StoredMessage[],
   userText: string,
-  opts: { casual: boolean; taskFocused: boolean; minCuriosity?: boolean } = { casual: true, taskFocused: false },
+  opts: { casual: boolean; taskFocused: boolean; minCuriosity?: boolean; highTalkative?: boolean } = { casual: true, taskFocused: false },
 ): RhythmAnalysis {
   const empty: RhythmAnalysis = {
     questionStreak: 0,
@@ -183,7 +183,7 @@ export function analyzeRhythm(
   const trimmedUser = stripSpeakerPrefix(userText);
   const shortCasual = trimmedUser.length > 0 && trimmedUser.length <= 65 && !trimmedUser.includes('?') && !trimmedUser.includes('\n');
   const avgAssistantLen = assistantReplies.slice(-3).reduce((n, m) => n + m.content.length, 0) / Math.min(3, assistantReplies.length);
-  const lengthMismatch = shortCasual && avgAssistantLen >= 180 && avgAssistantLen > trimmedUser.length * 4;
+  const lengthMismatch = !opts.highTalkative && shortCasual && avgAssistantLen >= 180 && avgAssistantLen > trimmedUser.length * 4;
 
   // Detect transition from tool/code-heavy turn back to casual chat.
   const prevAssistant = assistantReplies[assistantReplies.length - 1];

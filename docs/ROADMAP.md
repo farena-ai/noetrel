@@ -1,5 +1,9 @@
 # Roadmap
 
+## 7.14.2 — Loyalty configuration hardening
+
+- Loyalty configuration hardened with internal features.
+
 ## 7.14.1 — Discord, group, and work-channel realism scoping
 
 - Enable room-scoped Rhythm Governor and deterministic atmosphere cues in Discord server channels, Telegram groups, and multi-companion group chats with zero owner private leakage.

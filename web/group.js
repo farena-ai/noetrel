@@ -46,7 +46,8 @@ export function speakerHeader(div, sp) {
 /** The list row's label: the members' names. */
 export function groupTag(c) {
   const names = (c.group?.members ?? []).map((m) => m.name);
-  return names.length ? `👥 ${names.join(', ')}` : `👥 ${t('Group')}`;
+  const base = names.length ? `👥 ${names.join(', ')}` : `👥 ${t('Group')}`;
+  return c.group?.ownerAbsent ? `${base} · ${c.group.guestName || t('Guest')}` : base;
 }
 
 const STYLE_HINT = {
@@ -94,7 +95,8 @@ function renderMembers() {
 
 /** C25: the people of the household to pick for a new group chat (each comes with their own companion). */
 function renderPeople() {
-  $('#gc-people-box').hidden = Boolean(dlg.editing) || !dlg.people.length;
+  const absent = Boolean($('#gc-owner-absent')?.checked);
+  $('#gc-people-box').hidden = Boolean(dlg.editing) || !dlg.people.length || absent;
   $('#gc-people').replaceChildren(
     ...dlg.people.map((p) => {
       const b = document.createElement('button');
@@ -123,6 +125,13 @@ function syncCreate() {
   // A household group chat is never private: other people's companions answer with their own models.
   $('#gc-private').disabled = Boolean(dlg.editing) || dlg.pickedPeople.length > 0;
   if (dlg.pickedPeople.length) $('#gc-private').checked = false;
+  const absentEl = $('#gc-owner-absent');
+  if (absentEl) {
+    absentEl.disabled = Boolean(dlg.editing) || dlg.pickedPeople.length > 0;
+    if (dlg.pickedPeople.length) absentEl.checked = false;
+    const guestBox = $('#gc-guest-box');
+    if (guestBox) guestBox.hidden = !absentEl.checked;
+  }
   $('#gc-style-hint').textContent = t(STYLE_HINT[$('#gc-style').value] ?? STYLE_HINT.fits);
   // Phase 114 (§3.4): the value in words (0 calm, 1 some, 2 lively).
   $('#gc-banter-n').textContent = [t('Calm (0)'), t('Some (1)'), t('Lively (2)')][Number($('#gc-banter').value)] ?? $('#gc-banter').value;
@@ -143,6 +152,16 @@ export function openGroupDialog(conv = null) {
   banterSeg?.sync();
   $('#gc-private').checked = Boolean(room?.private);
   $('#gc-private').disabled = Boolean(room);
+  const absentEl = $('#gc-owner-absent');
+  if (absentEl) {
+    absentEl.checked = Boolean(room?.ownerAbsent);
+    absentEl.disabled = Boolean(room);
+    const row = $('#gc-owner-absent-row');
+    if (row) row.hidden = Boolean(room && !room.ownerAbsent);
+  }
+  if ($('#gc-guest-name')) $('#gc-guest-name').value = room?.guestName ?? '';
+  if ($('#gc-guest-context')) $('#gc-guest-context').value = room?.guestContext ?? '';
+  if ($('#gc-guest-alerts')) $('#gc-guest-alerts').checked = Boolean(room?.guestLiveAlerts);
   $('#gc-create').hidden = Boolean(room);
   $('#gc-saved').textContent = '';
   $('#gc-error').textContent = '';
@@ -175,8 +194,8 @@ const BRIDGE_NAME = { telegram: 'Telegram', discord: 'Discord' };
 /** C24: the linked chats of the room being edited, and the list to link one more. */
 async function renderLinks() {
   const box = $('#gc-links-box');
-  // C25: household group chats aren't linked to chat apps (the owner hasn't opened them to members).
-  if (!dlg.editing || dlg.editing.room.household) return void (box.hidden = true);
+  // C25: household group chats aren't linked to chat apps; owner-absent rooms are local simulations only.
+  if (!dlg.editing || dlg.editing.room.household || dlg.editing.room.ownerAbsent) return void (box.hidden = true);
   box.hidden = false;
   const room = dlg.editing.room;
   const list = $('#gc-links');
@@ -261,6 +280,11 @@ export function groupStrip(conv) {
       return li;
     }),
   );
+  const guestBadge = $('#group-strip-guest');
+  if (guestBadge) {
+    guestBadge.hidden = !room.ownerAbsent;
+    guestBadge.textContent = room.ownerAbsent ? t('Speaking as {name} · Owner absent', { name: room.guestName || t('Guest') }) : '';
+  }
   const links = (room.links ?? []).map((l) => `${BRIDGE_NAME[l.bridge] ?? l.bridge}: ${l.title}`);
   $('#group-strip-links').textContent = links.length ? t('Also on {places}', { places: links.join(', ') }) : '';
 }
@@ -302,8 +326,23 @@ async function leave() {
 async function create() {
   $('#gc-error').textContent = '';
   const house = dlg.pickedPeople.length > 0;
+  const ownerAbsent = !house && Boolean($('#gc-owner-absent')?.checked);
   const title = $('#gc-title').value.trim() || t('Group chat');
-  const body = house ? { title, people: dlg.pickedPeople, companions: dlg.picked, turnStyle: $('#gc-style').value, banter: Number($('#gc-banter').value) } : { title, members: dlg.picked, turnStyle: $('#gc-style').value, banter: Number($('#gc-banter').value), private: $('#gc-private').checked };
+  const body = house
+    ? { title, people: dlg.pickedPeople, companions: dlg.picked, turnStyle: $('#gc-style').value, banter: Number($('#gc-banter').value) }
+    : {
+      title,
+      members: dlg.picked,
+      turnStyle: $('#gc-style').value,
+      banter: Number($('#gc-banter').value),
+      private: $('#gc-private').checked,
+      ...(ownerAbsent ? {
+        ownerAbsent: true,
+        guestName: $('#gc-guest-name')?.value.trim() || 'Guest',
+        guestContext: $('#gc-guest-context')?.value.trim() || '',
+        guestLiveAlerts: Boolean($('#gc-guest-alerts')?.checked),
+      } : {}),
+    };
   $('#gc-create').disabled = true;
   try {
     const r = await ctx.api(house ? '/groups/household' : '/groups', { method: 'POST', body });
@@ -344,6 +383,21 @@ export function initGroups(opts) {
   $('#gc-title').addEventListener('change', () => {
     const title = $('#gc-title').value.trim();
     if (title) void autosave({ title });
+  });
+  $('#gc-owner-absent')?.addEventListener('change', () => {
+    if ($('#gc-owner-absent').checked) dlg.pickedPeople = [];
+    renderPeople();
+    syncCreate();
+    if ($('#gc-owner-absent').checked) $('#gc-guest-name')?.focus();
+  });
+  $('#gc-guest-name')?.addEventListener('change', () => {
+    if (dlg.editing?.room.ownerAbsent) void autosave({ guestName: $('#gc-guest-name').value.trim() || 'Guest' });
+  });
+  $('#gc-guest-context')?.addEventListener('change', () => {
+    if (dlg.editing?.room.ownerAbsent) void autosave({ guestContext: $('#gc-guest-context').value.trim() });
+  });
+  $('#gc-guest-alerts')?.addEventListener('change', () => {
+    if (dlg.editing?.room.ownerAbsent) void autosave({ guestLiveAlerts: $('#gc-guest-alerts').checked });
   });
 }
 

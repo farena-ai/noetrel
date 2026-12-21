@@ -15,7 +15,7 @@ import { type Settings } from './settings.ts';
 import { type MemoryVectors } from './embeddings.ts';
 import { type Conversation, type StoredMessage } from './store.ts';
 import { selectMemories, type Injection } from './memory.ts';
-import { autoRecall, lastTimeNote, sharedOwnerFacts, sharedWithApps } from './recall.ts';
+import { autoRecall, formatHits, lastTimeNote, recallMessages, sharedOwnerFacts, sharedWithApps, turnSpaceSql } from './recall.ts';
 import { roomOfConversation } from './bridges/rooms.ts';
 import { ambiguousRoomQuestion, personalRecall } from './discord-speaker.ts';
 import { isForgotten, localDate, memorySettings } from './memory-worker.ts';
@@ -60,9 +60,15 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
   // Hardening M3: what another app's turn may draw on (notes from conversations it may know about).
   const appSafe0 = opts.externalApp ? (m: { conversationId: string | null }) => !m.conversationId || sharedWithApps(store.getConversation(m.conversationId)) : undefined;
   // Phase 101 (ST6, STAPLES §9.6): people cards never leave her space. Other apps' turns (/v1, MCP,
-  // Home Assistant), other agents (A2A, even with shared notes) and group chats get no memory linked
-  // to a person and no note, "last time" or recalled line that names one.
-  const peopleGate = app.people && (external || opts.group) ? app.people.gate() : undefined;
+  // Home Assistant), other agents (A2A, even with shared notes) and external/normal group chats get
+  // no memory linked to a person and no note, "last time" or recalled line that names one.
+  // 7.14.2: owner-absent local simulation rooms stay strictly inside the owner's local app so the
+  // companion retains her real memories, People knowledge, and history with the simulated guest.
+  const ownerAbsentGuest = Boolean(opts.group?.ownerAbsent && opts.partnerAuthor?.platform === 'guest');
+  const guestName = ownerAbsentGuest ? (opts.partnerAuthor?.name?.trim() ?? '') : '';
+  const guestHint = ownerAbsentGuest && opts.group?.guestContext ? opts.group.guestContext.trim() : '';
+  const memQuery = ownerAbsentGuest && guestName ? [guestName, guestHint, text].filter(Boolean).join(' ') : text;
+  const peopleGate = app.people && (external || (opts.group && !ownerAbsentGuest)) ? app.people.gate() : undefined;
   // EC26: work and personal notes never meet (a copy by the owner is the only way across).
   const turnSpace = spaceOf(app, conv);
   const spaceGate0 = memoryGate(app, turnSpace);
@@ -130,30 +136,30 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
     const { visible, oldestHistoryId } = historyFloor(app, conv, budget);
     // Phase 38: notes close in meaning, when the embeddings job is set (word search always runs).
     // Phase 76: the meaning scores are kept (they rank the notes and say how sure).
-    const related = app.vectors && !app.toolMeaning?.resting ? await app.vectors.related(text).catch(() => []) : [];
+    const related = app.vectors && !app.toolMeaning?.resting ? await app.vectors.related(memQuery).catch(() => []) : [];
     relatedNotes = related;
     // Phase 101 (ST6, STAPLES §9.3–§9.5): the owner's message updates who was mentioned (and answers
     // her "which Jeff?"); the People section for the people it names comes out of the same budget.
     if (app.people && !peopleGate) {
       try {
-        if (!opts.resume && userMsg) peopleFound = app.people.noteMessage(conv.id, userMsg.id, text, now.toISOString(), { work: isWorkChannel(conv.channel) || workNow }).found;
-        const sec = app.people.section(text, { conversationId: conv.id, work: isWorkChannel(conv.channel) || workNow, owner: s.ownerName?.trim() || 'the owner', private: Boolean(conv.private), maxChars: Math.floor(memCfg.injectBudgetChars * 0.4), today: localDate(now.toISOString(), s.timeZone), ...(opts.roomId !== undefined ? { roomId: opts.roomId } : {}) });
+        if (!opts.resume && !ownerAbsentGuest && userMsg) peopleFound = app.people.noteMessage(conv.id, userMsg.id, text, now.toISOString(), { work: isWorkChannel(conv.channel) || workNow }).found;
+        const sec = app.people.section(memQuery, { conversationId: conv.id, work: isWorkChannel(conv.channel) || workNow, owner: s.ownerName?.trim() || 'the owner', private: Boolean(conv.private), maxChars: Math.floor(memCfg.injectBudgetChars * 0.4), today: localDate(now.toISOString(), s.timeZone), ...(opts.roomId !== undefined ? { roomId: opts.roomId } : {}) });
         if (sec.text) peopleText = sec.text;
       } catch (err) {
         console.warn(`people: ${(err as Error).message}`);
       }
     }
     if (app.companionId && !external && !app.demo && !workNow && userMsg?.role === 'user') {
-      const restricted = privateRecall(store.db,app.dataDir,app.companionId,conv,opts,text,localRecallOnly());
-      const archived = app.member || !app.dataDir ? '' : archivedHistory({dir:app.dataDir,agent:app.companionId,db:store.db},conv,opts,text,localRecallOnly(),now.getTime());
+      const restricted = privateRecall(store.db,app.dataDir,app.companionId,conv,opts,memQuery,localRecallOnly());
+      const archived = app.member || !app.dataDir ? '' : archivedHistory({dir:app.dataDir,agent:app.companionId,db:store.db},conv,opts,memQuery,localRecallOnly(),now.getTime());
       if (restricted || archived) peopleText = [peopleText, restricted, archived].filter(Boolean).join('\n');
     }
     injection = selectMemories(app.memory, {
-      ...ownerMemoryInput(app, conv, text, now, {
+      ...ownerMemoryInput(app, conv, memQuery, now, {
         related,
         oldestHistoryId,
         budgetChars: Math.max(200, memCfg.injectBudgetChars - (peopleText ? peopleText.length + 1 : 0)),
-        extra: sharedOwnerFacts(app, text, opts.externalApp, turnSpace).filter((l) => !peopleGate || peopleGate.text(l)),
+        extra: sharedOwnerFacts(app, memQuery, opts.externalApp, turnSpace).filter((l) => !peopleGate || peopleGate.text(l)),
         ...(appSafe ? { allow: appSafe } : {}),
       }),
       intent: conv.mode === 'coding' ? 'coding' : 'personal',
@@ -203,7 +209,20 @@ export async function turnMemory(app: AppContext, conv: Conversation, opts: Turn
       // The conversation before this one gets its summary now, not after the usual quiet time.
       app.memoryNudge?.();
     }
-    if (across && !x.reference) recalled = autoRecall(app, text, { conversationId: conv.id, fromId: oldestHistoryId }, ownerName, opts.externalApp);
+    if (across && !x.reference) {
+      recalled = autoRecall(app, memQuery, { conversationId: conv.id, fromId: oldestHistoryId }, ownerName, opts.externalApp);
+      if (!recalled && ownerAbsentGuest && guestName) {
+        const guestHits = recallMessages(store, {
+          query: guestName,
+          exclude: { conversationId: conv.id, fromId: 0 },
+          limit: 3,
+          timeZone: s.timeZone,
+          space: turnSpaceSql(app, conv.id),
+          now,
+        });
+        if (guestHits.length) recalled = formatHits(guestHits, ownerName);
+      }
+    }
     // Phase 101: anything naming a person stays out of turns that may leave her space.
     if (peopleGate && !peopleGate.text(lastTime)) lastTime = undefined;
     if (peopleGate && !peopleGate.text(recalled)) recalled = undefined;

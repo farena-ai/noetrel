@@ -2900,10 +2900,15 @@ function renderMessages(messages, opts = {}) {
         b.classList.add('imported');
         b.prepend(el('span', 'msg-from muted small', `${IMPORTED_NAMES[m.meta.importedFrom] ?? t('Another assistant')} ${t('said (imported)')}`));
       }
-      // C24: someone else's line from a linked Telegram group or Discord channel is labelled as theirs.
+      // C24 / 7.14.2: someone else's line (linked bridge, household, or simulated owner-absent guest) is labelled as theirs.
       if (m.role === 'user' && m.meta?.guest?.name) {
         b.classList.add('guest-line');
-        b.prepend(el('span', 'msg-from muted small', t('{name} on {app}', { name: m.meta.guest.name, app: m.meta.guest.platform === 'discord' ? 'Discord' : 'Telegram' })));
+        const gLabel = m.meta.guest.platform === 'guest'
+          ? t('{name} (guest)', { name: m.meta.guest.name })
+          : m.meta.guest.platform === 'household'
+            ? m.meta.guest.name
+            : t('{name} on {app}', { name: m.meta.guest.name, app: m.meta.guest.platform === 'discord' ? 'Discord' : 'Telegram' });
+        b.prepend(el('span', 'msg-from muted small', gLabel));
       }
       // Phase 102: what a webhook delivered is labelled as the webhook's, never as the owner's words.
       if (m.role === 'user' && m.meta?.hookFrom) {
@@ -5126,7 +5131,9 @@ function renderConvSummary() {
   const input = $('#input');
   // T77: a suggested next message may stand in the placeholder's place (web/next-ask.js).
   input.dataset.solo ??= basePlaceholder(input);
-  setBasePlaceholder(input, isGroup(c) ? t('Message the group…') : input.dataset.solo);
+  setBasePlaceholder(input, isGroup(c)
+    ? (c.group?.ownerAbsent ? t('Message as {name}…', { name: c.group.guestName || t('Guest') }) : t('Message the group…'))
+    : input.dataset.solo);
   if (isGroup(c)) {
     const style = { fits: t('Whoever fits'), everyone: t('Everyone answers'), turns: t('Take turns'), mention: t('@mention only') }[c.group?.turnStyle] ?? '';
     setConvSummary(`${groupTag(c)} · ${style}${c.group?.banter ? ` · ${t('Banter: {n}', { n: c.group.banter })}` : ''}`);

@@ -1608,6 +1608,10 @@ button.file-btn { background: none; border: 0; padding: 0; color: inherit; font:
 .group-strip-now:empty { display: none; }
 .group-strip-links { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .group-strip-links:empty { display: none; }
+.group-strip-guest { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); font-weight: 600; }
+.group-strip-guest[hidden], .group-strip-guest:empty { display: none; }
+.gc-guest-box { display: grid; gap: var(--s-2); padding: var(--s-25); border-radius: var(--r-sm, 8px); border: 1px solid var(--line); background: var(--surface-2, var(--bg-2)); }
+.gc-guest-box[hidden] { display: none; }
 #group-strip-edit { flex: none; min-height: 36px; }
 .gc-links { list-style: none; margin: 0 0 var(--s-2); padding: 0; display: grid; gap: var(--s-15); }
 .gc-links li { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-width: 0; }

@@ -33,8 +33,8 @@ const MAX_IDS = 50;
 
 /** Who wrote the message in a partner chat (set by the bridges). */
 export interface PartnerAuthor {
-  /** C25 (T191): 'household': another person on this server in a household group chat (never allowed: those rooms are never adult). */
-  platform: 'discord' | 'telegram' | 'household';
+  /** C25 (T191): 'household': another person on this server in a household group chat (never allowed: those rooms are never adult). 7.14.2: 'guest': simulated guest in an owner-absent group room. */
+  platform: 'discord' | 'telegram' | 'household' | 'guest';
   id: string;
   name?: string;
   /** One of the owner's own ids, in a chat that is not his work room (the owner is always allowed). */
@@ -60,7 +60,7 @@ export function exclusivityOf(s: Pick<Settings, 'exclusivity'>): Exclusivity {
 /** True when this person may have adult content with her (mode and her allow list only). */
 export function partnerAllowed(ex: Exclusivity, who: PartnerAuthor | undefined): boolean {
   if (ex.mode === 'anyone' || who?.owner) return true;
-  if (ex.mode !== 'allowed' || !who?.id || who.platform === 'household') return false;
+  if (ex.mode !== 'allowed' || !who?.id || who.platform === 'household' || who.platform === 'guest') return false;
   return (who.platform === 'discord' ? ex.discord : ex.telegram).includes(String(who.id));
 }
 
@@ -99,8 +99,13 @@ export function exclusivityDecision(i: DecisionInput): { adult: boolean; decline
  * and whether her exclusivity is why it does not. Her owner's own chats are never touched.
  */
 export function exclusivityGate(app: Pick<AppContext, 'settings'>, conv: Pick<Conversation, 'partner' | 'channel'>, opts: Pick<TurnOptions, 'group' | 'partnerAuthor'>, base: boolean): { allow: boolean; declined: boolean } {
-  if (!base) return { allow: true, declined: false };
   const ex = exclusivityOf(app.settings.get());
+  if (opts.group?.ownerAbsent && opts.partnerAuthor && !opts.partnerAuthor.owner) {
+    if (!adultModeOn(app.settings.get())) return { allow: false, declined: false };
+    const d = exclusivityDecision({ adultMode: true, placeAdult: true, kind: 'partner', author: opts.partnerAuthor, ex });
+    return { allow: d.adult, declined: d.declined };
+  }
+  if (!base) return { allow: true, declined: false };
   if (conv.partner) {
     // Not an age-restricted channel: strict today already, nothing changes.
     if (!conv.channel.endsWith('-nsfw')) return { allow: true, declined: false };
@@ -171,8 +176,15 @@ type CountApp = Pick<AppContext, 'store' | 'settings' | 'persona' | 'now'> & { d
  * allow, explicit words in the message) and posts the owner's note when it is the third in 24 hours.
  * Returns whether it was counted. Only ids, a display name and the time are kept.
  */
-export function countDeclinedAttempt(app: CountApp, conv: Pick<Conversation, 'id' | 'partner' | 'title' | 'channel'>, author: PartnerAuthor | undefined, text: string): boolean {
-  if (!conv.partner || !author?.id) return false;
+export function countDeclinedAttempt(
+  app: CountApp,
+  conv: Pick<Conversation, 'id' | 'partner' | 'title' | 'channel'>,
+  author: PartnerAuthor | undefined,
+  text: string,
+  opts?: Pick<TurnOptions, 'group'>,
+): boolean {
+  const guestLive = Boolean(opts?.group?.ownerAbsent && opts.group.guestLiveAlerts === true && author?.platform === 'guest');
+  if ((!conv.partner && !guestLive) || !author?.id) return false;
   const s = app.settings.get();
   if (!adultModeOn(s) || partnerAllowed(exclusivityOf(s), author) || !detectExplicit(text)) return false;
   try {
@@ -201,8 +213,10 @@ function postNote(app: CountApp, conv: Pick<Conversation, 'title' | 'channel'>, 
   const home = ownChat(app);
   if (!home) return;
   const s = app.settings.get();
-  const platform = author.platform === 'discord' ? 'Discord' : 'Telegram';
-  const who = name ? `${name} (${platform} ${author.id})` : `${platform} ${author.id}`;
+  const platform = author.platform === 'discord' ? 'Discord' : author.platform === 'guest' ? 'Group guest' : 'Telegram';
+  const who = author.platform === 'guest'
+    ? (name || 'Guest')
+    : (name ? `${name} (${platform} ${author.id})` : `${platform} ${author.id}`);
   const content = trOwner(en('{who} tried to make things sexual with me {n} times in the last day, in {place}. I kept it friendly and told them I’m with you.'), s, { who, n, place: conv.title || platform });
   app.store.addMessage(home.id, 'assistant', content, { exclusivity: { platform: author.platform, id: String(author.id) } });
 }

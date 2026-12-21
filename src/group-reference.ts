@@ -35,12 +35,12 @@ export function groupReference(app: AppContext, currentId: string, id: string, q
   if (!cm || !me || !current || cm.get(me)?.app !== app) return;
   const rooms = groupRooms(app.rootDir ?? app.dataDir);
   const dest = rooms.get(current.channelKey);
-  if (!dest || dest.private || dest.links?.length || !dest.members.includes(me)) return;
+  if (!dest || dest.private || dest.ownerAbsent || dest.links?.length || !dest.members.includes(me)) return;
   const origin = dest.members.map(k => cm.get(k)?.app).find(a => a && valid(a, id));
   const source = origin && valid(origin, id);
   if (!source || source.channelKey === current.channelKey) return;
   const room = rooms.get(source.channelKey);
-  if (!room || room.private || room.links?.length || !dest.members.every(k => room.members.includes(k))) return;
+  if (!room || room.private || room.ownerAbsent || room.links?.length || !dest.members.every(k => room.members.includes(k))) return;
   type Row = { mid: number; yours: boolean; key: string; speaker: string; content: string; at: string };
   // Peer IDs differ. Use time as a paging hint, never as proof of a match.
   const end = episode && app.store.messageById(episode.through);

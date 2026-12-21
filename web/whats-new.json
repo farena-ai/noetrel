@@ -2,6 +2,18 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.14.2",
+   "date": "2026-12-20",
+   "title": "",
+   "items": [
+    {
+     "id": "7-14-2-loyalty-configuration-hardened-with-inte",
+     "kind": "fixed",
+     "text": "Loyalty configuration hardened with internal features."
+    }
+   ]
+  },
+  {
    "version": "7.14.1",
    "date": "2026-12-20",
    "title": "",
@@ -137,23 +149,6 @@
      "id": "7-12-4-timer-reports-now-distinguish-delayed",
      "kind": "fixed",
      "text": "Timer reports now distinguish delayed finishes from changes in scheduled times."
-    }
-   ]
-  },
-  {
-   "version": "7.12.3",
-   "date": "2026-12-19",
-   "title": "",
-   "items": [
-    {
-     "id": "7-12-3-review-saved-summaries-and-decide",
-     "kind": "new",
-     "text": "Review saved summaries and decide on each proposed change separately."
-    },
-    {
-     "id": "7-12-3-agent-timers-can-wake-at",
-     "kind": "fixed",
-     "text": "Agent timers can wake at the selected second and avoid accumulating delays."
     }
    ]
   }

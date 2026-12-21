@@ -377,7 +377,12 @@ export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions
     const snap = rCfg.implicitAtmosphere ? atmosphereStoreOf(store.db).get(conv.id, nowMs) : undefined;
     const heavyBeat = Boolean(cue) || snap?.wants === 'listen' || snap?.wants === 'space';
     const rhythm = rCfg.rhythmGovernor
-      ? analyzeRhythm(recent, userText, { casual: true, taskFocused: Boolean(taskFocused), minCuriosity: band(app.persona.traits?.curiosity ?? 5) === 0 })
+      ? analyzeRhythm(recent, userText, {
+        casual: true,
+        taskFocused: Boolean(taskFocused),
+        minCuriosity: band(app.persona.traits?.curiosity ?? 5) === 0,
+        highTalkative: band(app.persona.traits?.talkative ?? 5) >= 3,
+      })
       : undefined;
     const allowOwnerNarrative = rScope === 'owner-full' || rScope === 'owner-work';
     const ns = allowOwnerNarrative ? narrativeStoreOf(store.db) : undefined;
@@ -539,7 +544,12 @@ export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOption
   // A group chat with other people in it (a household room, a linked Discord or Telegram room), answering
   // someone else's line: nothing private of her own person is in her instructions (no memories, people,
   // recalled lines, library, plans, dates or bond), the same wall as a chat with another person.
+  // 7.14.2: owner-absent local simulation rooms stay strictly inside the owner's local app, so the
+  // companion retains her own memories, People knowledge, past history, and bond context while keeping
+  // owner tools/files/agenda/library out of reach.
   const othersLine = Boolean(opts.group?.handoff || opts.group?.referenceId || (opts.group && opts.partnerAuthor && !opts.partnerAuthor.owner));
+  const guestMemoryOn = Boolean(opts.group?.ownerAbsent && opts.partnerAuthor?.platform === 'guest');
+  const memoryHidden = othersLine && !guestMemoryOn;
   const priv = !conv.partner && !othersLine;
   const focusNow = priv && focusShortNow(app) ? currentFocus(app) : undefined;
   return opts.replay ? replaySystem : buildSystemPrompt(app.persona, {
@@ -568,11 +578,11 @@ export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOption
     platform: platformSection(app, conv, { othersLine, outside: Boolean(opts.outside) }),
     recipes: recipesText,
     skills: skillsCatalog?.text,
-    memories: othersLine ? undefined : injection?.text,
-    people: othersLine ? undefined : peopleText,
-    memory: (priv || Boolean(opts.alwaysRespondMemory)) && (!opts.outside || opts.outside.memory === 'shared') && memCfg.enabled && Boolean(app.memory),
-    lastTime: othersLine ? undefined : lastTime,
-    recalled: othersLine ? undefined : recalled,
+    memories: memoryHidden ? undefined : injection?.text,
+    people: memoryHidden ? undefined : peopleText,
+    memory: (priv || guestMemoryOn || Boolean(opts.alwaysRespondMemory)) && (!opts.outside || opts.outside.memory === 'shared') && memCfg.enabled && Boolean(app.memory),
+    lastTime: memoryHidden ? undefined : lastTime,
+    recalled: memoryHidden ? undefined : recalled,
     library: othersLine ? undefined : libraryText,
     day: innerState && !opts.group?.handoff ? app.life?.get(localDate(now.toISOString(), s.timeZone)) : undefined,
     inner: innerState && !opts.group?.handoff ? describeInner(innerState, now, s.timeZone, s.ownerName?.trim() || 'the owner', { shiftMin: dayShiftMin(s, now), gapHours, daysKnown: daysKnown(store, now, s.timeZone), away: awayLine(app.persona.away), conflict: app.persona.conflict ? CONFLICT[app.persona.conflict]?.line : undefined }) : undefined,
@@ -582,7 +592,7 @@ export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOption
     dates: priv && !opts.outside && app.memory && memCfg.enabled ? joinNotes(datesNote(app.memory, localDate(now.toISOString(), s.timeZone), undefined, appSafe), peopleGate ? undefined : birthdaysNote(app.people, localDate(now.toISOString(), s.timeZone))) : undefined,
     threads: innerState && !opts.group?.handoff ? threadsNote(app.life) : undefined,
     stayYourself: nudge ? nudge.note || 'it sounded generic, not like you' : undefined,
-    ...(opts.outside || workNow || othersLine || companionOffIn(app) ? {} : bondContext(app, innerState?.closeness)),
+    ...(opts.outside || workNow || memoryHidden || companionOffIn(app) ? {} : bondContext(app, innerState?.closeness)),
     ...(opts.group ? { adultOn } : {}),
     partner: Boolean(conv.partner),
     // Phase 37: an activity you're doing together in this conversation (games, journaling…).

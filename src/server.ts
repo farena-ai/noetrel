@@ -112,7 +112,7 @@ import { appIconInfo, manifestIcons, serveAppIcon } from './app-icon.ts';
 import { serveAlive } from './alive-serve.ts';
 import { cleanTags, CONVERSATION_MODES, Store, type Conversation, type ConversationMode, type StoredMessage } from './store.ts';
 import { titleView } from './titles.ts';
-import { clampBanter, GROUP_CHANNEL, groupRooms, isGroupChannel, MAX_MEMBERS, MIN_MEMBERS, TURN_STYLES, type GroupRoom, type TurnStyle } from './group.ts';
+import { clampBanter, cleanGuestContext, cleanGuestName, GROUP_CHANNEL, groupRooms, guestId, isGroupChannel, MAX_MEMBERS, MIN_MEMBERS, TURN_STYLES, type GroupGuest, type GroupRoom, type TurnStyle } from './group.ts';
 import { runGroupRound, type RoundMember } from './group-round.ts';
 import { voiceRooms } from './voice-room.ts';
 import { changeMembers, MembersError } from './group-members.ts';
@@ -1026,6 +1026,12 @@ export function createSaraServer(opts: ServerOptions): Server {
     turnStyle: room.turnStyle,
     banter: room.banter,
     private: room.private,
+    ...(room.ownerAbsent ? {
+      ownerAbsent: true,
+      guestName: cleanGuestName(room.guestName),
+      ...(room.guestContext ? { guestContext: room.guestContext } : {}),
+      guestLiveAlerts: room.guestLiveAlerts === true,
+    } : {}),
     createdAt: room.createdAt,
     members: room.members.map((id, i) => {
       const a = companionApp(id);
@@ -1060,7 +1066,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     return hr ? { group: hr.view } : {};
   };
   /** One round in a group chat, streamed like a turn (each reply starts with a `speaker` event). */
-  async function streamGroup(res: ServerResponse, conv: Conversation, content: string, photos: string[] = [], onCall = false): Promise<void> {
+  async function streamGroup(res: ServerResponse, conv: Conversation, content: string, photos: string[] = [], onCall = false, guestNameOverride?: string): Promise<void> {
     // C25 (T191): a household group chat streams through its own round (people of this server together).
     if (isGroupChannel(conv.channel) && !rooms().get(conv.channelKey) && householdRoomOf(conv, spaceId)) {
       if (active.has(conv.id)) throw new HttpError(409, 'The group is still answering. Wait for them or press Stop.');
@@ -1092,7 +1098,13 @@ export function createSaraServer(opts: ServerOptions): Server {
     try {
       // C24: photos: the viewer's copy has them already; every other member keeps a copy of her own.
       const images = photos.length ? groupPhotos(r.members, photos) : undefined;
-      for await (const ev of runGroupRound({ room: r.room, rooms: rs, members: r.members, viewerId: app.companionId ?? 'main', text: content, signal: controller.signal, ...(images ? { images } : {}), ...(onCall ? { voice: voiceRooms.call(r.room.id, app.settings.get().ownerName?.trim() || 'the owner') } : {}) })) {
+      const guest: GroupGuest | undefined = r.room.ownerAbsent
+        ? (() => {
+            const name = cleanGuestName(guestNameOverride || r.room.guestName);
+            return { name, platform: 'guest', id: guestId(r.room.id, name) };
+          })()
+        : undefined;
+      for await (const ev of runGroupRound({ room: r.room, rooms: rs, members: r.members, viewerId: app.companionId ?? 'main', text: content, signal: controller.signal, ...(guest ? { guest } : {}), ...(images ? { images } : {}), ...(onCall ? { voice: voiceRooms.call(r.room.id, app.settings.get().ownerName?.trim() || 'the owner') } : {}) })) {
         if (ev.type === 'speaker') {
           turn.status = 'thinking';
           turn.detail = ev.speaker?.name ?? '';
@@ -3370,7 +3382,20 @@ export function createSaraServer(opts: ServerOptions): Server {
         if (ids.some((id) => !cm.get(id))) throw new HttpError(400, 'No such companion.');
         const title = String(body.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Group chat';
         const turnStyle: TurnStyle = (TURN_STYLES as readonly string[]).includes(String(body.turnStyle)) ? (String(body.turnStyle) as TurnStyle) : 'fits';
-        const room = rooms().create({ title, members: ids, turnStyle, banter: clampBanter(body.banter), private: body.private === true }, app.now());
+        const ownerAbsent = body.ownerAbsent === true;
+        const room = rooms().create({
+          title,
+          members: ids,
+          turnStyle,
+          banter: clampBanter(body.banter),
+          private: body.private === true,
+          ...(ownerAbsent ? {
+            ownerAbsent: true,
+            guestName: cleanGuestName(body.guestName),
+            guestContext: cleanGuestContext(body.guestContext),
+            guestLiveAlerts: body.guestLiveAlerts === true,
+          } : {}),
+        }, app.now());
         const copies = ids.map((id) => cm.get(id)!.app.store.createConversation({ title, channel: GROUP_CHANNEL, channelKey: room.id, private: room.private }));
         const mine = ids.indexOf(app.companionId ?? 'main');
         // Made from a companion who isn't in it: the app switches to the first member.
@@ -3382,7 +3407,14 @@ export function createSaraServer(opts: ServerOptions): Server {
         const body = await readJson(req);
         const title = body.title !== undefined ? String(body.title).replace(/\s+/g, ' ').trim().slice(0, 80) || room.title : undefined;
         const turnStyle = body.turnStyle !== undefined && (TURN_STYLES as readonly string[]).includes(String(body.turnStyle)) ? (String(body.turnStyle) as TurnStyle) : undefined;
-        let updated = rooms().update(b, { ...(title ? { title } : {}), ...(turnStyle ? { turnStyle } : {}), ...(body.banter !== undefined ? { banter: clampBanter(body.banter) } : {}) })!;
+        let updated = rooms().update(b, {
+          ...(title ? { title } : {}),
+          ...(turnStyle ? { turnStyle } : {}),
+          ...(body.banter !== undefined ? { banter: clampBanter(body.banter) } : {}),
+          ...(room.ownerAbsent && body.guestName !== undefined ? { guestName: cleanGuestName(body.guestName) } : {}),
+          ...(room.ownerAbsent && body.guestContext !== undefined ? { guestContext: cleanGuestContext(body.guestContext) } : {}),
+          ...(room.ownerAbsent && body.guestLiveAlerts !== undefined ? { guestLiveAlerts: body.guestLiveAlerts === true } : {}),
+        })!;
         // C24: who is in it can change (2 to 4; a new member's copy starts now, a removed one keeps hers).
         if (Array.isArray(body.members)) {
           try {
@@ -3403,6 +3435,7 @@ export function createSaraServer(opts: ServerOptions): Server {
       if (b && c === 'links' && (method === 'POST' || method === 'DELETE')) {
         const room = rooms().get(b);
         if (!room) throw new HttpError(404, 'This group chat is gone.');
+        if (method === 'POST' && room.ownerAbsent) throw new HttpError(400, 'Owner-absent group rooms cannot be linked to Telegram or Discord.');
         const body = await readJson(req);
         const bridge = String(body.bridge ?? '');
         const key = String(body.key ?? '');
@@ -3749,7 +3782,7 @@ export function createSaraServer(opts: ServerOptions): Server {
           const hasPhotos = Array.isArray(body.images) && body.images.length > 0;
           if (!typed && !hasPhotos) throw new HttpError(400, 'Message is empty');
           if (typed.length > 100_000) throw new HttpError(413, 'Message too long');
-          return streamGroup(res, conv, typed || '(photo)', savePhotos(body.images), body.voice === true);
+          return streamGroup(res, conv, typed || '(photo)', savePhotos(body.images), body.voice === true, typeof body.guestName === 'string' ? body.guestName : undefined);
         }
         // C19 (T186): a voice room: the page finished speaking the newest reply, the next companion may start.
         if (c === 'spoken' && method === 'POST' && isGroupChannel(conv.channel)) return send(res, 200, { ok: voiceRooms.heard(String(conv.channelKey)) });

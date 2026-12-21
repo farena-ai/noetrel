@@ -24,7 +24,7 @@
 
 **Mettre à jour :** sur un serveur Linux, `sudo noetrel update` (sauvegarde d’abord, revient en arrière s’il ne répond pas) · Docker : `sudo git pull && sudo docker compose up -d --build` · apps Windows et Mac : Réglages → Données et santé → Mises à jour · Android : Google Play. [Mettre à niveau](docs/INSTALL.md#upgrading).
 
-> **État :** 7.14.1 — **Réalisme Discord & groupes** · Rythme et ambiance par salon dans Discord et les groupes, continuité des salons de travail et isolation stricte des scènes partagées. [Voir les nouveautés](#quoi-de-neuf)
+> **État :** 7.14.2 — **Renforcement de loyauté** · Configuration de loyauté renforcée avec des fonctions internes. [Voir les nouveautés](#quoi-de-neuf)
 >
 > Consultez les programmes d’installation et leurs signatures dans la [dernière version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Des tutoriels d'une minute, enregistrés sur un serveur de test avec un modèle 
 
 ## Quoi de neuf
 
+- **7.14.2** · Configuration de loyauté renforcée avec des fonctions internes.
 - **7.14.1** · Rythme et ambiance par salon dans Discord et les groupes, continuité de travail et isolation des scènes partagées.
 - **7.14.0** · Rythme naturel, fils de vie actifs, mémoire associative, lecture implicite de l’ambiance et fluidité vocale par agent.
-- **7.13.0** · Changez d’agent dans les Réglages avec des badges de portée, une isolation par agent et le réglage des minuteurs de flux.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versions récentes · 20 décembre 2026. [Journal complet](CHANGELOG.md) · [Tou
 
 | Version | Ce qui change pour vous |
 |---|---|
+| **[7.14.2](https://github.com/farena-ai/noetrel/releases/tag/v7.14.2)** | Configuration de loyauté renforcée avec des fonctions internes. |
 | **[7.14.1](https://github.com/farena-ai/noetrel/releases/tag/v7.14.1)** | Rythme de conversation et ambiance propres au salon dans les serveurs Discord et les groupes sans fuite de mémoire privée, continuité des salons de travail et isolation des scènes partagées. |
 | **[7.14.0](https://github.com/farena-ai/noetrel/releases/tag/v7.14.0)** | Rythme de conversation naturel par agent, fils de vie actifs, mémoire associative pondérée, clins d’œil partagés, lecture implicite de l’ambiance, continuité entre canaux et coupure/pauses vocales. |
 | **[7.13.0](https://github.com/farena-ai/noetrel/releases/tag/v7.13.0)** | Isolation renforcée des réglages par agent, page Flux et minutage réservée au propriétaire et panneau des Réglages clarifié avec sélecteur d’agent, badges de portée et filtres. |

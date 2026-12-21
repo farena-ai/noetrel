@@ -1929,6 +1929,12 @@ export interface GroupTurn {
    * bridge room). Never for someone else's line or for banter.
    */
   approvals?: boolean;
+  /** 7.14.2: Owner is not present in this room; controls act as a simulated external guest. */
+  ownerAbsent?: boolean;
+  /** 7.14.2: Optional short context about the simulated guest. */
+  guestContext?: string;
+  /** 7.14.2: When true on an owner-absent room, declined explicit advances post live exclusivity alerts. */
+  guestLiveAlerts?: boolean;
 }
 
 /** C24: a group tool is offered when it runs by itself, or when it asks and the owner wrote this message himself. */
@@ -2317,7 +2323,12 @@ function scopeTools(app: AppContext, conv: Conversation, opts: TurnOptions, x: S
   // EC14: an editor turn offers the editor's file and command tools (and the read-only web ones) only.
   if (opts.editor) tools = editorTools(tools, opts.editor);
   // Phase 66: group chats get read-only tools only; C24: one that asks only on the owner's own message (the card goes to him).
-  if (opts.group) tools = tools.filter((t) => GROUP_TOOLS.has(t.spec.name) && groupToolOk(app.tools.permission(t.spec.name, app.settings.get().toolPermissions), opts.group!));
+  // 7.14.2: owner-absent local rooms get read-only `recall` over her own past chats only (never web_search, library, files, or actions).
+  if (opts.group?.ownerAbsent) {
+    tools = tools.filter((t) => t.spec.name === 'recall' && app.tools.permission(t.spec.name, app.settings.get().toolPermissions) === 'auto');
+  } else if (opts.group) {
+    tools = tools.filter((t) => GROUP_TOOLS.has(t.spec.name) && groupToolOk(app.tools.permission(t.spec.name, app.settings.get().toolPermissions), opts.group!));
+  }
   // EC26: at work, her work tools only (research, the work workspace's files, calendar; commands when allowed).
   if (opts.group?.referenceId) tools = tools.filter(t => !['library', 'recall'].includes(t.spec.name));
   if (atWork(app, conv)) tools = workTools(tools, workProfile(app));
@@ -2335,7 +2346,8 @@ function scopeAdult(app: AppContext, conv: Conversation, opts: TurnOptions): { v
   const base = adultModeOn(app.settings.get()) && (!opts.group || opts.group.adult) && !voiceRoom && !opts.outside && conv.channel !== 'a2a' && !atWork(app, conv) && !opts.kidSafe;
   // 2026-11-28: her exclusivity (src/exclusivity.ts), per message author in a partner chat; the owner's own chats are never touched.
   const gate = exclusivityGate(app, conv, opts, base);
-  return { voiceRoom, adultOn: base && gate.allow, committed: gate.declined };
+  const ownerAbsentAdult = Boolean(opts.group?.ownerAbsent && adultModeOn(app.settings.get()) && !voiceRoom && !opts.outside && !atWork(app, conv) && !opts.kidSafe && gate.allow && !gate.declined);
+  return { voiceRoom, adultOn: (base && gate.allow) || ownerAbsentAdult, committed: gate.declined };
 }
 
 /** R2a: the turn's base safety notes (who she talks with, rooms, Adult mode off); crisis and stop word stay per turn. */
@@ -2353,7 +2365,7 @@ function scopeSafetyNotes(app: AppContext, conv: Conversation, text: string, opt
   else {
     if (isWorkChannel(conv.channel)) safetyNotes.push(workNote(app.settings.get().ownerName?.trim() || 'the owner', conv.channel, adultOn));
     if (voiceRoom) safetyNotes.push(voiceRoomNote(app.settings.get().ownerName?.trim() || 'the owner', isVoiceRoomChannel(conv.channel) ? conv.channel : 'wake'));
-    if (!adultOn && !work) safetyNotes.push(committed ? committedNote(app.settings.get().ownerName?.trim() || 'the owner', 'group') : ADULT_OFF_NOTE);
+    if (!adultOn && !work) safetyNotes.push(committed ? committedNote(app.settings.get().ownerName?.trim() || 'the owner', opts.group?.ownerAbsent ? 'partner' : 'group') : ADULT_OFF_NOTE);
     // R8: kid-safe member mode: her tone and rules for a child (src/family.ts).
     const kid = app.member?.child?.() ?? opts.kidSafe;
     if (kid) safetyNotes.push(kidNote(kid, app.member?.record()?.name ?? 'them', app.member?.child?.() ? kidLeft(app.member.id, kid) : undefined)); // W5.4: wind-down
@@ -2816,7 +2828,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   // R2a: the adult rule and the base safety notes come from the shared turn scope (calls use it too).
   const { voiceRoom, adultOn, committed } = scopeAdult(app, conv, opts);
   const safetyNotes: string[] = scopeSafetyNotes(app, conv, text, opts, adultOn, voiceRoom, committed);
-  if (!opts.resume && !opts.replay) countDeclinedAttempt(app, conv, opts.partnerAuthor, text); // her exclusivity: declined attempts (src/exclusivity.ts)
+  if (!opts.resume && !opts.replay) countDeclinedAttempt(app, conv, opts.partnerAuthor, text, opts); // her exclusivity: declined attempts (src/exclusivity.ts)
   if (detectCrisis(text) || label === 'CRISIS' || opts.group?.crisis || opts.roomCrisis) {
     // B4: the app's notice once per conversation (every time for a child); the event every time.
     let again = false;

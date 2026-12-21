@@ -488,6 +488,7 @@
       <!-- C24: who is in this group chat and who is writing now (web/group.js). -->
       <div id="group-strip" class="group-strip" hidden>
         <ul id="group-strip-list" class="group-strip-list" aria-label="Who is here"></ul>
+        <span id="group-strip-guest" class="group-strip-guest small" hidden></span>
         <span id="group-strip-links" class="group-strip-links muted small"></span>
         <button id="group-strip-edit" class="ghost small" type="button">Members</button>
       </div>
@@ -3728,6 +3729,12 @@
       <p id="gc-style-hint" class="muted small"></p>
       <label><span>Banter between them: <span id="gc-banter-n">0</span> <button type="button" class="tip" data-tip="How many extra replies they may trade with each other after answering you (0 to 2). 0 keeps it calm and cheap; 2 is livelier. Never during a hard moment. Saved as you change it.">?</button></span><input id="gc-banter" type="range" min="0" max="2" step="1" value="0"></label>
       <label class="row"><input id="gc-private" type="checkbox"> Private: models on my own hardware only <button type="button" class="tip" data-tip="Like a private conversation, for every member: only local models, no web or add-on tools. Set when the chat is made.">?</button></label>
+      <label class="row" id="gc-owner-absent-row"><input id="gc-owner-absent" type="checkbox"> Owner not in this room (speak as a guest) <button type="button" class="tip" data-tip="Your messages come from a made-up person instead of you. Companions do not treat them as guidance from you, keep your private life out of the chat, and enforce their own loyalty rules. Set when the chat is made.">?</button></label>
+      <div id="gc-guest-box" class="gc-guest-box" hidden>
+        <label><span>Guest name <button type="button" class="tip" data-tip="The name companions see on your messages in this room instead of yours.">?</button></span><input id="gc-guest-name" maxlength="40" placeholder="e.g. Marcus"></label>
+        <label><span>Guest context (optional) <button type="button" class="tip" data-tip="A short note telling companions who this guest is or how they know them.">?</button></span><input id="gc-guest-context" maxlength="160" placeholder="e.g. coworker at a coffee shop"></label>
+        <label class="row"><input id="gc-guest-alerts" type="checkbox"> Send live loyalty alerts to main chat <button type="button" class="tip" data-tip="Off keeps this room sandboxed. On lets a companion post her real loyalty alert to your main chat after repeated explicit advances.">?</button></label>
+      </div>
       <div id="gc-links-box" class="gc-links-box" hidden>
         <p class="muted small"><span id="gc-links-label">Linked chats</span> <button type="button" class="tip" data-tip="Link a Telegram group or Discord channel her bot is in. When someone there names the bot or a companion, the group answers there: on Discord each under her own name when her bot may manage webhooks, otherwise with her name in front. Other people get answers only if that bridge answers others.">?</button></p>
         <ul id="gc-links" class="gc-links" aria-labelledby="gc-links-label"></ul>
