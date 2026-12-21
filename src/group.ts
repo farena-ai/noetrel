@@ -21,6 +21,10 @@ export const isGroupChannel = (channel: string | null | undefined): boolean => c
 /** 'fits': a router picks who answers (1–2); 'everyone': each in order; 'turns': round-robin; 'mention': who the owner @names (else the router). */
 export const TURN_STYLES = ['fits', 'everyone', 'turns', 'mention'] as const;
 export type TurnStyle = (typeof TURN_STYLES)[number];
+/** 7.15.0: Room kind: 'chat' (normal/guest group), 'director' (owner coordinates from outside), 'work' (multi-companion co-dev studio), 'council' (blinded deliberation). */
+export const ROOM_KINDS = ['chat', 'director', 'work', 'council'] as const;
+export type RoomKind = (typeof ROOM_KINDS)[number];
+export const cleanRoomKind = (v: unknown): RoomKind => ((ROOM_KINDS as readonly string[]).includes(String(v)) ? (String(v) as RoomKind) : 'chat');
 export const MIN_MEMBERS = 2;
 export const MAX_MEMBERS = 4;
 /** Extra companion-to-companion replies after the owner's message (the banter slider). */
@@ -61,6 +65,14 @@ export interface GroupRoom {
   guestContext?: string;
   /** When true on an owner-absent room, declined explicit advances also post live loyalty alerts to the main chat. */
   guestLiveAlerts?: boolean;
+  /** 7.15.0: Room kind ('chat' | 'director' | 'work' | 'council'). Absent = 'chat'. */
+  roomKind?: RoomKind;
+  /** 7.15.0: Workspace slug bound to a 'work' studio room (owner-present only). */
+  workspace?: string;
+  /** 7.15.0: Asymmetric surprise mode — companions keep plans in this room out of owner's main chats until revealed. */
+  dontSpoilOwner?: boolean;
+  /** 7.15.0: Capture each companion's private <inner_thought> for Mind X-Ray inspection (never shared with other companions). */
+  mindXray?: boolean;
 }
 
 export function cleanGuestName(v: unknown): string {
@@ -159,8 +171,9 @@ export class GroupRooms {
     return hit;
   }
 
-  create(input: { title: string; members: string[]; turnStyle: TurnStyle; banter: number; private: boolean; ownerAbsent?: boolean; guestName?: string; guestContext?: string; guestLiveAlerts?: boolean }, now: Date): GroupRoom {
-    const ownerAbsent = input.ownerAbsent === true;
+  create(input: { title: string; members: string[]; turnStyle: TurnStyle; banter: number; private: boolean; ownerAbsent?: boolean; guestName?: string; guestContext?: string; guestLiveAlerts?: boolean; roomKind?: RoomKind; workspace?: string; dontSpoilOwner?: boolean; mindXray?: boolean }, now: Date): GroupRoom {
+    const roomKind = cleanRoomKind(input.roomKind);
+    const ownerAbsent = input.ownerAbsent === true || roomKind === 'director';
     const room: GroupRoom = {
       id: randomUUID(),
       title: input.title,
@@ -171,9 +184,13 @@ export class GroupRooms {
       createdAt: now.toISOString(),
       next: 0,
       disclosedAt: {},
+      ...(roomKind !== 'chat' ? { roomKind } : {}),
+      ...(roomKind === 'work' && input.workspace ? { workspace: String(input.workspace).trim().slice(0, 64) } : {}),
+      ...(input.dontSpoilOwner === true ? { dontSpoilOwner: true } : {}),
+      ...(input.mindXray === true ? { mindXray: true } : {}),
       ...(ownerAbsent ? {
         ownerAbsent: true,
-        guestName: cleanGuestName(input.guestName),
+        guestName: cleanGuestName(input.guestName || (roomKind === 'director' ? 'Scene' : 'Guest')),
         ...(cleanGuestContext(input.guestContext) ? { guestContext: cleanGuestContext(input.guestContext) } : {}),
         ...(input.guestLiveAlerts === true ? { guestLiveAlerts: true } : {}),
       } : {}),
@@ -183,7 +200,7 @@ export class GroupRooms {
     return this.get(room.id)!;
   }
 
-  update(id: string, patch: Partial<Pick<GroupRoom, 'title' | 'turnStyle' | 'banter' | 'next' | 'disclosedAt' | 'members' | 'memberModels' | 'guestName' | 'guestContext' | 'guestLiveAlerts'>>): GroupRoom | undefined {
+  update(id: string, patch: Partial<Pick<GroupRoom, 'title' | 'turnStyle' | 'banter' | 'next' | 'disclosedAt' | 'members' | 'memberModels' | 'guestName' | 'guestContext' | 'guestLiveAlerts' | 'workspace' | 'dontSpoilOwner' | 'mindXray'>>): GroupRoom | undefined {
     const r = this.#rooms.find((x) => x.id === id);
     if (!r) return undefined;
     if (patch.title !== undefined) r.title = patch.title;
@@ -193,6 +210,19 @@ export class GroupRooms {
     if (patch.disclosedAt !== undefined) r.disclosedAt = { ...patch.disclosedAt };
     if (patch.members !== undefined) r.members = [...patch.members];
     if (patch.memberModels !== undefined) r.memberModels = { ...(r.memberModels ?? {}), ...patch.memberModels };
+    if (patch.workspace !== undefined && r.roomKind === 'work') {
+      const ws = String(patch.workspace).trim().slice(0, 64);
+      if (ws) r.workspace = ws;
+      else delete r.workspace;
+    }
+    if (patch.dontSpoilOwner !== undefined) {
+      if (patch.dontSpoilOwner) r.dontSpoilOwner = true;
+      else delete r.dontSpoilOwner;
+    }
+    if (patch.mindXray !== undefined) {
+      if (patch.mindXray) r.mindXray = true;
+      else delete r.mindXray;
+    }
     if (r.ownerAbsent) {
       if (patch.guestName !== undefined) r.guestName = cleanGuestName(patch.guestName);
       if (patch.guestContext !== undefined) {

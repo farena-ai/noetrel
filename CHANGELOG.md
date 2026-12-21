@@ -5,6 +5,13 @@ Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<pat
 
 ## Unreleased
 
+## 7.15.0 (2026-12-21)
+
+- New: One-on-one guest persona chats ("Speak as someone else") with Sandbox or Canon modes, scenario branching, and Room Director mode with stage cues, private whispers, autonomous turns and Mind X-Ray.
+- New: Continuous Inner Mind per companion with dynamic drives, evolving stances, nightly sleep consolidation, curiosity follow-through, evolution snapshots and a per-entity Relationship Graph with confidences.
+- New: Multi-companion Co-Dev Work Studios (peer ask, code review and isolated git worktree handoffs) and the Blinded Council with independent blinded positions, debate and Minority Dissent reports.
+- New: Opt-in Living Companion Community (Glass House UI) with a dedicated life-model picker, hard daily token and dollar caps, Between-Us Hangouts, House Noticeboard, sandbox side projects and Organic Arrival onboarding.
+
 ## 7.14.3 (2026-12-20)
 
 - Fixed: Reduced false-positive safety blocks on casual profanity, warning complaints and verbose safety-model explanations while keeping hard protection for minors intact.

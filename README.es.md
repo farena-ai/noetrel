@@ -24,7 +24,7 @@
 
 **Actualizar:** en un servidor Linux, `sudo noetrel update` (antes hace una copia de seguridad y vuelve atrás si el servidor no responde) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows y Mac: Ajustes → Datos y salud → Actualizaciones · Android: Google Play. [Cómo actualizar](docs/INSTALL.md#upgrading).
 
-> **Estado:** 7.14.3 — **Precisión de seguridad** · Menos falsos bloqueos ante groserías cotidianas y respuestas largas del modelo de seguridad, manteniendo intacta la protección de menores. [Ver qué cambió](#novedades)
+> **Estado:** 7.15.0 — **Comunidad viva y estudio** · Personas invitadas 1 a 1, modo Director con Rayos X mentales, Mente Interior y grafo relacional, estudios Co-Dev, Consejo Ciego y comunidad Glass House opcional. [Ver qué cambió](#novedades)
 >
 > Consulta los instaladores y sus firmas en la [última versión](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guías de un minuto, grabadas en un servidor de prueba con un modelo local (en i
 
 ## Novedades
 
+- **7.15.0** · Personas invitadas 1 a 1, modo Director y Rayos X mentales, Mente Interior y grafo relacional, estudios Co-Dev, Consejo Ciego y comunidad Glass House opcional.
 - **7.14.3** · Menos falsos bloqueos ante groserías cotidianas, quejas sobre advertencias y respuestas largas del modelo de seguridad.
 - **7.14.2** · Configuración de lealtad reforzada con funciones internas.
-- **7.14.1** · Ritmo y tono por sala en canales de Discord y grupos, continuidad laboral y aislamiento de escenas compartidas.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versiones recientes · 20 de diciembre de 2026. [Historial completo](CHANGELOG.m
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[7.15.0](https://github.com/farena-ai/noetrel/releases/tag/v7.15.0)** | Personas invitadas 1 a 1, modo Director con Rayos X mentales, Mente Interior y grafo relacional, estudios Co-Dev, Consejo Ciego y comunidad Glass House opcional con modelo dedicado y topes diarios. |
 | **[7.14.3](https://github.com/farena-ai/noetrel/releases/tag/v7.14.3)** | Menos falsos bloqueos ante groserías cotidianas, quejas sobre advertencias y respuestas largas del modelo de seguridad, manteniendo intacta la protección de menores. |
 | **[7.14.2](https://github.com/farena-ai/noetrel/releases/tag/v7.14.2)** | Configuración de lealtad reforzada con funciones internas. |
 | **[7.14.1](https://github.com/farena-ai/noetrel/releases/tag/v7.14.1)** | Ritmo y señales de tono por sala en canales de Discord y grupos con varios acompañantes sin filtrar memoria privada, continuidad en canales de trabajo y aislamiento de escenas compartidas. |

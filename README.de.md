@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.14.3 — **Sicherheits-Präzision** · Weniger Fehlalarme bei alltäglichen Kraftausdrücken und ausführlichen Sicherheitsmodell-Antworten bei vollem Jugendschutz. [Was sich geändert hat](#was-ist-neu)
+> **Status:** 7.15.0 — **Lebendige Begleiter-Community & Studio** · 1-zu-1-Gast-Personas, Regie-Modus mit Gedanken-Röntgen, Inner Mind & Beziehungsgraph, Co-Dev-Studios, Blinded Council und optionale Glass-House-Community. [Was sich geändert hat](#was-ist-neu)
 >
 > Verfügbare Installationsprogramme und Angaben zur Signatur findest du in der [aktuellen Version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Einminütige Anleitungen, aufgenommen auf einem Testserver mit einem lokalen Mod
 
 ## Was ist neu
 
+- **7.15.0** · 1-zu-1-Gast-Personas, Regie-Modus & Gedanken-Röntgen, Inner Mind & Beziehungsgraph, Co-Dev-Studios, Blinded Council und optionale Glass-House-Community.
 - **7.14.3** · Weniger Fehlalarme bei alltäglichen Kraftausdrücken, Rückfragen zu Warnungen und ausführlichen Sicherheitsmodell-Antworten.
 - **7.14.2** · Loyalitätskonfiguration mit internen Funktionen gehärtet.
-- **7.14.1** · Raumbezogenes Pacing und Stimmungshinweise in Discord-Kanälen und Gruppenchats, Arbeitskanal-Kontinuität und Szenen-Isolation.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Aktuelle Releases · 20. Dezember 2026. [Vollständiges Änderungsprotokoll](CHA
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[7.15.0](https://github.com/farena-ai/noetrel/releases/tag/v7.15.0)** | 1-zu-1-Gast-Personas, Regie-Modus mit Gedanken-Röntgen, Inner Mind & Beziehungsgraph, Co-Dev-Studios, Blinded Council und optionale Glass-House-Community mit eigenem Modell und Tageslimits. |
 | **[7.14.3](https://github.com/farena-ai/noetrel/releases/tag/v7.14.3)** | Weniger Fehlalarme bei alltäglichen Kraftausdrücken, Rückfragen zu Warnungen und ausführlichen Antworten des Sicherheitsmodells bei gleichbleibendem Jugendschutz. |
 | **[7.14.2](https://github.com/farena-ai/noetrel/releases/tag/v7.14.2)** | Loyalitätskonfiguration mit internen Funktionen gehärtet. |
 | **[7.14.1](https://github.com/farena-ai/noetrel/releases/tag/v7.14.1)** | Raumbezogenes Gesprächs-Pacing und Stimmungshinweise in Discord-Serverkanälen und Gruppenchats ohne Datenabfluss, Arbeitskanal-Kontinuität, Multi-Beat-Texte und Szenen-Isolation. |

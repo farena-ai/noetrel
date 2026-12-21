@@ -3,7 +3,8 @@
 // memory notes come later (after a conversation has been quiet for a while, and never for chats
 // with other people), so without this she has no idea what happened in Discord ten minutes ago.
 import { isForgotten } from './memory-worker.ts';
-import { guestOf } from './group.ts';
+import { groupRooms, guestOf, isGroupChannel } from './group.ts';
+import { personaStoreOf } from './persona-session.ts';
 import { adultModeOn } from './settings.ts';
 import { isWorkChannel } from './safety.ts';
 import type { AppContext } from './chat.ts';
@@ -53,11 +54,16 @@ export function elsewhereNote(app: AppContext, current: Conversation, now: Date,
   // EC26: work chats hear only of work chats, personal chats only of personal ones.
   const spaces = spaceView(app);
   const here = spaces.active ? spaceOf(app, current) : undefined;
+  const personas = personaStoreOf(app.store.db);
+  const gRooms = app.rootDir || app.dataDir ? groupRooms(app.rootDir ?? app.dataDir) : undefined;
   const others = app.store
     .listConversations()
     .filter((c) => !here || spaces.ofConversation(c.id) === here)
     // Phase 119: a chat picked up here is carried by its own note, not repeated here.
     .filter((c) => c.id !== current.id && c.id !== skip && !c.archivedAt && !c.private && now.getTime() - Date.parse(c.updatedAt) < WITHIN_MS)
+    // 7.15.0: Sandbox 1-on-1 persona sessions and "Don't spoil me" surprise rooms never bleed into owner's other chats.
+    .filter((c) => !personas.isSandbox(c.id))
+    .filter((c) => !(isGroupChannel(c.channel) && gRooms?.get(c.channelKey)?.dontSpoilOwner))
     .filter((c) => adultOk || !c.channel.endsWith('-nsfw'))
     // Phase 100: conversations with other agents (A2A) are untrusted text: never quoted into her chats.
     .filter((c) => c.channel !== 'a2a')

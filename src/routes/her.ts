@@ -24,6 +24,8 @@ import { bondContext } from '../chat.ts';
 import { applyBring, BRING_SOURCE_NAME, BringError, type BringPlan, type BringRead, MAX_BRING_BYTES, MAX_BRING_FILES, MAX_PASTE, planBring, readBring } from '../companion-import/bring.ts';
 import { forgetOwnBots } from '../bridges/own-bots.ts';
 import { CompanionSettings, createCompanionDir, isInheritKey, MAIN_ID, newCompanionPersona, ownKeysOf, retireCompanionDir } from '../companions.ts';
+import { GROUP_CHANNEL, groupRooms } from '../group.ts';
+import { relationshipGraphOf } from '../relationship-graph.ts';
 import { galleryEntry, galleryLine, galleryList, NoBrainError } from '../gallery.ts';
 import { seatApp } from '../household-rooms.ts';
 import { as400, AVATAR_TYPES, fromPhoneApp, HttpError, MAX_AVATAR, MAX_CHARACTER, readJson, readRaw, SECURITY_HEADERS, send } from '../http.ts';
@@ -76,7 +78,7 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
       const view = () => ({ companions: cm.view(app.companionId ?? 'main').map((x) => ({ ...x, ...(privateLocalOn() && !talksHere(cm.get(x.id)?.app.settings.get() ?? app.settings.get()) ? { pausedLocal: true } : {}) })), planner: app.settings.get().companionPlanner ?? 'separate', strict: strictAgents() });
       if (!b && method === 'GET') return send(res, 200, await view());
       if (!b && method === 'POST') {
-        const body = (await readJson(req)) as { name?: unknown; pronouns?: unknown; from?: unknown };
+        const body = (await readJson(req)) as { name?: unknown; pronouns?: unknown; from?: unknown; organicArrival?: unknown };
         const name = String(body.name ?? '').trim();
         if (!name || name.length > 40) throw new HttpError(400, 'Give her (or him) a name of up to 40 characters.');
         if (cm.all().length >= 8) throw new HttpError(400, 'Up to 8 companions on one server.');
@@ -84,17 +86,47 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
         const pronouns = ['she', 'he', 'they'].includes(String(body.pronouns)) ? String(body.pronouns) : 'she';
         const from = body.from ? cm.get(String(body.from)) : undefined;
         if (body.from && !from) throw new HttpError(400, 'No such companion to copy.');
+        const existingPeers = cm.all().map((x) => ({ id: x.id, name: x.app.persona.name, app: x.app }));
         const persona = newCompanionPersona(from ? from.app.persona : app.defaultPersonaPath ? loadPersona(app.defaultPersonaPath) : app.persona, name, pronouns, !from);
         const { id, dir } = createCompanionDir(rootDir, persona, app.now());
+        let welcomeRoomId: string | undefined;
+        let welcomeConvId: string | undefined;
         try {
           const c = cm.build!(id, dir);
           cm.add(c);
           c.start();
+          // 7.15.0 Wave 4: Organic Arrival — existing companions meet the newcomer from zero instead of pre-knowing her.
+          if (body.organicArrival === true && existingPeers.length) {
+            const now = app.now();
+            const nowIso = now.toISOString();
+            relationshipGraphOf(c.app.store.db).seedOrganicArrival(existingPeers.map((p) => ({ id: p.id, name: p.name })), nowIso);
+            for (const peer of existingPeers) {
+              relationshipGraphOf(peer.app.store.db).seedOrganicArrival([{ id, name }], nowIso);
+            }
+            const memberIds = [...existingPeers.slice(0, 3).map((p) => p.id), id];
+            const rs = groupRooms(rootDir);
+            const room = rs.create({
+              title: `Welcome ${name}`,
+              members: memberIds,
+              turnStyle: 'everyone',
+              banter: 1,
+              private: false,
+              roomKind: 'director',
+              mindXray: true,
+            }, now);
+            welcomeRoomId = room.id;
+            for (const mid of memberIds) {
+              const target = cm.get(mid);
+              if (!target) continue;
+              const conv = target.app.store.createConversation({ title: room.title, channel: GROUP_CHANNEL, channelKey: room.id });
+              if (mid === (app.companionId ?? MAIN_ID)) welcomeConvId = conv.id;
+            }
+          }
         } catch (err) {
           retireCompanionDir(rootDir, id, app.now());
           throw err;
         }
-        return send(res, 200, { ...view(), id });
+        return send(res, 200, { ...view(), id, ...(welcomeRoomId ? { welcomeRoomId, welcomeConvId } : {}) });
       }
       // C7: bring your companion from Character.AI, Replika, Kindroid or Nomi (src/companion-import/bring.ts).
       if (b === 'bring' && (c === 'preview' || c === 'import') && !parts[3] && method === 'POST') {

@@ -56,7 +56,9 @@ import { ownerFocused } from './traits.ts';
 import { currentFocus, focusShortNow } from './day-flow/focus.ts';
 import { threadsNote, dayPhaseNote } from './life.ts';
 import { analyzeRhythm, buildTurnFlowBrief, CONVERSATION_FLOW_MARK, realismScope, realismSettings, stripSpeakerPrefix } from './conversation-flow.ts';
+import { innerMindOf } from './inner-mind.ts';
 import { narrativeStoreOf } from './narrative-memory.ts';
+import { relationshipGraphOf, type EntityKind } from './relationship-graph.ts';
 import { atmosphereCue, atmosphereStoreOf } from './atmosphere.ts';
 import { zonedParts } from './planner.ts';
 import { band } from './traits.ts';
@@ -400,6 +402,42 @@ export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions
     const dayPhase = rScope === 'owner-full' && rCfg.livingDay && !taskFocused && !heavyBeat && app.life
       ? dayPhaseNote(app.life.get(today), localHour)
       : undefined;
+    // 7.15.0 Wave 2: Inner Mind (drives, evolving stances, quiet reflections) & Per-Entity Relationship Graph.
+    const companionActive = !companionOffIn(app) && !opts.outside && !opts.externalApp && !app.demo;
+    const innerMind = companionActive && (rScope === 'owner-full' || Boolean(opts.soloGuest) || Boolean(opts.group))
+      ? innerMindOf(store.db).mindPromptNote({
+          queryText: userText,
+          now,
+          privateConvId: conv.private ? conv.id : null,
+        })
+      : undefined;
+    const relTargets: Array<{ kind: EntityKind; id: string; name: string }> = [];
+    const audienceNames: string[] = [];
+    if (companionActive) {
+      if (rScope === 'owner-full' && !opts.soloGuest && !opts.group?.ownerAbsent) {
+        relTargets.push({ kind: 'owner', id: 'owner', name: currentSettings.ownerName?.trim() || 'the owner' });
+      }
+      if (opts.soloGuest?.guestName) {
+        const gid = opts.soloGuest.personId ? `person:${opts.soloGuest.personId}` : `person:${opts.soloGuest.guestName.toLowerCase()}`;
+        relTargets.push({ kind: 'person', id: gid, name: opts.soloGuest.guestName });
+        audienceNames.push(opts.soloGuest.guestName);
+      }
+      if (opts.group?.otherIds?.length) {
+        for (let i = 0; i < opts.group.otherIds.length; i++) {
+          const cid = opts.group.otherIds[i]!;
+          const cname = opts.group.others[i] ?? cid;
+          relTargets.push({ kind: 'companion', id: cid, name: cname });
+          audienceNames.push(cname);
+        }
+      }
+      if (opts.group?.ownerAbsent && opts.partnerAuthor?.name && opts.partnerAuthor.name !== 'Scene') {
+        relTargets.push({ kind: 'person', id: `person:${opts.partnerAuthor.name.toLowerCase()}`, name: opts.partnerAuthor.name });
+        audienceNames.push(opts.partnerAuthor.name);
+      }
+    }
+    const relationships = relTargets.length
+      ? relationshipGraphOf(store.db).promptSectionFor(relTargets, { ...(audienceNames.length ? { includeSecretsForNames: audienceNames } : {}) })
+      : undefined;
     const flowNote = buildTurnFlowBrief({
       rhythm,
       atmosphere: atmosphereCue(snap),
@@ -407,6 +445,8 @@ export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions
       arcs,
       lore,
       dayPhase,
+      innerMind,
+      relationships,
     });
     if (flowNote) {
       messages[0] = { ...messages[0], content: beforeClock(messages[0].content, flowNote) };
@@ -547,8 +587,8 @@ export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOption
   // 7.14.2: owner-absent local simulation rooms stay strictly inside the owner's local app, so the
   // companion retains her own memories, People knowledge, past history, and bond context while keeping
   // owner tools/files/agenda/library out of reach.
-  const othersLine = Boolean(opts.group?.handoff || opts.group?.referenceId || (opts.group && opts.partnerAuthor && !opts.partnerAuthor.owner));
-  const guestMemoryOn = Boolean(opts.group?.ownerAbsent && opts.partnerAuthor?.platform === 'guest');
+  const othersLine = Boolean(opts.group?.handoff || opts.group?.referenceId || ((opts.group || opts.soloGuest) && opts.partnerAuthor && !opts.partnerAuthor.owner));
+  const guestMemoryOn = Boolean((opts.group?.ownerAbsent || opts.soloGuest) && opts.partnerAuthor?.platform === 'guest');
   const memoryHidden = othersLine && !guestMemoryOn;
   const priv = !conv.partner && !othersLine;
   const focusNow = priv && focusShortNow(app) ? currentFocus(app) : undefined;

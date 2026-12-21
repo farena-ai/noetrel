@@ -220,19 +220,23 @@ export interface FlowBriefInput {
   arcs?: string;
   lore?: string;
   dayPhase?: string;
+  innerMind?: string;
+  relationships?: string;
   maxChars?: number;
 }
 
 /**
  * Unified Turn Brief: merges active conversational realism cues into one compact, natural note
- * (max ~700 chars) instead of piling up 6+ separate bracketed system blocks.
+ * instead of piling up separate bracketed system blocks.
  */
 export function buildTurnFlowBrief(input: FlowBriefInput): string | undefined {
-  const maxChars = input.maxChars ?? 750;
+  const maxChars = input.maxChars ?? 950;
   const parts: string[] = [];
-  // Priority order: emotional atmosphere > cross-channel continuity > rhythm > active life arcs > lore > day phase
+  // Priority order: emotional atmosphere > relationships/confidences > inner mind > cross-channel continuity > rhythm > active life arcs > lore > day phase
   const ordered = [
     input.atmosphere?.trim(),
+    input.relationships?.trim(),
+    input.innerMind?.trim(),
     input.topOfMind?.trim(),
     ...(input.rhythm?.cues.slice(0, 2) ?? []),
     input.arcs?.trim(),

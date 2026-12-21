@@ -26,7 +26,7 @@ export const MAIN_ID = 'main';
  * look; a companion with no value of her own has the default (companion side on, no work profile).
  */
 // D3: a feature's own keys are declared in its src/features/<name>.ts (companionKeys) and added here.
-const BASE_COMPANION_KEYS = ['persona', 'voice', 'expressiveCalls', 'realism', 'adultMode', 'memory', 'memoryTidy', 'proactive', 'calls', 'briefing', 'weeklyReview', 'leaveBy', 'disclosureAcceptedAt', 'photos', 'wardrobe', 'faceLock', 'defaultLook', 'defaultLookOffered', 'companionModel', 'story', 'moments', 'presence', 'skillLearning', 'plugins', 'agenda', 'usePath', 'companion', 'workProfile', 'appearance', 'exclusivity', 'aliveAuto', 'discord', 'intelligence', 'telegram', 'chats', 'alerts', 'talkLanguage', 'ownProviders', 'home', 'phoneCalls'] as const satisfies readonly (keyof Settings)[];
+const BASE_COMPANION_KEYS = ['persona', 'voice', 'expressiveCalls', 'realism', 'communityOptIn', 'adultMode', 'memory', 'memoryTidy', 'proactive', 'calls', 'briefing', 'weeklyReview', 'leaveBy', 'disclosureAcceptedAt', 'photos', 'wardrobe', 'faceLock', 'defaultLook', 'defaultLookOffered', 'companionModel', 'story', 'moments', 'presence', 'skillLearning', 'plugins', 'agenda', 'usePath', 'companion', 'workProfile', 'appearance', 'exclusivity', 'aliveAuto', 'discord', 'intelligence', 'telegram', 'chats', 'alerts', 'talkLanguage', 'ownProviders', 'home', 'phoneCalls'] as const satisfies readonly (keyof Settings)[];
 export const COMPANION_KEYS: readonly (keyof Settings)[] = [...BASE_COMPANION_KEYS, ...featureCompanionKeys()];
 type CompanionKey = keyof Settings;
 const isCompanionKey = (k: string): k is CompanionKey => (COMPANION_KEYS as readonly string[]).includes(k);

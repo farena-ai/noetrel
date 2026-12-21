@@ -176,6 +176,10 @@ import type { Vault } from './vault.ts';
 import { BRAND, personalize } from './identity.ts';
 import { metered } from './usage.ts';
 import { cutOtherSpeakers, GROUP_TOOLS, guestLine, guestOf, isGroupChannel, otherLine, ownerLine, stripLeadTag } from './group.ts';
+import { extractInnerThought, soloGuestId, soloGuestNote } from './persona-session.ts';
+import { directorCueLine } from './director.ts';
+import { innerMindOf } from './inner-mind.ts';
+import { detectConfidence, relationshipGraphOf } from './relationship-graph.ts';
 import { type Card } from './cards.ts';
 import { ASK_CHOICE, choiceText, parseChoice, settleChoice, type Choice } from './choices.ts';
 import { takeQuizChoice } from './tools/study.ts';
@@ -505,6 +509,8 @@ export type ChatEvent =
   /** Phase 61: `key` + `params` (fallback notices) let the app and the bridges word it in the owner's language; `text` is the English. */
   | { type: 'notice'; kind: 'disclosure' | 'crisis' | 'fallback' | 'compact' | 'continuity' | 'websearch' | 'picture' | 'lookup'; text: string; key?: string; params?: Record<string, unknown>; oneTap?: boolean }
   | { type: 'token'; text: string }
+  /** 7.15.0: Private inner thought captured for Mind X-Ray (owner inspection only, never shared with other companions). */
+  | { type: 'thought'; text: string }
   /** The model is thinking before its words (characters so far in this step); nothing of the thinking itself. */
   | { type: 'reasoning'; chars: number }
   /** C8: `price` = this tool costs money ("about $X", or null = unknown), shown on the step before it runs. */
@@ -1547,6 +1553,19 @@ export interface TurnOptions {
    */
   group?: GroupTurn;
   /**
+   * 7.15.0: 1-on-1 Guest / Persona conversation ("Speak As Anyone"). The owner is at the keyboard
+   * acting as another person (existing People card or custom visitor); companion retains real memory
+   * and People knowledge but treats this speaker as non-owner (no owner tools/guidance/facts).
+   */
+  soloGuest?: {
+    guestName: string;
+    guestContext?: string;
+    personId?: number | null;
+    canon?: boolean;
+    liveAlerts?: boolean;
+    mindXray?: boolean;
+  };
+  /**
    * 2026-11-28 (src/exclusivity.ts): who wrote this message in a partner chat (Discord or Telegram,
    * set by the bridge per message), so her exclusivity is decided per author.
    */
@@ -1935,6 +1954,14 @@ export interface GroupTurn {
   guestContext?: string;
   /** 7.14.2: When true on an owner-absent room, declined explicit advances post live exclusivity alerts. */
   guestLiveAlerts?: boolean;
+  /** 7.15.0: Director / Room Coordinator mode (no owner present, neutral stage cues & auto-run). */
+  director?: boolean;
+  /** 7.15.0: Private whisper injected ONLY into this companion's turn (never stored in other companions' DBs). */
+  whisper?: string;
+  /** 7.15.0: Capture concise <inner_thought> for Mind X-Ray. */
+  mindXray?: boolean;
+  /** 7.15.0: Owner-present Co-Dev Work Studio room (workspace coding/review/collab tools enabled under approvals). */
+  workRoom?: boolean;
 }
 
 /** C24: a group tool is offered when it runs by itself, or when it asks and the owner wrote this message himself. */
@@ -1942,8 +1969,9 @@ function groupToolOk(perm: string, g: GroupTurn): boolean {
   return perm === 'auto' || (perm === 'ask' && g.approvals === true);
 }
 
-/** C24: a user line in a group chat: the owner's, or someone else's from a linked Telegram or Discord room. */
+/** C24: a user line in a group chat: the owner's, someone else's, or a neutral Director stage cue. */
 function groupUserLine(owner: string, m: StoredMessage): string {
+  if (m.meta?.directorCue) return directorCueLine(m.content);
   const g = guestOf(m.meta);
   return g ? guestLine(g.name, owner, m.content) : ownerLine(owner, m.content);
 }
@@ -2283,6 +2311,11 @@ function scopeTools(app: AppContext, conv: Conversation, opts: TurnOptions, x: S
   let tools = x.noModel || conv.partner || opts.noTools ? [] : app.tools.enabled(app.settings.get().toolPermissions).filter((t) => !((conv.private || privateLocalOn()) && OFFSERVER_TOOL(t.spec.name)));
   // Hardening M3: with her tools allowed for other apps, her look-back over every past conversation stays out.
   if (opts.externalApp) tools = tools.filter((t) => t.spec.name !== 'recall' && t.spec.name !== 'ask_everything');
+  // 7.15.0 Wave 3: Peer companion collaboration tools are owner-only (never for external apps, outside A2A, partner chats, or household members).
+  const PEER_COLLAB_TOOLS = new Set(['ask_companion', 'peer_code_review', 'handoff_work']);
+  if (opts.externalApp || x.external || opts.outside || conv.partner || app.member || app.demo) {
+    tools = tools.filter((t) => !PEER_COLLAB_TOOLS.has(t.spec.name));
+  }
   // N5b: while driving, no computer use and no long or background tasks.
   if (opts.car || opts.phoneCall) tools = tools.filter((t) => !CAR_BLOCKED_TOOL(t.spec.name));
   // E6: while an item of a public feed (F7: or a web article) is shared in this chat, nothing that reaches outside
@@ -2323,9 +2356,13 @@ function scopeTools(app: AppContext, conv: Conversation, opts: TurnOptions, x: S
   // EC14: an editor turn offers the editor's file and command tools (and the read-only web ones) only.
   if (opts.editor) tools = editorTools(tools, opts.editor);
   // Phase 66: group chats get read-only tools only; C24: one that asks only on the owner's own message (the card goes to him).
-  // 7.14.2: owner-absent local rooms get read-only `recall` over her own past chats only (never web_search, library, files, or actions).
-  if (opts.group?.ownerAbsent) {
+  // 7.14.2 / 7.15.0: owner-absent local rooms & 1-on-1 guest persona chats get read-only `recall` over her own past chats only.
+  // 7.15.0 Wave 3: owner-present Co-Dev Work Rooms (`workRoom: true`, never ownerAbsent) unlock workspace/coding/peer collab tools under normal sandbox & approval gates.
+  if (opts.soloGuest || opts.group?.ownerAbsent) {
     tools = tools.filter((t) => t.spec.name === 'recall' && app.tools.permission(t.spec.name, app.settings.get().toolPermissions) === 'auto');
+  } else if (opts.group?.workRoom) {
+    const WORK_ROOM_BLOCKED = new Set(['moments', 'send_file', 'safety_report', 'suggest_routine']);
+    tools = tools.filter((t) => !WORK_ROOM_BLOCKED.has(t.spec.name) && !isSshTool(t.spec.name) && !t.spec.name.startsWith('pc_') && groupToolOk(app.tools.permission(t.spec.name, app.settings.get().toolPermissions), opts.group!));
   } else if (opts.group) {
     tools = tools.filter((t) => GROUP_TOOLS.has(t.spec.name) && groupToolOk(app.tools.permission(t.spec.name, app.settings.get().toolPermissions), opts.group!));
   }
@@ -2346,7 +2383,7 @@ function scopeAdult(app: AppContext, conv: Conversation, opts: TurnOptions): { v
   const base = adultModeOn(app.settings.get()) && (!opts.group || opts.group.adult) && !voiceRoom && !opts.outside && conv.channel !== 'a2a' && !atWork(app, conv) && !opts.kidSafe;
   // 2026-11-28: her exclusivity (src/exclusivity.ts), per message author in a partner chat; the owner's own chats are never touched.
   const gate = exclusivityGate(app, conv, opts, base);
-  const ownerAbsentAdult = Boolean(opts.group?.ownerAbsent && adultModeOn(app.settings.get()) && !voiceRoom && !opts.outside && !atWork(app, conv) && !opts.kidSafe && gate.allow && !gate.declined);
+  const ownerAbsentAdult = Boolean((opts.group?.ownerAbsent || opts.soloGuest) && adultModeOn(app.settings.get()) && !voiceRoom && !opts.outside && !atWork(app, conv) && !opts.kidSafe && gate.allow && !gate.declined);
   return { voiceRoom, adultOn: (base && gate.allow) || ownerAbsentAdult, committed: gate.declined };
 }
 
@@ -2365,7 +2402,7 @@ function scopeSafetyNotes(app: AppContext, conv: Conversation, text: string, opt
   else {
     if (isWorkChannel(conv.channel)) safetyNotes.push(workNote(app.settings.get().ownerName?.trim() || 'the owner', conv.channel, adultOn));
     if (voiceRoom) safetyNotes.push(voiceRoomNote(app.settings.get().ownerName?.trim() || 'the owner', isVoiceRoomChannel(conv.channel) ? conv.channel : 'wake'));
-    if (!adultOn && !work) safetyNotes.push(committed ? committedNote(app.settings.get().ownerName?.trim() || 'the owner', opts.group?.ownerAbsent ? 'partner' : 'group') : ADULT_OFF_NOTE);
+    if (!adultOn && !work) safetyNotes.push(committed ? committedNote(app.settings.get().ownerName?.trim() || 'the owner', (opts.group?.ownerAbsent || opts.soloGuest) ? 'partner' : 'group') : ADULT_OFF_NOTE);
     // R8: kid-safe member mode: her tone and rules for a child (src/family.ts).
     const kid = app.member?.child?.() ?? opts.kidSafe;
     if (kid) safetyNotes.push(kidNote(kid, app.member?.record()?.name ?? 'them', app.member?.child?.() ? kidLeft(app.member.id, kid) : undefined)); // W5.4: wind-down
@@ -2373,6 +2410,15 @@ function scopeSafetyNotes(app: AppContext, conv: Conversation, text: string, opt
   // T205: what the owner set her role to be in this server (adds to the notes above, never replaces them).
   if (opts.serverRole) safetyNotes.push(opts.serverRole);
   if (opts.group) safetyNotes.push(opts.group.note);
+  if (opts.soloGuest) {
+    safetyNotes.push(soloGuestNote({
+      name: app.persona.name,
+      owner: app.settings.get().ownerName?.trim() || 'the owner',
+      guestName: opts.soloGuest.guestName,
+      ...(opts.soloGuest.guestContext ? { guestContext: opts.soloGuest.guestContext } : {}),
+      ...(opts.soloGuest.mindXray ? { mindXray: true } : {}),
+    }));
+  }
   // N5b: car mode: two spoken sentences, nothing to read, her newest messages ready to read aloud.
   if (opts.car && !conv.partner) safetyNotes.push(carNote(app.settings.get().ownerName?.trim() || 'the owner', carUnread(app), carErrandLines(app)));
   if (opts.talk && !opts.car && !opts.phoneCall && !conv.partner) safetyNotes.push(talkNote(app.settings.get().ownerName?.trim() || 'the owner'));
@@ -2644,7 +2690,13 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
 
   const isFirst = store.messages(conv.id).every((m) => m.role === 'notice');
   const speaker = discordSpeaker(conv, opts.partnerAuthor);
-  const meta = { ...(opts.discordTurn?.bot ? { discordBot: true } : {}), ...(speaker ? { discordSpeaker: speaker } : {}), ...(opts.images?.length ? { images: opts.images } : {}), ...(opts.docs?.length ? { docs: opts.docs } : {}), ...(opts.via ? { via: opts.via } : {}), ...(opts.othersPhotos?.length ? { othersPhotos: opts.othersPhotos } : {}), ...(opts.pendingId ? { queued: true } : {}), ...(opts.untrusted ? { untrusted: true } : {}), ...(opts.clientKey ? { clientKey: opts.clientKey } : {}), ...(planMode(conv, opts) ? { plan: planMode(conv, opts) } : {}) };
+  const soloGuestMeta = opts.soloGuest
+    ? {
+        guest: { name: opts.soloGuest.guestName, platform: 'guest' as const, id: soloGuestId(conv.id, opts.soloGuest.guestName) },
+        ...(!opts.soloGuest.canon ? { sandbox: true } : {}),
+      }
+    : {};
+  const meta = { ...soloGuestMeta, ...(opts.discordTurn?.bot ? { discordBot: true } : {}), ...(speaker ? { discordSpeaker: speaker } : {}), ...(opts.images?.length ? { images: opts.images } : {}), ...(opts.docs?.length ? { docs: opts.docs } : {}), ...(opts.via ? { via: opts.via } : {}), ...(opts.othersPhotos?.length ? { othersPhotos: opts.othersPhotos } : {}), ...(opts.pendingId ? { queued: true } : {}), ...(opts.untrusted ? { untrusted: true } : {}), ...(opts.clientKey ? { clientKey: opts.clientKey } : {}), ...(planMode(conv, opts) ? { plan: planMode(conv, opts) } : {}) };
   // S10: a new message from them closes her open pick-an-answer card (a pick, a number or anything else).
   if (!opts.resume && !opts.group) settleChoice(store, conv.id, text);
   const userMsg = opts.resume || opts.group ? store.messages(conv.id).filter((m) => m.role === 'user').at(-1) : store.addMessage(conv.id, 'user', text, Object.keys(meta).length ? meta : undefined);
@@ -2653,7 +2705,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     yield { type: 'error', message: 'Nothing to continue.' };
     return;
   }
-  const legacyOwnerContext = legacyInnerConversation(app, conv.id, opts);
+  const legacyOwnerContext = opts.soloGuest ? null : legacyInnerConversation(app, conv.id, opts);
   const directOwnerInput = !!legacyOwnerContext
     && (opts.pendingId === undefined || ownerWebPendingInput(app, conv.id, userText, opts.pendingId));
   if (!opts.resume && !opts.group && directOwnerInput && ownerEvidenceConversation(app, conv.id, opts)) {
@@ -4009,7 +4061,67 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   // C1: what goes on her last message when the turn ends (src/turn-steps.ts), then done.
   lastAssistantId = yield* finishTurn({ app, store, conv, opts, rec, s, text, userMsg, signal, meter, nudge, autoSkill, mentionHits, pluginSteps, checks, memMark, model, provider, lastAssistantId, pendingAttachments: Boolean(pendingImages.length || pendingProof.length || pendingFiles.length), takeImages, addAssistantMessage });
   let beats: NaturalBeat[] | undefined;
-  const finalMsg = lastAssistantId ? store.messageById(lastAssistantId) : undefined;
+  let finalMsg = lastAssistantId ? store.messageById(lastAssistantId) : undefined;
+  // 7.15.0: Mind X-Ray — extract & strip <inner_thought>...</inner_thought> from spoken text,
+  // persist privately in message meta, and stream a `thought` event (never leaked to other companions).
+  if ((opts.soloGuest?.mindXray || opts.group?.mindXray) && finalMsg?.content && !finalMsg.meta?.blocked && /<inner_thought>/i.test(finalMsg.content)) {
+    const parsed = extractInnerThought(finalMsg.content);
+    if (parsed.thought) {
+      store.updateMessageContent(finalMsg.id, parsed.spoken);
+      store.updateMessageMeta(finalMsg.id, { innerThought: parsed.thought });
+      // Also record X-Ray reflection in Inner Mind (unless ephemeral sandbox)
+      if (!opts.soloGuest || opts.soloGuest.canon) {
+        try {
+          innerMindOf(store.db).addThought({
+            kind: 'xray',
+            text: parsed.thought,
+            sourceConvId: conv.id,
+            privateConvId: conv.private ? conv.id : null,
+            nowIso: app.now().toISOString(),
+          });
+        } catch { /* best-effort */ }
+      }
+      yield { type: 'thought', text: parsed.thought };
+      yield { type: 'replace', messageId: finalMsg.id, text: parsed.spoken };
+      finalMsg = store.messageById(lastAssistantId);
+    }
+  }
+  // 7.15.0 Wave 2: Update per-entity Relationship Graph, dynamic Drives, and explicit Confidences (skipped for sandbox/blocked/demo/replay).
+  if (!opts.replay && !opts.resume && !app.demo && finalMsg?.content && !finalMsg.meta?.blocked && !signal.aborted && (!opts.soloGuest || opts.soloGuest.canon)) {
+    try {
+      const nowIso = app.now().toISOString();
+      const mind = innerMindOf(store.db);
+      mind.observeTurnForDrives({
+        text: stripSpeakerPrefix(text),
+        replyText: finalMsg.content,
+        now: app.now(),
+        taskCompleted: receipts.length > 0 && receipts.every((r) => r.status === 'ok'),
+      });
+      const graph = relationshipGraphOf(store.db);
+      if (directOwnerInput) {
+        graph.observeInteraction({
+          entityKind: 'owner',
+          entityId: 'owner',
+          entityName: app.settings.get().ownerName?.trim() || 'Owner',
+          text,
+          nowIso,
+        });
+        const secret = detectConfidence(text);
+        if (secret && !conv.private) {
+          graph.addSecret({ ...secret, confidedBy: app.settings.get().ownerName?.trim() || 'Owner', nowIso });
+        }
+      } else if (opts.soloGuest?.canon) {
+        const gid = opts.soloGuest.personId ? `person:${opts.soloGuest.personId}` : `person:${opts.soloGuest.guestName.toLowerCase()}`;
+        graph.observeInteraction({
+          entityKind: 'person',
+          entityId: gid,
+          entityName: opts.soloGuest.guestName,
+          text,
+          nowIso,
+        });
+      }
+    } catch { /* best-effort mind & graph observation */ }
+  }
   if (!conv.partner && !checkpointExternal && !opts.editor && !opts.replay && !opts.group && !app.member && !app.demo) {
     if (observeQuality && chatVoice && finalMsg?.content && !finalMsg.meta?.blocked && !signal.aborted && directOwnerInput) {
       offerRating(app, userMsg.id, finalMsg, provider.config.id + '/' + model);

@@ -4,6 +4,7 @@
 import { dropFoldsCovering } from './compact.ts';
 import { forgetInOwnNotes } from './forget-files.ts';
 import { guestOf } from './group.ts';
+import { personaStoreOf } from './persona-session.ts';
 import { attachSaved } from './memory-saved.ts';
 import { debugLine, guard } from './log.ts';
 import { everyJob, type EveryJob } from './tick-jobs.ts';
@@ -378,6 +379,8 @@ export async function summarizeConversation(app: AppContext, mem: MemoryStore, c
   if (!conv) return { factIds: [], droppedFacts: 0, through: 0, error: 'Conversation not found' };
   // Phase 100 (STAPLES §8.2): another agent's words are untrusted text, never facts about the owner.
   if (conv.channel === 'a2a') return { factIds: [], droppedFacts: 0, through: app.store.lastMessageId(conversationId) };
+  // 7.15.0: Sandbox 1-on-1 guest sessions are ephemeral and never extract permanent memories.
+  if (personaStoreOf(app.store.db).isSandbox(conversationId)) return { factIds: [], droppedFacts: 0, through: app.store.lastMessageId(conversationId) };
   const s = app.settings.get();
   const owner = s.ownerName?.trim() || 'The owner';
   const state = mem.state(conversationId);

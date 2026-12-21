@@ -1,5 +1,11 @@
 # Roadmap
 
+## 7.15.0 — Living Multi-Companion Community, Inner Mind & Co-Dev Studio
+
+- Add 1-on-1 guest persona chats ("Speak as someone else", Sandbox vs. Canon, scenario branching) and Room Director mode (neutral stage cues, private whispers, autonomous multi-turn steps and Mind X-Ray).
+- Add per-companion Continuous Inner Mind (drives, evolving stances, sleep consolidation, curiosity follow-through, evolution snapshots) and a per-entity Relationship Graph with asymmetric confidences.
+- Add Multi-Companion Co-Dev Work Studios (peer ask, code review and git worktree handoffs), Blinded Council deliberations, Organic Arrival onboarding and the opt-in Glass House Living Community with dedicated model and hard daily budget caps.
+
 ## 7.14.3 — Safety false-positive precision
 
 - Reduced false-positive minor-safety blocks on casual profanity, warning complaints and verbose safety-model explanations while preserving strict CSAM hard blocks.

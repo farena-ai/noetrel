@@ -136,6 +136,7 @@ import { initImport, loadImport } from './import.js';
 import { initLocalModels, loadLocalModels, setPrivateBadge } from './local-models.js';
 const loadFreeModels = (...args) => import('./free-models.js').then(m => m.loadFreeModels(...args));
 import { faceUrl, groupStrip, groupTag, initGroups, isGroup, openGroupDialog, showGroupButton, speakerHeader, speakingNow } from './group.js';
+import { attachInnerThought, initCommunity, openCommunity, syncChatOverlays } from './community.js';
 import { appLink, inPhoneApp, phoneKind } from './pair-link.js';
 import { turnReuse } from './turn-reuse.js';
 import { byActivity, homeOf, recentOf, showRecent } from './conv-order.js';
@@ -1938,6 +1939,7 @@ setPlaceSources({
     { id: 'apps', section: 'make', icon: 'monitor', label: () => t('My apps'), line: () => t('The small apps she built for you'), run: () => void openMyApps() },
     { id: 'meetings', section: 'make', icon: 'group', label: () => t('Meetings'), line: () => t('Notes, decisions and action items from a meeting'), run: () => void openMeetingsView(), show: () => !isMember() },
     { id: 'waiting', section: 'plan', icon: 'reminder', label: () => t('Waiting on you'), line: () => t('Everything that waits on you, in one list'), run: () => void openWaiting() },
+    { id: 'community', section: 'life', icon: 'group', label: () => t('Community'), line: () => t('Glass House: relationship web, hangouts, Blinded Council and Inner Mind'), run: () => void openCommunity('pulse'), show: () => !isMember() && !document.body.classList.contains('demo') },
   ],
   projects: () => (state.projects ?? []).filter((p) => !p.builtin && !p.hidden && p.status === 'active').map((p) => ({ id: p.id, name: p.name, line: p.description ?? '' })),
   openProject: (id) => {
@@ -2900,6 +2902,14 @@ function renderMessages(messages, opts = {}) {
         b.classList.add('imported');
         b.prepend(el('span', 'msg-from muted small', `${IMPORTED_NAMES[m.meta.importedFrom] ?? t('Another assistant')} ${t('said (imported)')}`));
       }
+      // 7.15.0: Director Stage Cue & Mind X-Ray rendering on saved messages.
+      if (m.role === 'user' && m.meta?.directorCue) {
+        b.classList.add('director-cue-line');
+        b.prepend(el('span', 'msg-from muted small', t('Scene / Director cue')));
+      }
+      if (m.role === 'assistant' && m.meta?.innerThought) {
+        attachInnerThought(b, m.meta.innerThought);
+      }
       // C24 / 7.14.2: someone else's line (linked bridge, household, or simulated owner-absent guest) is labelled as theirs.
       if (m.role === 'user' && m.meta?.guest?.name) {
         b.classList.add('guest-line');
@@ -3638,6 +3648,15 @@ async function runStream(path, body, userBubble) {
         }
         if (ev.type === 'group_done') {
           speakingNow(null);
+          continue;
+        }
+        if (ev.type === 'thought') {
+          const target = reply ?? [...document.querySelectorAll('#messages .msg.assistant')].at(-1);
+          if (target) attachInnerThought(target, ev.text);
+          continue;
+        }
+        if (ev.type === 'studio_phase') {
+          setActivity('answering', ev.label ?? '');
           continue;
         }
         if (ev.type === 'notice') {
@@ -5128,12 +5147,15 @@ function renderConvSummary() {
   // Phase 66: no documents, calls, regenerate or edit in a group chat (yet); C24: photos work.
   $('#main').classList.toggle('in-group', isGroup(c));
   groupStrip(c);
+  syncChatOverlays(c);
   const input = $('#input');
   // T77: a suggested next message may stand in the placeholder's place (web/next-ask.js).
   input.dataset.solo ??= basePlaceholder(input);
   setBasePlaceholder(input, isGroup(c)
-    ? (c.group?.ownerAbsent ? t('Message as {name}…', { name: c.group.guestName || t('Guest') }) : t('Message the group…'))
-    : input.dataset.solo);
+    ? (c.group?.roomKind === 'director' ? t('Use the Director bar above to guide the room…') : c.group?.ownerAbsent ? t('Message as {name}…', { name: c.group.guestName || t('Guest') }) : t('Message the group…'))
+    : c.soloGuest
+      ? t('Message as {name}…', { name: c.soloGuest.guestName || t('Guest') })
+      : input.dataset.solo);
   if (isGroup(c)) {
     const style = { fits: t('Whoever fits'), everyone: t('Everyone answers'), turns: t('Take turns'), mention: t('@mention only') }[c.group?.turnStyle] ?? '';
     setConvSummary(`${groupTag(c)} · ${style}${c.group?.banter ? ` · ${t('Banter: {n}', { n: c.group.banter })}` : ''}`);
@@ -9099,6 +9121,7 @@ initGroups({ api, openConversation, loadConversations, switchCompanion: (id, con
     renderConvSummary();
   },
 });
+initCommunity({ api, el, conv: () => state.conv, companions: () => state.companions?.companions ?? [], currentCompanion: () => state.companions?.companions.find((c) => c.current)?.id ?? 'main', openConversation, loadConversations, runStream, isMember, isDemo: () => document.body.classList.contains('demo') });
 /** Switches the whole app to another companion (the page reloads as her). */
 async function switchCompanion(id, convId, settingsPage = '') {
   const settings = $('#settings');
@@ -9293,8 +9316,9 @@ $('#cmp-add').addEventListener('click', async () => {
   if (!name) return ($('#cmp-status').textContent = t('Give them a name first.'));
   $('#cmp-add').disabled = true;
   try {
-    const r = await api('/companions', { method: 'POST', body: { name, pronouns: $('#cmp-pronouns').value, from: $('#cmp-from').value || undefined } });
+    const r = await api('/companions', { method: 'POST', body: { name, pronouns: $('#cmp-pronouns').value, from: $('#cmp-from').value || undefined, organicArrival: Boolean($('#cmp-organic-arrival')?.checked) } });
     $('#cmp-name').value = '';
+    if ($('#cmp-organic-arrival')) $('#cmp-organic-arrival').checked = false;
     $('#cmp-status').textContent = '';
     await renderCompanionsPage();
     const go = el('button', 'small', `${t('Switch to')} ${name}`);
@@ -9306,7 +9330,17 @@ $('#cmp-add').addEventListener('click', async () => {
       sessionStorage.setItem('sara.openWizard', '1');
       switchCompanion(r.id);
     });
-    $('#cmp-status').replaceChildren(`${t('Added')} ${name}. `, shape, ' ', go);
+    const extraBtns = [];
+    if (r.welcomeConvId) {
+      const wel = el('button', 'small', `🎬 ${t('Open Welcome Room')}`);
+      wel.type = 'button';
+      wel.addEventListener('click', () => {
+        $('#settings')?.close();
+        void loadConversations().then(() => openConversation(r.welcomeConvId));
+      });
+      extraBtns.push(' ', wel);
+    }
+    $('#cmp-status').replaceChildren(`${t('Added')} ${name}. `, shape, ' ', go, ...extraBtns);
   } catch (err) {
     $('#cmp-status').textContent = err.message;
   } finally {
@@ -11913,7 +11947,7 @@ document.addEventListener('keydown', (e) => {
 
 // Links that open a view: /#view=today|planner|memory|scrapbook|her|settings[:page] (Phase 19).
 window.saraCompanionCount = () => state.companions?.companions.length ?? 1;
-const VIEWS = { today: openToday, planner: () => $('#open-planner').click(), projects: () => $('#open-projects').click(), calendar: () => void openCalendar(), board: () => $('#open-board').click(), findings: () => $('#open-findings').click(), memory: () => $('#open-memory').click(), library: () => $('#open-library').click(), scrapbook: () => $('#open-scrapbook').click(), moments: () => $('#open-moments').click(), errands: () => $('#open-errands').click(), goals: () => $('#open-goals').click(), study: () => void openStudy(), scan: () => void openScan(), journal: () => void openJournal(), apps: () => void openMyApps(), meetings: () => void openMeetingsView(), family: () => $('#open-family').click(), messages: () => $('#open-msgs').click(), msgs: () => $('#open-msgs').click(), story: () => $('#open-story').click(), her: () => void openSara(), team: () => $('#open-team').click(), evals: () => $('#open-evals').click(), help: () => $('#open-help').click(), trips: () => $('#open-trips').click(), money: () => $('#open-money').click(), business: () => $('#open-bizpack').click(), bizpack: () => $('#open-bizpack').click(), desk: () => void openWorkDesk(), house: () => void openHouseDash(), health: () => $('#open-health').click(), simple: () => void openSimpleHome(), addons: () => $('#open-addons').click(), try: () => void openTryThese(), 'whats-new': () => void openWhatsNew(), shared: () => void openSettings('co-phone'), waiting: () => void openWaiting(), records: () => void openRecords(), habits: () => void openHabitsPage(), runs: () => void openRunsPlaceK(), later: () => void openLaterPage(), day: () => void openDayRecallView(), create: () => void openCreatePlace(), images: () => void openImgStudio(), av: () => void openAvPlace(), capture: () => void openDayCapture(), focus: () => void openDayFocus(), dnd: () => void openDayDnd(), 'plan-day': () => void openDayPlan(), wrapup: () => void openDayWrap() };
+const VIEWS = { today: openToday, planner: () => $('#open-planner').click(), projects: () => $('#open-projects').click(), calendar: () => void openCalendar(), board: () => $('#open-board').click(), findings: () => $('#open-findings').click(), memory: () => $('#open-memory').click(), library: () => $('#open-library').click(), scrapbook: () => $('#open-scrapbook').click(), moments: () => $('#open-moments').click(), errands: () => $('#open-errands').click(), goals: () => $('#open-goals').click(), study: () => void openStudy(), scan: () => void openScan(), journal: () => void openJournal(), apps: () => void openMyApps(), meetings: () => void openMeetingsView(), family: () => $('#open-family').click(), messages: () => $('#open-msgs').click(), msgs: () => $('#open-msgs').click(), story: () => $('#open-story').click(), her: () => void openSara(), team: () => $('#open-team').click(), evals: () => $('#open-evals').click(), help: () => $('#open-help').click(), trips: () => $('#open-trips').click(), money: () => $('#open-money').click(), business: () => $('#open-bizpack').click(), bizpack: () => $('#open-bizpack').click(), desk: () => void openWorkDesk(), house: () => void openHouseDash(), health: () => $('#open-health').click(), simple: () => void openSimpleHome(), addons: () => $('#open-addons').click(), try: () => void openTryThese(), 'whats-new': () => void openWhatsNew(), shared: () => void openSettings('co-phone'), waiting: () => void openWaiting(), community: () => void openCommunity('pulse'), records: () => void openRecords(), habits: () => void openHabitsPage(), runs: () => void openRunsPlaceK(), later: () => void openLaterPage(), day: () => void openDayRecallView(), create: () => void openCreatePlace(), images: () => void openImgStudio(), av: () => void openAvPlace(), capture: () => void openDayCapture(), focus: () => void openDayFocus(), dnd: () => void openDayDnd(), 'plan-day': () => void openDayPlan(), wrapup: () => void openDayWrap() };
 function visibleWorkspace() {
   return document.querySelector('.workspace-page:not([hidden])');
 }

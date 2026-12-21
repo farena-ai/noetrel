@@ -304,6 +304,10 @@ export interface Settings {
   libraryLimits?: { maxMb?: number; memberMaxMb?: number; ocr?: 'ask' | 'local' | 'off'; speed?: 1 | 2 | 3 };
   /** Phase 32: companions share facts about the owner they each learned (default: each her own). */
   memorySharing?: 'own' | 'shared';
+  /** 7.15.0 Wave 4: Opt-in Living Community settings (dedicated model, daily caps, quiet hours, off by default). */
+  community?: Partial<import('./community.ts').CommunitySettings>;
+  /** 7.15.0 Wave 4 (per companion): whether this companion participates in the Living Community (default true when community is on). */
+  communityOptIn?: boolean;
   /** Phase 53: the app language ('auto' = the browser's language, or a code from src/i18n.ts). */
   language?: string;
   /** Phase 53: the browser language the app reported while the language is Automatic. */

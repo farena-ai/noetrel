@@ -24,6 +24,8 @@ import { createPdfStampTool } from './documents/pdf-stamp.ts';
 import { createDataRuntimeTool } from './data-runtime.ts';
 import { createPtySessionTool } from './pty-sessions.ts';
 import { createSwarmWorkersTool } from './swarm-workers.ts';
+import { createCompanionCollabTools } from './tools/companion-collab.ts';
+import { closeCommunityStore, communityTick } from './community.ts';
 import { createVisualQaTool } from './visual-verify.ts';
 import { createSandboxExecTool } from './project-sandbox.ts';
 import { createGithubWorkflowTool } from './github-workflow.ts';
@@ -1429,6 +1431,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     // 5.4.0 Phase B: Autonomous Coding Powerhouse (PTY sessions, Parallel Worktree Swarm, Browser QA, Container Sandbox, GitHub CI-Watch).
     tools.add(createPtySessionTool());
     tools.add(createSwarmWorkersTool(() => app));
+    for (const t of createCompanionCollabTools({ getApp: () => app })) tools.add(t);
     tools.add(createVisualQaTool(() => app));
     tools.add(createSandboxExecTool());
     tools.add(createGithubWorkflowTool());
@@ -2596,7 +2599,11 @@ everyJob('evals', 3600_000, () => {
 // Phase 110 (CH4, §7.7): the nightly fold of the rooms she keeps up with (04:00 local, or the next
 // start after a missed night): archive into the Library, room memory, then delete the raw lines.
 const foldTick = () => guard('rooms', () => void ownerSpace.companions.main.app.roomKeeper?.tick().then((rs) => rs.filter((r) => r.archived || r.memories.length).forEach((r) => console.log(`Rooms: folded room ${r.roomId} (${r.archived} lines archived, ${r.memories.length} weeks of room memory, ${r.deleted} raw lines deleted).`))));
-everyJob('rooms', 15 * 60_000, foldTick);
+everyJob('rooms', 15 * 60_000, () => {
+  foldTick();
+  // 7.15.0 Wave 4: Opt-in Living Community tick (exits in <1ms when disabled; respects dedicated model, caps & quiet hours).
+  if (!isDemo) guard('community', () => void communityTick(ownerSpace.companions, dataDir));
+});
 if (!isDemo) setTimeout(foldTick, 90_000).unref();
 
 const householdTimer = everyJob('household', 3600_000, householdSweep);
@@ -2792,6 +2799,7 @@ async function shutdown(): Promise<void> {
     for (const c of companions.all()) c.app.store.close();
     for (const sp of memberSpaces.values()) for (const c of sp.companions.all()) c.app.store.close();
     codemaps.close();
+    closeCommunityStore(dataDir);
     process.exit(0);
   });
   setTimeout(() => process.exit(0), 5000).unref();

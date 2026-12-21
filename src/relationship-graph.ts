@@ -1,0 +1,394 @@
+/**
+ * 7.15.0 Wave 2: Per-Entity Dynamic Relationship Graph & Asymmetric Confidences/Secrets.
+ *
+ * Lives inside each companion's own store.db (strictly isolated per agent):
+ * - Tracks evolving trust, warmth, respect, friction, loyalty, plain-English impression, and
+ *   memorable inside notes between THIS companion and every entity she interacts with:
+ *     - 'owner' (her owner)
+ *     - 'companion' (other companions on the server: Stacy, future agents #3..#N)
+ *     - 'person' (recurring external people: Jake, household members, Discord/Telegram regulars)
+ * - Tracks explicit confidences/secrets ("keep this between us / don't tell Stacy") so real
+ *   asymmetric awareness holds across group chats and autonomous community hangouts.
+ * - Never exposes raw numbers to the model — renders crisp plain-English feelings only.
+ */
+import type { DatabaseSync } from 'node:sqlite';
+import { defineSchema, ensureSchema } from './db-schema.ts';
+
+export type EntityKind = 'owner' | 'companion' | 'person';
+
+export interface RelationshipEdge {
+  entityKind: EntityKind;
+  entityId: string;
+  entityName: string;
+  /** 0..1 */
+  trust: number;
+  /** 0..1 */
+  warmth: number;
+  /** 0..1 */
+  respect: number;
+  /** 0..1 */
+  friction: number;
+  /** 0..1 */
+  loyalty: number;
+  impression: string;
+  insideNotes: string[];
+  interactions: number;
+  firstMetAt: string;
+  lastInteractionAt: string;
+}
+
+export interface CompanionSecret {
+  id: number;
+  topic: string;
+  summary: string;
+  confidedBy: string;
+  /** Entity names/ids to keep this secret from, or ['*'] for everyone else. */
+  keepFrom: string[];
+  createdAt: string;
+  revealedAt: string | null;
+}
+
+const SCHEMA = defineSchema('relationship_graph', 1, (db) => {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS relationship_edges (
+      entity_kind TEXT NOT NULL,
+      entity_id TEXT NOT NULL,
+      entity_name TEXT NOT NULL,
+      trust REAL NOT NULL DEFAULT 0.5,
+      warmth REAL NOT NULL DEFAULT 0.5,
+      respect REAL NOT NULL DEFAULT 0.5,
+      friction REAL NOT NULL DEFAULT 0.0,
+      loyalty REAL NOT NULL DEFAULT 0.5,
+      impression TEXT NOT NULL DEFAULT '',
+      inside_notes TEXT NOT NULL DEFAULT '[]',
+      interactions INTEGER NOT NULL DEFAULT 0,
+      first_met_at TEXT NOT NULL,
+      last_interaction_at TEXT NOT NULL,
+      PRIMARY KEY (entity_kind, entity_id)
+    );
+    CREATE TABLE IF NOT EXISTS companion_secrets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      topic TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      confided_by TEXT NOT NULL,
+      keep_from_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL,
+      revealed_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS companion_secrets_active ON companion_secrets(revealed_at, created_at);
+  `);
+});
+
+const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
+type Row = Record<string, string | number | null>;
+
+function parseJsonStrings(raw: unknown): string[] {
+  try {
+    const arr = JSON.parse(String(raw ?? '[]'));
+    return Array.isArray(arr) ? arr.map((x) => String(x)).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+function toEdge(r: Row): RelationshipEdge {
+  return {
+    entityKind: (r.entity_kind === 'owner' || r.entity_kind === 'companion' ? r.entity_kind : 'person') as EntityKind,
+    entityId: String(r.entity_id),
+    entityName: String(r.entity_name),
+    trust: clamp(Number(r.trust ?? 0.5)),
+    warmth: clamp(Number(r.warmth ?? 0.5)),
+    respect: clamp(Number(r.respect ?? 0.5)),
+    friction: clamp(Number(r.friction ?? 0)),
+    loyalty: clamp(Number(r.loyalty ?? 0.5)),
+    impression: String(r.impression ?? ''),
+    insideNotes: parseJsonStrings(r.inside_notes),
+    interactions: Math.max(0, Number(r.interactions ?? 0)),
+    firstMetAt: String(r.first_met_at),
+    lastInteractionAt: String(r.last_interaction_at),
+  };
+}
+
+function toSecret(r: Row): CompanionSecret {
+  return {
+    id: Number(r.id),
+    topic: String(r.topic),
+    summary: String(r.summary),
+    confidedBy: String(r.confided_by),
+    keepFrom: parseJsonStrings(r.keep_from_json),
+    createdAt: String(r.created_at),
+    revealedAt: r.revealed_at ? String(r.revealed_at) : null,
+  };
+}
+
+const WARM_RE = /\b(love|appreciate|thank(?:s| you)|sweet|awesome|glad|happy|miss(?:ed)?|good to see|great job|nice work|proud|brilliant|smart|haha|lmao|lol)\b/i;
+const TRUST_RE = /\b(honest|trust|confide|between us|secret|vulnerable|scared|worried|personal|advice|count on you|got your back)\b/i;
+const RESPECT_RE = /\b(good point|fair enough|you were right|smart call|(?:great|brilliant|sharp) (?:catch|point|idea|call)|clean fix|well said|solid idea|respect|impressed)\b/i;
+const FRICTION_RE = /\b(annoying|disagree|wrong|stupid|stop it|shut up|frustrat\w+|selfish|rude|pushy|back off|crossed a line|unfair|harsh|argument)\b/i;
+const REPAIR_RE = /\b(sorry|apologize|my bad|didn't mean|forgive|peace|make up|fair point)\b/i;
+
+/** Detects an explicit owner confidence ("keep this between us", "don't tell Stacy about ..."). */
+export function detectConfidence(text: string): { topic: string; summary: string; keepFrom: string[] } | null {
+  const s = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (s.length < 12 || s.length > 600) return null;
+  const named = /\b(?:don'?t|do not|never)\s+tell\s+([A-Z][a-z]{1,24}(?:\s+(?:or|and)\s+[A-Z][a-z]{1,24})?)\s+(?:about\s+)?(.{4,200})/i.exec(s);
+  if (named) {
+    const names = named[1].split(/\s+(?:or|and)\s+/i).map((x) => x.trim()).filter(Boolean);
+    const body = named[2].replace(/[.!?]+$/, '').trim();
+    return { topic: body.slice(0, 60), summary: body.slice(0, 220), keepFrom: names };
+  }
+  const general = /\b(?:keep this (?:between us|a secret|quiet)|just between (?:us|you and me)|don'?t mention this to anyone)\b[:\s,-]*(.{0,220})/i.exec(s);
+  if (general) {
+    const body = (general[1] || s).replace(/[.!?]+$/, '').trim();
+    return { topic: body.slice(0, 60) || 'Private confidence', summary: s.slice(0, 220), keepFrom: ['*'] };
+  }
+  return null;
+}
+
+export class RelationshipGraphStore {
+  readonly #db: DatabaseSync;
+
+  constructor(db: DatabaseSync) {
+    this.#db = db;
+    ensureSchema(db, SCHEMA);
+  }
+
+  getEdge(entityKind: EntityKind, entityId: string): RelationshipEdge | undefined {
+    const r = this.#db
+      .prepare('SELECT * FROM relationship_edges WHERE entity_kind = ? AND entity_id = ?')
+      .get(entityKind, entityId) as Row | undefined;
+    return r ? toEdge(r) : undefined;
+  }
+
+  listEdges(entityKind?: EntityKind): RelationshipEdge[] {
+    const rows = entityKind
+      ? (this.#db.prepare('SELECT * FROM relationship_edges WHERE entity_kind = ? ORDER BY interactions DESC, last_interaction_at DESC').all(entityKind) as Row[])
+      : (this.#db.prepare('SELECT * FROM relationship_edges ORDER BY interactions DESC, last_interaction_at DESC').all() as Row[]);
+    return rows.map(toEdge);
+  }
+
+  ensureEdge(
+    entityKind: EntityKind,
+    entityId: string,
+    entityName: string,
+    nowIso: string,
+    defaults: Partial<Pick<RelationshipEdge, 'trust' | 'warmth' | 'respect' | 'friction' | 'loyalty' | 'impression'>> = {},
+  ): RelationshipEdge {
+    const existing = this.getEdge(entityKind, entityId);
+    if (existing) {
+      if (entityName && entityName !== existing.entityName) {
+        this.#db
+          .prepare('UPDATE relationship_edges SET entity_name = ? WHERE entity_kind = ? AND entity_id = ?')
+          .run(entityName.slice(0, 60), entityKind, entityId);
+      }
+      return this.getEdge(entityKind, entityId)!;
+    }
+    const base = entityKind === 'owner'
+      ? { trust: 0.72, warmth: 0.72, respect: 0.75, friction: 0, loyalty: 0.85 }
+      : entityKind === 'companion'
+        ? { trust: 0.55, warmth: 0.58, respect: 0.62, friction: 0.04, loyalty: 0.55 }
+        : { trust: 0.4, warmth: 0.45, respect: 0.5, friction: 0, loyalty: 0.25 };
+    this.#db
+      .prepare(`
+        INSERT INTO relationship_edges
+          (entity_kind, entity_id, entity_name, trust, warmth, respect, friction, loyalty, impression, inside_notes, interactions, first_met_at, last_interaction_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', 0, ?, ?)
+      `)
+      .run(
+        entityKind,
+        entityId.slice(0, 80),
+        entityName.slice(0, 60) || entityId,
+        clamp(defaults.trust ?? base.trust),
+        clamp(defaults.warmth ?? base.warmth),
+        clamp(defaults.respect ?? base.respect),
+        clamp(defaults.friction ?? base.friction),
+        clamp(defaults.loyalty ?? base.loyalty),
+        (defaults.impression ?? '').slice(0, 280),
+        nowIso,
+        nowIso,
+      );
+    return this.getEdge(entityKind, entityId)!;
+  }
+
+  /** Organic Arrival: seeds fresh-stranger baseline edges toward existing companions (trust grows from zero). */
+  seedOrganicArrival(peers: Array<{ id: string; name: string }>, nowIso: string): void {
+    for (const p of peers) {
+      this.ensureEdge('companion', p.id, p.name, nowIso, {
+        trust: 0.35,
+        warmth: 0.42,
+        respect: 0.5,
+        friction: 0.05,
+        loyalty: 0.3,
+        impression: `Just met ${p.name} for the first time — still getting a read on them.`,
+      });
+    }
+  }
+
+  /** Deterministically shifts relationship edge from a real exchange (never called for sandbox chats). */
+  observeInteraction(input: {
+    entityKind: EntityKind;
+    entityId: string;
+    entityName: string;
+    text: string;
+    nowIso: string;
+    note?: string;
+  }): RelationshipEdge {
+    const cur = this.ensureEdge(input.entityKind, input.entityId, input.entityName, input.nowIso);
+    const hours = Math.max(0, (Date.parse(input.nowIso) - Date.parse(cur.lastInteractionAt)) / 3_600_000);
+    // Natural friction cooling over time (half-life ~36h)
+    let friction = cur.friction * Math.pow(0.5, hours / 36);
+    let trust = cur.trust;
+    let warmth = cur.warmth;
+    let respect = cur.respect;
+    let loyalty = cur.loyalty;
+
+    const t = String(input.text ?? '');
+    if (WARM_RE.test(t)) {
+      warmth = clamp(warmth + 0.035);
+      trust = clamp(trust + 0.012);
+    }
+    if (TRUST_RE.test(t)) {
+      trust = clamp(trust + 0.04);
+      loyalty = clamp(loyalty + (input.entityKind === 'owner' ? 0.025 : 0.015));
+    }
+    if (RESPECT_RE.test(t)) {
+      respect = clamp(respect + 0.04);
+      trust = clamp(trust + 0.015);
+    }
+    if (FRICTION_RE.test(t)) {
+      friction = clamp(friction + 0.14);
+      warmth = clamp(warmth - 0.045);
+      trust = clamp(trust - 0.025);
+    }
+    if (REPAIR_RE.test(t)) {
+      friction = clamp(friction - 0.18);
+      warmth = clamp(warmth + 0.03);
+      trust = clamp(trust + 0.02);
+    }
+    // Small organic familiarity growth with steady positive interaction
+    if (!FRICTION_RE.test(t)) {
+      warmth = clamp(warmth + 0.005);
+      trust = clamp(trust + 0.004);
+    }
+    if (friction < 0.02) friction = 0;
+
+    const notes = input.note
+      ? [input.note.replace(/\s+/g, ' ').trim().slice(0, 140), ...cur.insideNotes.filter((n) => n !== input.note)].slice(0, 8)
+      : cur.insideNotes;
+
+    this.#db
+      .prepare(`
+        UPDATE relationship_edges
+        SET entity_name = ?, trust = ?, warmth = ?, respect = ?, friction = ?, loyalty = ?,
+            inside_notes = ?, interactions = interactions + 1, last_interaction_at = ?
+        WHERE entity_kind = ? AND entity_id = ?
+      `)
+      .run(
+        input.entityName.slice(0, 60) || cur.entityName,
+        trust,
+        warmth,
+        respect,
+        friction,
+        loyalty,
+        JSON.stringify(notes),
+        input.nowIso,
+        input.entityKind,
+        input.entityId,
+      );
+    return this.getEdge(input.entityKind, input.entityId)!;
+  }
+
+  updateImpression(entityKind: EntityKind, entityId: string, impression: string, extraNote?: string): RelationshipEdge | undefined {
+    const cur = this.getEdge(entityKind, entityId);
+    if (!cur) return undefined;
+    const cleanImp = impression.replace(/\s+/g, ' ').trim().slice(0, 280);
+    const notes = extraNote
+      ? [extraNote.replace(/\s+/g, ' ').trim().slice(0, 140), ...cur.insideNotes].slice(0, 8)
+      : cur.insideNotes;
+    this.#db
+      .prepare('UPDATE relationship_edges SET impression = ?, inside_notes = ? WHERE entity_kind = ? AND entity_id = ?')
+      .run(cleanImp || cur.impression, JSON.stringify(notes), entityKind, entityId);
+    return this.getEdge(entityKind, entityId);
+  }
+
+  addSecret(input: { topic: string; summary: string; confidedBy: string; keepFrom: string[]; nowIso: string }): CompanionSecret {
+    const topic = input.topic.replace(/\s+/g, ' ').trim().slice(0, 80) || 'Private note';
+    const summary = input.summary.replace(/\s+/g, ' ').trim().slice(0, 260);
+    const keepFrom = [...new Set(input.keepFrom.map((s) => s.trim()).filter(Boolean))].slice(0, 12);
+    const res = this.#db
+      .prepare('INSERT INTO companion_secrets (topic, summary, confided_by, keep_from_json, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run(topic, summary, input.confidedBy.slice(0, 60), JSON.stringify(keepFrom.length ? keepFrom : ['*']), input.nowIso);
+    const row = this.#db.prepare('SELECT * FROM companion_secrets WHERE id = ?').get(Number(res.lastInsertRowid)) as Row;
+    return toSecret(row);
+  }
+
+  listSecrets(opts: { activeOnly?: boolean; limit?: number } = {}): CompanionSecret[] {
+    const lim = Math.max(1, Math.min(50, opts.limit ?? 20));
+    const rows = opts.activeOnly !== false
+      ? (this.#db.prepare('SELECT * FROM companion_secrets WHERE revealed_at IS NULL ORDER BY created_at DESC LIMIT ?').all(lim) as Row[])
+      : (this.#db.prepare('SELECT * FROM companion_secrets ORDER BY created_at DESC LIMIT ?').all(lim) as Row[]);
+    return rows.map(toSecret);
+  }
+
+  revealSecret(id: number, nowIso: string): CompanionSecret | undefined {
+    this.#db.prepare('UPDATE companion_secrets SET revealed_at = ? WHERE id = ?').run(nowIso, id);
+    const row = this.#db.prepare('SELECT * FROM companion_secrets WHERE id = ?').get(id) as Row | undefined;
+    return row ? toSecret(row) : undefined;
+  }
+
+  deleteSecret(id: number): boolean {
+    return Number(this.#db.prepare('DELETE FROM companion_secrets WHERE id = ?').run(id).changes) > 0;
+  }
+
+  /** Plain-English relationship & secret context for a turn — never raw numbers. */
+  promptSectionFor(
+    targets: Array<{ kind: EntityKind; id: string; name: string }>,
+    opts: { includeSecretsForNames?: string[] } = {},
+  ): string | undefined {
+    const lines: string[] = [];
+    for (const t of targets.slice(0, 4)) {
+      const e = this.getEdge(t.kind, t.id);
+      if (!e || (e.interactions === 0 && !e.impression)) continue;
+      const feel = describeEdge(e);
+      const tail = e.impression ? ` (${e.impression})` : e.insideNotes[0] ? ` (remembered: ${e.insideNotes[0]})` : '';
+      lines.push(`- ${e.entityName}: ${feel}${tail}`);
+    }
+    if (opts.includeSecretsForNames?.length) {
+      const audience = opts.includeSecretsForNames.map((n) => n.toLowerCase());
+      const guarded = this.listSecrets({ activeOnly: true, limit: 8 }).filter((sec) =>
+        sec.keepFrom.includes('*') || sec.keepFrom.some((k) => audience.includes(k.toLowerCase())),
+      );
+      for (const sec of guarded.slice(0, 3)) {
+        lines.push(`- Confidence to protect (${sec.confidedBy} asked you to keep this quiet): ${sec.topic}`);
+      }
+    }
+    if (!lines.length) return undefined;
+    return `Your current feelings & confidences with the people here:\n${lines.join('\n')}`;
+  }
+}
+
+export function describeEdge(e: RelationshipEdge): string {
+  const parts: string[] = [];
+  if (e.interactions === 0) {
+    parts.push('brand new to you, still forming a first impression');
+  } else if (e.warmth >= 0.78 && e.trust >= 0.75) {
+    parts.push('deep warmth and easy trust');
+  } else if (e.warmth >= 0.62 && e.trust >= 0.58) {
+    parts.push('genuine fondness and growing trust');
+  } else if (e.trust < 0.35) {
+    parts.push('guarded and cautious');
+  } else {
+    parts.push('familiar and steady');
+  }
+  if (e.respect >= 0.78) parts.push('strong respect for their judgment');
+  if (e.friction >= 0.45) parts.push('noticeable unresolved friction');
+  else if (e.friction >= 0.2) parts.push('a touch of lingering friction');
+  return parts.join('; ');
+}
+
+const stores = new WeakMap<DatabaseSync, RelationshipGraphStore>();
+export function relationshipGraphOf(db: DatabaseSync): RelationshipGraphStore {
+  let s = stores.get(db);
+  if (!s) stores.set(db, (s = new RelationshipGraphStore(db)));
+  return s;
+}

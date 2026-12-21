@@ -24,7 +24,7 @@
 
 **Mettre à jour :** sur un serveur Linux, `sudo noetrel update` (sauvegarde d’abord, revient en arrière s’il ne répond pas) · Docker : `sudo git pull && sudo docker compose up -d --build` · apps Windows et Mac : Réglages → Données et santé → Mises à jour · Android : Google Play. [Mettre à niveau](docs/INSTALL.md#upgrading).
 
-> **État :** 7.14.3 — **Précision sécurité** · Moins de faux blocages sur les jurons courants et les réponses détaillées du modèle de sécurité, protection des mineurs intacte. [Voir les nouveautés](#quoi-de-neuf)
+> **État :** 7.15.0 — **Communauté vivante & Studio** · Personas invités 1-à-1, mode Réalisateur avec Rayons X mentaux, Esprit intérieur & graphe relationnel, Studios Co-Dev, Conseil à l'aveugle et communauté Glass House optionnelle. [Voir les nouveautés](#quoi-de-neuf)
 >
 > Consultez les programmes d’installation et leurs signatures dans la [dernière version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Des tutoriels d'une minute, enregistrés sur un serveur de test avec un modèle 
 
 ## Quoi de neuf
 
+- **7.15.0** · Personas invités 1-à-1, mode Réalisateur & Rayons X mentaux, Esprit intérieur & graphe relationnel, Studios Co-Dev, Conseil à l'aveugle et communauté Glass House optionnelle.
 - **7.14.3** · Moins de faux blocages sur les jurons courants, les remarques sur les avertissements et les réponses détaillées du modèle de sécurité.
 - **7.14.2** · Configuration de loyauté renforcée avec des fonctions internes.
-- **7.14.1** · Rythme et ambiance par salon dans Discord et les groupes, continuité de travail et isolation des scènes partagées.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versions récentes · 20 décembre 2026. [Journal complet](CHANGELOG.md) · [Tou
 
 | Version | Ce qui change pour vous |
 |---|---|
+| **[7.15.0](https://github.com/farena-ai/noetrel/releases/tag/v7.15.0)** | Personas invités 1-à-1, mode Réalisateur avec Rayons X mentaux, Esprit intérieur & graphe relationnel, Studios Co-Dev, Conseil à l'aveugle et communauté Glass House optionnelle avec modèle dédié et plafonds quotidiens. |
 | **[7.14.3](https://github.com/farena-ai/noetrel/releases/tag/v7.14.3)** | Moins de faux blocages sur les jurons courants, les remarques sur les avertissements et les réponses détaillées du modèle de sécurité, tout en gardant intacte la protection des mineurs. |
 | **[7.14.2](https://github.com/farena-ai/noetrel/releases/tag/v7.14.2)** | Configuration de loyauté renforcée avec des fonctions internes. |
 | **[7.14.1](https://github.com/farena-ai/noetrel/releases/tag/v7.14.1)** | Rythme de conversation et ambiance propres au salon dans les serveurs Discord et les groupes sans fuite de mémoire privée, continuité des salons de travail et isolation des scènes partagées. |

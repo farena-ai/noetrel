@@ -14,6 +14,9 @@ import { adultModeOn } from './settings.ts';
 import { detectCrisis, disclosureDue, disclosureText, MINOR_BLOCK_REPLY, minorSexualMatch } from './safety.ts';
 import { crisisLines } from './crisis-lines.ts';
 import type { ChildProfile } from './family.ts';
+import { directorCueLine } from './director.ts';
+import { MIND_XRAY_INSTRUCTION } from './persona-session.ts';
+import { relationshipGraphOf } from './relationship-graph.ts';
 import { AheadTurn, type VoiceAheadEvent, type VoiceRoomCall } from './voice-room.ts';
 import { banterSpeaker, cleanGuestName, fallbackSpeaker, groupNote, guestId, guestLine, guestOf, MAX_DIRECT_REPLIES, otherLine, ownerLine, parseMentions, parseRouterAnswer, PASS_RE, planSpeakers, replyCap, ROUTER_SYSTEM, routerPrompt, type GroupGuest, type GroupRoom, type GroupRooms, type Speaker } from './group.ts';
 
@@ -125,6 +128,7 @@ function recentLines(viewer: RoundMember, owner: string, limit = 8): string[] {
     .map((m) => {
       const text = m.content.replace(/\s+/g, ' ').slice(0, 300);
       if (m.role === 'user') {
+        if (m.meta?.directorCue) return directorCueLine(text);
         const g = guestOf(m.meta);
         return g ? guestLine(g.name, owner, text).replace(`, another person in this group, not ${owner}`, '') : ownerLine(owner, text);
       }
@@ -275,6 +279,10 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     const household = h ? { people: [...new Set(members.filter((x) => x.person && x.person !== m.person).map((x) => h.names[x.person!] || 'someone'))], kids: h.kids } : undefined;
     // 2026-11-28: the others' ids, for her exclusivity (src/exclusivity.ts).
     const otherIds = members.filter((x) => x !== m).map((x) => x.id);
+    const isWorkRoom = room.roomKind === 'work' && !room.ownerAbsent && !guest && !o.household && !o.where;
+    const workRoomNote = isWorkRoom
+      ? ` This is an owner-authorized multi-companion Work Studio room bound to workspace "${room.workspace || 'main'}". You may collaborate directly with ${others}, inspect files, run tools (subject to approvals and sandbox rules), and hand off or review code with each other.`
+      : '';
     // C24: only the owner's own message may start a tool that needs his OK (the card goes to him).
     const group: GroupTurn = {
       ownerTurn: !guest && !reacted.has(m.id) && mode !== 'banter',
@@ -283,6 +291,8 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
       others,
       otherIds,
       approvals: !guest && mode !== 'banter',
+      ...(isWorkRoom ? { workRoom: true } : {}),
+      ...(room.mindXray ? { mindXray: true } : {}),
       ...(room.ownerAbsent ? { ownerAbsent: true, ...(room.guestContext ? { guestContext: room.guestContext } : {}), ...(room.guestLiveAlerts ? { guestLiveAlerts: true } : {}) } : {}),
       note: groupNote({
         name: m.speaker.name,
@@ -295,7 +305,7 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
         ...(guest ? { guest: guest.name } : {}),
         ...(room.ownerAbsent ? { ownerAbsent: true, ...(room.guestContext ? { guestContext: room.guestContext } : {}) } : {}),
         ...(household ? { household } : {}),
-      }) + (o.voice ? ` ${o.voice.note}` : ''),
+      }) + workRoomNote + (room.mindXray ? ` ${MIND_XRAY_INSTRUCTION}` : '') + (o.voice ? ` ${o.voice.note}` : ''),
     };
     if (referenceId) group.referenceId = referenceId;
     else if (sharedHistory) group.sharedHistory = true;
@@ -339,6 +349,10 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
         doneId = ev.messageId;
         continue;
       }
+      if (ev.type === 'thought') {
+        yield { ...ev, speaker: m.speaker };
+        continue;
+      }
       if (ev.type === 'error') {
         yield { ...ev, speaker: m.speaker };
         if (command || signal.aborted) stop = true;
@@ -368,6 +382,18 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
       const copy = x.app.store.addMessage(x.convId, 'assistant', msg.content, { groupFrom: { id: m.id, name: m.speaker.name }, speaker: m.speaker, ...(msg.meta?.blocked ? { blocked: msg.meta.blocked } : {}), ...(msg.meta?.model ? { model: msg.meta.model } : {}) });
       if (x === viewer) viewerMsg = copy.id;
       copies.push({ app: x.app, id: copy.id });
+      // 7.15.0 Wave 2: Peer companions evolve their relationship edge toward each other organically.
+      if (!msg.meta?.blocked && !room.private) {
+        try {
+          relationshipGraphOf(x.app.store.db).observeInteraction({
+            entityKind: 'companion',
+            entityId: m.id,
+            entityName: m.speaker.name,
+            text: msg.content,
+            nowIso: x.app.now().toISOString(),
+          });
+        } catch { /* best-effort */ }
+      }
     }
     replies++;
     spoken.push(m.id);

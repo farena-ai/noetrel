@@ -98,9 +98,9 @@ export function exclusivityDecision(i: DecisionInput): { adult: boolean; decline
  * For scopeAdult: `base` is today's adult rule for this turn. Returns whether the turn stays adult
  * and whether her exclusivity is why it does not. Her owner's own chats are never touched.
  */
-export function exclusivityGate(app: Pick<AppContext, 'settings'>, conv: Pick<Conversation, 'partner' | 'channel'>, opts: Pick<TurnOptions, 'group' | 'partnerAuthor'>, base: boolean): { allow: boolean; declined: boolean } {
+export function exclusivityGate(app: Pick<AppContext, 'settings'>, conv: Pick<Conversation, 'partner' | 'channel'>, opts: Pick<TurnOptions, 'group' | 'partnerAuthor' | 'soloGuest'>, base: boolean): { allow: boolean; declined: boolean } {
   const ex = exclusivityOf(app.settings.get());
-  if (opts.group?.ownerAbsent && opts.partnerAuthor && !opts.partnerAuthor.owner) {
+  if ((opts.group?.ownerAbsent || opts.soloGuest) && opts.partnerAuthor && !opts.partnerAuthor.owner) {
     if (!adultModeOn(app.settings.get())) return { allow: false, declined: false };
     const d = exclusivityDecision({ adultMode: true, placeAdult: true, kind: 'partner', author: opts.partnerAuthor, ex });
     return { allow: d.adult, declined: d.declined };
@@ -181,9 +181,9 @@ export function countDeclinedAttempt(
   conv: Pick<Conversation, 'id' | 'partner' | 'title' | 'channel'>,
   author: PartnerAuthor | undefined,
   text: string,
-  opts?: Pick<TurnOptions, 'group'>,
+  opts?: Pick<TurnOptions, 'group' | 'soloGuest'>,
 ): boolean {
-  const guestLive = Boolean(opts?.group?.ownerAbsent && opts.group.guestLiveAlerts === true && author?.platform === 'guest');
+  const guestLive = Boolean(((opts?.group?.ownerAbsent && opts.group.guestLiveAlerts === true) || (opts?.soloGuest && opts.soloGuest.liveAlerts === true)) && author?.platform === 'guest');
   if ((!conv.partner && !guestLive) || !author?.id) return false;
   const s = app.settings.get();
   if (!adultModeOn(s) || partnerAllowed(exclusivityOf(s), author) || !detectExplicit(text)) return false;

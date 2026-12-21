@@ -2,6 +2,35 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.15.0",
+   "date": "2026-12-21",
+   "title": "",
+   "items": [
+    {
+     "id": "7-15-0-one-on-one-guest-persona-chats-speak",
+     "kind": "new",
+     "text": "One-on-one guest persona chats (\"Speak as someone else\") with Sandbox or Canon modes, scenario branching, and Room Director mode with stage cues, private whispers."
+    },
+    {
+     "id": "7-15-0-continuous-inner-mind-per-companion",
+     "kind": "new",
+     "text": "Continuous Inner Mind per companion with dynamic drives, evolving stances, nightly sleep consolidation, curiosity follow-through."
+    },
+    {
+     "id": "7-15-0-multi-companion-co-dev-work-studios-peer",
+     "kind": "new",
+     "text": "Multi-companion Co-Dev Work Studios (peer ask, code review and isolated git worktree handoffs) and the Blinded Council with independent blinded positions."
+    },
+    {
+     "id": "7-15-0-opt-in-living-companion-community-glass",
+     "kind": "new",
+     "text": "Opt-in Living Companion Community (Glass House UI) with a dedicated life-model picker, hard daily token and dollar caps, Between-Us Hangouts, House Noticeboard.",
+     "link": "#view=msgs",
+     "owner": true
+    }
+   ]
+  },
+  {
    "version": "7.14.3",
    "date": "2026-12-20",
    "title": "",
@@ -127,23 +156,6 @@
      "try": [
       "feed-retry"
      ]
-    }
-   ]
-  },
-  {
-   "version": "7.12.5",
-   "date": "2026-12-19",
-   "title": "",
-   "items": [
-    {
-     "id": "7-12-5-review-supplemental-stories-separately-a",
-     "kind": "new",
-     "text": "Review supplemental stories separately and see how many expired."
-    },
-    {
-     "id": "7-12-5-one-expired-headline-no-longer",
-     "kind": "fixed",
-     "text": "One expired headline no longer hides fresh stories in the same batch."
     }
    ]
   }

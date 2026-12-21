@@ -50,8 +50,14 @@
   "codemap-store": {
     "1": "89c23ddfb285e60e"
   },
+  "community": {
+    "1": "1907f593c48a7a15"
+  },
   "conversation_atmosphere": {
     "1": "88d972215ed2d023"
+  },
+  "conversation_personas": {
+    "1": "6735b8791e7d95f6"
   },
   "courses": {
     "1": "985970654854bd3f"
@@ -169,6 +175,9 @@
   },
   "inner": {
     "1": "75fb441b5af020ed"
+  },
+  "inner_mind": {
+    "1": "1d9d9a0c0a2d95e0"
   },
   "job-recovery": {
     "1": "8a2fce52982547d5"
@@ -379,6 +388,9 @@
   },
   "refs": {
     "1": "fd3b7d78f2ef775f"
+  },
+  "relationship_graph": {
+    "1": "206a70c9991a680f"
   },
   "remote-repair": {
     "1": "5680e7b20768a405"

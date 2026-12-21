@@ -46,7 +46,10 @@ export function speakerHeader(div, sp) {
 /** The list row's label: the members' names. */
 export function groupTag(c) {
   const names = (c.group?.members ?? []).map((m) => m.name);
-  const base = names.length ? `👥 ${names.join(', ')}` : `👥 ${t('Group')}`;
+  const icon = c.group?.roomKind === 'director' ? '🎬' : c.group?.roomKind === 'work' ? '🛠' : '👥';
+  const base = names.length ? `${icon} ${names.join(', ')}` : `${icon} ${t('Group')}`;
+  if (c.group?.roomKind === 'director') return `${base} · ${t('Director')}`;
+  if (c.group?.roomKind === 'work') return `${base} · ${t('Studio')}`;
   return c.group?.ownerAbsent ? `${base} · ${c.group.guestName || t('Guest')}` : base;
 }
 
@@ -125,12 +128,19 @@ function syncCreate() {
   // A household group chat is never private: other people's companions answer with their own models.
   $('#gc-private').disabled = Boolean(dlg.editing) || dlg.pickedPeople.length > 0;
   if (dlg.pickedPeople.length) $('#gc-private').checked = false;
+  const kindEl = $('#gc-room-kind');
+  const roomKind = kindEl?.value || 'chat';
+  if (kindEl) kindEl.disabled = Boolean(dlg.editing) || dlg.pickedPeople.length > 0;
+  const wsRow = $('#gc-workspace-row');
+  if (wsRow) wsRow.hidden = roomKind !== 'work';
   const absentEl = $('#gc-owner-absent');
   if (absentEl) {
-    absentEl.disabled = Boolean(dlg.editing) || dlg.pickedPeople.length > 0;
-    if (dlg.pickedPeople.length) absentEl.checked = false;
+    const absentRow = $('#gc-owner-absent-row');
+    if (absentRow) absentRow.hidden = roomKind === 'director' || roomKind === 'work' || Boolean(dlg.editing && !dlg.editing.room.ownerAbsent);
+    absentEl.disabled = Boolean(dlg.editing) || dlg.pickedPeople.length > 0 || roomKind === 'director' || roomKind === 'work';
+    if (dlg.pickedPeople.length || roomKind === 'work') absentEl.checked = false;
     const guestBox = $('#gc-guest-box');
-    if (guestBox) guestBox.hidden = !absentEl.checked;
+    if (guestBox) guestBox.hidden = roomKind !== 'chat' || !absentEl.checked;
   }
   $('#gc-style-hint').textContent = t(STYLE_HINT[$('#gc-style').value] ?? STYLE_HINT.fits);
   // Phase 114 (§3.4): the value in words (0 calm, 1 some, 2 lively).
@@ -152,6 +162,13 @@ export function openGroupDialog(conv = null) {
   banterSeg?.sync();
   $('#gc-private').checked = Boolean(room?.private);
   $('#gc-private').disabled = Boolean(room);
+  if ($('#gc-room-kind')) {
+    $('#gc-room-kind').value = room?.roomKind ?? 'chat';
+    $('#gc-room-kind').disabled = Boolean(room);
+  }
+  if ($('#gc-workspace')) $('#gc-workspace').value = room?.workspace ?? 'main';
+  if ($('#gc-dont-spoil')) $('#gc-dont-spoil').checked = Boolean(room?.dontSpoilOwner);
+  if ($('#gc-mind-xray')) $('#gc-mind-xray').checked = Boolean(room?.mindXray);
   const absentEl = $('#gc-owner-absent');
   if (absentEl) {
     absentEl.checked = Boolean(room?.ownerAbsent);
@@ -282,8 +299,16 @@ export function groupStrip(conv) {
   );
   const guestBadge = $('#group-strip-guest');
   if (guestBadge) {
-    guestBadge.hidden = !room.ownerAbsent;
-    guestBadge.textContent = room.ownerAbsent ? t('Speaking as {name} · Owner absent', { name: room.guestName || t('Guest') }) : '';
+    if (room.roomKind === 'director') {
+      guestBadge.hidden = false;
+      guestBadge.textContent = room.dontSpoilOwner ? t('Director room · Surprise mode') : t('Director room · Owner absent');
+    } else if (room.roomKind === 'work') {
+      guestBadge.hidden = false;
+      guestBadge.textContent = t('Work studio · {ws}', { ws: room.workspace || 'main' });
+    } else {
+      guestBadge.hidden = !room.ownerAbsent;
+      guestBadge.textContent = room.ownerAbsent ? t('Speaking as {name} · Owner absent', { name: room.guestName || t('Guest') }) : '';
+    }
   }
   const links = (room.links ?? []).map((l) => `${BRIDGE_NAME[l.bridge] ?? l.bridge}: ${l.title}`);
   $('#group-strip-links').textContent = links.length ? t('Also on {places}', { places: links.join(', ') }) : '';
@@ -326,8 +351,9 @@ async function leave() {
 async function create() {
   $('#gc-error').textContent = '';
   const house = dlg.pickedPeople.length > 0;
-  const ownerAbsent = !house && Boolean($('#gc-owner-absent')?.checked);
-  const title = $('#gc-title').value.trim() || t('Group chat');
+  const roomKind = house ? 'chat' : ($('#gc-room-kind')?.value || 'chat');
+  const ownerAbsent = !house && (roomKind === 'director' || (roomKind === 'chat' && Boolean($('#gc-owner-absent')?.checked)));
+  const title = $('#gc-title').value.trim() || (roomKind === 'director' ? t('Director room') : roomKind === 'work' ? t('Work studio') : t('Group chat'));
   const body = house
     ? { title, people: dlg.pickedPeople, companions: dlg.picked, turnStyle: $('#gc-style').value, banter: Number($('#gc-banter').value) }
     : {
@@ -336,9 +362,13 @@ async function create() {
       turnStyle: $('#gc-style').value,
       banter: Number($('#gc-banter').value),
       private: $('#gc-private').checked,
+      roomKind,
+      ...(roomKind === 'work' ? { workspace: $('#gc-workspace')?.value.trim() || 'main' } : {}),
+      ...(Boolean($('#gc-dont-spoil')?.checked) ? { dontSpoilOwner: true } : {}),
+      ...(Boolean($('#gc-mind-xray')?.checked) ? { mindXray: true } : {}),
       ...(ownerAbsent ? {
         ownerAbsent: true,
-        guestName: $('#gc-guest-name')?.value.trim() || 'Guest',
+        guestName: $('#gc-guest-name')?.value.trim() || (roomKind === 'director' ? 'Scene' : 'Guest'),
         guestContext: $('#gc-guest-context')?.value.trim() || '',
         guestLiveAlerts: Boolean($('#gc-guest-alerts')?.checked),
       } : {}),
@@ -383,6 +413,22 @@ export function initGroups(opts) {
   $('#gc-title').addEventListener('change', () => {
     const title = $('#gc-title').value.trim();
     if (title) void autosave({ title });
+  });
+  $('#gc-room-kind')?.addEventListener('change', () => {
+    const k = $('#gc-room-kind').value;
+    if (k !== 'chat') dlg.pickedPeople = [];
+    if (k === 'director' && $('#gc-mind-xray')) $('#gc-mind-xray').checked = true;
+    renderPeople();
+    syncCreate();
+  });
+  $('#gc-workspace')?.addEventListener('change', () => {
+    if (dlg.editing?.room.roomKind === 'work') void autosave({ workspace: $('#gc-workspace').value.trim() || 'main' });
+  });
+  $('#gc-dont-spoil')?.addEventListener('change', () => {
+    if (dlg.editing) void autosave({ dontSpoilOwner: $('#gc-dont-spoil').checked });
+  });
+  $('#gc-mind-xray')?.addEventListener('change', () => {
+    if (dlg.editing) void autosave({ mindXray: $('#gc-mind-xray').checked });
   });
   $('#gc-owner-absent')?.addEventListener('change', () => {
     if ($('#gc-owner-absent').checked) dlg.pickedPeople = [];

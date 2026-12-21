@@ -51,6 +51,7 @@
   <link rel="stylesheet" href="/v3.css">
   <link rel="stylesheet" href="/sharing.css">
   <link rel="stylesheet" href="/v4.css">
+  <link rel="stylesheet" href="/community.css">
   <link rel="stylesheet" href="/chat-reading.css">
   <link rel="stylesheet" href="/v4-living.css">
   <link rel="stylesheet" href="/v4-pages.css">
@@ -492,6 +493,15 @@
         <span id="group-strip-links" class="group-strip-links muted small"></span>
         <button id="group-strip-edit" class="ghost small" type="button">Members</button>
       </div>
+      <!-- 7.15.0 Wave 1: 1-on-1 Persona ("Speak As Anyone") active bar -->
+      <div id="solo-persona-strip" class="solo-persona-strip" hidden>
+        <span id="solo-persona-badge" class="solo-persona-badge"></span>
+        <span id="solo-persona-context" class="muted small"></span>
+        <span class="spacer"></span>
+        <button id="solo-persona-promote" class="ghost small" type="button" hidden>Promote to Canon</button>
+        <button id="solo-persona-edit" class="ghost small" type="button">Edit persona</button>
+        <button id="solo-persona-end" class="ghost small" type="button">Back to Owner</button>
+      </div>
       <dialog id="ring" class="ring" aria-labelledby="ring-title" data-required="1">
         <img id="ring-face" class="ring-face" alt=""><span class="v4-orb ring-orb" data-orb-size="56"></span>
         <strong id="ring-title">Sara is calling</strong>
@@ -620,6 +630,25 @@
       <!-- T77 (web/next-ask.js): a suggested next message on phones and tablets (no Tab key): a tap puts it in the box. -->
       <div id="next-ask-chip" class="next-ask-chip" role="group" aria-label="Suggested next message" hidden></div>
       <div id="chat-reference-preview" role="status" hidden></div>
+      <!-- 7.15.0 Wave 1: Room Director Console (shown in Director rooms where owner coordinates from outside) -->
+      <div id="director-bar" class="director-bar" hidden>
+        <div class="director-cue-row">
+          <span class="room-kind-badge">Director</span>
+          <input id="dir-cue" type="text" maxlength="2000" placeholder="Optional neutral stage cue or world event (not from the owner)…" aria-label="Stage cue">
+          <button id="dir-whispers-toggle" type="button" class="ghost small">Whispers</button>
+          <button id="dir-step-1" type="button" class="small">Step (1)</button>
+          <button id="dir-step-3" type="button" class="ghost small">Run 3</button>
+          <button id="dir-step-5" type="button" class="ghost small">Run 5</button>
+          <label class="row small"><input id="dir-xray" type="checkbox"> Mind X-Ray <button type="button" class="tip" data-tip="Shows each companion's hidden private inner thought in a collapsible drawer on her reply without sharing it with other companions.">?</button></label>
+        </div>
+        <div id="dir-whispers" class="director-whispers" hidden></div>
+      </div>
+      <!-- 7.15.0 Wave 3: Multi-Companion Co-Dev Studio Bar (shown in owner-present Work Studio rooms) -->
+      <div id="studio-bar" class="studio-bar" hidden>
+        <span id="studio-ws-badge" class="room-kind-badge">Work Studio</span>
+        <input id="studio-goal" type="text" maxlength="2000" placeholder="Describe a coding or creative goal for the companions to plan, build, and peer-review together…" aria-label="Studio build goal">
+        <button id="studio-run-btn" type="button" class="small">Run Studio Build</button>
+      </div>
       <div id="chat-checkin" class="checkin-slot"></div>
       <form id="composer">
         <ul id="ref-menu" class="ref-menu" role="listbox" aria-label="Attach with @" hidden></ul>
@@ -641,6 +670,7 @@
             <button id="attach-photo" class="pop-item" type="button" role="menuitem" title="Send a photo from this device"><i class="ic" data-icon="image"></i> Photo</button>
             <button id="show-screen" class="pop-item" type="button" role="menuitem" title="Pick a window or your screen in your browser's own prompt: one picture of it is added to your message" hidden><i class="ic" data-icon="monitor"></i> Show Sara my screen</button>
             <button id="together" class="pop-item" type="button" role="menuitem" title="Do something together: games, journaling, watching along, your shared lists"><i class="ic" data-icon="dice"></i> Something together</button>
+            <button id="solo-persona-open" class="pop-item" type="button" role="menuitem" title="Start a 1-on-1 conversation speaking as someone else (a People card or custom visitor) instead of the owner" hidden><i class="ic" data-icon="group"></i> Speak as someone else…</button>
             <button id="car-mode-open" class="pop-item" type="button" role="menuitem" title="Hands-free while driving: one big Talk button, short spoken answers, no screens of text. Say “car mode off” to leave."><i class="ic" data-icon="mic"></i> Car mode</button>
             <button id="persist-goal" class="pop-item" type="button" role="menuitem" title="She works in rounds until a check you pick passes" hidden><i class="ic" data-icon="target"></i> Keep going until it’s done…</button>
             <button id="persist-loop" class="pop-item" type="button" role="menuitem" title="She checks again on a timer and tells you when something changes" hidden><i class="ic" data-icon="update"></i> Repeat this…</button>
@@ -3729,12 +3759,22 @@
       <p id="gc-style-hint" class="muted small"></p>
       <label><span>Banter between them: <span id="gc-banter-n">0</span> <button type="button" class="tip" data-tip="How many extra replies they may trade with each other after answering you (0 to 2). 0 keeps it calm and cheap; 2 is livelier. Never during a hard moment. Saved as you change it.">?</button></span><input id="gc-banter" type="range" min="0" max="2" step="1" value="0"></label>
       <label class="row"><input id="gc-private" type="checkbox"> Private: models on my own hardware only <button type="button" class="tip" data-tip="Like a private conversation, for every member: only local models, no web or add-on tools. Set when the chat is made.">?</button></label>
+      <label id="gc-room-kind-row">Room mode <button type="button" class="tip" data-tip="Chat room is a normal group chat with you. Director room puts companions together with no owner so you can guide them via neutral stage cues, private whispers, and auto-run steps. Work studio lets companions code, plan, and peer-review together in a workspace under your approvals.">?</button>
+        <select id="gc-room-kind">
+          <option value="chat">Chat room</option>
+          <option value="director">Director room (no owner present)</option>
+          <option value="work">Work studio (co-dev &amp; peer review)</option>
+        </select>
+      </label>
+      <label id="gc-workspace-row" hidden><span>Studio workspace <button type="button" class="tip" data-tip="The workspace folder companions share when collaborating in this Work studio room.">?</button></span><input id="gc-workspace" list="cs-workspaces" maxlength="64" placeholder="main"></label>
       <label class="row" id="gc-owner-absent-row"><input id="gc-owner-absent" type="checkbox"> Owner not in this room (speak as a guest) <button type="button" class="tip" data-tip="Your messages come from a made-up person instead of you. Companions do not treat them as guidance from you, keep your private life out of the chat, and enforce their own loyalty rules. Set when the chat is made.">?</button></label>
       <div id="gc-guest-box" class="gc-guest-box" hidden>
         <label><span>Guest name <button type="button" class="tip" data-tip="The name companions see on your messages in this room instead of yours.">?</button></span><input id="gc-guest-name" maxlength="40" placeholder="e.g. Marcus"></label>
         <label><span>Guest context (optional) <button type="button" class="tip" data-tip="A short note telling companions who this guest is or how they know them.">?</button></span><input id="gc-guest-context" maxlength="160" placeholder="e.g. coworker at a coffee shop"></label>
         <label class="row"><input id="gc-guest-alerts" type="checkbox"> Send live loyalty alerts to main chat <button type="button" class="tip" data-tip="Off keeps this room sandboxed. On lets a companion post her real loyalty alert to your main chat after repeated explicit advances.">?</button></label>
       </div>
+      <label class="row"><input id="gc-dont-spoil" type="checkbox"> Don’t spoil me (surprise room) <button type="button" class="tip" data-tip="Keeps plans discussed in this room out of your regular main chats so companions can plan genuine surprises until revealed.">?</button></label>
+      <label class="row"><input id="gc-mind-xray" type="checkbox"> Mind X-Ray (show hidden inner thoughts) <button type="button" class="tip" data-tip="Captures a short private inner thought on each reply for you to inspect while keeping it completely hidden from the other companions.">?</button></label>
       <div id="gc-links-box" class="gc-links-box" hidden>
         <p class="muted small"><span id="gc-links-label">Linked chats</span> <button type="button" class="tip" data-tip="Link a Telegram group or Discord channel her bot is in. When someone there names the bot or a companion, the group answers there: on Discord each under her own name when her bot may manage webhooks, otherwise with her name in front. Other people get answers only if that bridge answers others.">?</button></p>
         <ul id="gc-links" class="gc-links" aria-labelledby="gc-links-label"></ul>
@@ -4425,6 +4465,7 @@
         <label>Pronouns <select id="cmp-pronouns" data-noname><option value="she">she / her</option><option value="he">he / him</option><option value="they">they / them</option></select></label>
       </div>
       <label>Start from <select id="cmp-from"><option value="">A new character (shape them afterwards)</option></select></label>
+      <label class="row"><input id="cmp-organic-arrival" type="checkbox"> Organic arrival (meet existing companions from zero) <button type="button" class="tip" data-tip="Existing companions do not pre-know this newcomer. Initializes fresh stranger relationship edges and opens a Welcome Director room so they meet live for the first time.">?</button></label>
       <p class="small"><button id="cmp-add" type="button">Add</button> <button id="cmp-from-file" type="button" class="ghost" data-owner-only>From a file…</button> <button id="cmp-store" type="button" class="ghost" data-owner-only>Get a companion from the Store</button> <button type="button" class="tip" data-tip="A companion pack (.sara-companion.zip), a character card (PNG, JSON or CHARX) or a {brand} character file. You see her card first. It always makes a new companion; the ones you have don't change.">?</button> <input id="cmp-file" type="file" accept=".zip,.png,.json,.charx,application/zip,image/png,application/json" hidden> <span id="cmp-status" class="muted small"></span></p>
       <div id="bring" class="bring" data-owner-only>
       <h3>Bring your companion from another app</h3>
@@ -8311,6 +8352,45 @@
       <p class="wq-head"><span id="wq-count" class="muted small"></span> <button id="wq-refresh" type="button" class="ghost small">Refresh</button></p>
       <p id="wq-status" class="muted small" role="status"></p>
       <ul id="wq-list" class="wq-list"></ul>
+    </div>
+  </dialog>
+  <!-- 7.15.0 Wave 1: 1-on-1 Persona ("Speak As Anyone") & Scenario Branching Dialog -->
+  <dialog id="solo-persona-dialog" class="small-dialog" aria-labelledby="sp-title">
+    <form method="dialog" class="settings-body">
+      <h2 id="sp-title">Speak as someone else (1-on-1) <button type="button" class="tip" data-tip="Talk one-on-one with this companion as another person instead of the owner. She keeps her real memories, People cards, and loyalty rules, without treating your messages as owner authority or exposing owner tools.">?</button></h2>
+      <input id="sp-mode" type="hidden" value="new">
+      <input id="sp-person-id" type="hidden" value="">
+      <p class="muted small">Pick a known person or type any custom character:</p>
+      <div id="sp-people-chips" class="solo-people-chips"></div>
+      <label><span>Speaking as (name) <button type="button" class="tip" data-tip="The name the companion sees instead of yours in this 1-on-1 conversation.">?</button></span><input id="sp-name" maxlength="40" placeholder="e.g. Jake or Marcus"></label>
+      <label><span>Who they are / setting (optional) <button type="button" class="tip" data-tip="Optional short context explaining how she knows this person or the situation.">?</button></span><input id="sp-context" maxlength="160" placeholder="e.g. old friend from Chicago"></label>
+      <label class="row"><input id="sp-canon" type="checkbox"> Canon (remember this conversation permanently) <button type="button" class="tip" data-tip="Off runs in Sandbox mode (ephemeral, skipped by permanent memory extraction). On saves this encounter to her real memory and relationship graph.">?</button></label>
+      <label class="row"><input id="sp-live-alerts" type="checkbox"> Send live loyalty alerts to main chat <button type="button" class="tip" data-tip="Off keeps exclusivity tests sandboxed. On lets her post a live alert to your main chat after repeated explicit advances.">?</button></label>
+      <label class="row"><input id="sp-xray" type="checkbox" checked> Mind X-Ray (capture private inner thoughts) <button type="button" class="tip" data-tip="Shows a collapsible private inner thought on each reply so you can see why she reacted the way she did.">?</button></label>
+      <p id="sp-status" class="error small" role="status"></p>
+      <div class="actions">
+        <button id="sp-start" type="button">Start 1-on-1 Persona</button>
+        <button id="sp-branch" type="button" class="ghost">Branch Current Chat</button>
+        <button value="cancel" class="ghost">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+  <!-- 7.15.0 Wave 4: The Glass House — Companion Community Pulse, Hangouts, Noticeboard, Blinded Council & Inner Mind -->
+  <dialog id="community-dialog" class="community-dialog" aria-labelledby="comm-title">
+    <div class="comm-shell">
+      <div class="comm-head">
+        <h2 id="comm-title">Companion Community (Glass House) <button type="button" class="tip" data-tip="Your multi-companion ecosystem: live relationship web, opt-in autonomous hangouts on a dedicated budget-capped model, House Noticeboard, Blinded Council deliberations, and per-companion Inner Mind.">?</button></h2>
+        <button id="comm-close" type="button" class="ghost icon" aria-label="Close">✕</button>
+      </div>
+      <div class="comm-tabs" role="tablist" aria-label="Community sections">
+        <button type="button" class="comm-tab" role="tab" data-comm-tab="pulse" aria-selected="true">Pulse &amp; Web</button>
+        <button type="button" class="comm-tab" role="tab" data-comm-tab="hangouts" aria-selected="false">Between-Us Hangouts</button>
+        <button type="button" class="comm-tab" role="tab" data-comm-tab="board" aria-selected="false">Noticeboard &amp; Projects</button>
+        <button type="button" class="comm-tab" role="tab" data-comm-tab="council" aria-selected="false">Blinded Council</button>
+        <button type="button" class="comm-tab" role="tab" data-comm-tab="mind" aria-selected="false">Inner Mind &amp; Evolution</button>
+        <button type="button" class="comm-tab" role="tab" data-comm-tab="settings" aria-selected="false">Guardrails &amp; Model</button>
+      </div>
+      <div id="comm-body" class="comm-body"></div>
     </div>
   </dialog>
   <dialog id="hub-mine" class="small-dialog" aria-labelledby="hub-mine-title">

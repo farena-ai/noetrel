@@ -112,8 +112,11 @@ import { appIconInfo, manifestIcons, serveAppIcon } from './app-icon.ts';
 import { serveAlive } from './alive-serve.ts';
 import { cleanTags, CONVERSATION_MODES, Store, type Conversation, type ConversationMode, type StoredMessage } from './store.ts';
 import { titleView } from './titles.ts';
-import { clampBanter, cleanGuestContext, cleanGuestName, GROUP_CHANNEL, groupRooms, guestId, isGroupChannel, MAX_MEMBERS, MIN_MEMBERS, TURN_STYLES, type GroupGuest, type GroupRoom, type TurnStyle } from './group.ts';
+import { clampBanter, cleanGuestContext, cleanGuestName, cleanRoomKind, GROUP_CHANNEL, groupRooms, guestId, isGroupChannel, MAX_MEMBERS, MIN_MEMBERS, TURN_STYLES, type GroupGuest, type GroupRoom, type RoomKind, type TurnStyle } from './group.ts';
 import { runGroupRound, type RoundMember } from './group-round.ts';
+import { cleanDirectorCue, cleanWhisper, MAX_DIRECTOR_TURNS, runDirectorStep } from './director.ts';
+import { runCompanionStudio } from './companion-studio.ts';
+import { personaStoreOf, soloGuestId } from './persona-session.ts';
 import { voiceRooms } from './voice-room.ts';
 import { changeMembers, MembersError } from './group-members.ts';
 import { householdRoomRoute, householdRoomOf, streamHouseholdRound } from './household-room-routes.ts';
@@ -255,6 +258,7 @@ import { createModelTestsRoutes } from './routes/model-tests.ts';
 import { createHerRoutes } from './routes/her.ts';
 import { createWorkflowRoutes } from './routes/workflows.ts';
 import { createRealismRoutes } from './routes/realism.ts';
+import { createCommunityRoutes } from './routes/community.ts';
 import { createVoiceRoutes } from './routes/voice.ts';
 import { createLiveUpgrade } from './routes/live.ts';
 import { refuseUpgrade } from './ws.ts';
@@ -861,8 +865,24 @@ export function createSaraServer(opts: ServerOptions): Server {
     // EC3: the turn's metrics and trace (never its text); `outcome` stays 'error' if the turn throws.
     const watch = telemetry.turn(cx, conversationId);
     let outcome: 'ok' | 'error' | 'stopped' = 'error';
+    // 7.15.0 Wave 1: 1-on-1 Persona ("Speak As Anyone") automatically applies guest isolation + memory boundary.
+    const persona = shared && !opts.group && !opts.soloGuest && !partner ? personaStoreOf(cx.store.db).get(conversationId) : undefined;
+    const effectiveOpts: TurnOptions = persona
+      ? {
+          ...opts,
+          soloGuest: {
+            guestName: persona.guestName,
+            ...(persona.guestContext ? { guestContext: persona.guestContext } : {}),
+            personId: persona.personId ?? null,
+            canon: persona.canon,
+            liveAlerts: persona.liveAlerts,
+            mindXray: persona.mindXray,
+          },
+          partnerAuthor: { platform: 'guest', id: soloGuestId(conversationId, persona.guestName), name: persona.guestName },
+        }
+      : opts;
     try {
-      for await (const ev of watch.wrap(runTurn(cx, conversationId, content, controller.signal, opts))) {
+      for await (const ev of watch.wrap(runTurn(cx, conversationId, content, controller.signal, effectiveOpts))) {
         watch.event(ev);
         trackActivity(turn, ev);
         onEvent(ev);
@@ -1026,6 +1046,10 @@ export function createSaraServer(opts: ServerOptions): Server {
     turnStyle: room.turnStyle,
     banter: room.banter,
     private: room.private,
+    ...(room.roomKind && room.roomKind !== 'chat' ? { roomKind: room.roomKind } : {}),
+    ...(room.workspace ? { workspace: room.workspace } : {}),
+    ...(room.dontSpoilOwner ? { dontSpoilOwner: true } : {}),
+    ...(room.mindXray ? { mindXray: true } : {}),
     ...(room.ownerAbsent ? {
       ownerAbsent: true,
       guestName: cleanGuestName(room.guestName),
@@ -1519,6 +1543,7 @@ export function createSaraServer(opts: ServerOptions): Server {
   const herRoutes = createHerRoutes(ctx);
   const workflowRoutes = createWorkflowRoutes(ctx);
   const realismRoutes = createRealismRoutes(ctx);
+  const communityRoutes = createCommunityRoutes(ctx);
   const voiceRoutes = createVoiceRoutes(ctx);
   const homeAssistantApi = createHomeAssistantApi(ctx);
   // U4.25: the browser extension (src/routes/extension.ts; docs/EXTENSION.md).
@@ -2892,6 +2917,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     if ((await herRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await workflowRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await realismRoutes(req, res, method, parts)) !== NEXT) return;
+    if ((await communityRoutes(req, res, method, parts)) !== NEXT) return;
 
     // Voice: voice settings and notes, calls (ringing), video frames, push notifications, live-call status: src/routes/voice.ts.
     // Phase 126: Hey Sara: phrases, devices, the claim and the wake turn: src/routes/wake.ts.
@@ -3382,21 +3408,27 @@ export function createSaraServer(opts: ServerOptions): Server {
         if (ids.some((id) => !cm.get(id))) throw new HttpError(400, 'No such companion.');
         const title = String(body.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Group chat';
         const turnStyle: TurnStyle = (TURN_STYLES as readonly string[]).includes(String(body.turnStyle)) ? (String(body.turnStyle) as TurnStyle) : 'fits';
-        const ownerAbsent = body.ownerAbsent === true;
+        const roomKind: RoomKind = cleanRoomKind(body.roomKind);
+        const ownerAbsent = roomKind === 'director' || (roomKind !== 'work' && body.ownerAbsent === true);
+        const workspace = roomKind === 'work' && body.workspace !== undefined ? validWorkspace(body.workspace) : roomKind === 'work' ? 'main' : undefined;
         const room = rooms().create({
           title,
           members: ids,
           turnStyle,
           banter: clampBanter(body.banter),
           private: body.private === true,
+          roomKind,
+          ...(workspace ? { workspace } : {}),
+          ...(body.dontSpoilOwner === true ? { dontSpoilOwner: true } : {}),
+          ...(body.mindXray === true ? { mindXray: true } : {}),
           ...(ownerAbsent ? {
             ownerAbsent: true,
-            guestName: cleanGuestName(body.guestName),
+            guestName: cleanGuestName(body.guestName || (roomKind === 'director' ? 'Scene' : 'Guest')),
             guestContext: cleanGuestContext(body.guestContext),
             guestLiveAlerts: body.guestLiveAlerts === true,
           } : {}),
         }, app.now());
-        const copies = ids.map((id) => cm.get(id)!.app.store.createConversation({ title, channel: GROUP_CHANNEL, channelKey: room.id, private: room.private }));
+        const copies = ids.map((id) => cm.get(id)!.app.store.createConversation({ title, channel: GROUP_CHANNEL, channelKey: room.id, private: room.private, ...(workspace ? { workspace, mode: 'coding' as const } : {}) }));
         const mine = ids.indexOf(app.companionId ?? 'main');
         // Made from a companion who isn't in it: the app switches to the first member.
         return send(res, 201, { room: roomView(room), conversationId: copies[Math.max(0, mine)].id, companion: mine >= 0 ? null : ids[0] });
@@ -3411,6 +3443,9 @@ export function createSaraServer(opts: ServerOptions): Server {
           ...(title ? { title } : {}),
           ...(turnStyle ? { turnStyle } : {}),
           ...(body.banter !== undefined ? { banter: clampBanter(body.banter) } : {}),
+          ...(body.dontSpoilOwner !== undefined ? { dontSpoilOwner: body.dontSpoilOwner === true } : {}),
+          ...(body.mindXray !== undefined ? { mindXray: body.mindXray === true } : {}),
+          ...(room.roomKind === 'work' && body.workspace !== undefined ? { workspace: validWorkspace(body.workspace) } : {}),
           ...(room.ownerAbsent && body.guestName !== undefined ? { guestName: cleanGuestName(body.guestName) } : {}),
           ...(room.ownerAbsent && body.guestContext !== undefined ? { guestContext: cleanGuestContext(body.guestContext) } : {}),
           ...(room.ownerAbsent && body.guestLiveAlerts !== undefined ? { guestLiveAlerts: body.guestLiveAlerts === true } : {}),
@@ -3456,6 +3491,110 @@ export function createSaraServer(opts: ServerOptions): Server {
         if (place.bridge === 'discord') await cm.get(place.via)?.app.bridges?.discord?.prepareRoom(place.key).catch(() => undefined);
         return send(res, 200, { room: roomView(rooms().get(b) ?? linked) });
       }
+      // 7.15.0 Wave 1: Director / Room Coordinator step & stage cue streaming (owner directs from outside).
+      if (b && c === 'director' && (parts[3] === 'step' || parts[3] === 'cue') && method === 'POST') {
+        requireDisclosure(req);
+        const room = rooms().get(b);
+        if (!room) throw new HttpError(404, 'This group chat is gone.');
+        const members = room.members.flatMap((id, i): RoundMember[] => {
+          const a = companionApp(id);
+          const copy = a?.store.findChannelConversation(GROUP_CHANNEL, room.id);
+          return a && copy ? [{ id, app: a, convId: copy.id, speaker: { id, name: a.persona.name, color: i } }] : [];
+        });
+        if (!members.length) throw new HttpError(400, 'No active companions in this room.');
+        const rs = rooms();
+        if (rs.isBusy(room.id)) throw new HttpError(409, 'The room is still answering. Wait or press Stop.');
+        const body = await readJson(req);
+        const cue = body.cue !== undefined ? cleanDirectorCue(body.cue) : '';
+        const turns = parts[3] === 'cue'
+          ? Math.max(1, Math.min(MAX_DIRECTOR_TURNS, Math.round(Number(body.autoTurns ?? body.turns ?? 2) || 2)))
+          : Math.max(1, Math.min(MAX_DIRECTOR_TURNS, Math.round(Number(body.turns ?? 1) || 1)));
+        const rawWhispers = body.whispers && typeof body.whispers === 'object' ? (body.whispers as Record<string, unknown>) : {};
+        const whispers: Record<string, string> = {};
+        for (const [k, v] of Object.entries(rawWhispers)) {
+          const w = cleanWhisper(v);
+          if (w && room.members.includes(k)) whispers[k] = w;
+        }
+        const focusSpeakerId = typeof body.focusSpeakerId === 'string' && room.members.includes(body.focusSpeakerId) ? body.focusSpeakerId : undefined;
+        const mindXray = body.mindXray === true || room.mindXray === true;
+        const viewerId = members.some((m) => m.id === (app.companionId ?? 'main')) ? (app.companionId ?? 'main') : members[0].id;
+        const viewerConvId = members.find((m) => m.id === viewerId)!.convId;
+        res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no', connection: 'keep-alive', ...SECURITY_HEADERS });
+        const write = (chunk: string) => {
+          if (!res.destroyed && !res.writableEnded) res.write(chunk);
+        };
+        const heartbeat = setInterval(() => write(': ping\n\n'), 15_000);
+        const controller = new AbortController();
+        const turn: ActiveTurn = { controller, startedAt: app.now().toISOString(), status: 'thinking', detail: '', approvals: new Map() };
+        rs.setBusy(room.id, controller);
+        active.set(viewerConvId, turn);
+        app.events?.publish({ type: 'turn', conversationId: viewerConvId, state: 'started' });
+        try {
+          for await (const ev of runDirectorStep({ room, rooms: rs, members, viewerId, ...(cue ? { cue } : {}), turns, whispers, ...(focusSpeakerId ? { focusSpeakerId } : {}), mindXray, signal: controller.signal })) {
+            if (ev.type === 'speaker') {
+              turn.status = 'thinking';
+              turn.detail = ev.speaker?.name ?? '';
+            } else if (ev.type !== 'retract' && ev.type !== 'group_done' && ev.type !== 'voice_ahead') trackActivity(turn, ev);
+            write(`event: ${ev.type}\ndata: ${JSON.stringify(ev)}\n\n`);
+          }
+        } finally {
+          clearInterval(heartbeat);
+          rs.setBusy(room.id, null);
+          active.delete(viewerConvId);
+          app.events?.publish({ type: 'turn', conversationId: viewerConvId, state: 'ended' });
+          if (!res.writableEnded) res.end();
+        }
+        return;
+      }
+      // 7.15.0 Wave 3: Multi-Companion Co-Dev Studio run (owner-present Work Studio room).
+      if (b && c === 'studio' && parts[3] === 'run' && method === 'POST') {
+        requireDisclosure(req);
+        const room = rooms().get(b);
+        if (!room) throw new HttpError(404, 'This group chat is gone.');
+        if (room.roomKind !== 'work' || room.ownerAbsent) throw new HttpError(400, 'Co-Dev Studio runs require an owner-present Work Studio room.');
+        const members = room.members.flatMap((id, i): RoundMember[] => {
+          const a = companionApp(id);
+          const copy = a?.store.findChannelConversation(GROUP_CHANNEL, room.id);
+          return a && copy ? [{ id, app: a, convId: copy.id, speaker: { id, name: a.persona.name, color: i } }] : [];
+        });
+        if (members.length < 2) throw new HttpError(400, 'Co-Dev Studio needs at least two active companions in the room.');
+        const rs = rooms();
+        if (rs.isBusy(room.id)) throw new HttpError(409, 'The studio is already running. Wait or press Stop.');
+        const body = await readJson(req);
+        const goal = String(body.goal ?? '').replace(/\s+/g, ' ').trim();
+        if (!goal) throw new HttpError(400, 'Describe the build goal first.');
+        const viewerId = members.some((m) => m.id === (app.companionId ?? 'main')) ? (app.companionId ?? 'main') : members[0].id;
+        const viewerConvId = members.find((m) => m.id === viewerId)!.convId;
+        res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no', connection: 'keep-alive', ...SECURITY_HEADERS });
+        const write = (chunk: string) => {
+          if (!res.destroyed && !res.writableEnded) res.write(chunk);
+        };
+        const heartbeat = setInterval(() => write(': ping\n\n'), 15_000);
+        const controller = new AbortController();
+        const turn: ActiveTurn = { controller, startedAt: app.now().toISOString(), status: 'thinking', detail: '', approvals: new Map() };
+        rs.setBusy(room.id, controller);
+        active.set(viewerConvId, turn);
+        app.events?.publish({ type: 'turn', conversationId: viewerConvId, state: 'started' });
+        try {
+          for await (const ev of runCompanionStudio({ room, rooms: rs, members, viewerId, goal, signal: controller.signal })) {
+            if (ev.type === 'speaker') {
+              turn.status = 'thinking';
+              turn.detail = ev.speaker?.name ?? '';
+            } else if (ev.type === 'studio_phase') {
+              turn.status = 'thinking';
+              turn.detail = ev.label;
+            } else if (ev.type !== 'retract' && ev.type !== 'group_done' && ev.type !== 'voice_ahead') trackActivity(turn, ev);
+            write(`event: ${ev.type}\ndata: ${JSON.stringify(ev)}\n\n`);
+          }
+        } finally {
+          clearInterval(heartbeat);
+          rs.setBusy(room.id, null);
+          active.delete(viewerConvId);
+          app.events?.publish({ type: 'turn', conversationId: viewerConvId, state: 'ended' });
+          if (!res.writableEnded) res.end();
+        }
+        return;
+      }
     }
     if (a === 'conversations') {
       if (!b && method === 'GET') {
@@ -3465,11 +3604,13 @@ export function createSaraServer(opts: ServerOptions): Server {
         const roomMap = opts.demo ? undefined : roomsByKey(app);
         // 3.0.3: what needs the person in each chat (a waiting approval, her question, a failed run not seen yet).
         const needs = opts.demo ? new Map<string, NeedsYou>() : needsYouMap(app);
+        const personaMap = opts.demo ? undefined : new Map(personaStoreOf(app.store.db).list().map((p) => [p.conversationId, p]));
         const view = (c: Conversation) => {
           const chip = roomMap && roomChip(roomOfConversation(app, c, roomMap));
           const n = needs.get(c.id);
+          const soloGuest = personaMap?.get(c.id);
           // Y5: her home chat (what she sends on her own) is marked, so the app keeps it first in the list.
-          return { ...c, working: active.has(c.id) || (isGroupChannel(c.channel) && (rooms().isBusy(String(c.channelKey)) || Boolean(householdRoomOf(c, spaceId)?.busy()))), ...groupInfo(c), ...(chip ? { room: chip } : {}), ...(n ? { needsYou: n } : {}), ...(isHomeChat(c) ? { home: true } : {}) };
+          return { ...c, working: active.has(c.id) || (isGroupChannel(c.channel) && (rooms().isBusy(String(c.channelKey)) || Boolean(householdRoomOf(c, spaceId)?.busy()))), ...groupInfo(c), ...(soloGuest ? { soloGuest } : {}), ...(chip ? { room: chip } : {}), ...(n ? { needsYou: n } : {}), ...(isHomeChat(c) ? { home: true } : {}) };
         };
         const q = new URL(req.url ?? '/', 'http://x').searchParams;
         const activeProjects = () => (app.planner?.projects() ?? []).map((p) => p.id);
@@ -3514,21 +3655,31 @@ export function createSaraServer(opts: ServerOptions): Server {
           return send(res, 201, { ...conv, offRecord: true, ...neverIds.tag(conv.id) });
         }
         const project = body.projectId !== undefined && body.projectId !== null ? projectOrThrow(body.projectId) : null;
-        return send(
-          res,
-          201,
-          app.store.createConversation({
-            providerId: body.providerId ? String(body.providerId) : null,
-            model: body.model ? String(body.model) : null,
-            projectId: project?.id ?? null,
-            // A project's workspace is the default for its new conversations.
-            ...(body.workspace !== undefined ? { workspace: validWorkspace(body.workspace) } : project?.workspace ? { workspace: project.workspace } : {}),
-            ...(body.mode !== undefined ? { mode: validMode(body.mode) } : {}),
-            ...(body.private !== undefined ? { private: Boolean(body.private) } : {}),
-            // 3.3.0: the first-run guide names the first chat ("Chat with Sara").
-            ...(typeof body.title === 'string' && body.title.trim() ? { title: body.title.replace(/\s+/g, ' ').trim().slice(0, 80) } : {}),
-          }),
-        );
+        const sg = body.soloGuest && typeof body.soloGuest === 'object' ? (body.soloGuest as Record<string, unknown>) : null;
+        const defaultTitle = sg ? `As ${cleanGuestName(sg.guestName)}` : undefined;
+        const created = app.store.createConversation({
+          providerId: body.providerId ? String(body.providerId) : null,
+          model: body.model ? String(body.model) : null,
+          projectId: project?.id ?? null,
+          // A project's workspace is the default for its new conversations.
+          ...(body.workspace !== undefined ? { workspace: validWorkspace(body.workspace) } : project?.workspace ? { workspace: project.workspace } : {}),
+          ...(body.mode !== undefined ? { mode: validMode(body.mode) } : {}),
+          ...(body.private !== undefined ? { private: Boolean(body.private) } : {}),
+          // 3.3.0: the first-run guide names the first chat ("Chat with Sara").
+          ...(typeof body.title === 'string' && body.title.trim() ? { title: body.title.replace(/\s+/g, ' ').trim().slice(0, 80) } : defaultTitle ? { title: defaultTitle } : {}),
+        });
+        let soloGuest: ReturnType<ReturnType<typeof personaStoreOf>['set']> | undefined;
+        if (sg && !opts.demo) {
+          soloGuest = personaStoreOf(app.store.db).set(created.id, {
+            guestName: cleanGuestName(sg.guestName),
+            ...(sg.guestContext !== undefined ? { guestContext: cleanGuestContext(sg.guestContext) } : {}),
+            ...(sg.personId !== undefined ? { personId: sg.personId === null ? null : Number(sg.personId) } : {}),
+            canon: sg.canon === true,
+            liveAlerts: sg.liveAlerts === true,
+            mindXray: sg.mindXray === true,
+          }, app.now().toISOString());
+        }
+        return send(res, 201, { ...created, ...(soloGuest ? { soloGuest } : {}) });
       }
       if (b) {
         const cx = ctxOf(b);
@@ -3637,15 +3788,64 @@ export function createSaraServer(opts: ServerOptions): Server {
             return send(res, 200, { activity: null });
           }
         }
+        // 7.15.0 Wave 1: 1-on-1 Persona ("Speak As Anyone") management & Scenario Branching.
+        if (c === 'persona' && !offRecord && !opts.demo && !isGroupChannel(conv.channel)) {
+          const ps = personaStoreOf(cx.store.db);
+          if (!parts[3] && method === 'GET') return send(res, 200, { persona: ps.get(b) ?? null });
+          if (!parts[3] && method === 'PUT') {
+            const body = await readJson(req);
+            const updated = ps.set(b, {
+              guestName: cleanGuestName(body.guestName),
+              ...(body.guestContext !== undefined ? { guestContext: cleanGuestContext(body.guestContext) } : {}),
+              ...(body.personId !== undefined ? { personId: body.personId === null ? null : Number(body.personId) } : {}),
+              ...(body.canon !== undefined ? { canon: body.canon === true } : {}),
+              ...(body.liveAlerts !== undefined ? { liveAlerts: body.liveAlerts === true } : {}),
+              ...(body.mindXray !== undefined ? { mindXray: body.mindXray === true } : {}),
+            }, app.now().toISOString());
+            return send(res, 200, { persona: updated });
+          }
+          if (parts[3] === 'promote' && !parts[4] && method === 'POST') {
+            const promoted = ps.promoteToCanon(b, app.now().toISOString());
+            if (!promoted) throw new HttpError(404, 'No guest persona on this conversation.');
+            return send(res, 200, { persona: promoted });
+          }
+          if (!parts[3] && method === 'DELETE') {
+            ps.clear(b);
+            return send(res, 200, { ok: true, persona: null });
+          }
+        }
+        if (c === 'branch-scenario' && !parts[3] && method === 'POST' && !offRecord && !opts.demo && !isGroupChannel(conv.channel)) {
+          const body = await readJson(req);
+          const guestName = cleanGuestName(body.guestName || 'Guest');
+          const guestContext = cleanGuestContext(body.guestContext);
+          const copyCount = Math.max(0, Math.min(20, Math.round(Number(body.copyMessages ?? 0) || 0)));
+          const title = String(body.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 80) || `Scenario: ${guestName}`;
+          const branched = cx.store.createConversation({ title, private: conv.private });
+          if (copyCount > 0) {
+            const recent = cx.store.messagesPage(b, { limit: copyCount }).messages.filter((m) => m.role === 'user' || m.role === 'assistant');
+            for (const m of recent) cx.store.addMessage(branched.id, m.role, m.content, { ...(m.meta ?? {}), branchedFrom: b, sandbox: true });
+          }
+          const soloGuest = personaStoreOf(cx.store.db).set(branched.id, {
+            guestName,
+            ...(guestContext ? { guestContext } : {}),
+            personId: body.personId !== undefined && body.personId !== null ? Number(body.personId) : null,
+            canon: false,
+            liveAlerts: body.liveAlerts === true,
+            mindXray: body.mindXray !== false,
+            branchedFrom: b,
+          }, app.now().toISOString());
+          return send(res, 201, { ...branched, soloGuest });
+        }
         if (!c && method === 'GET') {
           // Phase 22: ?limit=N sends only the latest N messages (long conversations load fast);
           // without it, everything (phone apps and older clients).
           const { limit } = pageOpts();
           const page = limit ? cx.store.messagesPage(b, { limit }) : { messages: cx.store.messages(b), earlier: 0 };
           const ts = cx.store.titleState(b);
+          const soloGuest = !offRecord && !opts.demo ? personaStoreOf(cx.store.db).get(b) : undefined;
           // 3.0.3: opening it is seeing it: a failed run here no longer needs the person (other tabs follow).
           if (!offRecord && app.runs?.markSeen(b)) app.events?.publish({ type: 'needs', conversationId: b });
-          return send(res, 200, { ...conv, ...(offRecord ? { offRecord: true, ...neverIds.tag(b) } : {}), ...titleView(cx, conv, ts), ...(offRecord ? { titleNever: 'off-record' } : {}), ...groupInfo(conv), ...sceneInfo(cx, conv), messages: page.messages.map(view), earlier: page.earlier, pinned: pins(), activity: activityView(b), together: cx.together?.activity(b) ?? null, pending: pendOf(b).list(b) });
+          return send(res, 200, { ...conv, ...(offRecord ? { offRecord: true, ...neverIds.tag(b) } : {}), ...titleView(cx, conv, ts), ...(offRecord ? { titleNever: 'off-record' } : {}), ...groupInfo(conv), ...(soloGuest ? { soloGuest } : {}), ...sceneInfo(cx, conv), messages: page.messages.map(view), earlier: page.earlier, pinned: pins(), activity: activityView(b), together: cx.together?.activity(b) ?? null, pending: pendOf(b).list(b) });
         }
         // 3.0.3: the open chat watched her turn end (a failure seen live doesn't light the needs-you dot).
         if (c === 'seen' && !parts[3] && method === 'POST') {
