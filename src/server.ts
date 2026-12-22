@@ -2,6 +2,7 @@
 import { mcpOAuthCallback } from './routes/mcp-signin.ts';
 import { ViewTicketStore } from './view-ticket.ts';
 import { buildModelScorecard } from './model-scorecard.ts';
+import { listProviderHealth, resetProviderHealth } from './model-cascade.ts';
 import { rankModelsForRole, type AutoRouteRole } from './scorecard-route.ts';
 import { listMissionRuns, pauseMissionRun, steerMissionRun, subscribeMissionEvents, upsertMissionRun } from './mission-control.ts';
 import { runWorkspaceCommand } from './project-terminal.ts';
@@ -2057,6 +2058,22 @@ export function createSaraServer(opts: ServerOptions): Server {
       const candidates = scorecard.map((r) => r.model);
       return send(res, 200, { role, ranked: rankModelsForRole(scorecard, candidates, role) });
     }
+    if (a === 'models' && b === 'health' && !c && method === 'GET') {
+      const provs = app.settings.get().providers ?? [];
+      const ids = provs.map((p) => p.id);
+      const scope = app.rootDir ?? app.dataDir;
+      const health = listProviderHealth(ids, app.now().getTime(), scope).map((h) => ({
+        ...h,
+        label: provs.find((p) => p.id === h.providerId)?.label ?? h.providerId,
+      }));
+      return send(res, 200, { providers: health });
+    }
+    if (a === 'models' && b === 'health' && c === 'reset' && method === 'POST' && !opts.demo && !opts.member) {
+      const body = await readJson(req).catch(() => ({}) as Record<string, unknown>);
+      const pid = typeof body.providerId === 'string' && body.providerId.trim() ? body.providerId.trim() : undefined;
+      resetProviderHealth(pid, app.rootDir ?? app.dataDir);
+      return send(res, 200, { ok: true, providerId: pid ?? null });
+    }
     if (a === 'checkpoints' && !b && method === 'GET') {
       return send(res, 200, { checkpoints: listTurnCheckpoints(app.store.db) });
     }
@@ -3814,7 +3831,7 @@ export function createSaraServer(opts: ServerOptions): Server {
             return send(res, 200, { ok: true, persona: null });
           }
         }
-        if (c === 'branch-scenario' && !parts[3] && method === 'POST' && !offRecord && !opts.demo && !isGroupChannel(conv.channel)) {
+        if (c === 'branch-scenario' && !parts[3] && method === 'POST' && !offRecord && !opts.demo && !conv.partner && !isGroupChannel(conv.channel)) {
           const body = await readJson(req);
           const guestName = cleanGuestName(body.guestName || 'Guest');
           const guestContext = cleanGuestContext(body.guestContext);

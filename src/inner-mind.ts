@@ -5,6 +5,7 @@
  * Strictly isolated per companion inside her own store.db.
  * Private conversations keep their thoughts scoped by `private_conv_id` so they never bleed out.
  */
+import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 
@@ -105,7 +106,7 @@ const SCHEMA = defineSchema('inner_mind', 1, (db) => {
 });
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
-const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'topic';
+const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || `topic-${createHash('sha256').update(s.trim().toLowerCase()).digest('hex').slice(0, 10)}`;
 type Row = Record<string, string | number | null>;
 
 function toThought(r: Row): InnerThought {
@@ -381,7 +382,8 @@ export class InnerMindStore {
   }
 
   /** Compact natural-language inner-mind cue for the companion's turn brief (never numbers). */
-  mindPromptNote(opts: { queryText: string; now: Date; privateConvId?: string | null }): string | undefined {
+  mindPromptNote(opts: { queryText: string; now: Date; privateConvId?: string | null; /** Leaves out what may not be said here (an active confidence). */ allow?: (text: string) => boolean }): string | undefined {
+    const ok = opts.allow ?? (() => true);
     const parts: string[] = [];
     const d = this.drives(opts.now);
     const drivePhrases: Array<[number, string]> = [
@@ -396,14 +398,14 @@ export class InnerMindStore {
       parts.push(`Inner pull right now: ${drivePhrases[0][1]}.`);
     }
 
-    const stances = this.matchingStances(opts.queryText, 2);
+    const stances = this.matchingStances(opts.queryText, opts.allow ? 12 : 2).filter((s) => ok(`${s.topic} ${s.stance}`)).slice(0, 2);
     if (stances.length) {
       const sLines = stances.map((s) => `${s.topic}: ${s.stance}${s.history.length ? ' (your view evolved over time)' : ''}`);
       parts.push(`Your own stances relevant here (hold authentically unless genuinely persuaded): ${sLines.join('; ')}.`);
     }
 
     const thoughts = this.recentThoughts({ privateConvId: opts.privateConvId ?? null, limit: 3 });
-    const latest = thoughts.find((t) => t.kind === 'dream' || t.kind === 'research' || t.kind === 'curiosity');
+    const latest = thoughts.find((t) => (t.kind === 'dream' || t.kind === 'research' || t.kind === 'curiosity') && ok(t.text));
     if (latest) {
       parts.push(`Quiet thought lingering in the back of your mind: ${latest.text}`);
     }

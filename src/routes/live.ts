@@ -9,6 +9,7 @@ import { memberRouteCheck } from '../household.ts';
 import { isSameOrigin, safeDecode } from '../http.ts';
 import { LiveCall } from '../live.ts';
 import { frameDescriber, frameReaders } from '../live-frames.ts';
+import { personaStoreOf } from '../persona-session.ts';
 import { acceptWebSocket, refuseUpgrade } from '../ws.ts';
 import type { RouteCtx } from './context.ts';
 import { en } from '../i18n.ts';
@@ -109,6 +110,16 @@ export function createLiveUpgrade(ctx: RouteCtx): (req: IncomingMessage, socket:
         if (r) app.calls?.decline(r);
         pws.send(JSON.stringify({ type: 'ended', reason: me('Live calls are off in private conversations: the call would go through a cloud voice service. Use voice notes or a normal conversation for a call.'), private: true }));
         return pws.close(1000);
+      }
+      // A chat where he speaks as someone else: a live call has no guest boundary (it would take the
+      // guest's words as the owner's own, with his tools and his notes), so it has none. Typing keeps it.
+      if (personaStoreOf(app.store.db).get(conv.id)) {
+        const sws = acceptWebSocket(req, socket, head);
+        if (!sws) return;
+        const r = url.searchParams.get('ring');
+        if (r) app.calls?.decline(r);
+        sws.send(JSON.stringify({ type: 'ended', reason: en('Live calls aren’t available in a chat where you speak as someone else. Type here, or call from a normal chat.') }));
+        return sws.close(1000);
       }
       // Phase 48: Grok or OpenAI, per Settings → Voice → "Live calls with".
       const choice = speech.liveChoice();

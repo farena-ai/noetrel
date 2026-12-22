@@ -404,7 +404,11 @@ export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions
       : undefined;
     // 7.15.0 Wave 2: Inner Mind (drives, evolving stances, quiet reflections) & Per-Entity Relationship Graph.
     const companionActive = !companionOffIn(app) && !opts.outside && !opts.externalApp && !app.demo;
-    const innerMind = companionActive && (rScope === 'owner-full' || Boolean(opts.soloGuest) || Boolean(opts.group))
+    // Someone outside the owner's own app wrote this line (a linked Telegram or Discord room, a household
+    // room), or a handoff: her private thoughts, stances and confidences are not even in her instructions.
+    const localGuest = Boolean((opts.group?.ownerAbsent || opts.soloGuest) && opts.partnerAuthor?.platform === 'guest');
+    const outsider = Boolean(opts.group?.handoff || opts.group?.referenceId || (opts.partnerAuthor && !opts.partnerAuthor.owner && !localGuest));
+    const innerMind = companionActive && !outsider && (rScope === 'owner-full' || Boolean(opts.soloGuest) || Boolean(opts.group))
       ? innerMindOf(store.db).mindPromptNote({
           queryText: userText,
           now,
@@ -436,7 +440,7 @@ export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions
       }
     }
     const relationships = relTargets.length
-      ? relationshipGraphOf(store.db).promptSectionFor(relTargets, { ...(audienceNames.length ? { includeSecretsForNames: audienceNames } : {}) })
+      ? relationshipGraphOf(store.db).promptSectionFor(relTargets, { ...(audienceNames.length && !outsider ? { includeSecretsForNames: audienceNames } : {}) })
       : undefined;
     const flowNote = buildTurnFlowBrief({
       rhythm,

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TELEGRAM_VAULT, TelegramBridge, splitMessage } from '../src/bridges/telegram.ts';
+import { setNetTransport } from '../src/net-guard.ts';
 import { call, listen, makeApp, readBody, tempDir, text, type TestApp } from './helpers.ts';
 
 const TOKEN = '123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
@@ -216,4 +217,42 @@ test('telegram: groups listed as adult allow adult content (with Adult mode on)'
   assert.equal(app.requests.at(-1)!.model, 'adult-model');
   await bridge.handle(group(-100781, 3003, '@sara_test_bot you are so sexy'));
   assert.notEqual(app.requests.at(-1)!.model, 'adult-model', 'other groups stay non-sexual');
+});
+
+test('telegram: a start with no network yet (a reboot) keeps trying until it connects; stop() ends that', async (t) => {
+  const { dir, cleanup } = tempDir();
+  const app: TestApp = makeApp(dir, { now: new Date('2026-12-21T20:00:00Z') });
+  const tg = await fakeTelegram();
+  app.settings.update({ ownerName: 'Alex', telegram: { enabled: true, allowOthers: false, mirror: true } });
+  app.vault.set(TELEGRAM_VAULT, TOKEN);
+  let down = true;
+  let tries = 0;
+  const real = globalThis.fetch;
+  setNetTransport((async (input: string | URL | Request, init?: RequestInit) => {
+    if (String(input).endsWith('/getMe')) tries++;
+    if (down) throw new TypeError('fetch failed');
+    return real(input, init);
+  }) as typeof fetch);
+  const bridge = new TelegramBridge(app, { apiBase: tg.url });
+  bridge.startRetryMs = 20;
+  t.after(() => {
+    bridge.stop();
+    setNetTransport();
+    tg.close();
+    app.store.close();
+    cleanup();
+  });
+  await bridge.restart();
+  assert.equal(tries, 3);
+  assert.equal(bridge.status().bot, null);
+  down = false;
+  for (let i = 0; i < 100 && !bridge.status().bot; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(bridge.status().bot, 'sara_test_bot', 'connected by itself once the network was there');
+  // Stopped while waiting: no later try starts it again.
+  down = true;
+  await bridge.restart();
+  const before = tries;
+  bridge.stop();
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(tries, before);
 });

@@ -15,10 +15,11 @@ import { complete } from './life.ts';
 import { selectMemories } from './memory.ts';
 import { decayPolicy } from './memory-rank.ts';
 import { localDate, memorySettings } from './memory-worker.ts';
-import { personaStoreOf } from './persona-session.ts';
+import { extractInnerThought, personaStoreOf } from './persona-session.ts';
 import type { ChatMessage } from './providers/types.ts';
 import { formatHits, recallMessages, spaceSql } from './recall.ts';
-import { relationshipGraphOf } from './relationship-graph.ts';
+import { relationshipGraphOf, secretMatcher } from './relationship-graph.ts';
+import { detectMinorSexualContent, MINOR_BLOCK_REPLY } from './safety.ts';
 import { backgroundConversation } from './store.ts';
 import { memoryGate } from './work-profile.ts';
 
@@ -73,6 +74,12 @@ function extractJson(raw: string): Record<string, unknown> | null {
   }
 }
 
+/** What a member said, without her thinking and without anything the minors block stops. */
+function clean(raw: string): string {
+  const said = extractInnerThought(raw.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, '')).spoken;
+  return detectMinorSexualContent(said, { fromHer: true }) ? '' : said;
+}
+
 async function callCompanion(
   companion: AppContext,
   messages: ChatMessage[],
@@ -80,9 +87,10 @@ async function callCompanion(
   runner?: CouncilRunner,
   signal?: AbortSignal,
 ): Promise<string> {
-  if (runner) return runner(companion, messages, maxTokens, signal);
-  const conv = backgroundConversation(companion.store, 'Council');
-  return complete(companion, conv, messages, maxTokens, 'planning', signal);
+  const raw = runner
+    ? await runner(companion, messages, maxTokens, signal)
+    : await complete(companion, backgroundConversation(companion.store, 'Council'), messages, maxTokens, 'planning', signal);
+  return clean(raw);
 }
 
 export async function* runBlindedCouncil(opts: {
@@ -93,7 +101,11 @@ export async function* runBlindedCouncil(opts: {
   runModel?: CouncilRunner;
 }): AsyncGenerator<CouncilEvent, CouncilResult> {
   const question = opts.question.replace(/\s+/g, ' ').trim().slice(0, 3000);
-  const list = opts.companions.slice(0, 6);
+  if (detectMinorSexualContent(question, { owner: true })) throw new Error(MINOR_BLOCK_REPLY);
+  const list = [...new Map(opts.companions.map((c) => [c.id, c])).values()].slice(0, 6);
+  /** Members whose model did not answer: they take no part in the debate and nobody judges them for it. */
+  const absent = new Set<string>();
+  let lastError = '';
   const rounds = Math.max(1, Math.min(2, Math.round(Number(opts.rounds ?? 1) || 1)));
   const nowIso = (list[0]?.app.now() ?? new Date()).toISOString();
 
@@ -108,15 +120,15 @@ export async function* runBlindedCouncil(opts: {
       const today = localDate(now.toISOString(), s.timeZone);
       const memCfg = memorySettings(c.app);
       const personas = personaStoreOf(c.app.store.db);
-      const secrets = relationshipGraphOf(c.app.store.db).listSecrets({ activeOnly: true }).map((sec) => sec.topic.toLowerCase()).filter(Boolean);
-      const hasSecret = (txt: string) => secrets.some((sec) => sec.length >= 4 && txt.toLowerCase().includes(sec.slice(0, 18)));
-      const stances = innerMindOf(c.app.store.db).matchingStances(question, 2);
+      const hasSecret = secretMatcher(relationshipGraphOf(c.app.store.db));
+      const stances = innerMindOf(c.app.store.db).matchingStances(question, 12).filter((st) => !hasSecret(`${st.topic} ${st.stance}`)).slice(0, 2);
       const stanceHint = stances.length ? `Your existing views relevant here: ${stances.map((st) => `${st.topic}: ${st.stance}`).join('; ')}.` : '';
       let peopleHint = '';
       if (c.app.people) {
         try {
           const sec = c.app.people.section(question, { owner: ownerName, private: false, maxChars: 900, today });
-          if (sec.text) peopleHint = `People you know:\n${sec.text}`;
+          const known = sec.text.split('\n').filter((l) => l.trim() && !hasSecret(l)).join('\n');
+          if (known) peopleHint = `People you know:\n${known}`;
         } catch { /* best-effort */ }
       }
       let memHint = '';
@@ -181,7 +193,11 @@ export async function* runBlindedCouncil(opts: {
       try {
         raw = await callCompanion(c.app, msgs, 420, opts.runModel, opts.signal);
       } catch (err) {
-        raw = `Unable to respond: ${(err as Error).message}`;
+        // The provider's own words (addresses, keys in a URL) never go to the other members or into the archive.
+        lastError = (err as Error).message;
+        console.warn(`council (${c.app.persona.name}): ${lastError}`);
+        absent.add(c.id);
+        raw = 'Unable to respond this time.';
       }
       const parsed = extractJson(raw);
       const conf = parsed?.confidence === 'high' || parsed?.confidence === 'low' ? parsed.confidence : 'medium';
@@ -195,6 +211,10 @@ export async function* runBlindedCouncil(opts: {
       };
     }),
   );
+
+  if (opts.signal?.aborted) throw new Error('The Council was stopped.');
+  if (absent.size === list.length) throw new Error(`No companion could answer: ${lastError || 'the model gave no reply'}`);
+  const seated = list.filter((c) => !absent.has(c.id));
 
   for (const pos of blinded) {
     yield { type: 'council_position', position: pos };
@@ -214,7 +234,7 @@ export async function* runBlindedCouncil(opts: {
       ? `\n\nEarlier debate points:\n${debate.map((d) => `- ${d.name}: ${d.response}`).join('\n')}`
       : '';
 
-    for (const c of list) {
+    for (const c of seated) {
       if (opts.signal?.aborted) break;
       const mine = blinded.find((p) => p.companionId === c.id)!;
       const msgs: ChatMessage[] = [
@@ -235,7 +255,8 @@ export async function* runBlindedCouncil(opts: {
       try {
         raw = await callCompanion(c.app, msgs, 420, opts.runModel, opts.signal);
       } catch (err) {
-        raw = `Debate skipped: ${(err as Error).message}`;
+        console.warn(`council debate (${c.app.persona.name}): ${(err as Error).message}`);
+        continue;
       }
       const parsed = extractJson(raw);
       const shifted = parsed?.shifted === true;
@@ -257,7 +278,7 @@ export async function* runBlindedCouncil(opts: {
       yield { type: 'council_debate', entry };
 
       // Peer relationship edges evolve from real intellectual debate
-      for (const other of list) {
+      for (const other of seated) {
         if (other.id === c.id) continue;
         try {
           relationshipGraphOf(other.app.store.db).observeInteraction({
@@ -272,9 +293,12 @@ export async function* runBlindedCouncil(opts: {
     }
   }
 
+  // Stopped (or the page went away): half a council is no verdict, so nothing is kept of it.
+  if (opts.signal?.aborted) throw new Error('The Council was stopped.');
+
   // Stage 3: Consensus + Preserved Minority Dissent Synthesis
   yield { type: 'council_stage', stage: 'verdict', label: 'Stage 3: Synthesizing Consensus Plan & Minority Dissent' };
-  const lead = list[0];
+  const lead = seated[0];
   let consensus = blinded.map((p) => `${p.name}: ${p.stance}`).join(' | ');
   let dissent: string[] = [];
 
@@ -311,8 +335,10 @@ export async function* runBlindedCouncil(opts: {
     } catch { /* fallback stays intact */ }
   }
 
+  if (opts.signal?.aborted) throw new Error('The Council was stopped.');
+
   // Persist a concise decision memory into each participating companion's Inner Mind
-  for (const c of list) {
+  for (const c of seated) {
     const pos = blinded.find((p) => p.companionId === c.id);
     try {
       innerMindOf(c.app.store.db).addThought({

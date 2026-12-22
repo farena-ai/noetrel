@@ -22,7 +22,7 @@ import {
   type Speaker,
 } from './group.ts';
 import type { GroupEvent, RoundMember } from './group-round.ts';
-import { extractInnerThought, MIND_XRAY_INSTRUCTION } from './persona-session.ts';
+import { extractInnerThought, hasInnerThought, MIND_XRAY_INSTRUCTION, SILENT_REPLY } from './persona-session.ts';
 import { relationshipGraphOf } from './relationship-graph.ts';
 import { detectCrisis, disclosureDue, disclosureText, MINOR_BLOCK_REPLY, minorSexualMatch } from './safety.ts';
 import { crisisLines } from './crisis-lines.ts';
@@ -178,7 +178,8 @@ export async function* runDirectorStep(o: DirectorStepOptions): AsyncGenerator<G
   const usedWhispers = new Set<string>();
   let lastText = cue;
   let replies = 0;
-  let consecutivePasses = 0;
+  /** Who had nothing to add (or could not answer) since the last spoken line: not asked again until someone speaks. */
+  const passed = new Set<string>();
 
   for (let step = 0; step < turns; step++) {
     if (signal.aborted) break;
@@ -189,7 +190,8 @@ export async function* runDirectorStep(o: DirectorStepOptions): AsyncGenerator<G
       nextId = o.focusSpeakerId;
     } else {
       const last = spoken.at(-1);
-      const pool = ids.length > 1 ? ids.filter((id) => id !== last) : ids;
+      const pool = ids.filter((id) => !passed.has(id) && (ids.length === 1 || id !== last));
+      if (!pool.length) break;
       const addressed = lastText ? namesIn(lastText, names.filter((n) => pool.includes(n.id))) : [];
       nextId = addressed[0] ?? fallbackSpeaker(pool, spoken.filter((id) => pool.includes(id)));
     }
@@ -252,27 +254,27 @@ export async function* runDirectorStep(o: DirectorStepOptions): AsyncGenerator<G
 
     const msg = doneId ? m.app.store.messageById(doneId) : undefined;
     if (!msg || msg.role !== 'assistant' || !msg.content.trim()) {
+      passed.add(m.id);
       continue;
     }
 
     // Strip any residual <inner_thought> tag cleanly so it NEVER leaks into other companions' history.
     let spokenText = msg.content;
     let innerThought = typeof msg.meta?.innerThought === 'string' ? msg.meta.innerThought : null;
-    if (/<inner_thought>/i.test(spokenText)) {
+    if (hasInnerThought(spokenText)) {
       const parsed = extractInnerThought(spokenText);
       if (parsed.thought && !innerThought) innerThought = parsed.thought;
-      spokenText = parsed.spoken;
+      spokenText = parsed.spoken || SILENT_REPLY;
       m.app.store.updateMessageContent(msg.id, spokenText);
     }
 
     if (PASS_RE.test(spokenText)) {
       m.app.store.deleteMessagesFrom(m.convId, msg.id);
       yield { type: 'retract' };
-      consecutivePasses++;
-      if (consecutivePasses >= members.length) break;
+      passed.add(m.id);
       continue;
     }
-    consecutivePasses = 0;
+    passed.clear();
 
     m.app.store.updateMessageMeta(msg.id, {
       speaker: m.speaker,

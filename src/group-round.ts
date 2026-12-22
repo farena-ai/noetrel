@@ -15,7 +15,7 @@ import { detectCrisis, disclosureDue, disclosureText, MINOR_BLOCK_REPLY, minorSe
 import { crisisLines } from './crisis-lines.ts';
 import type { ChildProfile } from './family.ts';
 import { directorCueLine } from './director.ts';
-import { MIND_XRAY_INSTRUCTION } from './persona-session.ts';
+import { extractInnerThought, hasInnerThought, MIND_XRAY_INSTRUCTION } from './persona-session.ts';
 import { relationshipGraphOf } from './relationship-graph.ts';
 import { AheadTurn, type VoiceAheadEvent, type VoiceRoomCall } from './voice-room.ts';
 import { banterSpeaker, cleanGuestName, fallbackSpeaker, groupNote, guestId, guestLine, guestOf, MAX_DIRECT_REPLIES, otherLine, ownerLine, parseMentions, parseRouterAnswer, PASS_RE, planSpeakers, replyCap, ROUTER_SYSTEM, routerPrompt, type GroupGuest, type GroupRoom, type GroupRooms, type Speaker } from './group.ts';
@@ -279,6 +279,8 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     const household = h ? { people: [...new Set(members.filter((x) => x.person && x.person !== m.person).map((x) => h.names[x.person!] || 'someone'))], kids: h.kids } : undefined;
     // 2026-11-28: the others' ids, for her exclusivity (src/exclusivity.ts).
     const otherIds = members.filter((x) => x !== m).map((x) => x.id);
+    // On a call her words are spoken as they are written, so she is never asked to write a private thought.
+    const mindXray = room.mindXray === true && !o.voice;
     const isWorkRoom = room.roomKind === 'work' && !room.ownerAbsent && !guest && !o.household && !o.where;
     const workRoomNote = isWorkRoom
       ? ` This is an owner-authorized multi-companion Work Studio room bound to workspace "${room.workspace || 'main'}". You may collaborate directly with ${others}, inspect files, run tools (subject to approvals and sandbox rules), and hand off or review code with each other.`
@@ -292,7 +294,7 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
       otherIds,
       approvals: !guest && mode !== 'banter',
       ...(isWorkRoom ? { workRoom: true } : {}),
-      ...(room.mindXray ? { mindXray: true } : {}),
+      ...(mindXray ? { mindXray: true } : {}),
       ...(room.ownerAbsent ? { ownerAbsent: true, ...(room.guestContext ? { guestContext: room.guestContext } : {}), ...(room.guestLiveAlerts ? { guestLiveAlerts: true } : {}) } : {}),
       note: groupNote({
         name: m.speaker.name,
@@ -305,7 +307,7 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
         ...(guest ? { guest: guest.name } : {}),
         ...(room.ownerAbsent ? { ownerAbsent: true, ...(room.guestContext ? { guestContext: room.guestContext } : {}) } : {}),
         ...(household ? { household } : {}),
-      }) + workRoomNote + (room.mindXray ? ` ${MIND_XRAY_INSTRUCTION}` : '') + (o.voice ? ` ${o.voice.note}` : ''),
+      }) + workRoomNote + (mindXray ? ` ${MIND_XRAY_INSTRUCTION}` : '') + (o.voice ? ` ${o.voice.note}` : ''),
     };
     if (referenceId) group.referenceId = referenceId;
     else if (sharedHistory) group.sharedHistory = true;
@@ -432,8 +434,10 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
   function keepCut(m: RoundMember, after: number): void {
     const part = m.app.store.messagesPage(m.convId, { limit: 5 }).messages.find((x) => x.id > after && x.role === 'assistant' && x.content.trim());
     if (!part) return;
+    const said = hasInnerThought(part.content) ? extractInnerThought(part.content).spoken : part.content;
+    if (said !== part.content) m.app.store.updateMessageContent(part.id, said);
     m.app.store.updateMessageMeta(part.id, { speaker: m.speaker, interrupted: CUT });
-    for (const x of members) if (x !== m) x.app.store.addMessage(x.convId, 'assistant', part.content, { groupFrom: { id: m.id, name: m.speaker.name }, speaker: m.speaker, interrupted: CUT, ...(part.meta?.model ? { model: part.meta.model } : {}) });
+    if (said) for (const x of members) if (x !== m) x.app.store.addMessage(x.convId, 'assistant', said, { groupFrom: { id: m.id, name: m.speaker.name }, speaker: m.speaker, interrupted: CUT, ...(part.meta?.model ? { model: part.meta.model } : {}) });
     stop = true;
   }
 

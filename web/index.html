@@ -8383,14 +8383,14 @@
         <button id="comm-close" type="button" class="ghost icon" aria-label="Close">✕</button>
       </div>
       <div class="comm-tabs" role="tablist" aria-label="Community sections">
-        <button type="button" class="comm-tab" role="tab" data-comm-tab="pulse" aria-selected="true">Pulse &amp; Web</button>
-        <button type="button" class="comm-tab" role="tab" data-comm-tab="hangouts" aria-selected="false">Between-Us Hangouts</button>
-        <button type="button" class="comm-tab" role="tab" data-comm-tab="board" aria-selected="false">Noticeboard &amp; Projects</button>
-        <button type="button" class="comm-tab" role="tab" data-comm-tab="council" aria-selected="false">Blinded Council</button>
-        <button type="button" class="comm-tab" role="tab" data-comm-tab="mind" aria-selected="false">Inner Mind &amp; Evolution</button>
-        <button type="button" class="comm-tab" role="tab" data-comm-tab="settings" aria-selected="false">Guardrails &amp; Model</button>
+        <button id="comm-tab-pulse" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="pulse" aria-selected="true">Pulse &amp; Web</button>
+        <button id="comm-tab-hangouts" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="hangouts" aria-selected="false">Between-Us Hangouts</button>
+        <button id="comm-tab-board" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="board" aria-selected="false">Noticeboard &amp; Projects</button>
+        <button id="comm-tab-council" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="council" aria-selected="false">Blinded Council</button>
+        <button id="comm-tab-mind" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="mind" aria-selected="false">Inner Mind &amp; Evolution</button>
+        <button id="comm-tab-settings" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="settings" aria-selected="false">Guardrails &amp; Model</button>
       </div>
-      <div id="comm-body" class="comm-body"></div>
+      <div id="comm-body" class="comm-body" role="tabpanel" aria-labelledby="comm-tab-pulse" tabindex="0"></div>
     </div>
   </dialog>
   <dialog id="hub-mine" class="small-dialog" aria-labelledby="hub-mine-title">

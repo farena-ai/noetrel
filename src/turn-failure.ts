@@ -12,6 +12,7 @@ import { en, enf, fill, trOwner } from './i18n.ts';
 import { isCloudModelName } from './model-names.ts';
 import { isContextOverflowError, isLocalOomError } from './context-guard.ts';
 import { debugLine } from './log.ts';
+import { recordProviderFailure } from './model-cascade.ts';
 import { isToolsUnsupported, type ChatMessage, type Provider, type ToolCall } from './providers/types.ts';
 import type { RunRecorder } from './runs.ts';
 import type { Conversation, Store, StoredMessage } from './store.ts';
@@ -77,7 +78,10 @@ export async function* afterFailedCall(env: FailureEnv, err: unknown): AsyncGene
     return { kind: 'interrupted' };
   }
   // 3.3.0: what the real calls did (Health's Model line and her own trouble notices follow it).
-  if (!signal.aborted && !isToolsUnsupported(err)) noteCall(app, provider.config, err);
+  if (!signal.aborted && !isToolsUnsupported(err)) {
+    noteCall(app, provider.config, err);
+    if (!isContextOverflowError(err)) recordProviderFailure(provider.config.id, err, app.now().getTime(), app.rootDir ?? app.dataDir);
+  }
   if (env.hadTools && !reply && !calls.length && isToolsUnsupported(err)) {
     env.releaseSessionStep();
     (app.noToolModels ?? (app.noToolModels = new Set())).add(`${provider.config.id}/${model}`);

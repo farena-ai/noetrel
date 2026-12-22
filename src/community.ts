@@ -10,6 +10,7 @@
  * - Blinded Council persistent archive
  * - "While You Were Away" Digest & full Glass House Relationship Web snapshot
  */
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -18,24 +19,26 @@ import { bondContext, resolveChain, type AppContext } from './chat.ts';
 import type { Companion, CompanionManager } from './companions.ts';
 import type { CouncilResult } from './council.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
+import { foldName, guestOf } from './group.ts';
 import { innerMindOf } from './inner-mind.ts';
 import { complete, quietNow } from './life.ts';
 import { selectMemories, type Memory } from './memory.ts';
 import { decayPolicy } from './memory-rank.ts';
 import { localDate, memorySettings } from './memory-worker.ts';
+import { isTransientProviderError, orderCascadeCandidates, recordProviderFailure, recordProviderSuccess } from './model-cascade.ts';
 import { narrativeStoreOf } from './narrative-memory.ts';
 import { buildSystemPrompt } from './persona.ts';
 import { extractInnerThought, MIND_XRAY_INSTRUCTION, personaStoreOf } from './persona-session.ts';
 import type { ChatMessage } from './providers/types.ts';
 import { formatHits, recallMessages, spaceSql } from './recall.ts';
-import { relationshipGraphOf, type RelationshipEdge } from './relationship-graph.ts';
-import { detectMinorSexualContent } from './safety.ts';
+import { relationshipGraphOf, secretMatcher, type RelationshipEdge } from './relationship-graph.ts';
+import { detectMinorSexualContent, MINOR_BLOCK_REPLY } from './safety.ts';
 import type { Settings } from './settings.ts';
 import { runCuriosityFollowThrough, runSleepConsolidation, type LifeModelRunner } from './sleep-consolidation.ts';
 import { backgroundConversation } from './store.ts';
 import { resolveInside } from './tools/workspace.ts';
-import { findPrice, priceTable } from './usage.ts';
-import { memoryGate } from './work-profile.ts';
+import { billingOf, findPrice, priceTable } from './usage.ts';
+import { memoryGate, spaceView } from './work-profile.ts';
 
 export interface CommunityModelRef {
   providerId: string;
@@ -49,7 +52,7 @@ export interface CommunitySettings {
   model: CommunityModelRef | null;
   /** Hard daily token cap across ALL autonomous community activity (default 50,000). */
   dailyTokenCap: number;
-  /** Hard daily USD cap across ALL autonomous community activity (default $0.50). */
+  /** Hard daily USD cap across ALL autonomous community activity (default $0.50; 0 = nothing that costs money, a free local model still runs). */
   dailyUsdCap: number;
   /** Max autonomous hangouts per local day (default 3). */
   maxHangoutsPerDay: number;
@@ -180,11 +183,36 @@ export interface CouncilRecord {
 
 export interface DigestEntry {
   id: number;
-  kind: 'hangout' | 'board' | 'project' | 'council' | 'arrival' | 'sleep';
+  kind: 'hangout' | 'board' | 'project' | 'council' | 'arrival' | 'sleep' | 'studio';
   title: string;
   summary: string;
   refId: string | null;
   createdAt: string;
+}
+
+export interface StudioRunTranscriptStep {
+  phase: 'plan' | 'execute' | 'review';
+  speakerId: string;
+  speakerName: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface StudioRunRecord {
+  id: number;
+  roomId: string | null;
+  title: string;
+  workspace: string;
+  goal: string;
+  memberIds: string[];
+  status: 'running' | 'ready' | 'failed';
+  phase: string;
+  summary: string;
+  diffSummary: string;
+  testSummary: string;
+  transcript: StudioRunTranscriptStep[];
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface DailyBudgetUsage {
@@ -195,7 +223,7 @@ export interface DailyBudgetUsage {
   updatedAt: string;
 }
 
-const COMMUNITY_SCHEMA = defineSchema('community', 1, (db) => {
+const COMMUNITY_SCHEMA = defineSchema('community', 2, (db) => {
   db.exec(`
     CREATE TABLE IF NOT EXISTS community_hangouts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -263,11 +291,37 @@ const COMMUNITY_SCHEMA = defineSchema('community', 1, (db) => {
       ref_id TEXT,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS community_studio_runs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      room_id TEXT,
+      title TEXT NOT NULL,
+      workspace TEXT NOT NULL DEFAULT 'main',
+      goal TEXT NOT NULL,
+      member_ids_json TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'running',
+      phase TEXT NOT NULL DEFAULT 'plan',
+      summary TEXT NOT NULL DEFAULT '',
+      diff_summary TEXT NOT NULL DEFAULT '',
+      test_summary TEXT NOT NULL DEFAULT '',
+      transcript_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 });
 
 type Row = Record<string, string | number | null>;
-const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'project';
+const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || `project-${createHash('sha256').update(s.trim().toLowerCase()).digest('hex').slice(0, 10)}`;
+/** Where a name stands in a text as whole words (accents and case ignored, any alphabet); -1 when it isn't there. */
+function namePos(text: string, name: string, last = false): number {
+  const n = foldName(name.trim());
+  if (!n) return -1;
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'gu');
+  const hits = [...foldName(text).matchAll(re)];
+  return (last ? hits.at(-1) : hits[0])?.index ?? -1;
+}
+/** A leading "Name \u2014 " or "Name, " (the companion she turns to), dropped from a saved opinion. */
+const VOCATIVE_RE = /^\p{Lu}[\p{L}'\u2019-]{1,24}\s*(?:\u2014|--|\u2013|:|,)\s*/u;
 const safeJson = <T>(raw: unknown, fallback: T): T => {
   try { return JSON.parse(String(raw ?? '')) as T; } catch { return fallback; }
 };
@@ -312,10 +366,13 @@ export class CommunityStore {
     return { day, tokens, usd, hangouts, updatedAt: nowIso };
   }
 
-  budgetAllows(cfg: CommunitySettings, day: string, nowIso: string, opts: { isHangout?: boolean } = {}): { ok: boolean; reason?: string; usage: DailyBudgetUsage } {
+  budgetAllows(cfg: CommunitySettings, day: string, nowIso: string, opts: { isHangout?: boolean; estimatedCostUsd?: number } = {}): { ok: boolean; reason?: string; usage: DailyBudgetUsage } {
     const usage = this.budgetFor(day, nowIso);
     if (usage.tokens >= cfg.dailyTokenCap) return { ok: false, reason: `Daily community token cap reached (${usage.tokens}/${cfg.dailyTokenCap}).`, usage };
-    if (cfg.dailyUsdCap > 0 && usage.usd >= cfg.dailyUsdCap) return { ok: false, reason: `Daily community budget cap reached ($${usage.usd.toFixed(2)}/$${cfg.dailyUsdCap.toFixed(2)}).`, usage };
+    if (cfg.dailyUsdCap === 0 && (opts.estimatedCostUsd ?? 0) > 0) {
+      return { ok: false, reason: 'Daily community budget cap is $0.00 — pick a local/free model or raise the USD cap.', usage };
+    }
+    if (usage.usd > 0 && usage.usd >= cfg.dailyUsdCap) return { ok: false, reason: `Daily community budget cap reached ($${usage.usd.toFixed(2)}/$${cfg.dailyUsdCap.toFixed(2)}).`, usage };
     if (opts.isHangout && usage.hangouts >= cfg.maxHangoutsPerDay) return { ok: false, reason: `Daily hangout limit reached (${usage.hangouts}/${cfg.maxHangoutsPerDay}).`, usage };
     return { ok: true, usage };
   }
@@ -456,6 +513,19 @@ export class CommunityStore {
     if (input.file?.name) {
       const cleanName = input.file.name.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^\.+/, '').slice(0, 64) || 'notes.md';
       const target = resolveInside(dir, cleanName);
+      if (existsSync(target)) {
+        try {
+          const prev = readFileSync(target, 'utf8');
+          const next = String(input.file.content ?? '').slice(0, 32_000);
+          if (prev !== next) {
+            const histDir = resolveInside(dir, '.history');
+            mkdirSync(histDir, { recursive: true, mode: 0o700 });
+            const existingRevs = readdirSync(histDir).filter((f) => f.startsWith(`${cleanName}.v`));
+            const nextRev = existingRevs.length + 1;
+            writeFileSync(resolveInside(histDir, `${cleanName}.v${nextRev}`), prev, 'utf8');
+          }
+        } catch { /* best-effort revision archive */ }
+      }
       writeFileSync(target, String(input.file.content ?? '').slice(0, 32_000), 'utf8');
       latestFile = cleanName;
     }
@@ -498,21 +568,94 @@ export class CommunityStore {
     return rows.map((r) => this.getProject(String(r.slug))!);
   }
 
-  listProjectFiles(slug: string): Array<{ name: string; bytes: number; preview: string }> {
+  listProjectFiles(slug: string): Array<{ name: string; bytes: number; preview: string; revisions: number }> {
     const clean = slugify(slug);
     const dir = join(this.projectsDir, clean);
     if (!existsSync(dir)) return [];
-    const out: Array<{ name: string; bytes: number; preview: string }> = [];
-    for (const name of readdirSync(dir).slice(0, 20)) {
+    const histDir = join(dir, '.history');
+    const histFiles = existsSync(histDir) ? readdirSync(histDir) : [];
+    const out: Array<{ name: string; bytes: number; preview: string; revisions: number }> = [];
+    for (const name of readdirSync(dir).slice(0, 25)) {
+      if (name === '.history') continue;
       try {
         const abs = resolveInside(dir, name);
         const st = statSync(abs);
         if (!st.isFile()) continue;
         const preview = readFileSync(abs, 'utf8').slice(0, 8000);
-        out.push({ name, bytes: st.size, preview });
+        const revisions = histFiles.filter((f) => f.startsWith(`${name}.v`)).length + 1;
+        out.push({ name, bytes: st.size, preview, revisions });
       } catch { /* skip */ }
     }
     return out;
+  }
+
+  saveProjectFile(slug: string, file: { name: string; content: string; author?: string }, nowIso: string): CommunityProject | undefined {
+    const proj = this.getProject(slug);
+    if (!proj) return undefined;
+    return this.upsertProject({
+      slug: proj.slug,
+      title: proj.title,
+      description: proj.description,
+      authors: file.author ? [...proj.authors, file.author] : proj.authors,
+      status: proj.status,
+      file: { name: file.name, content: file.content },
+      nowIso,
+    });
+  }
+
+  // ---- Autonomous Co-Dev Studio Background Runs ----
+  createStudioRun(input: { roomId?: string | null; title: string; workspace: string; goal: string; memberIds: string[]; nowIso: string }): StudioRunRecord {
+    const res = this.db
+      .prepare('INSERT INTO community_studio_runs (room_id, title, workspace, goal, member_ids_json, status, phase, summary, diff_summary, test_summary, transcript_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, \'running\', \'plan\', \'\', \'\', \'\', \'[]\', ?, ?)')
+      .run(input.roomId ?? null, input.title.slice(0, 120), input.workspace.slice(0, 80), input.goal.slice(0, 4000), JSON.stringify(input.memberIds), input.nowIso, input.nowIso);
+    return this.getStudioRun(Number(res.lastInsertRowid))!;
+  }
+
+  updateStudioRun(
+    id: number,
+    patch: { status?: StudioRunRecord['status']; phase?: string; summary?: string; diffSummary?: string; testSummary?: string; transcript?: StudioRunTranscriptStep[]; nowIso: string },
+  ): StudioRunRecord | undefined {
+    const cur = this.getStudioRun(id);
+    if (!cur) return undefined;
+    this.db
+      .prepare('UPDATE community_studio_runs SET status = ?, phase = ?, summary = ?, diff_summary = ?, test_summary = ?, transcript_json = ?, updated_at = ? WHERE id = ?')
+      .run(
+        patch.status ?? cur.status,
+        (patch.phase ?? cur.phase).slice(0, 80),
+        (patch.summary ?? cur.summary).slice(0, 2000),
+        (patch.diffSummary ?? cur.diffSummary).slice(0, 2000),
+        (patch.testSummary ?? cur.testSummary).slice(0, 1200),
+        JSON.stringify((patch.transcript ?? cur.transcript).slice(0, 24)),
+        patch.nowIso,
+        id,
+      );
+    return this.getStudioRun(id);
+  }
+
+  getStudioRun(id: number): StudioRunRecord | undefined {
+    const r = this.db.prepare('SELECT * FROM community_studio_runs WHERE id = ?').get(id) as Row | undefined;
+    if (!r) return undefined;
+    return {
+      id: Number(r.id),
+      roomId: r.room_id ? String(r.room_id) : null,
+      title: String(r.title),
+      workspace: String(r.workspace ?? 'main'),
+      goal: String(r.goal),
+      memberIds: safeJson<string[]>(r.member_ids_json, []),
+      status: r.status === 'ready' || r.status === 'failed' ? r.status : 'running',
+      phase: String(r.phase ?? 'plan'),
+      summary: String(r.summary ?? ''),
+      diffSummary: String(r.diff_summary ?? ''),
+      testSummary: String(r.test_summary ?? ''),
+      transcript: safeJson<StudioRunTranscriptStep[]>(r.transcript_json, []),
+      createdAt: String(r.created_at),
+      updatedAt: String(r.updated_at),
+    };
+  }
+
+  listStudioRuns(limit = 20): StudioRunRecord[] {
+    const rows = this.db.prepare('SELECT * FROM community_studio_runs ORDER BY id DESC LIMIT ?').all(Math.max(1, Math.min(50, limit))) as Row[];
+    return rows.map((r) => this.getStudioRun(Number(r.id))!);
   }
 
   // ---- Councils ----
@@ -583,7 +726,10 @@ export function closeCommunityStore(rootDir: string): void {
   }
 }
 
-/** Resolves the dedicated Community / Companion Life model runner (never silently burns a flagship model unless explicitly chosen). */
+/** What a paid model with no price in the table is taken to cost, USD per million tokens: high on purpose, so the dollar cap still stops it. */
+export const UNKNOWN_PRICE_PER_M = 15;
+
+/** Resolves the dedicated Community / Companion Life model runner with automatic circuit-breaker failover. */
 export function makeCommunityModelRunner(app: AppContext, cfg: CommunitySettings): {
   runner: LifeModelRunner;
   estimateUsd: (tokens: number) => number;
@@ -593,35 +739,65 @@ export function makeCommunityModelRunner(app: AppContext, cfg: CommunitySettings
 } {
   const s = app.settings.get();
   const prices = priceTable(s.prices);
-  let targetModel = cfg.model?.model ?? '';
-  let targetProviderId = cfg.model?.providerId ?? '';
-  if (!targetProviderId || !targetModel) {
-    const bg = s.routes?.background;
-    if (bg?.providerId && bg?.model) {
-      targetProviderId = bg.providerId;
-      targetModel = bg.model;
-    } else {
-      const chain = resolveChain(app, backgroundConversation(app.store, 'Community'), 'background');
-      if (chain[0]) {
-        targetProviderId = chain[0].provider.config.id;
-        targetModel = chain[0].model;
-      }
-    }
-  }
-  const providerLabel = (s.providers ?? []).find((p) => p.id === targetProviderId)?.label || targetProviderId || 'background route';
-  const priceRow = findPrice(prices, targetProviderId, targetModel);
-  const estimateUsd = (tokens: number) => {
-    if (!priceRow) return 0;
-    const perM = ((priceRow.inPerM ?? 0) + (priceRow.outPerM ?? 0)) / 2;
-    return Math.round((tokens / 1_000_000) * perM * 10_000) / 10_000;
+  const rawCandidates: Array<{ providerId: string; model: string }> = [];
+  const pushCandidate = (providerId?: string, model?: string) => {
+    const pid = (providerId ?? '').trim();
+    const mid = (model ?? '').trim();
+    if (!pid || !mid) return;
+    if (rawCandidates.some((c) => c.providerId === pid && c.model === mid)) return;
+    rawCandidates.push({ providerId: pid, model: mid });
   };
+  if (cfg.model?.providerId && cfg.model?.model) pushCandidate(cfg.model.providerId, cfg.model.model);
+  const bg = s.routes?.background;
+  if (bg?.providerId && bg?.model) pushCandidate(bg.providerId, bg.model);
+  try {
+    const chain = resolveChain(app, backgroundConversation(app.store, 'Community'), 'background', false, true);
+    for (const ch of chain) pushCandidate(ch.provider.config.id, ch.model);
+  } catch { /* fallback if no default route */ }
+
+  const scope = app.rootDir ?? app.dataDir;
+  const ordered = orderCascadeCandidates(rawCandidates, (c) => c.providerId, app.now().getTime(), scope);
+  const primary = ordered[0] ?? { providerId: cfg.model?.providerId ?? '', model: cfg.model?.model ?? '' };
+  const targetProviderId = primary.providerId;
+  const targetModel = primary.model;
+  const providerLabel = (s.providers ?? []).find((p) => p.id === targetProviderId)?.label || targetProviderId || 'background route';
+
+  const estimateFor = (pid: string, mid: string) => {
+    const priceRow = findPrice(prices, pid, mid);
+    const prov = (s.providers ?? []).find((p) => p.id === pid);
+    // Only a paid service costs money: a model on his own hardware or in a subscription stays at 0.
+    const unknownPerM = prov && billingOf(prov, mid) === 'api' ? UNKNOWN_PRICE_PER_M : 0;
+    return (tokens: number) => {
+      const perM = priceRow ? ((priceRow.inPerM ?? 0) + (priceRow.outPerM ?? 0)) / 2 : unknownPerM;
+      return Math.round((tokens / 1_000_000) * perM * 10_000) / 10_000;
+    };
+  };
+  const estimateUsd = estimateFor(targetProviderId, targetModel);
+
   const runner: LifeModelRunner = async (messages: ChatMessage[], maxTokens: number) => {
     const conv = backgroundConversation(app.store, 'Community');
-    const routedConv = targetProviderId && targetModel ? { ...conv, providerId: targetProviderId, model: targetModel } : conv;
     const promptTokens = Math.ceil(messages.reduce((n, m) => n + m.content.length, 0) / 4);
-    const text = await complete(app, routedConv, messages, maxTokens, 'background');
-    const outTokens = Math.ceil(text.length / 4);
-    return { text, tokens: promptTokens + outTokens };
+    const list = orderCascadeCandidates(rawCandidates, (c) => c.providerId, app.now().getTime(), scope);
+    const attempts = list.length ? list : [{ providerId: targetProviderId, model: targetModel }];
+    let lastErr: unknown = null;
+    for (let idx = 0; idx < attempts.length; idx++) {
+      const cand = attempts[idx]!;
+      // Respect strict $0 USD cap: never silently fail over from a free/local model onto a paid API model when cap is $0.
+      if (cfg.dailyUsdCap === 0 && estimateFor(cand.providerId, cand.model)(1000) > 0 && idx > 0) continue;
+      const routedConv = cand.providerId && cand.model ? { ...conv, providerId: cand.providerId, model: cand.model } : conv;
+      const t0 = Date.now();
+      try {
+        const text = await complete(app, routedConv, messages, maxTokens, 'background');
+        recordProviderSuccess(cand.providerId, Date.now() - t0, app.now().getTime(), scope);
+        const outTokens = Math.ceil(text.length / 4);
+        return { text, tokens: promptTokens + outTokens };
+      } catch (err) {
+        lastErr = err;
+        recordProviderFailure(cand.providerId, err, app.now().getTime(), scope);
+        if (!isTransientProviderError(err) && idx === 0 && attempts.length === 1) throw err;
+      }
+    }
+    throw lastErr instanceof Error ? lastErr : new Error(String(lastErr ?? 'Model call failed.'));
   };
   return { runner, estimateUsd, providerId: targetProviderId, providerLabel, model: targetModel };
 }
@@ -632,7 +808,7 @@ const PERSON_STOPWORDS = new Set([
   'boss', 'friend', 'people', 'someone', 'nobody', 'everyone', 'anyone', 'self', 'owner', 'room',
 ]);
 
-function isNoisePersonName(name: string, reservedNames: Set<string>): boolean {
+export function isNoisePersonName(name: string, reservedNames: Set<string>): boolean {
   const n = name.trim().toLowerCase();
   if (!n || n.length < 3) return true;
   if (PERSON_STOPWORDS.has(n)) return true;
@@ -647,7 +823,7 @@ function extractCleanStance(lines: string[]): string | null {
     const sentences = line.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
     for (const raw of sentences) {
       if (!STANCE_RE.test(raw)) continue;
-      const cleaned = raw.replace(/^[A-Z][a-z]{1,24}\s*(?:—|--|–|:|,)\s*/, '').replace(/\s+/g, ' ').trim();
+      const cleaned = raw.replace(VOCATIVE_RE, '').replace(/\s+/g, ' ').trim();
       if (cleaned.length >= 24) return cleaned.slice(0, 220);
     }
   }
@@ -677,10 +853,7 @@ function pickNextHangoutSpeaker(
   const findMentioned = (chunk: string) => {
     const hits: Array<{ peer: Companion; pos: number }> = [];
     for (const c of candidates) {
-      const esc = c.app.persona.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const re = new RegExp(`\\b${esc}\\b`, 'gi');
-      let lastPos = -1;
-      for (let m = re.exec(chunk); m; m = re.exec(chunk)) lastPos = m.index;
+      const lastPos = namePos(chunk, c.app.persona.name, true);
       if (lastPos >= 0) hits.push({ peer: c, pos: lastPos });
     }
     return hits;
@@ -737,8 +910,7 @@ async function buildCompanionHangoutContext(opts: {
   const s = app.settings.get();
   const personas = personaStoreOf(app.store.db);
   const graph = relationshipGraphOf(app.store.db);
-  const secrets = graph.listSecrets({ activeOnly: true }).map((sec) => sec.topic.toLowerCase()).filter(Boolean);
-  const hasSecret = (txt: string) => secrets.some((sec) => sec.length >= 4 && txt.toLowerCase().includes(sec.slice(0, 18)));
+  const hasSecret = secretMatcher(graph);
   const reservedNames = new Set([ownerName, ...opts.allCompanionNames].map((n) => n.trim().toLowerCase()).filter(Boolean));
 
   // 1. Authentic persona, traits, convictions & bond (clipped to keep prompt balanced)
@@ -765,8 +937,10 @@ async function buildCompanionHangoutContext(opts: {
         maxChars: 1400,
         today: day,
       });
-      if (sec.text) {
-        peopleLines.push(sec.text);
+      // A card line that touches a confidence stays out whole (its facts are on the same line).
+      const known = sec.text.split('\n').filter((l) => l.trim() && !hasSecret(l)).join('\n');
+      if (known) {
+        peopleLines.push(known);
         for (const pid of sec.personIds) {
           const p = app.people.all().find((x) => x.id === pid);
           if (p) {
@@ -779,16 +953,12 @@ async function buildCompanionHangoutContext(opts: {
       }
       // Also match non-private proposed People cards (e.g. people she knows from chats not yet promoted to active),
       // skipping stopwords ("my") and names of fellow companions or the owner (which already have their own edges).
-      const qLower = queryText.toLowerCase();
       const proposed = app.people.list({ status: 'proposed', limit: 80 });
       for (const p of proposed) {
         if (p.private) continue;
         if (isNoisePersonName(p.name, reservedNames)) continue;
         const candidates = [p.name, ...(p.aliases ?? [])].map((n) => n.trim()).filter((n) => !isNoisePersonName(n, reservedNames));
-        const hit = candidates.some((name) => {
-          const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          return new RegExp(`\\b${esc}\\b`, 'i').test(qLower);
-        });
+        const hit = candidates.some((name) => namePos(queryText, name) >= 0);
         if (!hit || seenPersonNames.has(p.name.toLowerCase())) continue;
         seenPersonNames.add(p.name.toLowerCase());
         matchedPeople.push({ id: `person:${p.id}`, name: p.name });
@@ -797,7 +967,7 @@ async function buildCompanionHangoutContext(opts: {
           .filter((f) => !f.private && !f.supersededBy && !f.pending && !hasSecret(f.content))
           .slice(0, 3)
           .map((f) => f.content.replace(/\s+/g, ' ').trim());
-        const detail = [p.relation || '', p.notes ? p.notes.slice(0, 120) : '', ...facts].filter(Boolean).join('; ');
+        const detail = [p.relation || '', p.notes && !hasSecret(p.notes) ? p.notes.slice(0, 120) : '', ...facts].filter(Boolean).join('; ');
         peopleLines.push(`- ${p.name}${detail ? ` — ${detail}` : ''}`);
         if (peopleLines.length >= 6) break;
       }
@@ -887,7 +1057,7 @@ async function buildCompanionHangoutContext(opts: {
   const dayNoteText = app.life?.get(day);
   const arcsParts: string[] = [];
   if (arcLines.length) arcsParts.push(`Ongoing story arcs in your life:\n${arcLines.join('\n')}`);
-  if (dayNoteText) arcsParts.push(`Your own day so far: ${dayNoteText.slice(0, 260)}`);
+  if (dayNoteText && !hasSecret(dayNoteText)) arcsParts.push(`Your own day so far: ${dayNoteText.slice(0, 260)}`);
   if (opts.allowOrganicGossip && !strictAgents()) {
     const gossip = organicGossipFor(speaker, ownerName);
     if (gossip) arcsParts.push(`Recent non-private chat moments (share casually if natural, NEVER share anything confidential): ${gossip}`);
@@ -924,6 +1094,8 @@ function persistHangoutEvolution(opts: {
   picked: Companion[];
   hangout: CommunityHangout;
   msgs: CommunityMessage[];
+  /** The lines of this run only: on Continue, the earlier ones have already been learned from. */
+  newMsgs: CommunityMessage[];
   summary: string;
   ownerName: string;
   day: string;
@@ -931,7 +1103,7 @@ function persistHangoutEvolution(opts: {
   dontSpoil: boolean;
   mentionedPeopleByCompanion: Map<string, Array<{ id: string; name: string }>>;
 }): void {
-  const { picked, hangout, msgs, summary, ownerName, day, nowIso, dontSpoil, mentionedPeopleByCompanion } = opts;
+  const { picked, hangout, msgs, newMsgs, summary, ownerName, day, nowIso, dontSpoil, mentionedPeopleByCompanion } = opts;
   if (msgs.length < 2) return;
   const isGenericRoom = hangout.title === 'House Lounge' || picked.every((c) => hangout.title.includes(c.app.persona.name));
   const slug = `community-${hangout.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || hangout.id}`;
@@ -939,7 +1111,7 @@ function persistHangoutEvolution(opts: {
   for (const c of picked) {
     const others = picked.filter((x) => x.id !== c.id).map((x) => x.app.persona.name);
     const othersLabel = others.join(' & ');
-    const ownLines = msgs.filter((m) => m.speakerId === c.id).map((m) => m.content);
+    const ownLines = newMsgs.filter((m) => m.speakerId === c.id).map((m) => m.content);
     const keyExchange = msgs.slice(-2).map((m) => `${m.speakerName}: "${m.content.slice(0, 140)}"`).join(' | ');
     const spoilNote = dontSpoil ? ` (Surprise plan — keep secret from ${ownerName} until we decide to reveal it.)` : '';
 
@@ -967,6 +1139,10 @@ function persistHangoutEvolution(opts: {
         }
       } catch { /* best-effort */ }
     }
+
+    // A "Don't spoil" session leaves only the memory above, with its note to keep it secret: the beats,
+    // arcs and stances below go into the owner's own chats as they are, and would give the surprise away.
+    if (dontSpoil) continue;
 
     // 2. Record Working Mind beat + Living Story Arc so their shared thread evolves over days
     try {
@@ -1012,7 +1188,7 @@ function persistHangoutEvolution(opts: {
           const match = sentences.find((s) => /\b(?:i wonder|curious (?:about|if|whether)|want to (?:look into|find out|learn))\b/i.test(s)) || line;
           mind.addThought({
             kind: 'curiosity',
-            text: match.replace(/^[A-Z][a-z]{1,24}\s*(?:—|--|–|:|,)\s*/, '').slice(0, 220),
+            text: match.replace(VOCATIVE_RE, '').slice(0, 220),
             topic: hangout.title,
             nowIso,
           });
@@ -1045,22 +1221,24 @@ function organicGossipFor(c: Companion, ownerName: string): string {
   const s = c.app.settings.get();
   if (s.companion?.on === false) return '';
   const personas = personaStoreOf(c.app.store.db);
-  const secrets = relationshipGraphOf(c.app.store.db).listSecrets({ activeOnly: true }).map((sec) => sec.topic.toLowerCase());
+  const hasSecret = secretMatcher(relationshipGraphOf(c.app.store.db));
+  const spaces = spaceView(c.app);
   const convs = c.app.store
     .listConversations()
-    .filter((cv) => !cv.private && !cv.archivedAt && !cv.partner && cv.channel === 'web' && cv.mode === 'chat' && !personas.isSandbox(cv.id))
+    .filter((cv) => !cv.private && !cv.archivedAt && !cv.partner && cv.channel === 'web' && cv.mode === 'chat' && !personas.isSandbox(cv.id) && spaces.ofConversation(cv.id) === 'personal')
     .slice(0, 2);
   const lines: string[] = [];
   for (const cv of convs) {
-    const msgs = c.app.store.messagesPage(cv.id, { limit: 6 }).messages.filter((m) => m.role === 'user' && m.content.trim() && !m.meta?.blocked && !m.meta?.sandbox).slice(-2);
+    const msgs = c.app.store.messagesPage(cv.id, { limit: 6 }).messages.filter((m) => m.role === 'user' && m.content.trim() && !m.meta?.blocked && !m.meta?.sandbox && !m.meta?.directorCue && !guestOf(m.meta)).slice(-2);
     for (const m of msgs) {
       const clean = m.content.replace(/\s+/g, ' ').trim().slice(0, 120);
-      if (secrets.some((sec) => sec && clean.toLowerCase().includes(sec.slice(0, 16)))) continue;
+      // The whole message is checked, not only the part that is quoted.
+      if (hasSecret(m.content)) continue;
       lines.push(`${ownerName} recently mentioned: "${clean}"`);
     }
   }
   const day = c.app.life?.get(localDate(c.app.now().toISOString(), s.timeZone));
-  if (day) lines.push(`Your own day so far: ${day.slice(0, 180)}`);
+  if (day && !hasSecret(day)) lines.push(`Your own day so far: ${day.slice(0, 180)}`);
   return lines.slice(0, 3).join(' | ');
 }
 
@@ -1087,11 +1265,7 @@ export interface HangoutRunResult {
   reason?: string;
 }
 
-/**
- * Runs one autonomous companion-to-companion hangout (2..maxTurns) on the dedicated Community model,
- * strictly enforcing daily token/USD caps, minor-safety filtering, secret boundaries, and Mind X-Ray isolation.
- */
-export async function runAutonomousHangout(opts: {
+export interface HangoutOptions {
   cm: CompanionManager;
   store: CommunityStore;
   cfg: CommunitySettings;
@@ -1105,7 +1279,28 @@ export async function runAutonomousHangout(opts: {
   /** Explicit turn count override (clamped 1..10). */
   turns?: number;
   runModel?: (companion: Companion, messages: ChatMessage[], maxTokens: number) => Promise<{ text: string; tokens: number; usd?: number }>;
-}): Promise<HangoutRunResult> {
+}
+
+/** Stores with a hangout running: one at a time (a slow model, a double click or the timer never overlap, and the caps hold). */
+const hangoutRunning = new WeakSet<CommunityStore>();
+
+/** Runs one hangout, unless another is still running (see runHangout). */
+export async function runAutonomousHangout(opts: HangoutOptions): Promise<HangoutRunResult> {
+  if (opts.topic && detectMinorSexualContent(opts.topic, { owner: true })) return { ran: false, messages: [], reason: MINOR_BLOCK_REPLY };
+  if (hangoutRunning.has(opts.store)) return { ran: false, messages: [], reason: 'A hangout is still running. Wait for it to finish.' };
+  hangoutRunning.add(opts.store);
+  try {
+    return await runHangout(opts);
+  } finally {
+    hangoutRunning.delete(opts.store);
+  }
+}
+
+/**
+ * Runs one autonomous companion-to-companion hangout (2..maxTurns) on the dedicated Community model,
+ * strictly enforcing daily token/USD caps, minor-safety filtering, secret boundaries, and Mind X-Ray isolation.
+ */
+async function runHangout(opts: HangoutOptions): Promise<HangoutRunResult> {
   const mainApp = opts.cm.main.app;
   const now = mainApp.now();
   const nowIso = now.toISOString();
@@ -1117,15 +1312,22 @@ export async function runAutonomousHangout(opts: {
     return { ran: false, messages: [], reason: 'Hangout not found.' };
   }
 
+  const modelCtx = opts.runModel ? null : makeCommunityModelRunner(mainApp, opts.cfg);
+  const estimateUsd = modelCtx?.estimateUsd ?? (() => 0);
+
   if (!opts.bypassBudgetCheck) {
-    const check = opts.store.budgetAllows(opts.cfg, day, nowIso, { isHangout: !existingHangout });
+    const check = opts.store.budgetAllows(opts.cfg, day, nowIso, {
+      isHangout: !existingHangout,
+      estimatedCostUsd: estimateUsd(1000),
+    });
     if (!check.ok) return { ran: false, messages: [], reason: check.reason };
   }
 
   const eligible = optedInCompanions(opts.cm);
   const requestedIds = existingHangout ? existingHangout.memberIds : opts.memberIds;
   const picked = requestedIds?.length
-    ? eligible.filter((c) => requestedIds.includes(c.id))
+    // In the order asked for (an arrival's newcomer is last); a companion named twice is there once.
+    ? [...new Set(requestedIds)].flatMap((id) => eligible.find((c) => c.id === id) ?? [])
     : eligible.slice(0, 4);
   if (picked.length < 2) {
     return { ran: false, messages: [], reason: 'Need at least two opted-in companions with companion mode on.' };
@@ -1151,8 +1353,6 @@ export async function runAutonomousHangout(opts: {
   const openBoard = opts.store.listBoard(4).filter((b) => b.status === 'open').map((b) => `- [${b.kind}] ${b.title}: ${b.body.slice(0, 100)}`).join('\n');
   const recentHangouts = opts.store.listHangouts(12).filter((h) => h.id !== hangout.id && h.summary);
   const activeProjects = opts.store.listProjects(8).filter((p) => p.status === 'active');
-  const modelCtx = opts.runModel ? null : makeCommunityModelRunner(mainApp, opts.cfg);
-  const estimateUsd = modelCtx?.estimateUsd ?? (() => 0);
 
   const msgs: CommunityMessage[] = [...existingMsgs];
   const newMsgs: CommunityMessage[] = [];
@@ -1168,10 +1368,9 @@ export async function runAutonomousHangout(opts: {
   if (!existingHangout && kind !== 'arrival' && opts.topic?.trim()) {
     let earliestPos = Infinity;
     for (let idx = 0; idx < picked.length; idx++) {
-      const esc = picked[idx]!.app.persona.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const m = new RegExp(`\\b${esc}\\b`, 'i').exec(opts.topic);
-      if (m && m.index < earliestPos) {
-        earliestPos = m.index;
+      const at = namePos(opts.topic, picked[idx]!.app.persona.name);
+      if (at >= 0 && at < earliestPos) {
+        earliestPos = at;
         openerIndex = idx;
       }
     }
@@ -1224,7 +1423,8 @@ export async function runAutonomousHangout(opts: {
       relTargets,
       { includeSecretsForNames: others.map((o) => o.app.persona.name) },
     );
-    const mind = innerMindOf(speaker.app.store.db).mindPromptNote({ queryText: turnQuery, now, privateConvId: null });
+    const confided = secretMatcher(relationshipGraphOf(speaker.app.store.db));
+    const mind = innerMindOf(speaker.app.store.db).mindPromptNote({ queryText: turnQuery, now, privateConvId: null, allow: (x) => !confided(x) });
     const transcript = msgs.length
       ? msgs.slice(-14).map((m) => `${m.speakerName}: ${m.content}`).join('\n')
       : kind === 'arrival'
@@ -1280,7 +1480,8 @@ export async function runAutonomousHangout(opts: {
 
     const parsed = extractInnerThought(raw);
     const spoken = parsed.spoken.replace(/^\s*\[[^\]]{1,40}\]\s*:?\s*/, '').trim();
-    if (!spoken || detectMinorSexualContent(spoken)) continue;
+    // The private thought is saved, shown and read back to her later: the same block holds for it.
+    if (!spoken || detectMinorSexualContent(spoken) || (parsed.thought && detectMinorSexualContent(parsed.thought))) continue;
 
     const saved = opts.store.addMessage({
       hangoutId: hangout.id,
@@ -1342,7 +1543,8 @@ export async function runAutonomousHangout(opts: {
         authorId: lead.id,
         authorName: lead.app.persona.name,
         title: boardTitle,
-        body: evalMsgs.slice(-2).map((m) => `${m.speakerName}: ${m.content}`).join('\n').slice(0, 600),
+        // The Noticeboard is the owner's to read: a surprise shows that there is a plan, never what it is.
+        body: dontSpoil ? 'A surprise is being planned. Open the hangout if you want to peek.' : evalMsgs.slice(-2).map((m) => `${m.speakerName}: ${m.content}`).join('\n').slice(0, 600),
         nowIso,
       });
     }
@@ -1352,11 +1554,11 @@ export async function runAutonomousHangout(opts: {
         `# ${title}`,
         `_Created autonomously on ${day} by ${picked.map((c) => c.app.persona.name).join(', ')}_`,
         '',
-        ...msgs.map((m) => `**${m.speakerName}:** ${m.content}`),
+        ...(dontSpoil ? ['A surprise is being planned. The talk is in Between-Us Hangouts, behind "Reveal".'] : msgs.map((m) => `**${m.speakerName}:** ${m.content}`)),
       ].join('\n');
       project = opts.store.upsertProject({
         title,
-        description: summary.slice(0, 260),
+        description: dontSpoil ? 'Part of a surprise.' : summary.slice(0, 260),
         authors: picked.map((c) => c.app.persona.name),
         status: 'active',
         file: { name: 'notes.md', content: md },
@@ -1370,6 +1572,7 @@ export async function runAutonomousHangout(opts: {
     picked,
     hangout: updated,
     msgs,
+    newMsgs,
     summary,
     ownerName,
     day,
@@ -1389,8 +1592,21 @@ export async function runAutonomousHangout(opts: {
   return { ran: true, hangout: updated, messages: msgs, boardItem, project };
 }
 
-/** Periodic background tick called from `main.ts` (`everyJob('rooms', 15 * 60_000, ...)`). */
+const ticking = new Set<string>();
+
+/** One tick at a time per server (a slow model can take longer than the 15 minutes between ticks). */
 export async function communityTick(cm: CompanionManager, rootDir: string): Promise<{ action: string }> {
+  if (ticking.has(rootDir)) return { action: 'busy' };
+  ticking.add(rootDir);
+  try {
+    return await runCommunityTick(cm, rootDir);
+  } finally {
+    ticking.delete(rootDir);
+  }
+}
+
+/** Periodic background tick called from `main.ts` (`everyJob('rooms', 15 * 60_000, ...)`). */
+async function runCommunityTick(cm: CompanionManager, rootDir: string): Promise<{ action: string }> {
   const mainApp = cm.main?.app;
   if (!mainApp) return { action: 'no_main' };
   const cfg = communitySettingsOf(mainApp.settings.get());
@@ -1405,12 +1621,18 @@ export async function communityTick(cm: CompanionManager, rootDir: string): Prom
   // Nightly sleep consolidation runs during quiet hours when explicitly enabled & within budget
   if (isQuiet) {
     if (cfg.sleepConsolidation) {
-      const check = store.budgetAllows(cfg, day, nowIso);
-      if (check.ok) {
-        const { runner, estimateUsd } = makeCommunityModelRunner(mainApp, cfg);
+      let slept = false;
+      const { runner, estimateUsd } = makeCommunityModelRunner(mainApp, cfg);
+      if (store.budgetAllows(cfg, day, nowIso, { estimatedCostUsd: estimateUsd(1000) }).ok) {
         for (const c of optedInCompanions(cm)) {
-          const res = await runSleepConsolidation(c.app, { runModel: runner });
-          if (res.ran) {
+          // The cap is checked before every companion, and one that fails never keeps the others up.
+          if (!store.budgetAllows(cfg, day, nowIso, { estimatedCostUsd: estimateUsd(1000) }).ok) break;
+          const res = await runSleepConsolidation(c.app, { runModel: runner }).catch((err: Error) => {
+            console.warn(`community sleep (${c.app.persona.name}): ${err.message}`);
+            return undefined;
+          });
+          if (res?.ran) {
+            slept = true;
             store.recordBudget(day, { tokens: res.tokensUsed, usd: estimateUsd(res.tokensUsed) }, nowIso);
             store.addDigest({
               kind: 'sleep',
@@ -1421,8 +1643,9 @@ export async function communityTick(cm: CompanionManager, rootDir: string): Prom
             });
           }
         }
-        return { action: 'sleep_consolidation' };
       }
+      // Nothing left to do tonight: with quiet hours not respected, the hangouts below still run.
+      if (slept) return { action: 'sleep_consolidation' };
     }
     if (cfg.respectQuietHours) return { action: 'quiet_hours' };
   }
@@ -1432,9 +1655,9 @@ export async function communityTick(cm: CompanionManager, rootDir: string): Prom
   if (lastMs && now.getTime() - lastMs < cfg.cadenceMinutes * 60_000) {
     // Optionally resolve one open curiosity if web curiosity is enabled
     if (cfg.allowWebCuriosity) {
-      const check = store.budgetAllows(cfg, day, nowIso);
+      const { runner, estimateUsd } = makeCommunityModelRunner(mainApp, cfg);
+      const check = store.budgetAllows(cfg, day, nowIso, { estimatedCostUsd: estimateUsd(1000) });
       if (check.ok) {
-        const { runner, estimateUsd } = makeCommunityModelRunner(mainApp, cfg);
         for (const c of optedInCompanions(cm)) {
           if (!innerMindOf(c.app.store.db).openCuriosities(1).length) continue;
           const res = await runCuriosityFollowThrough(c.app, { allowWeb: true, runModel: runner });
@@ -1536,6 +1759,7 @@ export function buildGlassHousePulse(cm: CompanionManager, store: CommunityStore
       boardOpen: store.listBoard(50).filter((b) => b.status === 'open').length,
       projects: store.listProjects(50).length,
       councils: store.listCouncils(30).length,
+      studioRuns: store.listStudioRuns(20).length,
     },
   };
 }

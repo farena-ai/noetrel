@@ -17,7 +17,7 @@ const el = (tag, cls, text) => {
 
 let wired48 = false;
 
-export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getModels } = {}) {
+export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getModels, addFiles } = {}) {
   if (wired48 || typeof document === 'undefined') return;
   wired48 = true;
   const input = typeof getInput === 'function' ? getInput() : document.getElementById('input');
@@ -195,18 +195,60 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
     }
   };
 
-  // --- 3. Live Screen + Voice Co-Pilot ---
+  // --- 3. Live Screen + Voice Co-Pilot (7.16.0: captures a real JPEG frame for vision models) ---
+  const captureScreenFrame = async (stream) => {
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.srcObject = stream;
+    await new Promise((resolve) => {
+      const done = () => resolve();
+      video.addEventListener('loadeddata', done, { once: true });
+      setTimeout(done, 1500);
+      video.play().catch(done);
+    });
+    const vw = video.videoWidth || 1280;
+    const vh = video.videoHeight || 720;
+    const scale = Math.min(1, 1280 / Math.max(vw, vh));
+    const cw = Math.max(1, Math.round(vw * scale));
+    const ch = Math.max(1, Math.round(vh * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx2d = canvas.getContext('2d');
+    if (!ctx2d) return null;
+    ctx2d.drawImage(video, 0, 0, cw, ch);
+    const blob = await new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.82));
+    video.srcObject = null;
+    if (!blob) return null;
+    return { file: new File([blob], 'screen-copilot.jpg', { type: 'image/jpeg' }), width: cw, height: ch };
+  };
+
   const startCoPilot = async () => {
     let screenSummary = '';
+    let attachedRealFrame = false;
     if (navigator.mediaDevices?.getDisplayMedia) {
+      let stream = null;
       try {
-        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
         const track = stream.getVideoTracks()[0];
         const settings = track?.getSettings?.() ?? {};
-        screenSummary = `[Screen Co-Pilot attached: ${track?.label || 'shared screen'} (${settings.width || '?'}x${settings.height || '?'})]`;
-        stream.getTracks().forEach((tr) => tr.stop());
+        const shot = await captureScreenFrame(stream).catch(() => null);
+        if (shot?.file && typeof addFiles === 'function') {
+          await addFiles([shot.file]);
+          attachedRealFrame = true;
+          screenSummary = t('Look at this screenshot of my screen ({label}, {w}x{h}):', {
+            label: track?.label || t('shared screen'),
+            w: shot.width,
+            h: shot.height,
+          });
+        } else {
+          screenSummary = `[Screen Co-Pilot: ${track?.label || 'shared screen'} (${settings.width || '?'}x${settings.height || '?'})]`;
+        }
       } catch {
         // User cancelled screen picker — still allow voice dictation.
+      } finally {
+        stream?.getTracks().forEach((tr) => tr.stop());
       }
     }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -218,13 +260,28 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
         const raw = ev.results?.[0]?.[0]?.transcript || '';
         const clean = normalizeVoiceCode(raw);
         if (!clean || !input) return;
-        input.value = screenSummary ? `${screenSummary}\n${clean}` : clean;
+        input.value = screenSummary ? `${screenSummary} ${clean}` : clean;
         input.dispatchEvent(new Event('input', { bubbles: true }));
         input.focus();
       };
-      rec.start();
-    } else if (screenSummary && input) {
-      input.value = `${screenSummary}\n`;
+      rec.onerror = () => {
+        if (screenSummary && input && !input.value.trim()) {
+          input.value = `${screenSummary} `;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.focus();
+        }
+      };
+      try {
+        rec.start();
+      } catch {
+        if (screenSummary && input) {
+          input.value = `${screenSummary} `;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.focus();
+        }
+      }
+    } else if ((screenSummary || attachedRealFrame) && input) {
+      input.value = screenSummary ? `${screenSummary} ` : '';
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.focus();
     }

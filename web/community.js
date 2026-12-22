@@ -48,6 +48,11 @@ function svgEl(tag, attrs = {}) {
   return n;
 }
 
+/** Words the server sends as ids, in the app's language. */
+const driveName = (id) => ({ Curiosity: t('Curiosity'), Connection: t('Connection'), Creative: t('Creative'), Pride: t('Pride'), Autonomy: t('Autonomy') })[id] ?? t('Steady');
+const boardKind = (id) => ({ note: t('note'), poll: t('poll'), plan: t('plan'), decision: t('decision') })[id] ?? id;
+const howSure = (id) => ({ high: t('high'), low: t('low') })[id] ?? t('medium');
+
 /** Attaches a sleek collapsible Mind X-Ray private thought disclosure inside a companion bubble. */
 export function attachInnerThought(bubbleEl, thoughtText) {
   if (!bubbleEl || !thoughtText || !String(thoughtText).trim()) return;
@@ -63,12 +68,21 @@ export function attachInnerThought(bubbleEl, thoughtText) {
   else bubbleEl.prepend(det);
 }
 
+/** The chat whose cue, goal and whispers are in the boxes now. */
+let overlayConvId = null;
+
 /** Keeps the 1-on-1 Persona strip, Director Console Bar, and Work Studio Bar synced with the open conversation. */
 export function syncChatOverlays(conv) {
   const soloStrip = $('#solo-persona-strip');
   const dirBar = $('#director-bar');
   const studioBar = $('#studio-bar');
   const personaOpen = $('#solo-persona-open');
+  // A private whisper (or a half-typed cue) never follows him into another room with the same companion.
+  if ((conv?.id ?? null) !== overlayConvId) {
+    overlayConvId = conv?.id ?? null;
+    $('#dir-whispers')?.replaceChildren();
+    for (const box of [$('#dir-cue'), $('#studio-goal')]) if (box) box.value = '';
+  }
 
   const isGroup = conv?.channel === 'group';
   const room = isGroup ? conv?.group : null;
@@ -195,7 +209,7 @@ export async function openSoloPersonaDialog(conv = null) {
       }
     } catch { /* People list optional */ }
   }
-  dlg.showModal();
+  if (!dlg.open) dlg.showModal();
   $('#sp-name').focus();
 }
 
@@ -251,14 +265,46 @@ export async function openCommunity(tab = 'pulse') {
 
 function paintTabBar() {
   for (const btn of document.querySelectorAll('#community-dialog .comm-tab')) {
-    btn.setAttribute('aria-selected', String(btn.dataset.commTab === activeTab));
+    const on = btn.dataset.commTab === activeTab;
+    btn.setAttribute('aria-selected', String(on));
+    btn.tabIndex = on ? 0 : -1;
+    if (on) $('#comm-body')?.setAttribute('aria-labelledby', btn.id);
   }
 }
 
-async function renderActiveTab() {
+/** A failed action's message at the top of the open tab (the last one only). */
+function showActionError(err) {
   const body = $('#comm-body');
   if (!body) return;
-  body.replaceChildren(makeEl('p', 'muted small', t('Loading…')));
+  body.querySelector(':scope > .comm-action-error')?.remove();
+  const p = makeEl('p', 'error small comm-action-error', err.message);
+  p.setAttribute('role', 'alert');
+  body.prepend(p);
+}
+
+/** Runs a button's action: no second click while it runs, and a failure is shown instead of lost. */
+function onAction(btn, fn) {
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try {
+      await fn();
+    } catch (err) {
+      showActionError(err);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
+let tabSeq = 0;
+
+async function renderActiveTab() {
+  const host = $('#comm-body');
+  if (!host) return;
+  // Each render builds off screen; a slow one that another tab or click has overtaken is dropped.
+  const seq = ++tabSeq;
+  const body = makeEl('div');
+  host.replaceChildren(makeEl('p', 'muted small', t('Loading…')));
   try {
     if (activeTab === 'pulse') await renderPulseTab(body);
     else if (activeTab === 'hangouts') await renderHangoutsTab(body);
@@ -269,6 +315,7 @@ async function renderActiveTab() {
   } catch (err) {
     body.replaceChildren(makeEl('p', 'error', err.message));
   }
+  if (seq === tabSeq) host.replaceChildren(...body.childNodes);
 }
 
 function renderRelationshipSvg(nodes, edges) {
@@ -301,7 +348,7 @@ function renderRelationshipSvg(nodes, edges) {
       class: e.friction >= 0.25 ? 'comm-edge-friction' : 'comm-edge-line',
     });
     const tip = svgEl('title');
-    tip.textContent = `${e.fromName} -> ${e.toName}: ${e.impression || `${e.interactions} exchanges`}`;
+    tip.textContent = `${e.fromName} -> ${e.toName}: ${e.impression || t('{n} exchanges', { n: e.interactions })}`;
     line.append(tip);
     svg.append(line);
   }
@@ -330,7 +377,7 @@ async function renderPulseTab(body) {
   webCard.append(renderRelationshipSvg(pulse.nodes ?? [], pulse.edges ?? []));
   const compRow = makeEl('div', 'comm-row');
   for (const n of (pulse.nodes ?? []).filter((x) => x.kind === 'companion')) {
-    const btn = makeEl('button', 'ghost small', `${n.name} · ${n.topDrive || 'Steady'}`);
+    const btn = makeEl('button', 'ghost small', `${n.name} · ${driveName(n.topDrive)}`);
     btn.type = 'button';
     btn.addEventListener('click', () => {
       selectedMindCompanion = n.id;
@@ -357,6 +404,7 @@ async function renderPulseTab(body) {
     const row = makeEl('div', 'comm-budget-row');
     row.append(makeEl('span', 'muted', label));
     const pr = makeEl('progress');
+    pr.setAttribute('aria-label', label);
     pr.value = Math.min(max || 1, val || 0);
     pr.max = max || 1;
     row.append(pr);
@@ -426,8 +474,8 @@ async function renderPulseTab(body) {
           void renderActiveTab();
         });
         jumpRow.append(openBtn);
-      } else if (d.kind === 'board' || d.kind === 'project') {
-        const openBtn = makeEl('button', 'ghost small', t('Open Noticeboard & Projects'));
+      } else if (d.kind === 'board' || d.kind === 'project' || d.kind === 'studio') {
+        const openBtn = makeEl('button', 'ghost small', d.kind === 'studio' ? t('Inspect Studio Review') : t('Open Noticeboard & Projects'));
         openBtn.type = 'button';
         openBtn.addEventListener('click', () => {
           activeTab = 'board';
@@ -476,6 +524,7 @@ async function renderHangoutsTab(body) {
   topicInp.type = 'text';
   topicInp.maxLength = 200;
   topicInp.placeholder = t('Optional topic or scenario (e.g. Talk about Jake, Weekend ideas, Studio music)…');
+  topicInp.setAttribute('aria-label', topicInp.placeholder);
   const spoilLbl = makeEl('label', 'row small');
   const spoilCb = makeEl('input');
   spoilCb.type = 'checkbox';
@@ -511,15 +560,18 @@ async function renderHangoutsTab(body) {
   const listEl = makeEl('ul', 'comm-hangout-list');
   const reader = makeEl('section', 'comm-reader');
 
+  let readerSeq = 0;
   const renderReader = async (hangoutId, revealSpoiler = false) => {
+    const seq = ++readerSeq;
     reader.replaceChildren(makeEl('div', 'comm-reader-scroll', t('Loading full hangout transcript…')));
     let det;
     try {
       det = await ctx.api(`/community/hangouts/${hangoutId}${revealSpoiler ? '?reveal=1' : ''}`);
     } catch (err) {
-      reader.replaceChildren(makeEl('div', 'comm-reader-scroll', err.message));
+      if (seq === readerSeq) reader.replaceChildren(makeEl('div', 'comm-reader-scroll', err.message));
       return;
     }
+    if (seq !== readerSeq) return;
     const h = det.hangout;
     const msgs = det.messages ?? [];
     const who = (h.members ?? []).map((m) => m.name).join(', ');
@@ -543,8 +595,12 @@ async function renderHangoutsTab(body) {
     copyBtn.type = 'button';
     const contBtn = makeEl('button', 'small', t('Continue (+4 turns)'));
     contBtn.type = 'button';
+    const joinBtn = makeEl('button', 'small', t('Jump into hangout'));
+    joinBtn.type = 'button';
+    const dirJoinBtn = makeEl('button', 'ghost small', t('Direct from here'));
+    dirJoinBtn.type = 'button';
     const readerStatus = makeEl('span', 'muted small');
-    actions.append(xrayBtn, copyBtn, contBtn, readerStatus);
+    actions.append(xrayBtn, copyBtn, contBtn, joinBtn, dirJoinBtn, readerStatus);
     head.append(titleRow, metaRow, actions);
 
     const scroll = makeEl('div', 'comm-reader-scroll');
@@ -559,6 +615,8 @@ async function renderHangoutsTab(body) {
       scroll.append(shield);
       xrayBtn.disabled = true;
       copyBtn.disabled = true;
+      joinBtn.disabled = true;
+      dirJoinBtn.disabled = true;
     } else {
       if (!msgs.length) {
         scroll.append(makeEl('p', 'muted small', t('No messages recorded in this hangout.')));
@@ -641,6 +699,30 @@ async function renderHangoutsTab(body) {
       }
     });
 
+    const jumpIntoHangout = async (mode, triggerBtn) => {
+      triggerBtn.disabled = true;
+      readerStatus.textContent = t('Opening live group room…');
+      try {
+        const res = await ctx.api(`/community/hangouts/${hangoutId}/join`, {
+          method: 'POST',
+          body: { mode, reveal: revealSpoiler },
+        });
+        $('#community-dialog')?.close();
+        if (res.companion) {
+          await fetch(`/api/companions/${encodeURIComponent(res.companion)}/select`, { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+          window.location.reload();
+          return;
+        }
+        await ctx.loadConversations();
+        if (res.conversationId) await ctx.openConversation(res.conversationId);
+      } catch (err) {
+        readerStatus.textContent = err.message;
+        triggerBtn.disabled = false;
+      }
+    };
+    joinBtn.addEventListener('click', () => void jumpIntoHangout('chat', joinBtn));
+    dirJoinBtn.addEventListener('click', () => void jumpIntoHangout('director', dirJoinBtn));
+
     reader.replaceChildren(head, scroll);
   };
 
@@ -677,22 +759,28 @@ async function renderHangoutsTab(body) {
 }
 
 async function renderBoardProjectsTab(body) {
-  const [boardData, projData] = await Promise.all([ctx.api('/community/board'), ctx.api('/community/projects')]);
+  const [boardData, projData, studioData] = await Promise.all([
+    ctx.api('/community/board'),
+    ctx.api('/community/projects'),
+    ctx.api('/community/studio/runs').catch(() => ({ runs: [] })),
+  ]);
   const grid = makeEl('div', 'comm-grid');
 
-  // House Noticeboard
+  // House Noticeboard (7.16.0: real 3-way voting + tallies + Done toggle)
   const bCard = makeEl('section', 'comm-card');
   bCard.append(makeEl('h3', '', t('House Noticeboard')));
   const bForm = makeEl('div', 'comm-row');
   const titleInp = makeEl('input');
   titleInp.placeholder = t('Note or poll title');
+  titleInp.setAttribute('aria-label', t('Note or poll title'));
   const bodyInp = makeEl('input');
   bodyInp.placeholder = t('Details for the companions…');
+  bodyInp.setAttribute('aria-label', t('Details for the companions…'));
   const kindSel = makeEl('select');
-  for (const k of ['note', 'poll', 'plan', 'decision']) kindSel.append(Object.assign(document.createElement('option'), { value: k, textContent: k }));
+  for (const k of ['note', 'poll', 'plan', 'decision']) kindSel.append(Object.assign(document.createElement('option'), { value: k, textContent: boardKind(k) }));
   const postBtn = makeEl('button', 'small', t('Post'));
   postBtn.type = 'button';
-  postBtn.addEventListener('click', async () => {
+  onAction(postBtn, async () => {
     if (!titleInp.value.trim() || !bodyInp.value.trim()) return;
     await ctx.api('/community/board', { method: 'POST', body: { title: titleInp.value.trim(), body: bodyInp.value.trim(), kind: kindSel.value } });
     await renderActiveTab();
@@ -704,30 +792,60 @@ async function renderBoardProjectsTab(body) {
   for (const it of boardData.items ?? []) {
     const li = makeEl('li', 'comm-item');
     const hd = makeEl('div', 'comm-item-head');
-    hd.append(makeEl('strong', '', `${it.title}`), makeEl('span', 'comm-pill', `${it.kind} · ${it.authorName}`));
+    hd.append(
+      makeEl('strong', '', `${it.title}`),
+      makeEl('span', it.status === 'done' ? 'comm-pill' : 'comm-pill comm-pill-strong', `${boardKind(it.kind)} · ${it.authorName}${it.status === 'done' ? ` · ${t('Done')}` : ''}`),
+    );
     li.append(hd, makeEl('p', 'small', it.body));
     const votes = Object.entries(it.votes ?? {});
-    if (votes.length) li.append(makeEl('p', 'muted small', votes.map(([k, v]) => `${k}: ${v}`).join(' · ')));
+    if (votes.length) {
+      const counts = { Agree: 0, Discuss: 0, Pass: 0 };
+      for (const [, v] of votes) {
+        if (v === 'Agree' || v === 'Yes') counts.Agree++;
+        else if (v === 'Discuss') counts.Discuss++;
+        else if (v === 'Pass' || v === 'No') counts.Pass++;
+      }
+      const tally = makeEl('div', 'comm-row comm-vote-tallies');
+      tally.append(
+        makeEl('span', 'comm-pill comm-pill-ok', `${t('Agree')}: ${counts.Agree}`),
+        makeEl('span', 'comm-pill comm-pill-warn', `${t('Discuss')}: ${counts.Discuss}`),
+        makeEl('span', 'comm-pill', `${t('Pass')}: ${counts.Pass}`),
+        makeEl('span', 'muted small', votes.map(([k, v]) => `${k}: ${v}`).join(' · ')),
+      );
+      li.append(tally);
+    }
     const acts = makeEl('div', 'comm-row');
-    const up = makeEl('button', 'ghost small', t('Vote Yes'));
-    up.type = 'button';
-    up.addEventListener('click', async () => {
-      await ctx.api(`/community/board/${it.id}/vote`, { method: 'POST', body: { vote: 'Yes' } });
-      await renderActiveTab();
-    });
+    if (it.status !== 'done') {
+      for (const [voteVal, voteLbl] of [['Agree', t('Agree')], ['Discuss', t('Discuss')], ['Pass', t('Pass')]]) {
+        const vb = makeEl('button', 'ghost small', voteLbl);
+        vb.type = 'button';
+        onAction(vb, async () => {
+          await ctx.api(`/community/board/${it.id}/vote`, { method: 'POST', body: { vote: voteVal } });
+          await renderActiveTab();
+        });
+        acts.append(vb);
+      }
+      const doneBtn = makeEl('button', 'ghost small', t('Mark done'));
+      doneBtn.type = 'button';
+      onAction(doneBtn, async () => {
+        await ctx.api(`/community/board/${it.id}/close`, { method: 'POST', body: {} });
+        await renderActiveTab();
+      });
+      acts.append(doneBtn);
+    }
     const del = makeEl('button', 'ghost small', t('Remove'));
     del.type = 'button';
-    del.addEventListener('click', async () => {
+    onAction(del, async () => {
       await ctx.api(`/community/board/${it.id}`, { method: 'DELETE' });
       await renderActiveTab();
     });
-    acts.append(up, del);
+    acts.append(del);
     li.append(acts);
     bList.append(li);
   }
   bCard.append(bList);
 
-  // Sandbox Side Projects
+  // Sandbox Side Projects (7.16.0: multi-file tabs + automatic revision versioning)
   const pCard = makeEl('section', 'comm-card');
   pCard.append(makeEl('h3', '', t('Autonomous Sandbox Projects')), makeEl('p', 'muted small', t('Isolated inside community-projects/ — never touches your real code workspaces.')));
   const pList = makeEl('ul', 'comm-list');
@@ -742,17 +860,60 @@ async function renderBoardProjectsTab(body) {
     openBtn.type = 'button';
     const filesBox = makeEl('div', 'comm-council-box');
     filesBox.hidden = true;
-    openBtn.addEventListener('click', async () => {
-      if (!filesBox.hidden) return void (filesBox.hidden = true);
+    const renderProjectFiles = async () => {
       const fd = await ctx.api(`/community/projects/${encodeURIComponent(pr.slug)}/files`);
-      filesBox.replaceChildren(
-        ...(fd.files ?? []).map((f) => {
-          const wrap = makeEl('div');
-          wrap.append(makeEl('strong', 'small', `${f.name} (${f.bytes} B)`), makeEl('pre', 'comm-file-pre', f.preview));
-          return wrap;
-        }),
-      );
+      const files = fd.files ?? [];
+      let selectedFile = files[0] ?? null;
+      filesBox.replaceChildren();
+      const tabRow = makeEl('div', 'comm-row comm-file-tabs');
+      const pre = makeEl('pre', 'comm-file-pre', selectedFile ? selectedFile.preview : t('No files yet.'));
+      const metaLine = makeEl('p', 'muted small', selectedFile ? `${selectedFile.name} · ${selectedFile.bytes} B · v${selectedFile.revisions ?? 1}` : '');
+      const paintFiles = () => {
+        tabRow.replaceChildren();
+        for (const f of files) {
+          const tb = makeEl('button', f === selectedFile ? 'small' : 'ghost small', `${f.name} (v${f.revisions ?? 1})`);
+          tb.type = 'button';
+          tb.addEventListener('click', () => {
+            selectedFile = f;
+            pre.textContent = f.preview;
+            metaLine.textContent = `${f.name} · ${f.bytes} B · v${f.revisions ?? 1}`;
+            nameInp.value = f.name;
+            contentInp.value = f.preview;
+            paintFiles();
+          });
+          tabRow.append(tb);
+        }
+      };
+      const editDet = makeEl('details', 'comm-stance-hist');
+      editDet.append(makeEl('summary', 'small', t('Add or update a versioned file')));
+      const nameInp = makeEl('input');
+      nameInp.type = 'text';
+      nameInp.value = selectedFile?.name || 'notes.md';
+      nameInp.placeholder = t('File name (e.g. outline.md, sketch.js)');
+      nameInp.setAttribute('aria-label', t('File name'));
+      const contentInp = makeEl('textarea');
+      contentInp.rows = 4;
+      contentInp.value = selectedFile?.preview || '';
+      contentInp.placeholder = t('File contents…');
+      contentInp.setAttribute('aria-label', t('File contents'));
+      const saveFileBtn = makeEl('button', 'small', t('Save revision'));
+      saveFileBtn.type = 'button';
+      onAction(saveFileBtn, async () => {
+        if (!nameInp.value.trim()) return;
+        await ctx.api(`/community/projects/${encodeURIComponent(pr.slug)}/files`, {
+          method: 'POST',
+          body: { name: nameInp.value.trim(), content: contentInp.value },
+        });
+        await renderProjectFiles();
+      });
+      editDet.append(nameInp, contentInp, saveFileBtn);
+      paintFiles();
+      filesBox.append(tabRow, metaLine, pre, editDet);
       filesBox.hidden = false;
+    };
+    onAction(openBtn, async () => {
+      if (!filesBox.hidden) return void (filesBox.hidden = true);
+      await renderProjectFiles();
     });
     li.append(openBtn, filesBox);
     pList.append(li);
@@ -760,7 +921,79 @@ async function renderBoardProjectsTab(body) {
   pCard.append(pList);
 
   grid.append(bCard, pCard);
-  body.replaceChildren(grid);
+
+  // 7.16.0: Autonomous Co-Dev Studio Background Runs -> Review & Merge Cards
+  const studioCard = makeEl('section', 'comm-card');
+  const sHead = makeEl('div', 'comm-item-head');
+  sHead.append(makeEl('h3', '', t('Autonomous Co-Dev Studio Runs')));
+  const refreshStudioBtn = makeEl('button', 'ghost small', t('Refresh'));
+  refreshStudioBtn.type = 'button';
+  onAction(refreshStudioBtn, async () => { await renderActiveTab(); });
+  sHead.append(refreshStudioBtn);
+  studioCard.append(
+    sHead,
+    makeEl('p', 'muted small', t('Launch a background multi-companion build in a workspace and review the phase plan, peer review, and git status when ready.')),
+  );
+  const sForm = makeEl('div', 'comm-row');
+  const sGoal = makeEl('input');
+  sGoal.type = 'text';
+  sGoal.placeholder = t('Build goal (e.g. Add unit tests for invoice parser and report failures)…');
+  sGoal.setAttribute('aria-label', t('Studio build goal'));
+  const sWs = makeEl('input');
+  sWs.type = 'text';
+  sWs.value = 'main';
+  sWs.placeholder = t('Workspace');
+  sWs.setAttribute('aria-label', t('Workspace'));
+  const sLaunch = makeEl('button', 'small', t('Launch background build'));
+  sLaunch.type = 'button';
+  const sStatus = makeEl('span', 'muted small');
+  onAction(sLaunch, async () => {
+    const goal = sGoal.value.trim();
+    if (!goal) return;
+    sStatus.textContent = t('Starting background studio run…');
+    await ctx.api('/community/studio/run-async', {
+      method: 'POST',
+      body: { goal, workspace: sWs.value.trim() || 'main' },
+    });
+    sGoal.value = '';
+    await renderActiveTab();
+  });
+  sForm.append(sGoal, sWs, sLaunch, sStatus);
+  studioCard.append(sForm);
+
+  const sList = makeEl('ul', 'comm-list');
+  const runs = studioData.runs ?? [];
+  if (!runs.length) {
+    sList.append(makeEl('li', 'muted small', t('No background Co-Dev Studio runs yet.')));
+  } else {
+    for (const run of runs) {
+      const li = makeEl('li', 'comm-item');
+      const rHead = makeEl('div', 'comm-item-head');
+      const pillCls = run.status === 'ready' ? 'comm-pill comm-pill-ok' : run.status === 'failed' ? 'comm-pill comm-pill-err' : 'comm-pill comm-pill-warn';
+      const statusText = run.status === 'ready' ? t('Ready for review') : run.status === 'failed' ? t('Failed') : t('Running ({phase})', { phase: run.phase });
+      rHead.append(
+        makeEl('strong', '', `${run.title} (${run.workspace})`),
+        makeEl('span', pillCls, statusText),
+      );
+      li.append(rHead, makeEl('p', 'muted small', `${(run.members ?? []).map((m) => m.name).join(', ')} · ${formatShortTime(run.updatedAt)}`));
+      if (run.summary) li.append(makeEl('p', 'small', run.summary));
+      if (run.diffSummary) li.append(makeEl('pre', 'comm-file-pre comm-studio-diff', run.diffSummary));
+      if ((run.transcript ?? []).length) {
+        const det = makeEl('details', 'comm-stance-hist');
+        det.append(makeEl('summary', 'small', t('Inspect phase transcript ({n} steps)', { n: run.transcript.length })));
+        for (const step of run.transcript) {
+          const item = makeEl('div', 'comm-callout');
+          item.append(makeEl('strong', 'small', `[${step.phase}] ${step.speakerName}`), makeEl('p', 'small', step.content));
+          det.append(item);
+        }
+        li.append(det);
+      }
+      sList.append(li);
+    }
+  }
+  studioCard.append(sList);
+
+  body.replaceChildren(grid, studioCard);
 }
 
 async function renderCouncilTab(body) {
@@ -770,6 +1003,7 @@ async function renderCouncilTab(body) {
   const qInp = makeEl('textarea');
   qInp.rows = 2;
   qInp.placeholder = t('Pose a tough architecture, business, or creative decision for your companions…');
+  qInp.setAttribute('aria-label', t('Pose a tough architecture, business, or creative decision for your companions…'));
   const row = makeEl('div', 'comm-row');
   const roundsSel = makeEl('select');
   roundsSel.append(
@@ -801,15 +1035,19 @@ async function renderCouncilTab(body) {
         const { done, value } = await reader.read();
         if (done) break;
         buf += dec.decode(value, { stream: true });
-        for (const frame of buf.split('\n\n').slice(0, -1)) {
+        // The last piece may be half a frame: it waits for the rest.
+        const frames = buf.split('\n\n');
+        buf = frames.pop();
+        for (const frame of frames) {
           const dataLine = frame.split('\n').find((l) => l.startsWith('data: '));
           if (!dataLine) continue;
           const ev = JSON.parse(dataLine.slice(6));
+          if (frame.startsWith('event: error')) throw new Error(ev.message || t('Unknown model error'));
           if (ev.type === 'council_stage') liveBox.append(makeEl('strong', 'small', ev.label));
           else if (ev.type === 'council_position') {
             const p = ev.position;
             const c = makeEl('div', 'comm-item');
-            c.append(makeEl('strong', 'small', `${p.name} (${p.confidence}) — Blinded`), makeEl('p', 'small', p.stance), makeEl('p', 'muted small', `${t('Risk')}: ${p.topRisk}`));
+            c.append(makeEl('strong', 'small', `${p.name} (${howSure(p.confidence)}) — ${t('Blinded')}`), makeEl('p', 'small', p.stance), makeEl('p', 'muted small', `${t('Risk')}: ${p.topRisk}`));
             liveBox.append(c);
           } else if (ev.type === 'council_debate') {
             const d = ev.entry;
@@ -820,7 +1058,6 @@ async function renderCouncilTab(body) {
             liveBox.append(renderVerdictCard(ev.result));
           }
         }
-        buf = buf.slice(buf.lastIndexOf('\n\n') + 2);
       }
       qInp.value = '';
     } catch (err) {
@@ -874,101 +1111,191 @@ async function renderMindTab(body) {
   }
   const sleepBtn = makeEl('button', 'ghost small', t('Run Sleep Consolidation'));
   sleepBtn.type = 'button';
-  sleepBtn.addEventListener('click', async () => {
-    sleepBtn.disabled = true;
+  onAction(sleepBtn, async () => {
     await ctx.api(`/community/mind/${encodeURIComponent(selectedMindCompanion)}/sleep`, { method: 'POST', body: {} });
     await renderActiveTab();
   });
   const snapBtn = makeEl('button', 'ghost small', t('Save Evolution Snapshot'));
   snapBtn.type = 'button';
-  snapBtn.addEventListener('click', async () => {
+  onAction(snapBtn, async () => {
     await ctx.api(`/community/mind/${encodeURIComponent(selectedMindCompanion)}/snapshots`, { method: 'POST', body: {} });
     await renderActiveTab();
   });
   pickBar.append(sleepBtn, snapBtn);
 
+  // 7.16.0: Searchable Visual Mind & Memory Inspector
+  const filterRow = makeEl('div', 'comm-row');
+  const searchInp = makeEl('input', 'comm-mind-search');
+  searchInp.type = 'search';
+  searchInp.placeholder = t('Search people, story arcs, stances, thoughts, and secrets…');
+  searchInp.setAttribute('aria-label', t('Search mind and memory'));
+  filterRow.append(searchInp);
+
   const grid = makeEl('div', 'comm-grid');
 
-  // Drives & Thoughts
-  const mindCard = makeEl('section', 'comm-card');
-  mindCard.append(makeEl('h3', '', t('{name}’s Drives & Quiet Mind', { name: data.companion.name })));
-  for (const [k, label] of [['curiosity', 'Curiosity'], ['connection', 'Connection'], ['creative', 'Creative urge'], ['pride', 'Accomplishment'], ['autonomy', 'Autonomy']]) {
-    const row = makeEl('div', 'comm-drive-row');
-    row.append(makeEl('span', 'muted small', t(label)));
-    const pr = makeEl('progress');
-    pr.max = 100;
-    pr.value = Math.round((data.drives?.[k] ?? 0.5) * 100);
-    row.append(pr);
-    mindCard.append(row);
-  }
-  mindCard.append(makeEl('h4', '', t('Recent Inner Thoughts & Mind X-Ray')));
-  const thUl = makeEl('ul', 'comm-list');
-  for (const th of (data.thoughts ?? []).slice(0, 8)) {
-    const li = makeEl('li', 'comm-item');
-    li.append(makeEl('span', 'comm-pill', th.kind), makeEl('p', 'small', th.text));
-    thUl.append(li);
-  }
-  if (!(data.thoughts ?? []).length) thUl.append(makeEl('li', 'muted small', t('No recorded inner thoughts yet.')));
-  mindCard.append(thUl);
+  const renderInspectorCards = () => {
+    const q = searchInp.value.trim().toLowerCase();
+    const match = (...parts) => !q || parts.some((p) => String(p ?? '').toLowerCase().includes(q));
+    grid.replaceChildren();
 
-  // Stances & Secrets & Snapshots
-  const rightCard = makeEl('section', 'comm-card');
-  rightCard.append(makeEl('h3', '', t('Evolving Stances & Opinions')));
-  const stForm = makeEl('div', 'comm-row');
-  const stTopic = makeEl('input');
-  stTopic.placeholder = t('Topic');
-  const stText = makeEl('input');
-  stText.placeholder = t('Her honest stance…');
-  const stAdd = makeEl('button', 'small', t('Add'));
-  stAdd.type = 'button';
-  stAdd.addEventListener('click', async () => {
-    if (!stTopic.value.trim() || !stText.value.trim()) return;
-    await ctx.api(`/community/mind/${encodeURIComponent(selectedMindCompanion)}/stances`, { method: 'POST', body: { topic: stTopic.value.trim(), stance: stText.value.trim() } });
-    await renderActiveTab();
-  });
-  stForm.append(stTopic, stText, stAdd);
-  rightCard.append(stForm);
+    // Left column: Drives, Inner Thoughts, People She Knows, Living Story Arcs
+    const mindCard = makeEl('section', 'comm-card');
+    mindCard.append(makeEl('h3', '', t('{name}’s Drives & Quiet Mind', { name: data.companion.name })));
+    for (const [k, label] of [['curiosity', t('Curiosity')], ['connection', t('Connection')], ['creative', t('Creative urge')], ['pride', t('Accomplishment')], ['autonomy', t('Autonomy')]]) {
+      const row = makeEl('div', 'comm-drive-row');
+      row.append(makeEl('span', 'muted small', label));
+      const pr = makeEl('progress');
+      pr.setAttribute('aria-label', label);
+      pr.max = 100;
+      pr.value = Math.round((data.drives?.[k] ?? 0.5) * 100);
+      row.append(pr);
+      mindCard.append(row);
+    }
 
-  const stUl = makeEl('ul', 'comm-list');
-  for (const st of data.stances ?? []) {
-    const li = makeEl('li', 'comm-item');
-    const hd = makeEl('div', 'comm-item-head');
-    hd.append(makeEl('strong', 'small', st.topic), makeEl('span', 'comm-pill', `${st.history.length} rev`));
-    li.append(hd, makeEl('p', 'small', st.stance));
-    stUl.append(li);
-  }
-  rightCard.append(stUl);
+    mindCard.append(makeEl('h4', '', t('People in memory')));
+    const pplUl = makeEl('ul', 'comm-list');
+    const people = (data.people ?? []).filter((p) => match(p.name, p.relation, p.notes, p.circle, p.status));
+    for (const p of people.slice(0, 14)) {
+      const li = makeEl('li', 'comm-item');
+      const hd = makeEl('div', 'comm-item-head');
+      hd.append(
+        makeEl('strong', 'small', p.name),
+        makeEl('span', p.status === 'active' ? 'comm-pill comm-pill-ok' : 'comm-pill comm-pill-warn', p.status === 'active' ? t('Active') : t('Proposed')),
+      );
+      li.append(hd);
+      const sub = [p.relation, p.notes, p.factsCount ? t('{n} saved facts', { n: p.factsCount }) : ''].filter(Boolean).join(' · ');
+      if (sub) li.append(makeEl('p', 'muted small', sub));
+      if (p.status === 'proposed') {
+        const acts = makeEl('div', 'comm-row');
+        const prom = makeEl('button', 'ghost small', t('Confirm'));
+        prom.type = 'button';
+        onAction(prom, async () => {
+          await ctx.api(`/community/mind/${encodeURIComponent(selectedMindCompanion)}/people/${p.id}/promote`, { method: 'POST', body: {} });
+          await renderActiveTab();
+        });
+        const dis = makeEl('button', 'ghost small', t('Dismiss'));
+        dis.type = 'button';
+        onAction(dis, async () => {
+          await ctx.api(`/community/mind/${encodeURIComponent(selectedMindCompanion)}/people/${p.id}`, { method: 'DELETE' });
+          await renderActiveTab();
+        });
+        acts.append(prom, dis);
+        li.append(acts);
+      }
+      pplUl.append(li);
+    }
+    if (!people.length) pplUl.append(makeEl('li', 'muted small', t('No matching People cards.')));
+    mindCard.append(pplUl);
 
-  rightCard.append(makeEl('h4', '', t('Active Confidences / Secrets')));
-  const secUl = makeEl('ul', 'comm-list');
-  for (const sec of data.secrets ?? []) {
-    const li = makeEl('li', 'comm-item');
-    li.append(makeEl('strong', 'small', sec.topic), makeEl('p', 'muted small', `${t('Keep from')}: ${(sec.keepFrom ?? []).join(', ')}${sec.revealedAt ? ` · ${t('Revealed')}` : ''}`));
-    secUl.append(li);
-  }
-  if (!(data.secrets ?? []).length) secUl.append(makeEl('li', 'muted small', t('No active secrets.')));
-  rightCard.append(secUl);
+    mindCard.append(makeEl('h4', '', t('Living Story Arcs')));
+    const arcUl = makeEl('ul', 'comm-list');
+    const arcs = (data.arcs ?? []).filter((a) => match(a.title, a.summary));
+    for (const a of arcs.slice(0, 8)) {
+      const li = makeEl('li', 'comm-item');
+      li.append(makeEl('strong', 'small', a.title), makeEl('p', 'small', a.summary));
+      arcUl.append(li);
+    }
+    if (!arcs.length) arcUl.append(makeEl('li', 'muted small', t('No active story arcs yet.')));
+    mindCard.append(arcUl);
 
-  rightCard.append(makeEl('h4', '', t('Personality Evolution Snapshots')));
-  const snUl = makeEl('ul', 'comm-list');
-  for (const sn of data.snapshots ?? []) {
-    const li = makeEl('li', 'comm-item');
-    const hd = makeEl('div', 'comm-item-head');
-    const rest = makeEl('button', 'ghost small', t('Restore traits'));
-    rest.type = 'button';
-    rest.addEventListener('click', async () => {
-      await ctx.api(`/community/mind/${encodeURIComponent(selectedMindCompanion)}/snapshots/${sn.id}/restore`, { method: 'POST', body: {} });
+    mindCard.append(makeEl('h4', '', t('Recent Inner Thoughts & Mind X-Ray')));
+    const thUl = makeEl('ul', 'comm-list');
+    const thoughts = (data.thoughts ?? []).filter((th) => match(th.kind, th.text, th.topic));
+    for (const th of thoughts.slice(0, 10)) {
+      const li = makeEl('li', 'comm-item');
+      li.append(makeEl('span', 'comm-pill', th.kind), makeEl('p', 'small', th.text));
+      thUl.append(li);
+    }
+    if (!thoughts.length) thUl.append(makeEl('li', 'muted small', t('No recorded inner thoughts yet.')));
+    mindCard.append(thUl);
+
+    // Right column: Stances (with "How her mind changed" history), Secrets (with Reveal), Snapshots
+    const rightCard = makeEl('section', 'comm-card');
+    rightCard.append(makeEl('h3', '', t('Evolving Stances & Opinions')));
+    const stForm = makeEl('div', 'comm-row');
+    const stTopic = makeEl('input');
+    stTopic.placeholder = t('Topic');
+    stTopic.setAttribute('aria-label', t('Topic'));
+    const stText = makeEl('input');
+    stText.placeholder = t('Her honest stance…');
+    stText.setAttribute('aria-label', t('Her honest stance…'));
+    const stAdd = makeEl('button', 'small', t('Add'));
+    stAdd.type = 'button';
+    onAction(stAdd, async () => {
+      if (!stTopic.value.trim() || !stText.value.trim()) return;
+      await ctx.api(`/community/mind/${encodeURIComponent(selectedMindCompanion)}/stances`, { method: 'POST', body: { topic: stTopic.value.trim(), stance: stText.value.trim() } });
       await renderActiveTab();
     });
-    hd.append(makeEl('strong', 'small', sn.label), rest);
-    li.append(hd);
-    snUl.append(li);
-  }
-  if (!(data.snapshots ?? []).length) snUl.append(makeEl('li', 'muted small', t('No snapshots saved yet.')));
-  rightCard.append(snUl);
+    stForm.append(stTopic, stText, stAdd);
+    rightCard.append(stForm);
 
-  grid.append(mindCard, rightCard);
-  body.replaceChildren(pickBar, grid);
+    const stUl = makeEl('ul', 'comm-list');
+    const stances = (data.stances ?? []).filter((st) => match(st.topic, st.stance, ...(st.history ?? []).map((h) => h.stance)));
+    for (const st of stances) {
+      const li = makeEl('li', 'comm-item');
+      const hd = makeEl('div', 'comm-item-head');
+      hd.append(makeEl('strong', 'small', st.topic), makeEl('span', 'comm-pill', `${(st.history ?? []).length} rev`));
+      li.append(hd, makeEl('p', 'small', st.stance));
+      if ((st.history ?? []).length) {
+        const histDet = makeEl('details', 'comm-stance-hist');
+        histDet.append(makeEl('summary', 'small muted', t('How this view evolved ({n})', { n: st.history.length })));
+        for (const rev of st.history) {
+          const line = makeEl('p', 'muted small', `${formatShortTime(rev.at)} — "${rev.stance}"${rev.why ? ` (${rev.why})` : ''}`);
+          histDet.append(line);
+        }
+        li.append(histDet);
+      }
+      stUl.append(li);
+    }
+    if (!stances.length) stUl.append(makeEl('li', 'muted small', t('No recorded stances yet.')));
+    rightCard.append(stUl);
+
+    rightCard.append(makeEl('h4', '', t('Active Confidences / Secrets')));
+    const secUl = makeEl('ul', 'comm-list');
+    const secrets = (data.secrets ?? []).filter((sec) => match(sec.topic, sec.summary, ...(sec.keepFrom ?? [])));
+    for (const sec of secrets) {
+      const li = makeEl('li', 'comm-item');
+      const hd = makeEl('div', 'comm-item-head');
+      hd.append(makeEl('strong', 'small', sec.topic));
+      if (!sec.revealedAt) {
+        const revBtn = makeEl('button', 'ghost small', t('Reveal'));
+        revBtn.type = 'button';
+        onAction(revBtn, async () => {
+          await ctx.api(`/community/mind/${encodeURIComponent(selectedMindCompanion)}/secrets/${sec.id}/reveal`, { method: 'POST', body: {} });
+          await renderActiveTab();
+        });
+        hd.append(revBtn);
+      }
+      li.append(hd, makeEl('p', 'muted small', `${t('Keep from')}: ${(sec.keepFrom ?? []).join(', ')}${sec.revealedAt ? ` · ${t('Revealed')}` : ''}`));
+      secUl.append(li);
+    }
+    if (!secrets.length) secUl.append(makeEl('li', 'muted small', t('No active secrets.')));
+    rightCard.append(secUl);
+
+    rightCard.append(makeEl('h4', '', t('Personality Evolution Snapshots')));
+    const snUl = makeEl('ul', 'comm-list');
+    for (const sn of data.snapshots ?? []) {
+      const li = makeEl('li', 'comm-item');
+      const hd = makeEl('div', 'comm-item-head');
+      const rest = makeEl('button', 'ghost small', t('Restore traits'));
+      rest.type = 'button';
+      onAction(rest, async () => {
+        await ctx.api(`/community/mind/${encodeURIComponent(selectedMindCompanion)}/snapshots/${sn.id}/restore`, { method: 'POST', body: {} });
+        await renderActiveTab();
+      });
+      hd.append(makeEl('strong', 'small', sn.label), rest);
+      li.append(hd);
+      snUl.append(li);
+    }
+    if (!(data.snapshots ?? []).length) snUl.append(makeEl('li', 'muted small', t('No snapshots saved yet.')));
+    rightCard.append(snUl);
+
+    grid.append(mindCard, rightCard);
+  };
+
+  searchInp.addEventListener('input', renderInspectorCards);
+  renderInspectorCards();
+  body.replaceChildren(pickBar, filterRow, grid);
 }
 
 const CUSTOM_MODEL_SENTINEL = '__custom__';
@@ -1173,7 +1500,34 @@ async function renderSettingsTab(body) {
   });
   testRow.append(testBtn, testStatus);
 
-  modelCard.append(en.lbl, modelGrid, testRow);
+  // 7.16.0: Live Provider Circuit-Breaker & Failover Health Strip
+  const healthRow = makeEl('div', 'comm-row comm-health-strip');
+  let anyUnhealthy = false;
+  for (const p of providers) {
+    const st = p.health?.state || 'healthy';
+    if (st !== 'healthy') anyUnhealthy = true;
+    const cls = st === 'cooling_down' ? 'comm-pill comm-pill-err' : st === 'degraded' ? 'comm-pill comm-pill-warn' : 'comm-pill comm-pill-ok';
+    const remSec = p.health?.cooldownRemainingMs ? Math.ceil(p.health.cooldownRemainingMs / 1000) : 0;
+    const badgeText = st === 'cooling_down'
+      ? `${p.label}: ${t('Cooling down ({s}s)', { s: remSec })}`
+      : st === 'degraded'
+        ? `${p.label}: ${t('Degraded')}`
+        : `${p.label}: ${t('Healthy')}`;
+    const pill = makeEl('span', cls, badgeText);
+    if (p.health?.lastError) pill.title = p.health.lastError;
+    healthRow.append(pill);
+  }
+  if (anyUnhealthy) {
+    const resetHealthBtn = makeEl('button', 'ghost small', t('Reset circuit'));
+    resetHealthBtn.type = 'button';
+    onAction(resetHealthBtn, async () => {
+      await ctx.api('/models/health/reset', { method: 'POST', body: {} });
+      await renderActiveTab();
+    });
+    healthRow.append(resetHealthBtn);
+  }
+
+  modelCard.append(en.lbl, modelGrid, testRow, ...(providers.length ? [healthRow] : []));
   void loadProviderModels(false, s.model?.model ?? '');
 
   // ---- Card 2: Daily Cost & Cadence Guardrails ----
@@ -1305,25 +1659,35 @@ export function initCommunity(deps) {
       void renderActiveTab();
     });
   }
+  $('#community-dialog .comm-tabs')?.addEventListener('keydown', (e) => {
+    const tabs = [...document.querySelectorAll('#community-dialog .comm-tab')];
+    const at = tabs.indexOf(document.activeElement);
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (at < 0 || to === undefined) return;
+    e.preventDefault();
+    const next = tabs[(to + tabs.length) % tabs.length];
+    next.focus();
+    next.click();
+  });
   $('#comm-close')?.addEventListener('click', () => $('#community-dialog')?.close());
 
   // 1-on-1 Persona dialog & strip actions
   $('#solo-persona-open')?.addEventListener('click', () => void openSoloPersonaDialog(null));
   $('#solo-persona-edit')?.addEventListener('click', () => void openSoloPersonaDialog(ctx.conv()));
-  $('#solo-persona-promote')?.addEventListener('click', async () => {
+  const personaAction = async (path, opts) => {
     const conv = ctx.conv();
     if (!conv) return;
-    await ctx.api(`/conversations/${encodeURIComponent(conv.id)}/persona/promote`, { method: 'POST', body: {} });
-    await ctx.loadConversations();
-    await ctx.openConversation(conv.id);
-  });
-  $('#solo-persona-end')?.addEventListener('click', async () => {
-    const conv = ctx.conv();
-    if (!conv) return;
-    await ctx.api(`/conversations/${encodeURIComponent(conv.id)}/persona`, { method: 'DELETE' });
-    await ctx.loadConversations();
-    await ctx.openConversation(conv.id);
-  });
+    try {
+      await ctx.api(`/conversations/${encodeURIComponent(conv.id)}/persona${path}`, opts);
+      await ctx.loadConversations();
+      await ctx.openConversation(conv.id);
+    } catch (err) {
+      if ($('#solo-persona-context')) $('#solo-persona-context').textContent = err.message;
+    }
+  };
+  $('#solo-persona-promote')?.addEventListener('click', () => void personaAction('/promote', { method: 'POST', body: {} }));
+  $('#solo-persona-end')?.addEventListener('click', () => void personaAction('', { method: 'DELETE' }));
+  $('#sp-name')?.addEventListener('input', () => { $('#sp-person-id').value = ''; });
   $('#sp-start')?.addEventListener('click', () => void submitSoloPersona(false));
   $('#sp-branch')?.addEventListener('click', () => void submitSoloPersona(true));
 

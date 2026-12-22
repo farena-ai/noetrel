@@ -128,6 +128,8 @@ function plainTranscriptLine(m: StoredMessage, owner: string, tz?: string, name 
   const when = new Intl.DateTimeFormat('en-US', { timeZone: tz, dateStyle: 'short', timeStyle: 'short' }).format(new Date(m.createdAt));
   // C24: someone else's line in a linked Telegram or Discord room is labelled as theirs, never the owner's.
   const guest = m.role === 'user' ? guestOf(m.meta) : undefined;
+  // 7.15.0: a Room Director stage cue sets the scene: nobody said it, least of all the owner.
+  if (m.role === 'user' && m.meta?.directorCue) return `[#${m.id} Scene (a stage direction, not said by ${owner}) ${when}] ${m.content}`;
   if (guest) return `[#${m.id} ${guest.name} (another person in this group chat, not ${owner}) ${when}] ${m.content}`;
   if (m.role === 'user') return `[#${m.id} ${owner} ${when}] ${m.content}`;
   // Phase 51: another assistant's reply in imported history is labelled as theirs.
@@ -396,7 +398,7 @@ export async function summarizeConversation(app: AppContext, mem: MemoryStore, c
   const other = importedOther(conv);
   /** Another assistant's line in imported history: never evidence for anything. */
   // C24: so is someone else's line in a linked Telegram or Discord room (it is never a fact about the owner).
-  const theirs = (m: StoredMessage) => (m.role === 'assistant' && ((typeof m.meta?.importedFrom === 'string' && m.meta.herPast !== true) || Boolean(m.meta?.groupFrom))) || (m.role === 'user' && Boolean(guestOf(m.meta)));
+  const theirs = (m: StoredMessage) => (m.role === 'assistant' && ((typeof m.meta?.importedFrom === 'string' && m.meta.herPast !== true) || Boolean(m.meta?.groupFrom))) || (m.role === 'user' && Boolean(guestOf(m.meta) || m.meta?.directorCue));
   // U4.22: health log exchanges never become memories (docs/HEALTH.md). Worked out over the whole
   // conversation, so a range that starts inside a health exchange still leaves all of it out.
   const whole = withoutHealth(stored.filter((m) => !isForgotten(m)));
@@ -692,6 +694,22 @@ export function relatedNotes(mem: MemoryStore, ownerText: string, limit = 10): {
   return out;
 }
 
+/**
+ * Before 7.15.2 a Director stage cue could be remembered as the owner's own words. Those notes are
+ * archived once (still there to search and to bring back, never put in a prompt). Returns how many.
+ */
+export function archiveCueMemories(app: AppContext, mem: MemoryStore): number {
+  const KEY = 'cue_memories_archived';
+  if (app.life?.stateGet(KEY)) return 0;
+  const rows = mem.db.prepare(`SELECT m.id FROM memories m JOIN messages s ON s.id = m.source_message_id
+    WHERE m.archived = 0 AND m.kind = 'fact' AND s.role = 'user' AND s.meta LIKE '%"directorCue":true%'`).all() as { id: number }[];
+  if (!rows.length) return 0;
+  for (const r of rows) mem.setArchived(Number(r.id), true);
+  app.life?.stateSet(KEY, app.now().toISOString());
+  console.log(`memory: archived ${rows.length} note(s) that came from stage directions, not from the owner.`);
+  return rows.length;
+}
+
 /** Background job: summarizes conversations that have gone quiet. */
 export class MemoryWorker {
   readonly #app: AppContext;
@@ -707,6 +725,7 @@ export class MemoryWorker {
   }
 
   start(intervalMs = 60_000): void {
+    guard('memory', () => void archiveCueMemories(this.#app, this.#mem));
     this.#timer = everyJob('memory', intervalMs, () => this.tick());
   }
 

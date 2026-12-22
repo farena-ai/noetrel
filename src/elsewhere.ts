@@ -93,7 +93,7 @@ export function elsewhereNote(app: AppContext, current: Conversation, now: Date,
         const from = m.role === 'assistant' && m.meta?.groupFrom && typeof m.meta.groupFrom === 'object' ? String((m.meta.groupFrom as { name?: unknown }).name ?? '') : '';
         // C24: someone else's line in a linked Telegram or Discord room is theirs, not the owner's.
         const guest = m.role === 'user' ? guestOf(m.meta) : undefined;
-        const who = from ? `${from} (another AI companion)` : guest ? `${guest.name} (someone else in the group)` : m.role === 'assistant' ? 'You' : c.partner ? '' : historicalSources?.has(c.id) && m.ownerOrigin !== 'direct-v1' ? 'Historical user (origin unverified)' : ownerName;
+        const who = m.role === 'user' && m.meta?.directorCue ? 'Scene (a stage direction, not said by anyone)' : from ? `${from} (another AI companion)` : guest ? `${guest.name} (someone else in the group)` : m.role === 'assistant' ? 'You' : c.partner ? '' : historicalSources?.has(c.id) && m.ownerOrigin !== 'direct-v1' ? 'Historical user (origin unverified)' : ownerName;
         return `  ${who ? `${who}: ` : ''}${clipped}`;
       });
     if (!lines.length) continue;

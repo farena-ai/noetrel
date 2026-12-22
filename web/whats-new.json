@@ -2,6 +2,53 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.16.0",
+   "date": "2026-12-22",
+   "title": "",
+   "items": [
+    {
+     "id": "7-16-0-smart-model-routing-cascade-with",
+     "kind": "new",
+     "text": "Smart Model Routing Cascade with per-provider circuit-breaker cooldowns, automatic failover on transient 5xx/429/timeout errors.",
+     "link": "#view=msgs",
+     "owner": true
+    },
+    {
+     "id": "7-16-0-real-screen-vision-co-pilot-captures",
+     "kind": "new",
+     "text": "Real Screen + Vision Co-Pilot (captures and attaches live screen frames directly to the vision composer), Jump Into Hangout (live group chat or Director mode)."
+    },
+    {
+     "id": "7-16-0-left-rail-living-community-shortcut-with",
+     "kind": "new",
+     "text": "Left-rail Living Community shortcut with unread indicator, Quick Create (+) menu, slash shortcuts (/persona, /community, /hangout, /council, /canvas, /diff, /copilot).",
+     "link": "#view=msgs",
+     "owner": true,
+     "try": [
+      "appearance-and-community-jump"
+     ]
+    },
+    {
+     "id": "7-16-0-accent-color-changer-now-updates",
+     "kind": "fixed",
+     "text": "Accent Color Changer now updates live across the ambient aura, swatch selection rings, Sara Classic buttons/bubbles, and live Custom color drag preview.",
+     "try": [
+      "appearance-and-community-jump"
+     ]
+    },
+    {
+     "id": "7-16-0-narrowed-minor-safety-false-positives-on",
+     "kind": "fixed",
+     "text": "Narrowed minor-safety false positives on polite owner warning questions and predicate \"minor\" while keeping all genuine minor-safety hard blocks and crisis…"
+    },
+    {
+     "id": "7-16-0-hardened-private-thought-isolation-confi",
+     "kind": "fixed",
+     "text": "Hardened private-thought isolation, confidence guarding across renames/word orders, Director stage-cue attribution, sandbox/surprise leakage boundaries."
+    }
+   ]
+  },
+  {
    "version": "7.15.1",
    "date": "2026-12-21",
    "title": "",
@@ -153,25 +200,6 @@
      "id": "7-13-0-discord-intelligence-expressive-calls-al",
      "kind": "fixed",
      "text": "Discord intelligence, expressive calls, alerts, memory tidy, default look and talk language now stay isolated per companion."
-    }
-   ]
-  },
-  {
-   "version": "7.12.7",
-   "date": "2026-12-20",
-   "title": "",
-   "items": [
-    {
-     "id": "7-12-7-review-reminders-mentions-and-owner",
-     "kind": "new",
-     "text": "Review reminders, mentions and owner alerts without sending messages.",
-     "link": "#view=msgs",
-     "owner": true
-    },
-    {
-     "id": "7-12-7-expired-warnings-are-excluded-when",
-     "kind": "fixed",
-     "text": "Expired warnings are excluded when the timer runs."
     }
    ]
   }

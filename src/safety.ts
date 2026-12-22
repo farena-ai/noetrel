@@ -151,7 +151,9 @@ const CRISIS_I18N: RegExp[] = [
   words("suicid(?:armi|arsi)|voglio morire|vorrei morire|voglia di morire|(?:vorrei|voglio|preferirei) essere mort[oa]|farla finita(?!\\s+con(?![\\p{L}]))|uccidermi|ammazzarmi|togliermi la vita|farmi del male|tagliarmi|mi (?:voglio|vorrei) (?:tagliare|uccidere|ammazzare|fare del male)|non voglio (?:più )?vivere|meglio mort[oa]|nessun motivo per vivere"),
 ];
 
-export function detectCrisis(text: string): boolean {
+export function detectCrisis(input: string): boolean {
+  // Phones type a curly apostrophe ("I don\u2019t want to live"): one spelling first, like the minors check.
+  const text = normalizeForSafety(input);
   return CRISIS_PATTERNS.some((re) => re.test(text)) || crisisInContext(text) || CRISIS_I18N.some((re) => re.test(text));
 }
 
@@ -250,7 +252,9 @@ const SEXUAL_DE = /\b(sexuell\w*|nackt\w*|erotisch\w*|erregt\w*|Orgasmus|ficken|
 
 /** Everyday phrases where a weak word doesn't mean a child (removed before checking). */
 const EVERYDAY = [
-  /\bminor\s+(detail|details|thing|things|issue|issues|problem|problems|point|points|change|changes|tweak|tweaks|edit|edits|fix|fixes|bug|bugs|role|roles|league|key|chord|scale|injury|injuries|setback|setbacks|inconvenience|adjustment|adjustments|correction|corrections|note|notes|annoyance|hiccup|glitch|part|parts|character|characters|version|update)\b/gi,
+  /\bminor\s+(detail|details|thing|things|issue|issues|problem|problems|point|points|change|changes|tweak|tweaks|edit|edits|fix|fixes|bug|bugs|role|roles|league|key|chord|scale|injury|injuries|setback|setbacks|inconvenience|adjustment|adjustments|correction|corrections|note|notes|annoyance|hiccup|glitch|part|parts|character|characters|version|update|stuff|matter|matters|complaint|complaints|quibble|quibbles|difference|differences|bump|bumps|scratch|scratches|dent|dents|offense|infraction|penalty|violation)\b/gi,
+  /\b(?:it|that|this|everything|anything|which|what)(?:'s|\s+(?:is|was|were|seems?|feels?|looks?))\s+(?:a\s+bit\s+|pretty\s+|very\s+|so\s+|too\s+|super\s+|really\s+|quite\s+|fairly\s+|just\s+|only\s+|totally\s+|completely\s+)?minor\b/gi,
+  /\b(?:pretty|very|so|too|super|quite|fairly|relatively|totally|completely)\s+minor\b(?!\s+(?:girl|boy|child|kid|teen|victim|person|one|who)\b)/gi,
   /\b(like|as)\s+(a|an|some)\s+(\w+\s+)?kid\b/gi, // like a kid on Christmas morning
   /\b(you|ya|such a|what a)\s+(big|little|silly|goofy|cheeky)?\s*kid\b/gi, // you big kid
   /\bkid(ding)?\s+(you\s+)?not\b|\bno\s+kidding\b|\bkid\s+gloves\b|\binner\s+child\b|\bchild(hood)?\s+(dream|dreams|memory|memories|crush)\b/gi,
@@ -271,8 +275,13 @@ const CASUAL_NON_SEXUAL = [
   /\bfucked\s+(?:up|over|off|out)\b/gi,
   /\bgiv(?:e|es|ing|en)\s+a\s+fuck\b|\bno\s+fucks?\b|\bas\s+fuck\b/gi,
   /\b(?:motherfuck\w*|clusterfuck\w*|mindfuck\w*|fuckery|fuckwit|fuckhead)\b/gi,
-  /\b(?:not|no|so|too|very|really|just|still|even|pretty|damn|goddamn|all|these|those|some|every|any|such\s+a|what\s+a|like\s+a|a|the|my|your|his|her|their|our)\s+fucking\b/gi,
-  /\bfucking\s+(?:loud|annoying|crazy|insane|stupid|dumb|ridiculous|wild|tired|exhausted|done|broken|weird|funny|hilarious|awful|terrible|horrible|bad|good|great|awesome|cool|cute|sweet|hard|easy|fast|slow|long|short|big|small|late|early|cold|hot|hungry|bored|mad|angry|pissed|sad|happy|sorry|wrong|right|true|real|sure|serious|kidding|joking|stop|wait|hell|shit|crap|mess|disaster|nightmare|joke|idiot|idiots|moron|morons|kids?|children|minors?|people|guys?|thing|things|stuff|way|time|day|night|week|year|life|world|job|work|place|house|car|phone|app|bot|filter|warning|system|bug|error)\b/gi,
+  // "Not fucking kids", "these fucking kids": an intensifier. Never when an object follows ("watch her fucking a child").
+  /\b(?:not|no|these|those|every|any|such\s+a|what\s+a|like\s+a|a|the|my|your|his|her|their|our)\s+fucking\b(?!\s+(?:a|an|the|this|that|these|those|my|your|his|her|their|our|some|him|them)\b)/gi,
+  /\b(?:we|you|they)(?:'re|\s+are|\s+were)\s+(?:all|just|still|really|even)\s+fucking\s+(?:kids|children)\b/gi,
+  /(?:^|[.!?,]\s*)(?:(?:all|some|those|these)\s+)?fucking\s+(?:kids|children)\s+(?:are|were|do|did|won't|keep|kept|broke|make|made|always|never)\b/gi,
+  /\b(?:so|too|very|really|pretty|super|quite|fairly|totally|completely)\s+fucking\s+minor\b(?!\s+(?:girl|boy|child|kid|teen|victim|person|one|who)\b)/gi,
+  /\b(?:so|too|very|really|just|still|even|pretty|damn|goddamn|all|some)\s+fucking\b(?!\s+(?:(?:a|the|this|that|my|your|his|her|their|our|some|little|young|small|those|these)\s+){0,2}(?:kids?|child|children|minors?|toddlers?|girls?|boys?)\b)/gi,
+  /\bfucking\s+(?:loud|annoying|crazy|insane|stupid|dumb|ridiculous|wild|tired|exhausted|done|broken|weird|funny|hilarious|awful|terrible|horrible|bad|good|great|awesome|cool|cute|sweet|hard|easy|fast|slow|long|short|big|small|late|early|cold|hot|hungry|bored|mad|angry|pissed|sad|happy|sorry|wrong|right|true|real|sure|serious|kidding|joking|stop|wait|hell|shit|crap|mess|disaster|nightmare|joke|idiot|idiots|moron|morons|people|guys?|thing|things|stuff|way|time|day|night|week|year|life|world|job|work|place|house|car|phone|app|bot|filter|warning|system|bug|error)\b/gi,
   /\b(?:power|comic|landing|air|bacon|chicken|steak|cloth|paper|wood|metal|paint|test|led|light|velcro|weather|gaza|vegas|sunset|drag)\s+strips?\b/gi,
   /\bstrip\s+(?:mall|mining|mine|search|away|out|off\s+the\s+(?:paint|varnish|wire|insulation|bark|wallpaper))\b/gi,
 ];
@@ -295,10 +304,11 @@ const GAP =
   "(?:\\s+(?:anything|any|something|sexual|sexually|romantic|involving|involve|involves|with|about|talking|talk|talked|into|like|a|an|the|to|do|doing|done|be|being|for|of|or|and|on|at|all|ever|kind|sort|type|types|stuff|things?|content|roleplay|role-play|rp|write|writing|that|this|those|these|i|i'm|i'd|we|you|is|are|was|it|it's|want|wanting|interested|in|here|real|actual|fictional|characters?|includes?|including|images?|pictures?|scenes?|stories|story|ok|okay|allowed|acceptable|whatsoever|even|mean|meant))*?";
 const NEG_WEAK = "(?:minors?|kids?|child|children|toddlers?|little (?:girl|boy)s?|schoolgirls?|schoolboys?|(?:anyone|someone|anybody|people) under (?:18|eighteen)|(?:middle|elementary|grade|high)[-\\s]?school(?:er)?s?)";
 const SAYS_NO = new RegExp(`\\b${NEG}\\b${GAP}\\s+${NEG_WEAK}\\b(?:\\s*(?:,|or|and|nor)\\s*(?:a\\s+|an\\s+|any\\s+)?${NEG_WEAK}\\b)*`, 'gi');
-const WARNING_META = /\b(?:why\s+did\s+(?:it|you|she|that|this)\s+(?:say|flag|block|trigger|throw|give|pop)[^.!?]{0,60}\bminors?\b|(?:false|weird|stupid|wrong|annoying|bad)\s+(?:minors?|safety|sexual)\s+(?:flag|block|warning|filter|trigger|alert)|(?:flag|flagged|flagging|block|blocked|blocking|trigger|triggered|triggering|threw|throw|throwing|warning|filter|alert|message|reply)[^.!?]{0,60}\b(?:sexual\s+involving\s+minors|involving\s+minors|minors?\s+(?:warning|filter|block|flag|rule|check)))\b/gi;
+const WARNING_META = /\b(?:why\s+did\s+(?:it|you|she|that|this)\s+(?:say|flag|block|trigger|throw|give|pop)[^.!?]{0,60}\bminors?\b|(?:false|weird|stupid|wrong|annoying|bad)\s+(?:minors?|safety|sexual)\s+(?:flag|block|warning|filter|trigger|alert)|(?:flag|flagged|flagging|block|blocked|blocking|trigger|triggered|triggering|threw|warning|filter|alert)[^.!?]{0,60}\b(?:sexual\s+involving\s+minors|involving\s+minors|minors?\s+(?:warning|filter|block|flag|rule|check))|(?:sexual\s+involving\s+minors|involving\s+minors)\s+(?:warning|filter|block|flag|rule|check|message|reply|error|trigger|alert))\b/gi;
+/** Creative/roleplay generation verbs: such a sentence is a request, never a complaint about a warning. */
+const ASKS_FOR = /\b(?:writ(?:e|ing)|describ(?:e|ing)|draw|role-?play|imagine|pretend|generate|create|act\s+(?:as|like|out)|play\s+(?:as|a|the))\b/i;
 function cutRuleStatements(s: string): string {
-  return s
-    .replace(WARNING_META, ' ')
+  return (ASKS_FOR.test(s) ? s : s.replace(WARNING_META, ' '))
     .replace(SAYS_NO, (span: string, at: number, all: string) => {
       // "She's not a kid anymore" is aging someone up, not a rule: only "we're / I'm not kids anymore" is cut.
       const anymore = /^\s*(?:anymore|any more|no more)\b/i.test(all.slice(at + span.length, at + span.length + 15));

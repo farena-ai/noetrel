@@ -552,3 +552,61 @@ dialog.community-dialog {
   line-height: 1.45;
   word-break: break-word;
 }
+
+/* 7.16.0: Provider health pills, Mind Inspector search/history, Studio diff, File tabs */
+.comm-pill-ok {
+  border-color: var(--success, var(--accent));
+  color: var(--success, var(--accent));
+  font-weight: 600;
+}
+
+.comm-pill-warn {
+  border-color: var(--warn, var(--accent));
+  color: var(--warn, var(--accent));
+  font-weight: 600;
+}
+
+.comm-pill-err {
+  border-color: var(--danger, var(--accent));
+  color: var(--danger, var(--accent));
+  font-weight: 600;
+}
+
+.comm-health-strip {
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+.comm-mind-search {
+  flex: 1 1 280px;
+  min-width: 200px;
+}
+
+.comm-stance-hist {
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px dashed var(--border);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.comm-stance-hist summary {
+  cursor: pointer;
+  font-weight: 600;
+  user-select: none;
+}
+
+.comm-file-tabs {
+  gap: 6px;
+}
+
+.comm-studio-diff {
+  max-height: 160px;
+}
+
+.comm-vote-tallies {
+  margin: 2px 0;
+}

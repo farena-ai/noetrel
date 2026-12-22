@@ -830,12 +830,41 @@ body.in-app .web-only { display: none; }
 
 /* ---------- Phase 21: colours, chat backgrounds, layout (per device) ---------- */
 
-.ap-swatches { display: flex; gap: var(--s-2); margin: var(--s-1) 0 var(--s-2); }
-.ap-swatch { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 2px solid var(--border); }
+.ap-swatches { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-1) 0 var(--s-2); }
+.ap-swatch { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 2px solid var(--border); transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease; }
 .ap-swatch[data-accent="rose"] { background: var(--accent-grad); }
+.ap-swatch[aria-pressed="true"],
 :root[data-accent="rose"] .ap-swatch[data-accent="rose"], :root[data-accent="lavender"] .ap-swatch[data-accent="lavender"],
 :root[data-accent="ocean"] .ap-swatch[data-accent="ocean"], :root[data-accent="forest"] .ap-swatch[data-accent="forest"],
-:root[data-accent="amber"] .ap-swatch[data-accent="amber"], :root[data-accent="mono"] .ap-swatch[data-accent="mono"] { border-color: var(--text); box-shadow: 0 0 0 2px var(--bg) inset; }
+:root[data-accent="amber"] .ap-swatch[data-accent="amber"], :root[data-accent="mono"] .ap-swatch[data-accent="mono"],
+:root[data-accent="violet"] .ap-swatch[data-accent="violet"], :root[data-accent="blue"] .ap-swatch[data-accent="blue"],
+:root[data-accent="pink"] .ap-swatch[data-accent="pink"], :root[data-accent="emerald"] .ap-swatch[data-accent="emerald"],
+:root[data-accent="cyan"] .ap-swatch[data-accent="cyan"], :root[data-accent="green"] .ap-swatch[data-accent="green"],
+:root[data-accent="red"] .ap-swatch[data-accent="red"], :root[data-accent="grey"] .ap-swatch[data-accent="grey"],
+:root[data-accent="custom"] .ap-swatch[data-accent="custom"] { border-color: var(--text); box-shadow: 0 0 0 2px var(--bg) inset, 0 0 0 2px var(--accent-solid, var(--accent)); transform: scale(1.06); }
+/* 7.16.0: Sara Classic honors all modern accent color choices for buttons, bubbles, rings, and links (leaves theme.css Classic block untouched). */
+:root[data-palette="classic"][data-accent="violet"],
+:root[data-palette="classic"][data-accent="blue"],
+:root[data-palette="classic"][data-accent="pink"],
+:root[data-palette="classic"][data-accent="emerald"],
+:root[data-palette="classic"][data-accent="cyan"],
+:root[data-palette="classic"][data-accent="green"],
+:root[data-palette="classic"][data-accent="red"],
+:root[data-palette="classic"][data-accent="grey"] {
+  --accent: var(--accent-solid);
+  --accent-2: var(--accent-text);
+  --accent-from: var(--accent-solid);
+  --accent-to: var(--accent-text);
+  --accent-grad: linear-gradient(135deg, var(--accent-solid), var(--accent-text));
+  --accent-soft: color-mix(in srgb, var(--accent-solid) 16%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent-solid) 45%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent-solid) 42%, transparent);
+  --btn-fill: var(--accent-solid);
+  --on-btn: var(--on-accent);
+  --mine-grad: linear-gradient(135deg, var(--accent-solid), color-mix(in srgb, var(--accent-solid) 78%, var(--surface-0)));
+  --on-mine: var(--on-accent);
+  --focus: var(--accent-text);
+}
 
 :root[data-chatbg="glow"] #messages { background: radial-gradient(ellipse at 85% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%), radial-gradient(ellipse at 0% 100%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 55%); }
 :root[data-chatbg="dusk"] #messages { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 12%, var(--bg)) 0%, var(--bg) 70%); }

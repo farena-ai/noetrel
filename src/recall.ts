@@ -3,6 +3,8 @@
 // tool and, automatically, when the owner refers to the past ("remember when…").
 import { attributedQuoteMatches, ownerEvidenceConversation, ownerEvidenceMessage } from './owner-evidence.ts';
 import { ageShort } from './time-sense.ts';
+import { groupRooms } from './group.ts';
+import { detectConfidence, relationshipGraphOf, secretMatcher } from './relationship-graph.ts';
 import type { AppContext } from './chat.ts';
 import { ftsQuery, type MemoryStore } from './memory.ts';
 import { localDate } from './memory-worker.ts';
@@ -49,6 +51,25 @@ function groupFromName(meta: string | null): string {
     return 'Another companion';
   }
 }
+/** 7.15.0: a Room Director stage cue (nobody's words). */
+const isCue = (meta: string | null): boolean => Boolean(meta?.includes('"directorCue":true'));
+
+/** 7.15.0: sandbox "speak as someone else" chats are rehearsals: never looked back on, until promoted to canon (a conversation row `c`). */
+function noSandboxSql(store: Store): string {
+  const has = store.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='conversation_personas'").get();
+  return has ? 'NOT EXISTS (SELECT 1 FROM conversation_personas p WHERE p.conversation_id = c.id AND p.canon = 0)' : '1 = 1';
+}
+
+/** 7.15.0: "Don't spoil me" rooms stay out of the owner's other chats (by room id). Inside such a room she may look back on them. */
+function surpriseRooms(app: AppContext, conversationId: string | undefined): string[] {
+  const root = app.rootDir ?? app.dataDir;
+  if (!root) return [];
+  const ids = groupRooms(root).list().filter((r) => r.dontSpoilOwner).map((r) => r.id);
+  const here = conversationId ? app.store.getConversation(conversationId) : undefined;
+  return here?.channel === 'group' && ids.includes(String(here.channelKey)) ? [] : ids;
+}
+const notRoomsSql = (rooms: readonly string[]): string => `NOT (c.channel = 'group' AND c.channel_key IN (${rooms.map(() => '?').join(', ')}))`;
+
 /** The SQL form of sharedWithApps for a conversation row `c`. */
 const APP_SAFE_SQL = `c.partner IS NULL AND c.private = 0 AND c.channel NOT LIKE 'import-%' AND c.channel NOT LIKE '%-nsfw' AND c.channel <> 'group' AND c.channel <> 'a2a'`;
 
@@ -171,7 +192,7 @@ export interface RecallHit {
   when: string;
   /** Phase 51: set when it comes from imported history ("ChatGPT"): those replies weren't hers. */
   from?: string;
-  lines: { role: 'you' | 'owner' | 'other'; text: string; id: number; name?: string }[];
+  lines: { role: 'you' | 'owner' | 'other'; text: string; id: number; name?: string; /** A person (or a stage cue), not another companion. */ guest?: boolean }[];
 }
 
 const clip = (s: string, n: number) => {
@@ -196,7 +217,7 @@ function localStamp(iso: string, timeZone?: string, now?: Date): string {
  */
 export function recallMessages(
   store: Store,
-  opts: { query?: string; span?: Span; exclude?: { conversationId: string; fromId: number }; limit?: number; timeZone?: string; appSafe?: boolean; space?: SpaceSql; now?: Date },
+  opts: { query?: string; span?: Span; exclude?: { conversationId: string; fromId: number }; limit?: number; timeZone?: string; appSafe?: boolean; space?: SpaceSql; now?: Date; hideRooms?: readonly string[] },
 ): RecallHit[] {
   const limit = opts.limit ?? 5;
   const q = opts.query ? ftsQuery(opts.query) : null;
@@ -204,6 +225,11 @@ export function recallMessages(
   // Hardening M3: another app's turn: nothing from private, imported or adult-channel conversations.
   if (opts.appSafe) where.push(APP_SAFE_SQL);
   const args: (string | number)[] = [];
+  where.push(noSandboxSql(store));
+  if (opts.hideRooms?.length) {
+    where.push(notRoomsSql(opts.hideRooms));
+    args.push(...opts.hideRooms);
+  }
   // EC26: work and personal conversations never look into each other.
   if (opts.space) {
     where.push(opts.space.where);
@@ -260,7 +286,7 @@ export function recallMessages(
       ...(from ? { from } : {}),
       // Phase 51: another assistant's replies in imported history are never "you".
       // Phase 66: another companion's line in a group chat is hers, with her name.
-      lines: pick.map((p) => ({ role: p.role === 'user' ? (guestName(p.meta) ? 'other' : 'owner') : (p.meta?.includes('"importedFrom"') && !p.meta.includes('"herPast"')) || p.meta?.includes('"groupFrom"') ? 'other' : 'you', text: clip(p.content, p.id === r.id ? 600 : 240), id: p.id, ...(p.meta?.includes('"groupFrom"') ? { name: groupFromName(p.meta) } : p.role === 'user' && guestName(p.meta) ? { name: guestName(p.meta) } : {}) })),
+      lines: pick.map((p) => ({ role: p.role === 'user' ? (guestName(p.meta) || isCue(p.meta) ? 'other' : 'owner') : (p.meta?.includes('"importedFrom"') && !p.meta.includes('"herPast"')) || p.meta?.includes('"groupFrom"') ? 'other' : 'you', text: clip(p.content, p.id === r.id ? 600 : 240), id: p.id, ...(p.meta?.includes('"groupFrom"') ? { name: groupFromName(p.meta) } : p.role === 'user' && isCue(p.meta) ? { name: 'Scene (a stage direction)', guest: true } : p.role === 'user' && guestName(p.meta) ? { name: guestName(p.meta), guest: true } : {}) })),
     });
   }
   return hits;
@@ -272,7 +298,7 @@ export function formatHits(hits: RecallHit[], owner: string): string {
     .map((h) => {
       const other = h.from ?? 'another assistant';
       const where = h.from ? `in ${owner}'s imported ${h.from} history ("${h.title}"; ${h.from} said these replies, not you)` : `in "${h.title}"`;
-      const who = (l: RecallHit['lines'][number]) => (l.role === 'owner' ? (h.from ? `${owner} (to ${h.from})` : owner) : l.role === 'other' ? (l.name ? `${l.name} (another AI companion) said` : `${other} said`) : 'You');
+      const who = (l: RecallHit['lines'][number]) => (l.role === 'owner' ? (h.from ? `${owner} (to ${h.from})` : owner) : l.role === 'other' ? (l.name ? (l.guest ? l.name : `${l.name} (another AI companion) said`) : `${other} said`) : 'You');
       return `• ${h.when}, ${where}:\n${h.lines.map((l) => `  ${who(l)}: ${l.text}`).join('\n')}`;
     })
     .join('\n');
@@ -304,13 +330,14 @@ export function summariesIn(mem: MemoryStore, span: Span, limit = 4, store?: Sto
 export function lastTimeNote(app: AppContext, currentId: string, owner: string, maxDays = 21, appSafe = false): string | undefined {
   const store = app.store;
   const sp = turnSpaceSql(app, currentId);
+  const hide = surpriseRooms(app, currentId);
   // Hardening M3: for another app's turn, the last conversation it may know about.
   const row = store.db
     .prepare(
       `SELECT c.id, c.title, MAX(m.created_at) AS last FROM conversations c JOIN messages m ON m.conversation_id = c.id
-       WHERE c.id != ? AND c.partner IS NULL AND ${store.directBridgeSql()} AND m.role = 'user' AND ${NOT_IMPORTED}${appSafe ? ` AND ${APP_SAFE_SQL}` : ''}${sp ? ` AND ${sp.where}` : ''} GROUP BY c.id ORDER BY last DESC LIMIT 1`,
+       WHERE c.id != ? AND c.partner IS NULL AND ${store.directBridgeSql()} AND m.role = 'user' AND ${NOT_IMPORTED} AND ${noSandboxSql(store)}${hide.length ? ` AND ${notRoomsSql(hide)}` : ''}${appSafe ? ` AND ${APP_SAFE_SQL}` : ''}${sp ? ` AND ${sp.where}` : ''} GROUP BY c.id ORDER BY last DESC LIMIT 1`,
     )
-    .get(currentId, ...(sp?.args ?? [])) as { id: string; title: string; last: string } | undefined;
+    .get(currentId, ...hide, ...(sp?.args ?? [])) as { id: string; title: string; last: string } | undefined;
   if (!row || app.now().getTime() - Date.parse(row.last) > maxDays * DAY) return undefined;
   const tz = app.settings.get().timeZone;
   const summary = app.memory?.list({ kind: 'summary', limit: 50 }).find((m) => m.conversationId === row.id && m.supersededBy === null);
@@ -321,7 +348,7 @@ export function lastTimeNote(app: AppContext, currentId: string, owner: string, 
   if (!summary && !tail.length) return undefined;
   const parts = [`Your last conversation with ${owner} was "${row.title}" (${localStamp(row.last, tz, app.now())}).`];
   if (summary) parts.push(`What happened: ${clip(summary.content, 700)}`);
-  if (tail.length) parts.push(`${summary ? 'How it ended' : 'How it went'}:\n${tail.map((m) => `  ${m.role === 'user' ? (guestName(m.meta) ? `${guestName(m.meta)} (someone else in the group)` : owner) : m.meta?.includes('"groupFrom"') ? `${groupFromName(m.meta)} (another AI companion)` : 'You'}: ${clip(m.content, 300)}`).join('\n')}`);
+  if (tail.length) parts.push(`${summary ? 'How it ended' : 'How it went'}:\n${tail.map((m) => `  ${m.role === 'user' ? (isCue(m.meta) ? 'Scene (a stage direction)' : guestName(m.meta) ? `${guestName(m.meta)} (someone else in the group)` : owner) : m.meta?.includes('"groupFrom"') ? `${groupFromName(m.meta)} (another AI companion)` : 'You'}: ${clip(m.content, 300)}`).join('\n')}`);
   return parts.join('\n');
 }
 
@@ -337,9 +364,10 @@ export function autoRecall(app: AppContext, text: string, exclude: { conversatio
   if (!ftsQuery(topic) && !span) return undefined;
   const space = turnSpaceSql(app, exclude.conversationId);
   const allow = spaceAllow(app, exclude.conversationId);
-  const hits = recallMessages(app.store, { query: topic, ...(span ? { span } : {}), exclude, limit: 4, timeZone: tz, appSafe, space, now: app.now() });
+  const hideRooms = surpriseRooms(app, exclude.conversationId);
+  const hits = recallMessages(app.store, { query: topic, ...(span ? { span } : {}), exclude, limit: 4, timeZone: tz, appSafe, space, now: app.now(), hideRooms });
   // Nothing in that time window with those words: try the words alone (dates are often off).
-  const more = !hits.length && span && ftsQuery(topic) ? recallMessages(app.store, { query: topic, exclude, limit: 3, timeZone: tz, appSafe, space, now: app.now() }) : [];
+  const more = !hits.length && span && ftsQuery(topic) ? recallMessages(app.store, { query: topic, exclude, limit: 3, timeZone: tz, appSafe, space, now: app.now(), hideRooms }) : [];
   const sums = span && app.memory ? summariesIn(app.memory, span, 3, app.store, appSafe, allow) : [];
   const out: string[] = [];
   if (sums.length) out.push(`Your notes from ${span!.label}:\n${sums.join('\n')}`);
@@ -386,10 +414,11 @@ export function createRecallTool(app: () => AppContext): Tool {
       const exclude = ctx.conversationId ? { conversationId: ctx.conversationId, fromId: 0 } : undefined;
       const space = turnSpaceSql(a, ctx.conversationId);
       const allow = spaceAllow(a, ctx.conversationId);
-      let hits = recallMessages(a.store, { query, ...(span ? { span } : {}), ...(exclude ? { exclude } : {}), limit: 6, timeZone: tz, space, now: a.now() });
+      const hideRooms = surpriseRooms(a, ctx.conversationId);
+      let hits = recallMessages(a.store, { query, ...(span ? { span } : {}), ...(exclude ? { exclude } : {}), limit: 6, timeZone: tz, space, now: a.now(), hideRooms });
       let note = '';
       if (!hits.length && span && query) {
-        hits = recallMessages(a.store, { query, ...(exclude ? { exclude } : {}), limit: 4, timeZone: tz, space, now: a.now() });
+        hits = recallMessages(a.store, { query, ...(exclude ? { exclude } : {}), limit: 4, timeZone: tz, space, now: a.now(), hideRooms });
         if (hits.length) note = `Nothing with those words ${span.label}; these are from other times:\n`;
       }
       const sums = span && a.memory ? summariesIn(a.memory, span, 4, a.store, false, allow) : [];
@@ -419,6 +448,8 @@ export function sharedOwnerFacts(app: AppContext, text: string, appSafe = false,
   for (const c of app.companions.all()) {
     if (c.app === app || !c.app.memory || c.app.settings.get().memory?.enabled === false) continue;
     const theirs = spaceView(c.app);
+    // What he confided to her ("don't tell Stacy") is never handed to the others as a shared fact.
+    const confided = secretMatcher(relationshipGraphOf(c.app.store.db));
     const mine = [...c.app.memory.list({ kind: 'fact', q: text, limit: 4 }), ...c.app.memory.list({ kind: 'fact', limit: 3 })];
     for (const m of mine) {
       const key = m.content.toLowerCase();
@@ -426,11 +457,13 @@ export function sharedOwnerFacts(app: AppContext, text: string, appSafe = false,
       if (theirs.active && theirs.ofMemory(m) === 'work') continue;
       // Sharing facts does not authorize reading another companion's private sources.
       if (m.sourceDocId !== null) continue;
+      if (confided(`${m.content} ${m.evidence ?? ''}`)) continue;
       if (m.conversationId) {
         const conversation = ownerEvidenceConversation(c.app, m.conversationId);
         if (!conversation || !sharedWithApps(conversation) || !m.sourceMessageId || !m.evidence) continue;
         const source = ownerEvidenceMessage(c.app, m.conversationId, m.sourceMessageId);
         if (!source || source.conversationId !== m.conversationId || !attributedQuoteMatches(source.content, m.evidence)) continue;
+        if (detectConfidence(source.content)) continue;
       } else if (m.sourceMessageId !== null || m.sourceFromId !== null || m.origin !== 'owner') continue;
       if (appSafe && m.origin !== 'owner') continue;
       seen.add(key);

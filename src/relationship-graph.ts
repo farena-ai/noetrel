@@ -144,27 +144,52 @@ function toEdge(r: Row): RelationshipEdge {
   };
 }
 
+/**
+ * Before 7.15.2 "don't tell anyone" was saved as a person called "anyone", and "don't tell me the
+ * ending" as a confidence kept from "me". Read as what was meant; the rows stay as they are.
+ */
+function audienceOf(raw: unknown): string[] {
+  const names = parseJsonStrings(raw);
+  return names.some((n) => NOBODY_RE.test(n.trim())) ? ['*'] : names;
+}
+const notAConfidence = (raw: unknown): boolean => {
+  const names = parseJsonStrings(raw);
+  return names.length > 0 && names.every((n) => SELF_RE.test(n.trim()));
+};
+
 function toSecret(r: Row): CompanionSecret {
   return {
     id: Number(r.id),
     topic: String(r.topic),
     summary: String(r.summary),
     confidedBy: String(r.confided_by),
-    keepFrom: parseJsonStrings(r.keep_from_json),
+    keepFrom: audienceOf(r.keep_from_json),
     createdAt: String(r.created_at),
     revealedAt: r.revealed_at ? String(r.revealed_at) : null,
   };
 }
 
+const CONFIDE_NAME = "\\p{L}[\\p{L}'-]{1,24}";
+const CONFIDE_RE = new RegExp(`(?<!\\p{L})(?:don'?t|do not|never)\\s+tell\\s+(${CONFIDE_NAME}(?:\\s+(?:or|and)\\s+${CONFIDE_NAME})?|a\\s+soul)\\s+(?:about\\s+|that\\s+)?(.{4,200})`, 'iu');
+/** "Don't tell anyone / my boss / her": nobody else may hear it. */
+const NOBODY_RE = /^(?:any(?:one|body)|every(?:one|body)|no(?:body|one)|others|people|a\s+soul|him|her|them|the|my|your|our)$/i;
+/** "Don't tell me the ending" is not a confidence. */
+const SELF_RE = /^(?:me|us|yourself|myself)$/i;
+
 /** Detects an explicit owner confidence ("keep this between us", "don't tell Stacy about ..."). */
 export function detectConfidence(text: string): { topic: string; summary: string; keepFrom: string[] } | null {
-  const s = String(text ?? '').replace(/\s+/g, ' ').trim();
+  // Phones type a curly apostrophe: "Don\u2019t tell Stacy" is the same confidence.
+  const s = String(text ?? '').normalize('NFC').replace(/[\u2018\u2019\u02BC]/g, "'").replace(/\s+/g, ' ').trim();
   if (s.length < 12 || s.length > 600) return null;
-  const named = /\b(?:don'?t|do not|never)\s+tell\s+([A-Z][a-z]{1,24}(?:\s+(?:or|and)\s+[A-Z][a-z]{1,24})?)\s+(?:about\s+)?(.{4,200})/i.exec(s);
+  const named = CONFIDE_RE.exec(s);
   if (named) {
-    const names = named[1].split(/\s+(?:or|and)\s+/i).map((x) => x.trim()).filter(Boolean);
-    const body = named[2].replace(/[.!?]+$/, '').trim();
-    return { topic: body.slice(0, 60), summary: body.slice(0, 220), keepFrom: names };
+    const names = named[1].split(/\s+(?:or|and)\s+/i).map((x) => x.trim()).filter((x) => x && !SELF_RE.test(x));
+    if (names.length) {
+      const everyone = names.some((n) => NOBODY_RE.test(n));
+      const owned = /^(?:the|my|your|our)$/i.test(names[0]!);
+      const body = named[2].replace(/[.!?]+$/, '').replace(owned ? /^\p{L}+\s+(?:about\s+|that\s+)?/u : /^$/u, '').trim();
+      if (body.length >= 3) return { topic: body.slice(0, 60), summary: body.slice(0, 220), keepFrom: everyone ? ['*'] : names };
+    }
   }
   const general = /\b(?:keep this (?:between us|a secret|quiet)|just between (?:us|you and me)|don'?t mention this to anyone)\b[:\s,-]*(.{0,220})/i.exec(s);
   if (general) {
@@ -172,6 +197,32 @@ export function detectConfidence(text: string): { topic: string; summary: string
     return { topic: body.slice(0, 60) || 'Private confidence', summary: s.slice(0, 220), keepFrom: ['*'] };
   }
   return null;
+}
+
+const foldText = (s: string): string => s.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
+const wordsIn = (s: string): string[] => foldText(s).match(/[\p{L}\p{N}]+/gu) ?? [];
+/** Words that say nothing about what a secret is about. */
+const TOPIC_NOISE = new Set('about after again also been before being could does doing from going have having into just know little make making maybe more next really should some something soon still that their them then there they thing things this today tomorrow tonight very want week what when where which will with would year your'.split(' '));
+
+/**
+ * Whether a text touches one of her active confidences. Every active one counts (never only the
+ * newest), and the words may come in another order than they were confided in ("Frank planned the
+ * Tokyo trip as a surprise").
+ */
+export function secretMatcher(graph: RelationshipGraphStore): (text: string) => boolean {
+  const topics = graph.activeSecretTopics().map((topic) => {
+    const start = foldText(topic).trim().slice(0, 18).trim();
+    const keys = [...new Set(wordsIn(topic).filter((w) => w.length >= 4 && !TOPIC_NOISE.has(w)))];
+    return { start, short: wordsIn(topic), keys, need: keys.length <= 2 ? keys.length : Math.ceil(keys.length * 0.6) };
+  });
+  if (!topics.length) return () => false;
+  return (text) => {
+    const hay = foldText(String(text ?? '')).replace(/\s+/g, ' ');
+    const words = wordsIn(hay);
+    const has = (k: string) => words.some((w) => w === k || (k.length > 5 && w.startsWith(k.slice(0, -2))));
+    return topics.some((x) => (x.start.length >= 8 && hay.includes(x.start))
+      || (x.keys.length ? x.keys.filter(has).length >= x.need : x.short.length > 0 && x.short.every((w) => words.includes(w))));
+  };
 }
 
 export class RelationshipGraphStore {
@@ -375,6 +426,29 @@ export class RelationshipGraphStore {
     return rows.map(toSecret);
   }
 
+  /** The topics of every active confidence (the list for the screen is capped, a privacy filter never is). */
+  activeSecretTopics(): string[] {
+    return (this.#db.prepare('SELECT topic, keep_from_json FROM companion_secrets WHERE revealed_at IS NULL').all() as Row[]).filter((r) => !notAConfidence(r.keep_from_json)).map((r) => String(r.topic)).filter((t) => t.trim());
+  }
+
+  /**
+   * A companion got a new name: what is kept from the old name is kept from the new one too. The old
+   * name stays (it may also be a person's), and her relationship card follows by its id.
+   */
+  renameCompanion(companionId: string, oldName: string, newName: string): void {
+    const old = foldText(oldName.trim());
+    const neu = newName.trim();
+    if (!old || !neu || old === foldText(neu)) return;
+    this.#db.prepare("UPDATE relationship_edges SET entity_name = ? WHERE entity_kind = 'companion' AND entity_id = ?").run(neu.slice(0, 60), companionId);
+    const names = new Set([old, ...wordsIn(oldName)]);
+    const upd = this.#db.prepare('UPDATE companion_secrets SET keep_from_json = ? WHERE id = ?');
+    for (const r of this.#db.prepare('SELECT id, keep_from_json FROM companion_secrets').all() as Row[]) {
+      const kept = parseJsonStrings(r.keep_from_json);
+      if (!kept.some((k) => names.has(foldText(k.trim()))) || kept.some((k) => foldText(k.trim()) === foldText(neu))) continue;
+      upd.run(JSON.stringify([...kept, neu]), Number(r.id));
+    }
+  }
+
   revealSecret(id: number, nowIso: string): CompanionSecret | undefined {
     this.#db.prepare('UPDATE companion_secrets SET revealed_at = ? WHERE id = ?').run(nowIso, id);
     const row = this.#db.prepare('SELECT * FROM companion_secrets WHERE id = ?').get(id) as Row | undefined;
@@ -400,9 +474,10 @@ export class RelationshipGraphStore {
       lines.push(`- ${e.entityName}: ${feel}${tail}`);
     }
     if (opts.includeSecretsForNames?.length) {
-      const audience = opts.includeSecretsForNames.map((n) => n.toLowerCase());
-      const guarded = this.listSecrets({ activeOnly: true, limit: 8 }).filter((sec) =>
-        sec.keepFrom.includes('*') || sec.keepFrom.some((k) => audience.includes(k.toLowerCase())),
+      // "Don't tell Mary" also covers a companion called "Mary Ann"; accents and case don't matter.
+      const audience = new Set(opts.includeSecretsForNames.flatMap((n) => [foldText(n.trim()), ...wordsIn(n)]));
+      const guarded = this.listSecrets({ activeOnly: true, limit: 50 }).filter((sec) =>
+        sec.keepFrom.includes('*') || sec.keepFrom.some((k) => audience.has(foldText(k.trim()))),
       );
       for (const sec of guarded.slice(0, 3)) {
         lines.push(`- Confidence to protect (${sec.confidedBy} asked you to keep this quiet): ${sec.topic}`);

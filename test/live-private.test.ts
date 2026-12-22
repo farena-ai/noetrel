@@ -11,6 +11,7 @@ import { makeApp, ROOT, tempDir } from './helpers.ts';
 import { turnScope } from '../src/chat.ts';
 import { LiveCall } from '../src/live.ts';
 import { setPrivateLocal } from '../src/net-guard.ts';
+import { personaStoreOf } from '../src/persona-session.ts';
 import type { WsConnection } from '../src/ws.ts';
 
 test('live call: refused for a private conversation, with a clear message; the voice service is never contacted', async (t) => {
@@ -50,6 +51,26 @@ test('live call: refused for a private conversation, with a clear message; the v
   assert.ok(ended, JSON.stringify(events));
   assert.match(String(ended.reason), /private conversations/);
   assert.equal(ended.private, true);
+  assert.equal(connected, 0, 'nothing went to the voice service');
+});
+
+test('live call: refused where the owner speaks as someone else; the voice service is never contacted', async (t) => {
+  const { dir, cleanup } = tempDir();
+  const app = makeApp(dir, { now: new Date('2026-12-21T20:00:00Z') });
+  app.settings.update({ ownerName: 'Pat', disclosureAcceptedAt: '2026-12-21T19:00:00Z', voice: { xai: { voiceId: 'ara', language: 'en' } } as never });
+  app.vault.set('voice:xai', 'xai-test-key');
+  const auth = new OwnerAuth(app.dataDir);
+  let connected = 0;
+  const server = createSaraServer({ app, auth, webDir: join(ROOT, 'web'), liveConnect: () => { connected++; throw new Error('must not connect'); } });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => { server.close(); app.store.close(); cleanup(); });
+  const conv = app.store.createConversation({ title: 'As Jake' });
+  personaStoreOf(app.store.db).set(conv.id, { guestName: 'Jake' }, '2026-12-21T19:30:00Z');
+  const ws = new WebSocket(`ws://127.0.0.1:${(server.address() as AddressInfo).port}/api/live/${conv.id}`, { headers: { authorization: `Bearer ${auth.newToken}` } } as unknown as string[]);
+  const events: Record<string, unknown>[] = [];
+  ws.onmessage = (m) => typeof m.data === 'string' && events.push(JSON.parse(m.data));
+  await new Promise<void>((r) => { ws.onclose = () => r(); ws.onerror = () => r(); });
+  assert.match(String(events.find((e) => e.type === 'ended')?.reason), /speak as someone else/);
   assert.equal(connected, 0, 'nothing went to the voice service');
 });
 

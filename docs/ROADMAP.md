@@ -1,5 +1,11 @@
 # Roadmap
 
+## 7.16.0 — Model Failover, Live Color & UI Overhaul, Vision Co-Pilot & Deep Community Tools
+
+- Add Smart Model Routing Cascade with per-provider circuit-breaker cooldowns, automatic failover on transient provider errors and live health pills in Community Guardrails.
+- Fix all five Accent Color Changer bugs (live ambient aura tracking, swatch selection rings, Sara Classic accents, live Custom drag preview) and `PUT /api/spaces/active`, and add Left-Rail Living Community, Quick Create (`+`), Quick Controls Color & Theme, slash shortcuts and live Context Fill with one-click Compact.
+- Add real Vision Screen Co-Pilot JPEG capture, Jump Into Hangout (live chat or Director mode), 3-way Noticeboard voting, versioned Sandbox Side Project files, background Co-Dev Studio review cards, searchable Visual Mind & Memory Inspector, relaxed minor-safety false-positive tuning and full 7.13–7.15 audit hardening.
+
 ## 7.15.1 — Living Community memory depth, Hangout Reader & Telegram reliability
 
 - Add live per-provider model picker, one-click test button, clearer error feedback and strict-agent hangout support in Community Guardrails.

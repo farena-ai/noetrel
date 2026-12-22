@@ -63,6 +63,7 @@ import { isSshTool } from './tools/ssh.ts';
 import { appLanguage, en, fill, keyedText, trOwner } from './i18n.ts';
 import { crisisLines } from './crisis-lines.ts';
 import { createProvider } from './providers/registry.ts';
+import { orderCascadeCandidates, recordProviderSuccess } from './model-cascade.ts';
 import { readoutNote } from './picture-reader.ts';
 import { type VerifyDeps } from './verify-action.ts';
 import { madeDocs } from './documents/make.ts';
@@ -176,7 +177,7 @@ import type { Vault } from './vault.ts';
 import { BRAND, personalize } from './identity.ts';
 import { metered } from './usage.ts';
 import { cutOtherSpeakers, GROUP_TOOLS, guestLine, guestOf, isGroupChannel, otherLine, ownerLine, stripLeadTag } from './group.ts';
-import { extractInnerThought, soloGuestId, soloGuestNote } from './persona-session.ts';
+import { extractInnerThought, hasInnerThought, SILENT_REPLY, soloGuestId, soloGuestNote } from './persona-session.ts';
 import { directorCueLine } from './director.ts';
 import { innerMindOf } from './inner-mind.ts';
 import { detectConfidence, relationshipGraphOf } from './relationship-graph.ts';
@@ -690,7 +691,7 @@ export interface ModelChoice {
 export function resolveChain(app: AppContext, conv: Conversation, job: Job, adult = false, dry = false): ModelChoice[] {
   // Phase 66: every model call in a group chat is metered as 'group' (per companion).
   const tag = (purpose: string, plain?: boolean) => ({ purpose: !plain && isGroupChannel(conv.channel) ? 'group' : purpose, ...(conv.id ? { conversationId: conv.id } : {}) });
-  return resolveRoute(app.settings.get(), conv, job, adult, {
+  const chain = resolveRoute(app.settings.get(), conv, job, adult, {
     pick: (id, model, purpose, plain) => resolveProvider(app, id, model, tag(purpose, plain), dry),
     // The talking chain a picture job falls back to was never made dry; kept as it was.
     pickTalking: (id, model, purpose) => resolveProvider(app, id, model, tag(purpose)),
@@ -698,6 +699,8 @@ export function resolveChain(app: AppContext, conv: Conversation, job: Job, adul
     auto: (j, priv) => autoChain(app, j, { private: priv }),
     seeCtx: app,
   });
+  const scope = app.rootDir ?? app.dataDir;
+  return dry ? chain : orderCascadeCandidates(chain, (c) => c.provider.config.id, app.now().getTime(), scope);
 }
 
 /**
@@ -3656,6 +3659,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       yield* building.flush();
       if (stepThinking && calls.length) keptThinking.set(calls[0]!.id, stepThinking);
       noteCall(app, provider.config);
+      recordProviderSuccess(provider.config.id, undefined, app.now().getTime(), app.rootDir ?? app.dataDir);
     } catch (err) {
       // C1: what happens after a failed call is src/turn-failure.ts; this loop only does what it says.
       const f = yield* afterFailedCall({ app, store, conv, signal, cut, provider, model, chain, ci, step, reply, calls, hadTools: tools.length > 0, answered, pendingAttachments: Boolean(pendingImages.length || pendingProof.length || pendingFiles.length), overflowRetries, messages, addAssistantMessage, takeImages, releaseSessionStep }, err);
@@ -4064,10 +4068,21 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   let finalMsg = lastAssistantId ? store.messageById(lastAssistantId) : undefined;
   // 7.15.0: Mind X-Ray — extract & strip <inner_thought>...</inner_thought> from spoken text,
   // persist privately in message meta, and stream a `thought` event (never leaked to other companions).
-  if ((opts.soloGuest?.mindXray || opts.group?.mindXray) && finalMsg?.content && !finalMsg.meta?.blocked && /<inner_thought>/i.test(finalMsg.content)) {
-    const parsed = extractInnerThought(finalMsg.content);
-    if (parsed.thought) {
-      store.updateMessageContent(finalMsg.id, parsed.spoken);
+  if (opts.soloGuest || opts.group) {
+    // A step before a tool call can carry a thought too: it stays private there as well.
+    for (const m of store.messages(conv.id)) {
+      if (m.id <= userMsg.id || m.id === lastAssistantId || m.role !== 'assistant' || m.meta?.groupFrom || !hasInnerThought(m.content)) continue;
+      const step = extractInnerThought(m.content);
+      store.updateMessageContent(m.id, step.spoken);
+      if (step.thought) store.updateMessageMeta(m.id, { innerThought: step.thought });
+    }
+  }
+  if ((opts.soloGuest || opts.group) && finalMsg?.content && !finalMsg.meta?.blocked && hasInnerThought(finalMsg.content)) {
+    const found = extractInnerThought(finalMsg.content);
+    const parsed = { thought: found.thought, spoken: found.spoken || SILENT_REPLY };
+    store.updateMessageContent(finalMsg.id, parsed.spoken);
+    if (!parsed.thought) finalMsg = store.messageById(lastAssistantId);
+    else {
       store.updateMessageMeta(finalMsg.id, { innerThought: parsed.thought });
       // Also record X-Ray reflection in Inner Mind (unless ephemeral sandbox)
       if (!opts.soloGuest || opts.soloGuest.canon) {

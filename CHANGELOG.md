@@ -3,7 +3,14 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
-## Unreleased
+## 7.16.0 (2026-12-22)
+
+- New: Smart Model Routing Cascade with per-provider circuit-breaker cooldowns, automatic failover on transient 5xx/429/timeout errors, and live provider health pills in Community Guardrails.
+- New: Real Screen + Vision Co-Pilot (captures and attaches live screen frames directly to the vision composer), Jump Into Hangout (live group chat or Director mode), 3-way Noticeboard voting, versioned Sandbox Side Project files, background Co-Dev Studio runs with review cards, and a searchable Visual Mind & Memory Inspector.
+- New: Left-rail Living Community shortcut with unread indicator, Quick Create (`+`) menu, slash shortcuts (`/persona`, `/community`, `/hangout`, `/council`, `/canvas`, `/diff`, `/copilot`), Quick Controls Color & Theme switcher, and live Context Fill indicator with one-click Compact.
+- Fixed: Accent Color Changer now updates live across the ambient aura, swatch selection rings, Sara Classic buttons/bubbles, and live Custom color drag preview; Space switcher now calls `PUT /api/spaces/active` cleanly.
+- Fixed: Narrowed minor-safety false positives on polite owner warning questions and predicate "minor" while keeping all genuine minor-safety hard blocks and crisis curly-apostrophe matching intact; enforced strict `$0.00` pre-turn cap checks and rename propagation on companion reset.
+- Fixed: Hardened private-thought isolation, confidence guarding across renames/word orders, Director stage-cue attribution, sandbox/surprise leakage boundaries, real opt-in curiosity web search, live-call guest guards, and resilient Telegram startup retries.
 
 ## 7.15.1 (2026-12-21)
 

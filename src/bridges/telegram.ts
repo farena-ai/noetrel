@@ -200,6 +200,10 @@ export class TelegramBridge {
   #link: { code: string; expires: number; misses: number } | undefined;
   /** T92: bumped by every stop(): a restart that a later stop or restart overtook starts nothing. */
   #run = 0;
+  /** Starts in a row that found no network (the wait before the next try grows with it). */
+  #startFails = 0;
+  /** First wait before trying a failed start again (15 s, doubling up to 4 min). Tests shorten it. */
+  startRetryMs = 15_000;
   /** T92: when each message came in (for the turn's timings). */
   readonly #received = new WeakMap<object, number>();
   /** T92: where the time of the last turn went (also a debug line per turn). */
@@ -310,7 +314,7 @@ export class TelegramBridge {
     const isTransientNetError = (err: unknown) => {
       const msg = String((err as Error)?.message ?? '');
       const code = String((err as { cause?: { code?: string }; code?: string })?.cause?.code ?? (err as { code?: string })?.code ?? '');
-      return /\b(?:fetch failed|ETIMEDOUT|ECONNRESET|EAI_AGAIN|ECONNREFUSED|UND_ERR_)\b/i.test(`${msg} ${code}`);
+      return /\b(?:fetch failed|ETIMEDOUT|ECONNRESET|EAI_AGAIN|ECONNREFUSED|UND_ERR_\w+)\b/i.test(`${msg} ${code}`);
     };
     let bot: TgUser | undefined;
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -328,12 +332,20 @@ export class TelegramBridge {
           continue;
         }
         this.#error = (err as Error).message.replace(this.#token ?? '', '***');
+        // The network can come up long after the server does (a reboot): keep trying, ever more slowly.
+        if (!privateLocalOn() && isTransientNetError(err)) {
+          const later = setTimeout(() => {
+            if (run === this.#run) void this.restart().catch(() => undefined);
+          }, this.startRetryMs * 2 ** Math.min(this.#startFails++, 4));
+          later.unref?.();
+        }
         return;
       }
     }
     if (!bot || run !== this.#run) return;
     this.#bot = bot;
     this.#error = undefined;
+    this.#startFails = 0;
     // T92: two restarts at once each started a poll loop, and the first could never be stopped
     // (two loops can be handed the same update). Only the latest restart starts one.
     if (run !== this.#run) return;

@@ -2602,7 +2602,7 @@ const foldTick = () => guard('rooms', () => void ownerSpace.companions.main.app.
 everyJob('rooms', 15 * 60_000, () => {
   foldTick();
   // 7.15.0 Wave 4: Opt-in Living Community tick (exits in <1ms when disabled; respects dedicated model, caps & quiet hours).
-  if (!isDemo) guard('community', () => void communityTick(ownerSpace.companions, dataDir));
+  if (!isDemo) guard('community', () => void communityTick(ownerSpace.companions, dataDir).catch((err: Error) => console.warn(`community: ${err.message}`)));
 });
 if (!isDemo) setTimeout(foldTick, 90_000).unref();
 

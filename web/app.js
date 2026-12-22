@@ -136,7 +136,7 @@ import { initImport, loadImport } from './import.js';
 import { initLocalModels, loadLocalModels, setPrivateBadge } from './local-models.js';
 const loadFreeModels = (...args) => import('./free-models.js').then(m => m.loadFreeModels(...args));
 import { faceUrl, groupStrip, groupTag, initGroups, isGroup, openGroupDialog, showGroupButton, speakerHeader, speakingNow } from './group.js';
-import { attachInnerThought, initCommunity, openCommunity, syncChatOverlays } from './community.js';
+import { attachInnerThought, initCommunity, openCommunity, openSoloPersonaDialog, syncChatOverlays } from './community.js';
 import { appLink, inPhoneApp, phoneKind } from './pair-link.js';
 import { turnReuse } from './turn-reuse.js';
 import { byActivity, homeOf, recentOf, showRecent } from './conv-order.js';
@@ -3281,6 +3281,20 @@ async function send(text, extra = {}) {
     $('#input').value = '';
     autosize();
     return persistCmd[1].toLowerCase() === 'goal' ? openGoalCard((persistCmd[2] ?? '').trim()) : openLoopCard((persistCmd[2] ?? '').trim());
+  }
+  // 7.16.0: Quick workspace & Living Community slash shortcuts.
+  const uiCmd = state.editing ? null : /^\/(persona|community|hangout|council|canvas|diff|copilot)(?:\s+([\s\S]*))?$/i.exec(text.trim());
+  if (uiCmd && !isMember() && !document.body.classList.contains('demo')) {
+    const cmd = uiCmd[1].toLowerCase();
+    $('#input').value = '';
+    autosize();
+    if (cmd === 'persona') return void openSoloPersonaDialog(state.conv);
+    if (cmd === 'community') return void openCommunity('pulse');
+    if (cmd === 'hangout') return void openCommunity('hangouts');
+    if (cmd === 'council') return void openCommunity('council');
+    if (cmd === 'canvas') return void window.__noetrelDock?.openCanvas?.();
+    if (cmd === 'diff') return void window.__noetrelDock?.openSplitDiff?.();
+    if (cmd === 'copilot') return void window.__noetrelDock?.startCoPilot?.();
   }
   // G3: /plan <what to do> in a coding chat: Plan first (she reads and plans; Go runs it).
   const planCmd = state.editing ? null : planCommand(text);
@@ -12321,6 +12335,21 @@ function sayShellTheme() {
   shellSaid = said;
   window.saraShellSay?.({ type: 'theme', theme: shellTheme, shown, ...(frame ? { frame } : {}), ...(titlebar ? { titlebar: true } : {}) });
 }
+function hexToHslTriplet(hex) {
+  const m = /^#([0-9a-f]{6})$/i.exec(String(hex || ''));
+  if (!m) return null;
+  const r = parseInt(m[1].slice(0, 2), 16) / 255;
+  const g = parseInt(m[1].slice(2, 4), 16) / 255;
+  const b = parseInt(m[1].slice(4, 6), 16) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  let h = 0, s = 0;
+  const l = (mx + mn) / 2, d = mx - mn;
+  if (d) {
+    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  }
+  return [Math.round(h * 60), Math.round(s * 100), Math.round(l * 100)];
+}
 function applyAppearance() {
   const theme = themePick();
   const light = theme === 'light' || (theme === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
@@ -12341,6 +12370,16 @@ function applyAppearance() {
     if (custom) root.style.setProperty(v, custom[k]);
     else root.style.removeProperty(v);
   }
+  const hsl = custom ? hexToHslTriplet(custom.fill) : null;
+  if (hsl) {
+    root.style.setProperty('--acc-h', String(hsl[0]));
+    root.style.setProperty('--acc-s', `${hsl[1]}%`);
+    root.style.setProperty('--acc-l', `${hsl[2]}%`);
+  } else {
+    root.style.removeProperty('--acc-h');
+    root.style.removeProperty('--acc-s');
+    root.style.removeProperty('--acc-l');
+  }
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--surface-0').trim() || (light ? '#faf7f5' : '#0f0d17'));
   root.style.setProperty('--chat-size', `${look.get('sara.textSize') ?? '15'}px`);
   placeRail(pal !== 'classic');
@@ -12348,6 +12387,7 @@ function applyAppearance() {
   // (wintop) its frame above the page in this palette's top colour.
   shellTheme = theme === 'light' ? 'day' : theme === 'system' ? 'system' : 'night';
   sayShellTheme();
+  window.dispatchEvent(new CustomEvent('noetrel:appearance', { detail: { theme: root.dataset.theme, palette: pal, accent: root.dataset.accent } }));
 }
 applyAppearance();
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyAppearance);
@@ -12446,9 +12486,11 @@ function showAppearance() {
   $('#ap-glass').value = ['on', 'off'].includes(look.get('sara.glass')) ? look.get('sara.glass') : 'auto';
   $('#ap-portrait').value = portraitPick(pal);
   $('#ap-theme').value = themePick(pal);
-  $('#ap-accent').value = ACCENT_NOW[accentPick(pal)] ?? accentPick(pal);
+  const curAccent = ACCENT_NOW[accentPick(pal)] ?? accentPick(pal);
+  $('#ap-accent').value = curAccent;
+  for (const sw of $('#ap-swatches').children) sw.setAttribute('aria-pressed', String(sw.dataset.accent === curAccent));
   for (const f of apSegSync) f();
-  $('#ap-custom-row').hidden = $('#ap-accent').value !== 'custom';
+  $('#ap-custom-row').hidden = curAccent !== 'custom';
   const c = readCustomAccent();
   if (c) $('#ap-accent-custom').value = $('#ap-accent-hex').value = c.hex;
 }
@@ -12505,6 +12547,7 @@ function setCustomAccent(hex) {
   showAppearance();
   return true;
 }
+$('#ap-accent-custom').addEventListener('input', () => setCustomAccent($('#ap-accent-custom').value));
 $('#ap-accent-custom').addEventListener('change', () => setCustomAccent($('#ap-accent-custom').value));
 $('#ap-accent-hex').addEventListener('change', () => {
   const v = $('#ap-accent-hex').value.trim();
@@ -12926,6 +12969,7 @@ initNoetrel48({
   getWorkspace: activeWorkspace,
   getInput: () => document.getElementById('input'),
   getModels: () => (state.models ?? []).map((m) => ({ providerId: m.providerId, model: m.model || m.id, label: m.label || m.model || m.id })),
+  addFiles: (files) => addFiles(files),
 });
 initNoetrel49({
   getConv: () => state.conv || state.conversations?.find((c) => c.id === state.currentId) || null,
@@ -12935,7 +12979,12 @@ initNoetrel49({
 });
 initNoetrel50({
   getActiveConversation: () => state.conv?.mode === 'coding' ? state.currentId : null,
+  getConv: () => state.conv || state.conversations?.find((c) => c.id === state.currentId) || null,
   getActiveWorkspace: activeWorkspace,
+  openCommunity: (tab = 'pulse') => void openCommunity(tab),
+  openSoloPersona: () => void openSoloPersonaDialog(null),
+  openNewGroup: () => $('#new-group')?.click(),
+  runCompact: () => void runChatCommand('/compact'),
 });
 // T121: a web page, SVG, PDF or picture she wrote (T145: and .md/.txt) opens beside the chat from its row in "Files changed".
 setWorkspaceOpener({ can: (path) => Boolean($('#dv-panel')) && !document.body.classList.contains('demo') && canViewWs(path), open: (path) => openViewer({ type: 'ws', ws: state.conv?.workspace || 'main', path, name: String(path).split('/').pop() }) });
@@ -13079,8 +13128,23 @@ initSlash({
     const conv = state.conv;
     return { own: !conv || !(conv.partner || isGroup(conv) || conv.offRecord), offRecord: Boolean(conv?.offRecord) };
   },
-  // G3: /plan in coding chats (sent as Plan first, never as a command).
-  extra: () => (state.conv?.mode === 'coding' && !isMember() ? [planSlash()] : []),
+  // G3: /plan in coding chats; 7.16.0: quick Living Community & workspace shortcuts.
+  extra: () => {
+    const out = [];
+    if (state.conv?.mode === 'coding' && !isMember()) out.push(planSlash());
+    if (!isMember() && !document.body.classList.contains('demo')) {
+      out.push(
+        { name: 'persona', line: t('Speak as someone else (1-on-1 persona)'), args: false, own: true },
+        { name: 'community', line: t('Open Living Community & Relationship Web'), args: false, own: false },
+        { name: 'hangout', line: t('Open Between-Us Hangouts'), args: false, own: false },
+        { name: 'council', line: t('Convene Blinded Council'), args: false, own: false },
+        { name: 'canvas', line: t('Open Live Canvas'), args: false, own: false },
+        { name: 'diff', line: t('Open Side-by-Side Diff'), args: false, own: false },
+        { name: 'copilot', line: t('Capture screen for Vision Co-Pilot'), args: false, own: false },
+      );
+    }
+    return out;
+  },
 });
 initWhen({ api, el });
 // S5: the ask box (web/ask-everything.js).

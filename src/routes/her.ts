@@ -46,7 +46,7 @@ import { listRooms, reading, roomName } from '../bridges/keepup.ts';
 import { adultModeOn, type Settings } from '../settings.ts';
 import { appearanceFor, DEFAULT_LOOK_IDS, DEFAULT_LOOKS, defaultLookFor, toDefaultLookSetting } from '../default-look.ts';
 import { cleanCompanionName, namedPersona } from '../name-first.ts';
-import { applyArchetype, applyRelationship, applyTalk, ARCHETYPES, fillLife, fillLifeQuick, makeUnique, savePersona, SCENARIOS, surprise, trySamples } from '../studio.ts';
+import { applyArchetype, applyRelationship, applyTalk, ARCHETYPES, fillLife, fillLifeQuick, makeUnique, propagateCompanionRename, savePersona, SCENARIOS, surprise, trySamples } from '../studio.ts';
 import { ACTIVITIES, type ListId, LISTS } from '../together.ts';
 import { GROUP_TITLES, HUMOURS, initiativeToProactive, LIFE_FIELDS, NEVER_CONTROLLING, QUIET_FOCUS, QUIET_FOCUS_SAY, TRAITS } from '../traits.ts';
 import { allScenarios, cleanWardrobe, type WardrobeSettings, wardrobeSettings } from '../wardrobe.ts';
@@ -648,8 +648,10 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
       }
       if (method === 'DELETE') {
         if (!app.defaultPersonaPath) throw new HttpError(404, 'No default character');
+        const prevName = app.persona.name;
         rmSync(file, { force: true });
         app.persona = loadPersona(app.defaultPersonaPath);
+        propagateCompanionRename(app, prevName, app.persona.name);
         return send(res, 200, { persona: app.persona, custom: false });
       }
     }

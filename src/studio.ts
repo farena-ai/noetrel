@@ -11,6 +11,7 @@ import { forms, personalize, type Pronouns } from './identity.ts';
 import { buildSystemPrompt, type Persona, validatePersona } from './persona.ts';
 import { ADULT_OFF_NOTE, detectCrisis, detectMinorSexualContent, MINOR_BLOCK_REPLY } from './safety.ts';
 import { adultModeOn } from './settings.ts';
+import { relationshipGraphOf } from './relationship-graph.ts';
 import type { Conversation } from './store.ts';
 import { type Tool, ToolError } from './tools/types.ts';
 import { clampTrait, cleanLife, HUMOURS, initiativeToProactive, WORK_IDS, type Life, LIFE_FIELDS, LIFE_IDS, type TraitId, TRAIT_IDS, TRAIT_MID, traitDef, type Traits, traitWord } from './traits.ts';
@@ -406,12 +407,23 @@ export async function trySamples(app: AppContext, before: Persona, after: Person
 }
 
 // ---------- saving ----------
+/** Propagates a companion name change across her memories and fellow companions' relationship graphs. */
+export function propagateCompanionRename(app: AppContext, prevName: string, nextName: string): number {
+  if (!prevName || !nextName || prevName === nextName) return 0;
+  const renamed = app.memory?.renameCompanion(prevName, nextName) ?? 0;
+  // The other companions keep their confidences from her under the new name as well.
+  for (const c of app.companions?.all() ?? []) {
+    if (c.app !== app) relationshipGraphOf(c.app.store.db).renameCompanion(app.companionId ?? 'main', prevName, nextName);
+  }
+  return renamed;
+}
+
 /** Saves her sheet; renames her in memories; the "Starts conversations" dial sets how often she may text first. */
 export function savePersona(app: AppContext, p: Persona): { persona: Persona; renamedMemories: number } {
   const prev = app.persona;
   writeFileAtomic(join(app.dataDir, 'persona.json'), JSON.stringify(p, null, 2) + '\n', 0o600);
-  const renamed = prev.name !== p.name ? (app.memory?.renameCompanion(prev.name, p.name) ?? 0) : 0;
   app.persona = p;
+  const renamed = propagateCompanionRename(app, prev.name, p.name);
   const v = p.traits?.initiative;
   if (v !== undefined && v !== prev.traits?.initiative) {
     app.settings.update({ proactive: { ...app.settings.get().proactive, ...initiativeToProactive(v) } });

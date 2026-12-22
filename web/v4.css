@@ -634,10 +634,7 @@ img.alive-swap { animation: alive-swap 400ms ease-out; }
 .coder-cmd-list { display: grid; gap: 2px; margin-top: var(--s-2); max-height: 50vh; overflow-y: auto; }
 
 /* 4.8.0: Noetrel Spaces, Live Command Inspector, Interactive Live Canvas, Group Model Pickers, Today & Sidebar Polish */
-:root[data-space="deep-code"] { --accent-solid: var(--space-code); }
-:root[data-space="personal"] { --accent-solid: var(--space-personal); }
-:root[data-space="homelab"] { --accent-solid: var(--space-home); }
-:root[data-space="studio"] { --accent-solid: var(--space-studio); }
+/* Space colors stay scoped to the space switcher (.n48-spaces / .n50-sdot) so Appearance accent color always wins on :root. */
 
 .n48-spaces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; padding: 6px 10px 8px; border-bottom: 1px solid var(--border); }
 .n48-space-pill { font-size: 11px; padding: 5px 7px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--fg); cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: border-color 140ms ease, background 140ms ease; }

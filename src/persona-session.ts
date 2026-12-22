@@ -92,9 +92,10 @@ export class PersonaSessionStore {
     const existing = this.get(conversationId);
     const guestName = cleanGuestName(input.guestName);
     const guestContext = cleanGuestContext(input.guestContext);
-    const personId = input.personId !== undefined && input.personId !== null && Number.isInteger(Number(input.personId)) && Number(input.personId) > 0
-      ? Number(input.personId)
-      : (existing?.personId ?? null);
+    // Not given: keep the linked card. Given as null (or invalid): no card, so "Bob" never writes to Jake's relationship.
+    const personId = input.personId === undefined
+      ? (existing?.personId ?? null)
+      : Number.isInteger(Number(input.personId)) && Number(input.personId) > 0 ? Number(input.personId) : null;
     const canon = input.canon !== undefined ? Boolean(input.canon) : (existing?.canon ?? false);
     const liveAlerts = input.liveAlerts !== undefined ? Boolean(input.liveAlerts) : (existing?.liveAlerts ?? false);
     const mindXray = input.mindXray !== undefined ? Boolean(input.mindXray) : (existing?.mindXray ?? false);
@@ -188,34 +189,39 @@ export function soloGuestNote(o: {
 export const MIND_XRAY_INSTRUCTION =
   'Before writing your spoken reply, wrap a concise 1–2 sentence private inner thought inside <inner_thought>...</inner_thought> capturing what you genuinely feel, notice, or hesitate about right now (nobody else in the conversation can hear this). Then write your normal spoken reply right after </inner_thought>.';
 
+const THOUGHT_TAG = /<\s*(\/?)\s*inner_thought\b[^>]*>/gi;
+
+/** True when a reply still carries a private thought tag (open, close or both). */
+export const hasInnerThought = (text: string): boolean => text.search(THOUGHT_TAG) >= 0;
+
+/** Shown in place of a reply that was nothing but a private thought (never the thought itself). */
+export const SILENT_REPLY = '…';
+
 /**
- * Extracts and strips `<inner_thought>...</inner_thought>` from a reply.
- * Returns `{ thought, spoken }` where `spoken` never contains the private thought block.
+ * Extracts and strips every `<inner_thought>...</inner_thought>` from a reply. `spoken` never holds
+ * private text: a reply that was only a thought (or was cut off inside one) comes back with
+ * `spoken: ''`, and the caller decides what to show. An opening tag left out by the model counts as
+ * being at the start.
  */
 export function extractInnerThought(raw: string): { thought: string | null; spoken: string } {
   const text = String(raw ?? '');
-  const m = /<inner_thought>([\s\S]*?)<\/inner_thought>/i.exec(text);
-  if (m) {
-    const thought = m[1].replace(/\s+/g, ' ').trim().slice(0, 1200) || null;
-    const spoken = `${text.slice(0, m.index)}${text.slice(m.index + m[0].length)}`.replace(/<\/?inner_thought>/gi, '').trim();
-    return { thought, spoken: spoken || text.replace(/<\/?inner_thought>/gi, '').trim() };
+  const thoughts: string[] = [];
+  let spoken = '';
+  let pos = 0;
+  let inside = false;
+  let seen = false;
+  for (const m of text.matchAll(THOUGHT_TAG)) {
+    const part = text.slice(pos, m.index);
+    const closing = m[1] === '/';
+    if (inside || (closing && !seen)) thoughts.push(part);
+    else spoken += part;
+    inside = !closing;
+    seen = true;
+    pos = m.index + m[0].length;
   }
-  // Handle orphan closing tag (model omitted opening <inner_thought> and emitted "thought...</inner_thought>reply")
-  const close = /<\/inner_thought>/i.exec(text);
-  if (close) {
-    const before = text.slice(0, close.index).replace(/<\/?inner_thought>/gi, '').replace(/\s+/g, ' ').trim();
-    const after = text.slice(close.index + close[0].length).replace(/<\/?inner_thought>/gi, '').trim();
-    if (after) {
-      return { thought: before ? before.slice(0, 1200) : null, spoken: after };
-    }
-    return { thought: null, spoken: before };
-  }
-  // Handle unclosed opening tag gracefully so private thought text never leaks into spoken reply.
-  const open = /<inner_thought>([\s\S]*)$/i.exec(text);
-  if (open) {
-    const before = text.slice(0, open.index).trim();
-    const thought = open[1].replace(/\s+/g, ' ').trim().slice(0, 1200) || null;
-    return { thought, spoken: before || text.replace(/<\/?inner_thought>/gi, '').trim() };
-  }
-  return { thought: null, spoken: text };
+  if (!seen) return { thought: null, spoken: text };
+  if (inside) thoughts.push(text.slice(pos));
+  else spoken += text.slice(pos);
+  const thought = thoughts.map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ').slice(0, 1200) || null;
+  return { thought, spoken: spoken.trim() };
 }

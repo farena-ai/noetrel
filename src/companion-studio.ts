@@ -60,6 +60,8 @@ export async function* runCompanionStudio(o: StudioRunOptions): AsyncGenerator<S
 
   const adult = members.every((m) => adultModeOn(m.app.settings.get()));
   let replies = 0;
+  /** A reply the minors check stopped ends the build for everyone, as in a group round. */
+  let stopped = false;
 
   async function* runMemberPhase(
     m: RoundMember,
@@ -109,8 +111,10 @@ export async function* runCompanionStudio(o: StudioRunOptions): AsyncGenerator<S
         groupFrom: { id: m.id, name: m.speaker.name },
         speaker: m.speaker,
         studioPhase: phase,
+        ...(msg.meta?.blocked ? { blocked: msg.meta.blocked } : {}),
       });
       if (x === viewer) viewerMsg = copy.id;
+      if (msg.meta?.blocked || room.private) continue;
       try {
         relationshipGraphOf(x.app.store.db).observeInteraction({
           entityKind: 'companion',
@@ -122,6 +126,7 @@ export async function* runCompanionStudio(o: StudioRunOptions): AsyncGenerator<S
       } catch { /* best-effort */ }
     }
     replies++;
+    if (msg.meta?.blocked) stopped = true;
     yield { type: 'done', messageId: viewerMsg };
     return msg.content;
   }
@@ -136,14 +141,14 @@ export async function* runCompanionStudio(o: StudioRunOptions): AsyncGenerator<S
     `Decompose this studio goal across our team:\nGoal: ${goal}\n\nCompanions:\n${roster}`,
     'Phase 1 (Plan): Break the goal into clear, non-overlapping responsibilities for each companion in this room and state how we will verify the final work.',
   );
-  if (signal.aborted) {
+  if (signal.aborted || stopped) {
     yield { type: 'group_done', replies };
     return;
   }
 
   // Phase 2: Every other companion executes her assigned slice (then lead executes hers if needed)
   for (const m of members.slice(1)) {
-    if (signal.aborted) break;
+    if (signal.aborted || stopped) break;
     yield { type: 'studio_phase', phase: 'execute', label: `${m.speaker.name} is working on her slice` };
     yield* runMemberPhase(
       m,
@@ -153,7 +158,7 @@ export async function* runCompanionStudio(o: StudioRunOptions): AsyncGenerator<S
     );
   }
 
-  if (signal.aborted) {
+  if (signal.aborted || stopped) {
     yield { type: 'group_done', replies };
     return;
   }

@@ -45,13 +45,18 @@ const SPACE_THEMES = {
   },
 };
 
-export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}) {
+export function initNoetrel50({ getActiveWorkspace, getActiveConversation, getConv, openCommunity, openSoloPersona, openNewGroup, runCompact } = {}) {
   if (document.getElementById('n50-rail')) return;
   document.body.classList.add('n50-ready');
 
   const getWs = () => (typeof getActiveWorkspace === 'function' ? getActiveWorkspace() : '') || '';
+  const SPACE_AURA_KEY = 'noetrel.spaceAura';
+  const readSpaceAura = () => {
+    try { return localStorage.getItem(SPACE_AURA_KEY) === 'on'; } catch { return false; }
+  };
+  let tintAuraBySpace = readSpaceAura();
 
-  // 1. Ambient Space Aura
+  // 1. Ambient Accent / Space Aura (7.16.0: follows Appearance Color by default; Space tint is opt-in)
   const aura = el('div', '');
   aura.id = 'n50-aura';
   aura.setAttribute('aria-hidden', 'true');
@@ -62,14 +67,31 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
   let wbTab = 'canvas';
   let sandboxOn = false;
 
+  const paintAura = () => {
+    const decorOff = document.documentElement.dataset.decor === 'off' || document.documentElement.dataset.palette === 'contrast';
+    if (decorOff) {
+      aura.style.background = 'none';
+      return;
+    }
+    if (tintAuraBySpace && SPACE_THEMES[activeSpace]) {
+      aura.style.background = SPACE_THEMES[activeSpace].aura;
+    } else {
+      const light = document.documentElement.dataset.theme === 'light';
+      const a1 = light ? '0.10' : '0.17';
+      const a2 = light ? '0.06' : '0.10';
+      aura.style.background = `radial-gradient(circle at 80% 10%, hsl(var(--acc-h, 262) var(--acc-s, 72%) var(--acc-l, 64%) / ${a1}), transparent 52%), radial-gradient(circle at 15% 88%, hsl(calc(var(--acc-h, 262) + 38) 70% 60% / ${a2}), transparent 48%)`;
+    }
+  };
+
   const applySpaceAura = (id) => {
     activeSpace = SPACE_THEMES[id] ? id : 'deep-code';
-    const theme = SPACE_THEMES[activeSpace];
-    aura.style.background = theme.aura;
+    document.documentElement.dataset.space = activeSpace;
+    paintAura();
     document.querySelectorAll('.n50-sdot').forEach((b) => {
       b.dataset.active = String(b.dataset.space === activeSpace);
     });
   };
+  window.addEventListener('noetrel:appearance', paintAura);
 
   // 2. Slim 56px Left Icon Dock (#n50-rail)
   const rail = el('nav', '');
@@ -144,7 +166,68 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
     sync();
     messages.append(badge);
   }
-  topGroup.append(brand, div, bToday, bChats, messages, bWorkspaces, bMemory, bMission);
+
+  // 7.16.0: Direct Living Community button on left rail (owner-only) + Quick Create (+) popover
+  const bCommunity = makeNav('community', t('Living Community'), [
+    'M16 11a3 3 0 100-6 3 3 0 000 6z',
+    'M8 11a3 3 0 100-6 3 3 0 000 6z',
+    'M2 19v-1a4 4 0 014-4h4a4 4 0 014 4v1',
+    'M15 14h2a4 4 0 014 4v1',
+  ], () => {
+    if (typeof openCommunity === 'function') openCommunity('pulse');
+    else document.getElementById('open-msgs')?.click();
+  });
+  bCommunity.id = 'n50-community-btn';
+  bCommunity.setAttribute('data-owner-only', '');
+  const commDot = el('span', 'n50-nav-dot');
+  commDot.hidden = true;
+  bCommunity.appendChild(commDot);
+
+  const createPop = el('div', '');
+  createPop.id = 'n50-create-pop';
+  createPop.hidden = true;
+  document.body.appendChild(createPop);
+
+  const bCreate = el('button', 'n50-nav-btn n50-create-btn');
+  bCreate.id = 'n50-create-btn';
+  bCreate.type = 'button';
+  bCreate.title = t('Quick Create');
+  bCreate.setAttribute('aria-label', t('Quick Create'));
+  bCreate.appendChild(svgIcon(['M12 5v14', 'M5 12h14']));
+  const openCreatePop = () => {
+    const willOpen = createPop.hidden;
+    if (!willOpen) { createPop.hidden = true; return; }
+    createPop.replaceChildren();
+    const ownerOk = !document.body.classList.contains('member') && !document.body.classList.contains('demo');
+    const actions = [
+      { label: t('New chat'), fn: () => document.getElementById('new-chat')?.click() },
+      ...(ownerOk ? [
+        { label: t('Speak as someone else…'), fn: () => (typeof openSoloPersona === 'function' ? openSoloPersona() : document.getElementById('solo-persona-open')?.click()) },
+        { label: t('New group / Director room'), fn: () => (typeof openNewGroup === 'function' ? openNewGroup() : document.getElementById('new-group')?.click()) },
+        { label: t('Living Community'), fn: () => openCommunity?.('pulse') },
+        { label: t('Blinded Council'), fn: () => openCommunity?.('council') },
+      ] : []),
+    ];
+    for (const a of actions) {
+      const btn = el('button', 'n50-comp-item', a.label);
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        createPop.hidden = true;
+        a.fn();
+      });
+      createPop.appendChild(btn);
+    }
+    createPop.hidden = false;
+  };
+  bCreate.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openCreatePop();
+  });
+  document.addEventListener('click', (e) => {
+    if (!createPop.hidden && !createPop.contains(e.target) && !bCreate.contains(e.target)) createPop.hidden = true;
+  });
+
+  topGroup.append(brand, bCreate, div, bToday, bChats, bCommunity, messages, bWorkspaces, bMemory, bMission);
   initWorkspaceSize();
 
   // Bottom group: 4 Space dots + Companion + Quick Controls Gear
@@ -164,7 +247,7 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
     dot.setAttribute('aria-label', spLabel);
     dot.addEventListener('click', async () => {
       applySpaceAura(spId);
-      await fetch('/api/spaces', {
+      await fetch('/api/spaces/active', {
         method: 'PUT',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
@@ -197,9 +280,12 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
     for (const c of list) {
       const name = c.name || c.id;
       if (!name) continue;
-      const item = el('button', 'n50-comp-item', name);
+      const item = el('button', `n50-comp-item${c.active ? ' is-active' : ''}`);
       item.type = 'button';
-      if (c.active) item.appendChild(el('span', 'muted small', '●'));
+      const lead = el('span', 'n50-comp-lead');
+      lead.append(el('span', 'n50-comp-avatar', name.slice(0, 1).toUpperCase()), el('span', '', name));
+      item.append(lead);
+      if (c.active) item.appendChild(el('span', 'n50-comp-active-dot', t('Active')));
       item.addEventListener('click', async () => {
         compPop.hidden = true;
         if (c.id && !c.active) {
@@ -247,13 +333,14 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
     if (phone.matches && sidebar) {
       document.body.classList.remove('n50-side-collapsed');
       sidebar.prepend(tools);
-      tools.append(bWorkspaces, bMemory, bMission, bComp, bQuick);
+      tools.append(bCommunity, bWorkspaces, bMemory, bMission, bComp, bQuick);
     } else {
-      topGroup.append(bWorkspaces, bMemory, bMission);
+      topGroup.append(bCommunity, bWorkspaces, bMemory, bMission);
       botGroup.append(bComp, bQuick);
       tools.remove();
     }
     compPop.hidden = true;
+    createPop.hidden = true;
   };
   tools.addEventListener('click', e => {
     if (e.target.closest('button')) document.getElementById('close-sidebar')?.click();
@@ -1201,6 +1288,70 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
   if (apWidthSel) apWidthSel.addEventListener('change', () => applyChatWidth(apWidthSel.value));
   applyChatWidth(readChatWidth());
 
+  // 7.16.0: Quick Color, Theme & Ambient Aura card in Quick Controls (synced with Appearance)
+  const lookCard = el('div', 'n50-card');
+  lookCard.id = 'n50-quick-look';
+  lookCard.append(el('strong', 'small', t('Color & Theme')));
+  const qThemeRow = el('div', 'n50-quick-themes');
+  const qThemeBtns = [];
+  for (const [mode, lbl] of [['dark', t('Night')], ['light', t('Day')], ['system', t('System')]]) {
+    const tb = el('button', 'n50-fpill', lbl);
+    tb.type = 'button';
+    tb.dataset.themeMode = mode;
+    tb.addEventListener('click', () => {
+      const apTheme = document.getElementById('ap-theme');
+      if (apTheme) {
+        apTheme.value = mode;
+        apTheme.dispatchEvent(new Event('change'));
+      }
+      syncQuickLook();
+    });
+    qThemeBtns.push(tb);
+    qThemeRow.appendChild(tb);
+  }
+  const qSwatchRow = el('div', 'ap-swatches n50-quick-swatches');
+  const qSwatches = [];
+  const quickColors = ['violet', 'blue', 'pink', 'emerald', 'amber', 'cyan', 'green', 'red', 'grey', 'rose'];
+  const apAccSel = document.getElementById('ap-accent');
+  for (const col of quickColors) {
+    const sb = el('button', 'ap-swatch');
+    sb.type = 'button';
+    sb.dataset.accent = col;
+    const optLbl = [...(apAccSel?.options ?? [])].find((o) => o.value === col)?.textContent || col;
+    sb.title = optLbl;
+    sb.setAttribute('aria-label', optLbl);
+    sb.addEventListener('click', () => {
+      if (apAccSel) {
+        apAccSel.value = col;
+        apAccSel.dispatchEvent(new Event('change'));
+      }
+      syncQuickLook();
+    });
+    qSwatches.push(sb);
+    qSwatchRow.appendChild(sb);
+  }
+  const spaceAuraLbl = el('label', 'n50-toggle-row');
+  const spaceAuraCb = document.createElement('input');
+  spaceAuraCb.type = 'checkbox';
+  spaceAuraCb.id = 'n50-space-aura-cb';
+  spaceAuraCb.checked = tintAuraBySpace;
+  spaceAuraCb.addEventListener('change', () => {
+    tintAuraBySpace = spaceAuraCb.checked;
+    try { localStorage.setItem(SPACE_AURA_KEY, tintAuraBySpace ? 'on' : 'off'); } catch { /* ignore */ }
+    paintAura();
+  });
+  spaceAuraLbl.append(el('span', 'small', t('Tint background aura by Space')), spaceAuraCb);
+  const syncQuickLook = () => {
+    const curTheme = document.getElementById('ap-theme')?.value || document.documentElement.dataset.theme || 'dark';
+    const curAcc = document.getElementById('ap-accent')?.value || document.documentElement.dataset.accent || 'violet';
+    for (const tb of qThemeBtns) tb.dataset.active = String(tb.dataset.themeMode === curTheme);
+    for (const sb of qSwatches) sb.setAttribute('aria-pressed', String(sb.dataset.accent === curAcc));
+    spaceAuraCb.checked = tintAuraBySpace;
+  };
+  window.addEventListener('noetrel:appearance', syncQuickLook);
+  lookCard.append(qThemeRow, qSwatchRow, spaceAuraLbl);
+  syncQuickLook();
+
   // Full Settings jump
   const allSettingsBtn = el('button', 'ghost small', t('Open all settings'));
   allSettingsBtn.type = 'button';
@@ -1209,13 +1360,14 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
     (document.getElementById('open-settings') ?? document.getElementById('v4-settings'))?.click();
   });
 
-  qBody.append(nlCard, widthCard, allSettingsBtn);
+  qBody.append(nlCard, lookCard, widthCard, allSettingsBtn);
   sheet.append(qHead, qBody);
   overlay.appendChild(sheet);
   overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.close(); });
   document.body.appendChild(overlay);
 
   function openQuickDrawer() {
+    syncQuickLook();
     if (!overlay.open) overlay.showModal();
     if (!phone.matches) nlInput.focus();
   }
@@ -1723,10 +1875,30 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
     openQuickDrawer,
   });
 
-  // Initial sync of active Space + Sandbox + Mission status + quiet Organize momentum badge
+  // 7.16.0: Live Context Fill Indicator above #composer with 1-click Compact when >= 70%
+  const composerEl = document.getElementById('composer');
+  const ctxPill = el('div', 'n50-ctx-pill');
+  ctxPill.id = 'n50-ctx-pill';
+  ctxPill.hidden = true;
+  const ctxTrack = el('span', 'n50-ctx-track');
+  const ctxFill = el('span', 'n50-ctx-fill');
+  ctxTrack.appendChild(ctxFill);
+  const ctxTxt = el('span', 'small muted', '');
+  const ctxCompact = el('button', 'ghost small', t('Compact'));
+  ctxCompact.type = 'button';
+  ctxCompact.hidden = true;
+  ctxCompact.addEventListener('click', () => runCompact?.());
+  ctxPill.append(ctxTrack, ctxTxt, ctxCompact);
+  if (composerEl) composerEl.before(ctxPill);
+
+  // Initial sync of active Space + Sandbox + Mission status + quiet Organize momentum badge + Context fill + Community unread
   let orgChecked = false;
   const syncLive = async () => {
-    const r = await fetch('/api/right-panel/live', { credentials: 'same-origin' }).catch(() => null);
+    const conv = typeof getConv === 'function' ? getConv() : null;
+    const qs = new URLSearchParams();
+    if (conv?.id) qs.set('convId', conv.id);
+    if (getWs()) qs.set('ws', getWs());
+    const r = await fetch(`/api/right-panel/live?${qs.toString()}`, { credentials: 'same-origin' }).catch(() => null);
     const d = r?.ok ? await r.json() : null;
     if (d?.activeSpace) applySpaceAura(d.activeSpace);
     else applySpaceAura(activeSpace);
@@ -1734,10 +1906,32 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
     if (footMeta && d) {
       footMeta.textContent = `${getWs()} · ${d.totalMemories || 0} ${t('Memory')}`;
     }
+    const pct = Number(d?.context?.percentUsed ?? d?.contextPct ?? 0);
+    if (pct >= 35 && conv?.id) {
+      ctxPill.hidden = false;
+      ctxPill.dataset.level = pct >= 85 ? 'high' : pct >= 70 ? 'warn' : 'ok';
+      ctxFill.style.width = `${Math.min(100, Math.max(4, pct))}%`;
+      ctxTxt.textContent = `${pct}% ${t('context used')}`;
+      ctxCompact.hidden = pct < 70 || conv.channel === 'group' || Boolean(conv.partner);
+    } else {
+      ctxPill.hidden = true;
+    }
     const activeRuns = Array.isArray(d?.runs) ? d.runs.filter((x) => x.status === 'running' || x.status === 'paused').length : 0;
     missionDot.hidden = activeRuns === 0;
     runPill.hidden = activeRuns === 0;
     if (activeRuns > 0) runText.textContent = `${activeRuns} ${t('active')}`;
+    if (!document.body.classList.contains('member') && !document.body.classList.contains('demo')) {
+      const cr = await fetch('/api/community/pulse', { credentials: 'same-origin' }).catch(() => null);
+      const cd = cr?.ok ? await cr.json().catch(() => null) : null;
+      const latestDigest = cd?.digest?.[0]?.createdAt ?? '';
+      let seenDigest = '';
+      try { seenDigest = localStorage.getItem('noetrel.commSeen') || ''; } catch { /* ignore */ }
+      commDot.hidden = !latestDigest || latestDigest === seenDigest;
+      bCommunity.onclick = null;
+      if (latestDigest) {
+        bCommunity.dataset.latestDigest = latestDigest;
+      }
+    }
     if (!orgChecked) {
       orgChecked = true;
       const orgBtn = document.getElementById('n50-org-btn');
@@ -1749,6 +1943,12 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation } = {}
       }
     }
   };
+  bCommunity.addEventListener('click', () => {
+    if (bCommunity.dataset.latestDigest) {
+      try { localStorage.setItem('noetrel.commSeen', bCommunity.dataset.latestDigest); } catch { /* ignore */ }
+    }
+    commDot.hidden = true;
+  });
   let syncing = false;
   const refreshLive = async () => {
     if (document.hidden || syncing) return;

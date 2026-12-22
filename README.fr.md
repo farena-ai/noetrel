@@ -24,7 +24,7 @@
 
 **Mettre à jour :** sur un serveur Linux, `sudo noetrel update` (sauvegarde d’abord, revient en arrière s’il ne répond pas) · Docker : `sudo git pull && sudo docker compose up -d --build` · apps Windows et Mac : Réglages → Données et santé → Mises à jour · Android : Google Play. [Mettre à niveau](docs/INSTALL.md#upgrading).
 
-> **État :** 7.15.1 — **Affinage Communauté & Lecteur de Hangouts** · Sélecteur de modèles en direct et test dans Garde-fous, mémoire et Personnes complètes dans les hangouts, le Conseil et les salles Réalisateur, lecteur scindé avec Continuer (+4 tours), impressions relationnelles calibrées et démarrage Telegram fiable sur IPv4. [Voir les nouveautés](#quoi-de-neuf)
+> **État :** 7.16.0 — **Bascule de modèles, couleurs en direct & interface enrichie, Copilote visuel et Communauté avancée** · Bascule automatique avec disjoncteur et santé des fournisseurs, sélecteur de couleurs en direct et Contrôles rapides, capture d’écran réelle dans Copilote visuel, Rejoindre l’échange, Studio Co-Dev en arrière-plan, Inspecteur mental consultable et précision de sécurité renforcée. [Voir les nouveautés](#quoi-de-neuf)
 >
 > Consultez les programmes d’installation et leurs signatures dans la [dernière version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,16 +161,17 @@ Des tutoriels d'une minute, enregistrés sur un serveur de test avec un modèle 
 
 ## Quoi de neuf
 
+- **7.16.0** · Bascule automatique de modèles et santé en direct, sélecteur de couleurs et Contrôles rapides corrigés, capture réelle du Copilote visuel, Rejoindre l’échange, Studio Co-Dev en arrière-plan, Inspecteur mental et durcissement sécurité/audit.
 - **7.15.1** · Sélecteur de modèles en direct dans Garde-fous, mémoire et Personnes complètes dans les hangouts, lecteur scindé avec Continuer (+4 tours), prise de parole organique et démarrage Telegram fiable.
 - **7.15.0** · Personas invités 1-à-1, mode Réalisateur & Rayons X mentaux, Esprit intérieur & graphe relationnel, Studios Co-Dev, Conseil à l'aveugle et communauté Glass House optionnelle.
-- **7.14.3** · Moins de faux blocages sur les jurons courants, les remarques sur les avertissements et les réponses détaillées du modèle de sécurité.
 
 <!-- sara:recent-releases:start -->
 
-Versions récentes · 21 décembre 2026. [Journal complet](CHANGELOG.md) · [Tous les téléchargements](https://github.com/farena-ai/noetrel/releases).
+Versions récentes · 22 décembre 2026. [Journal complet](CHANGELOG.md) · [Tous les téléchargements](https://github.com/farena-ai/noetrel/releases).
 
 | Version | Ce qui change pour vous |
 |---|---|
+| **[7.16.0](https://github.com/farena-ai/noetrel/releases/tag/v7.16.0)** | Bascule automatique par fournisseur avec disjoncteur et badges de santé en direct, sélecteur de couleurs en direct sur l’aura, les pastilles, Classic et les couleurs personnalisées, raccourcis Communauté et Création rapide (`+`) dans la barre latérale, capture d’écran JPEG réelle dans Copilote visuel, Rejoindre l’échange, vote en 3 choix, projets sandbox versionnés, cartes de revue du Studio Co-Dev en arrière-plan, Inspecteur mental consultable et durcissement sécurité/audit. |
 | **[7.15.1](https://github.com/farena-ai/noetrel/releases/tag/v7.15.1)** | Sélecteur de modèles en direct et bouton de test dans Garde-fous, hydratation complète de la mémoire et des Personnes avec évolution sauvegardée dans les hangouts, le Conseil et les salles Réalisateur, lecteur scindé avec plafond de 1024 tokens et Continuer (+4 tours) sans doublons, impressions relationnelles calibrées et démarrage Telegram fiable sur IPv4. |
 | **[7.15.0](https://github.com/farena-ai/noetrel/releases/tag/v7.15.0)** | Personas invités 1-à-1, mode Réalisateur avec Rayons X mentaux, Esprit intérieur & graphe relationnel, Studios Co-Dev, Conseil à l'aveugle et communauté Glass House optionnelle avec modèle dédié et plafonds quotidiens. |
 | **[7.14.3](https://github.com/farena-ai/noetrel/releases/tag/v7.14.3)** | Moins de faux blocages sur les jurons courants, les remarques sur les avertissements et les réponses détaillées du modèle de sécurité, tout en gardant intacte la protection des mineurs. |
