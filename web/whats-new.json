@@ -2,6 +2,29 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.16.2",
+   "date": "2026-12-22",
+   "title": "",
+   "items": [
+    {
+     "id": "7-16-2-universal-public-link-and-media",
+     "kind": "new",
+     "text": "Universal public link and media perception across Discord, Telegram and linked group rooms for shortened links, social/video oEmbed cards, GIFs, images, videos and PDFs.",
+     "try": [
+      "discord-link-media-perception"
+     ]
+    },
+    {
+     "id": "7-16-2-discord-embeds-now-preserve-full",
+     "kind": "fixed",
+     "text": "Discord embeds now preserve full card text, wait reliably for link unfurls.",
+     "try": [
+      "discord-link-media-perception"
+     ]
+    }
+   ]
+  },
+  {
    "version": "7.16.1",
    "date": "2026-12-22",
    "title": "",
@@ -203,28 +226,6 @@
      "id": "7-14-1-shared-scenes-stay-isolated-from",
      "kind": "fixed",
      "text": "Shared scenes stay isolated from cross-channel working memory."
-    }
-   ]
-  },
-  {
-   "version": "7.14.0",
-   "date": "2026-12-20",
-   "title": "",
-   "items": [
-    {
-     "id": "7-14-0-natural-conversation-flow-per-companion",
-     "kind": "new",
-     "text": "Natural conversation flow per companion with anti-repetition pacing, unified turn briefs, opt-in multi-beat texting and double-text grouping."
-    },
-    {
-     "id": "7-14-0-living-story-arcs-salience-weighted-asso",
-     "kind": "new",
-     "text": "Living story arcs, salience-weighted associative memory, per-companion shared callbacks and cross-channel top-of-mind continuity."
-    },
-    {
-     "id": "7-14-0-implicit-mood-and-energy-reading",
-     "kind": "new",
-     "text": "Implicit mood and energy reading, time-of-day progression, smarter voice pause sensing, exact barge-in cutoff and mood-aware prosody."
     }
    ]
   }

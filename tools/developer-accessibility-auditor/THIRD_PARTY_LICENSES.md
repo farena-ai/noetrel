@@ -1,6 +1,6 @@
 # Third-party licenses
 
-Runtime: parse5 8.0.0 and entities 6.0.1 bundled; test-only axe-core 4.10.3; build-only esbuild 0.25.12 and matching win32-x64 binary. Locked installs use --ignore-scripts. Playwright 1.62.1 is preinstalled test-only tooling, not redistributed.
+Runtime: parse5 8.1.1 and entities 6.0.1 bundled; test-only axe-core 4.10.3; build-only esbuild 0.25.12 and matching win32-x64 binary. Locked installs use --ignore-scripts. Playwright 1.62.1 is preinstalled test-only tooling, not redistributed.
 
 ## parse5 (MIT)
 

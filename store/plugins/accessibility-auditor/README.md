@@ -1,6 +1,6 @@
 # Accessibility Auditor
 
-Offline, bounded HTML5 structural analysis using bundled parse5 8.0.0 (MIT). Supply a complete explicit HTML document to audit. No live browser, URLs, workspace, network, model, files, execution or delegation authority. Output does not echo supplied text, identifiers, attributes, URLs or selectors. Evidence is a source SHA-256 plus AST ordinal, closed tag, UTF-16 offsets and one-based line/column.
+Offline, bounded HTML5 structural analysis using bundled parse5 8.1.1 (MIT). Supply a complete explicit HTML document to audit. No live browser, URLs, workspace, network, model, files, execution or delegation authority. Output does not echo supplied text, identifiers, attributes, URLs or selectors. Evidence is a source SHA-256 plus AST ordinal, closed tag, UTF-16 offsets and one-based line/column.
 
 Rules: missing document language, image alternative, simple button/control name presence, duplicate IDs, missing/ambiguous ARIA ID references. This deliberately partial name check is not the accessible-name algorithm. Hidden/inert/aria-hidden and template contents are excluded from exposed-element findings; hidden ID targets can still participate in reference ambiguity. Decorative images and supported positive naming controls are honored.
 

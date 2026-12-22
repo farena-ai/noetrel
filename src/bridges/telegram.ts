@@ -22,6 +22,7 @@ import type { AppContext, ChatEvent } from '../chat.ts';
 import type { HubEvent } from '../events.ts';
 import { disclosureText, MINOR_BLOCK_REPLY } from '../safety.ts';
 import { isPaste, RecentFiles, takeSharedFiles, withShared, type ChatFile, type Shared } from './chat-files.ts';
+import { extractPublicUrls, inspectLinks, type LinkPreviewSeams } from './link-preview.ts';
 import { speechOf } from '../speech.ts';
 import { isSafetyText, paceLikeTyping, naturalParts, reactionEmoji, reactionMedia, typingPaced } from './pace.ts';
 import { realismSettings } from '../conversation-flow.ts';
@@ -139,7 +140,7 @@ interface TgMessage {
   media_group_id?: string;
   /** Phase 44: a file (PDF, Word…) the owner sends goes to her library. */
   document?: { file_id: string; file_name?: string; mime_type?: string; file_size?: number };
-  reply_to_message?: { message_id?: number; from?: TgUser; document?: TgFile; video?: TgFile; video_note?: TgFile };
+  reply_to_message?: { message_id?: number; from?: TgUser; text?: string; caption?: string; document?: TgFile; video?: TgFile; video_note?: TgFile };
   entities?: { type: string; offset: number; length: number }[];
   /** Phase 110: when it was sent (Unix seconds). */
   date?: number;
@@ -224,16 +225,18 @@ export class TelegramBridge {
   readonly sendq: SendQueue;
   readonly #clock: Clock;
   readonly #albumMs: number;
+  readonly #linkPreviewSeams: LinkPreviewSeams | undefined;
   /** Phase 115: album pictures waiting for the rest of their group (1.5 s after the last one). */
   readonly #albums = new Map<string, { msgs: TgMessage[]; timer: NodeJS.Timeout; go: (msgs: TgMessage[]) => Promise<void> }>();
   /** Phase 115: the album turns started (tests await them). */
   albumTurns: Promise<unknown>[] = [];
 
-  constructor(app: AppContext, opts: { apiBase?: string; clock?: Clock; albumMs?: number } = {}) {
+  constructor(app: AppContext, opts: { apiBase?: string; clock?: Clock; albumMs?: number; linkPreviewSeams?: LinkPreviewSeams } = {}) {
     this.#app = app;
     this.#apiBase = opts.apiBase ?? 'https://api.telegram.org';
     this.#clock = opts.clock ?? realClock;
     this.#albumMs = opts.albumMs ?? 1500;
+    this.#linkPreviewSeams = opts.linkPreviewSeams;
     this.sendq = new SendQueue({ clock: this.#clock });
   }
 
@@ -756,10 +759,23 @@ export class TelegramBridge {
     const from = msg.from.first_name || msg.from.username || 'someone';
     let extra: TurnExtra = {};
     let shared: Shared | undefined;
-    if (sharing.length) {
-      const got = await this.#shared(msg, conv, sharing, { isOwner, place, fromOwner });
+    const linkUrls = this.#urlsForLinks(msg, heard || text);
+    const linkPreview = linkUrls.length
+      ? await inspectLinks(linkUrls, {
+          includeMedia: isOwner || othersPhotosOn(this.#app, 'telegram', String(msg.chat.id)),
+          alreadyHasVisual: files.some((f) => Boolean(f.video)),
+          ...(this.#linkPreviewSeams ? { seams: this.#linkPreviewSeams } : {}),
+        })
+      : { readOnce: '', images: [] as IncomingFile[], clips: [] as ChatFile[], resolved: 0 };
+    if (linkPreview.blocked) return void (await this.send(msg.chat.id, MINOR_BLOCK_REPLY));
+    const sharedInputs: ChatFile[] = [...sharing.map((f) => this.#chatFile(f)), ...linkPreview.clips];
+    if (sharedInputs.length || linkPreview.images.length) {
+      const got = await this.#shared(msg, conv, sharedInputs, { isOwner, place, fromOwner }, linkPreview.images);
       if (!got) return;
       ({ shared, extra } = got);
+    }
+    if (linkPreview.readOnce) {
+      extra = { ...extra, readOnce: [linkPreview.readOnce, extra.readOnce].filter(Boolean).join('\n\n'), outsideContent: true };
     }
     const said = withShared(heard ? `🎤 ${heard}` : text, { said: shared?.said ?? '' }) || (docs.length ? `📄 ${docs[0].name}` : extra.images || extra.othersPhotos ? '(photo)' : '');
     if (!said) return;
@@ -913,12 +929,25 @@ export class TelegramBridge {
       }
     }
     const said = heard ? `🎤 ${heard}` : (bot ? text.replace(new RegExp(`@${bot}(?!\\w)`, 'gi'), '') : text).trim();
-    if (!said && !photos.length && !docs.length && !shared.length) return;
+    const linkUrls = this.#urlsForLinks(msg, heard || text);
+    const linkPreview = linkUrls.length
+      ? await inspectLinks(linkUrls, {
+          includeMedia: fromOwner || othersPhotosOn(app, 'telegram', key),
+          alreadyHasVisual: Boolean(photos.length || files.some((f) => Boolean(f.video))),
+          ...(this.#linkPreviewSeams ? { seams: this.#linkPreviewSeams } : {}),
+        })
+      : { readOnce: '', images: [] as IncomingFile[], clips: [] as ChatFile[], resolved: 0 };
+    if (linkPreview.blocked) return void (await this.send(chatId, MINOR_BLOCK_REPLY));
+    if (linkPreview.clips.length) shared.push(...linkPreview.clips);
+    if (linkPreview.images.length && !photoQuotaHit(app, 'telegram', key, fromOwner ? 'owner' : 'person', 'room')) {
+      photos.push(...linkPreview.images.slice(0, Math.max(0, MAX_PHOTOS_IN - photos.length)));
+    }
+    if (!said && !photos.length && !docs.length && !shared.length && !linkPreview.readOnce) return;
     const from = msg.from?.first_name || msg.from?.username || 'someone';
     // T192: a voice note to the room is answered with voice notes, each companion in her own voice, where
     // this bot's voice notes are on (her Settings → Voice: answer voice notes with voice); else as text.
     const voiceBack = Boolean(heard) && speechOf(app).replyWithVoice(true);
-    const round = answerLinkedRoom(app, room, { bridge: 'telegram', key, where: `the Telegram group "${msg.chat.title ?? 'group'}"`, adult, author: { id: String(msg.from?.id ?? ''), name: from, owner: fromOwner }, text: said, photos, ...(docs.length ? { docs } : {}), ...(shared.length ? { shared } : {}) }, {
+    const round = answerLinkedRoom(app, room, { bridge: 'telegram', key, where: `the Telegram group "${msg.chat.title ?? 'group'}"`, adult, author: { id: String(msg.from?.id ?? ''), name: from, owner: fromOwner }, text: said, photos, ...(docs.length ? { docs } : {}), ...(shared.length ? { shared } : {}), ...(linkPreview.readOnce ? { readOnce: linkPreview.readOnce, outsideContent: true } : {}) }, {
       post: async (line, speaker, as) => {
         if (voiceBack && speaker && as && as.said.length <= 1200 && !as.said.includes('```')) {
           void this.#call('sendChatAction', { chat_id: chatId, action: 'record_voice' }).catch(() => undefined);
@@ -1100,11 +1129,20 @@ export class TelegramBridge {
     return { name: (f.file_name ?? (f.video ? 'video.mp4' : 'file')).slice(0, 120), ...(f.mime_type ? { mime: f.mime_type } : f.video ? { mime: 'video/mp4' } : {}), ...(f.file_size !== undefined ? { size: f.file_size } : {}), get: () => this.#download(f) };
   }
 
+  /** 7.16.2: Synchronously extract public URLs from this message (or a non-bot replied-to message) so plain turns add zero microtask ticks before queueing. */
+  #urlsForLinks(msg: TgMessage, text: string): string[] {
+    const ownUrls = extractPublicUrls(text);
+    const ref = msg.reply_to_message;
+    const refText = ref && !ref.from?.is_bot ? (ref.text ?? ref.caption ?? '').trim() : '';
+    const refUrls = !ownUrls.length && refText && !roomAside(refText) ? extractPublicUrls(refText) : [];
+    return [...new Set([...ownUrls, ...refUrls])].slice(0, 3);
+  }
+
   /**
    * T199: videos and someone else's documents for one turn: the text for this turn only, and pictures
    * from videos through the usual photo path. Undefined: nothing goes on (a line was said).
    */
-  async #shared(msg: TgMessage, conv: Conversation, files: TgShared[], c: { isOwner: boolean; place: Place; fromOwner: boolean }): Promise<{ shared: Shared; extra: TurnExtra } | undefined> {
+  async #shared(msg: TgMessage, conv: Conversation, files: ChatFile[], c: { isOwner: boolean; place: Place; fromOwner: boolean }, linkImages: IncomingFile[] = []): Promise<{ shared: Shared; extra: TurnExtra } | undefined> {
     const app = this.#app;
     const chatId = msg.chat.id;
     const key = String(chatId);
@@ -1112,15 +1150,19 @@ export class TelegramBridge {
     const line = (t: string) => this.send(chatId, say(app, lang, t));
     const from = msg.from?.first_name || msg.from?.username || 'someone';
     const who = c.isOwner ? 'owner' : 'person';
-    let shared = await takeSharedFiles(app, { who, name: from, othersPhotos: c.isOwner || othersPhotosOn(app, 'telegram', key) }, files.map((f) => this.#chatFile(f)));
+    let shared: Shared = files.length
+      ? await takeSharedFiles(app, { who, name: from, othersPhotos: c.isOwner || othersPhotosOn(app, 'telegram', key) }, files)
+      : { said: '', readOnce: '', frames: [], lines: [] };
     if (shared.blocked) return void (await this.send(chatId, MINOR_BLOCK_REPLY));
     for (const l of shared.lines) await line(l);
-    let extra: TurnExtra = { via: 'telegram', attachmentCoverage: shared.coverage, ...(shared.readOnce ? { readOnce: shared.readOnce } : {}) };
-    if (shared.frames.length) {
-      if (photoQuotaHit(app, 'telegram', key, who, c.place)) await line(QUOTA_LINE);
-      else {
+    let extra: TurnExtra = { via: 'telegram', ...(shared.coverage ? { attachmentCoverage: shared.coverage } : {}), ...(shared.readOnce ? { readOnce: shared.readOnce } : {}) };
+    const visuals = [...shared.frames, ...linkImages];
+    if (visuals.length) {
+      if (photoQuotaHit(app, 'telegram', key, who, c.place)) {
+        if (shared.frames.length) await line(QUOTA_LINE);
+      } else {
         const adult = adultModeOn(app.settings.get()) && (conv.channel.endsWith('-nsfw') || c.place === 'partner-dm') && (c.isOwner || c.fromOwner || (msg.from !== undefined && partnerAllowed(exclusivityOf(app.settings.get()), { platform: 'telegram', id: String(msg.from.id) })));
-        const taken = await takeIncoming(app, conv, { bridge: 'telegram', chatKey: key, who, name: from, place: c.place, adult }, shared.frames);
+        const taken = await takeIncoming(app, conv, { bridge: 'telegram', chatKey: key, who, name: from, place: c.place, adult }, visuals);
         if (taken.blocked) return void (await this.send(chatId, taken.blocked.why === 'minor' ? taken.blocked.reply : say(app, lang, taken.blocked.reply)));
         for (const r of taken.refused) await line(r);
         extra = { ...extra, ...(taken.images.length ? { images: taken.images } : {}), ...(taken.othersPhotos.length ? { othersPhotos: taken.othersPhotos } : {}) };

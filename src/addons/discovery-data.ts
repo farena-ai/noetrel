@@ -923,7 +923,7 @@ export const discoveryData ={
       "privacy": "local",
       "version": "1.0.0",
       "tool": "audit",
-      "contentSha": "b010936d96d1e7cf48d1d6d8a92e36412aed0dd08fefd732a4679bea882b2e42"
+      "contentSha": "5fa5a7cf7cbb5550ce0f5174ce5a550ebae52b157551e39326f41f989e5699a8"
     },
     {
       "id": "build-cache-inspector",

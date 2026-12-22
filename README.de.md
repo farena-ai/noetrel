@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.16.1 — **Gruppenchat-Realismus & Mind-X-Ray-Feinschliff** · Volle persönliche Stimme, Bindung, Handlungsbögen und kanalübergreifendes Arbeitsgedächtnis in lokalen Gruppenchats, raumweiter Anti-Echo-Rhythmus, Direktansprache zuerst, dauerhaft sichtbare Mind-X-Ray-Gedanken aller Gefährten und sauberes Entfernen nackter `inner_thought:`-Präfixe. [Was sich geändert hat](#was-ist-neu)
+> **Status:** 7.16.2 — **Universelle Link-, Embed- & Medienwahrnehmung + Sicherheitsupdate** · Sicheres Lesen von Kurzlinks, Discord-Embed-Texten, GIFs, Bildern, Videos, oEmbed und PDFs in Discord, Telegram und verknüpften Gruppen sowie Sicherheitsupdate auf `parse5` 8.1.1 (CVE-2026-133245). [Was sich geändert hat](#was-ist-neu)
 >
 > Verfügbare Installationsprogramme und Angaben zur Signatur findest du in der [aktuellen Version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Einminütige Anleitungen, aufgenommen auf einem Testserver mit einem lokalen Mod
 
 ## Was ist neu
 
+- **7.16.2** · Universelle Wahrnehmung öffentlicher Links, Discord-Embeds, GIFs, Bilder, Videos und PDFs in Discord, Telegram und verknüpften Gruppen (Kurzlink-Weiterleitungen, OpenGraph/oEmbed, endungslose CDN-Proxys) plus Sicherheitsupdate `parse5` 8.1.1.
 - **7.16.1** · Voller Gruppenchat-Realismus in lokalen Räumen (Stimme, Bindung, Handlungsbögen, Arbeitsgedächtnis), raumweiter Anti-Echo-Rhythmus, Direktansprache zuerst, vollständiges Mind-X-Ray nach Neuladen und Ende falscher Selbstkorrekturen bei lockerem Geplänkel.
 - **7.16.0** · Intelligentes Modell-Failover & Gesundheitsstatus, Live-Farbwechsel & Schnellsteuerung, echter Bildschirm-Snapshot im Co-Pilot, Treffen-Beitritt, Hintergrund-Co-Dev-Studio, Mind-Inspektor und Sicherheits-/Audit-Härtung.
-- **7.15.1** · Live-Modellauswahl in den Community-Leitplanken, volle Erinnerungs-/Personen-Anbindung in Hangouts, geteilter Hangout-Reader mit Fortsetzen (+4 Runden), natürlicher Sprecherfluss und zuverlässiger Telegram-Start.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Aktuelle Releases · 22. Dezember 2026. [Vollständiges Änderungsprotokoll](CHA
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[7.16.2](https://github.com/farena-ai/noetrel/releases/tag/v7.16.2)** | Sichere universelle Wahrnehmung öffentlicher Links, Discord-Embeds, GIFs, Bilder, Videos, Audio und PDFs in Discord, Telegram und verknüpften Gruppen (Kurzlink-Weiterleitungen, OpenGraph/JSON-LD/Artikelauszüge, oEmbed für YouTube/TikTok/Vimeo/X/Reddit/Spotify, Klipy/Tenor/Giphy-Clips, vollständiger Embed-Text, endungslose CDN-Proxys und Antwort-Vererbung) plus Sicherheitsupdate `parse5` 8.1.1 (CVE-2026-133245). |
 | **[7.16.1](https://github.com/farena-ai/noetrel/releases/tag/v7.16.1)** | Voller Gruppenchat-Realismus in lokalen Web-Räumen (persönliche Stimme, Besitzer-Bindung, geheimnisgefilterte Handlungsbögen, Insider, Tagesverlauf und Arbeitsgedächtnis), raumweiter Anti-Echo- und Schleifenbrecher-Rhythmus, Direktansprache zuerst, ausgeglicheneres Geplänkel, Entfernen nackter `inner_thought:`-Zeilen, vollständige Mind-X-Ray-Anzeige aller Gefährten beim Neuladen, Schutz vor falschen Prüf-Korrekturen im Geplänkel sowie Bereinigung doppelter Beziehungsgraph-Einträge. |
 | **[7.16.0](https://github.com/farena-ai/noetrel/releases/tag/v7.16.0)** | Anbieter-Failover mit Abkühl-Schutzschalter und Live-Gesundheitsstatus, Live-Farbwechsel für Aura, Farbfelder, Classic & eigene Farben, Community- und Schnell-Erstellen-Tasten in der Seitenleiste, echte Bildschirm-Aufnahme im Visuellen Co-Pilot, Treffen-Beitritt, 3-Wege-Abstimmung, versionierte Sandbox-Projekte, Hintergrund-Co-Dev-Studio-Karten, durchsuchbarer Mind-Inspektor sowie Sicherheits- und Audit-Härtung. |
 | **[7.15.1](https://github.com/farena-ai/noetrel/releases/tag/v7.15.1)** | Live-Modellauswahl und Test-Button in den Community-Leitplanken, volle Erinnerungs-/Personen-Anbindung und Rückschreibung in Hangouts, Rat & Regie-Räumen, geteilter Hangout-Reader mit 1024-Token-Rahmen und Fortsetzen (+4 Runden), gereifte Beziehungseindrücke sowie zuverlässiger IPv4-Start der Telegram-Brücke. |

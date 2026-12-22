@@ -28,9 +28,18 @@ export interface OwnerCheck {
 }
 
 /** Newest first in the app; every release here has at least one item (test/u1check-owner-checks). */
-export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0', '3.67.0', '3.68.0', '3.69.0', '3.70.0', '3.71.0', '3.78.0', '6.1.0', '6.2.0', '6.3.0', '6.4.0', '6.10.0', '7.3.0', '7.10.0', '7.12.6', '7.15.1', '7.16.0', '7.16.1'];
+export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0', '3.67.0', '3.68.0', '3.69.0', '3.70.0', '3.71.0', '3.78.0', '6.1.0', '6.2.0', '6.3.0', '6.4.0', '6.10.0', '7.3.0', '7.10.0', '7.12.6', '7.15.1', '7.16.0', '7.16.1', '7.16.2'];
 
 export const CHECKS: OwnerCheck[] = [
+  {
+    id: 'discord-link-media-perception', release: '7.16.2', title: en('Test Discord embeds, shortened links and videos'),
+    view: '#view=settings:co-discord',
+    steps: [
+      en('Share a shortened link, LinkedIn post, YouTube video or Klipy GIF in a Discord channel where your companion answers.'),
+      en('Reply to an earlier link message asking what she thinks of it.'),
+    ],
+    expect: en('Your companion reads the link content and preview image or GIF frames directly and reacts naturally without saying the link cannot be opened.'),
+  },
   {
     id: 'group-realism-and-xray', release: '7.16.1', title: en('Test group realism and Mind X-Ray reload'),
     view: '#view=msgs',

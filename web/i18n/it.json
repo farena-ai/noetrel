@@ -30158,9 +30158,6 @@
 "Story arc not found.": "Arco narrativo non trovato.",
 "Invalid lore id.": "ID richiamo non valido.",
 "Shared lore item not found.": "Richiamo condiviso non trovato.",
-"Natural conversation flow per companion with anti-repetition pacing, unified turn briefs, opt-in multi-beat texting and double-text grouping.": "Flusso di conversazione naturale per agente con ritmo anti-ripetizione, contesto unificato per turno, messaggi brevi opzionali e raggruppamento dei testi rapidi.",
-"Living story arcs, salience-weighted associative memory, per-companion shared callbacks and cross-channel top-of-mind continuity.": "Archi narrativi vivi, memoria associativa ponderata, richiami condivisi per agente e continuità immediata tra canali.",
-"Implicit mood and energy reading, time-of-day progression, smarter voice pause sensing, exact barge-in cutoff and mood-aware prosody.": "Lettura implicita di umore ed energia, evoluzione della giornata, rilevamento intelligente delle pause vocali, taglio esatto e prosodia adattata.",
 "Discord server channels and multi-companion group chats now use room-scoped conversation pacing and mood cues without sharing private owner memory.": "I canali server Discord e le chat di gruppo con più compagni ora usano ritmo e segnali di tono limitati alla stanza senza condividere la memoria privata.",
 "Discord work channels now support work-scoped pacing and cross-channel continuity, and opt-in multi-beat texting works on Discord and Telegram.": "I canali di lavoro Discord ora supportano ritmo e continuità lavorativa tra canali, e i messaggi opzionali in più battute funzionano su Discord e Telegram.",
 "Shared scenes stay isolated from cross-channel working memory.": "Le scene condivise restano isolate dalla memoria di lavoro tra canali.",
@@ -30499,5 +30496,11 @@
 "Room-wide anti-mirroring and loop-breaking rhythm governance stops cross-companion phrase echoing, breaks stuck catchphrase or quoted-retort loops.": "Il governo del ritmo anti-eco di stanza evita l'eco tra compagni e interrompe i loop di frasi ricorrenti o repliche con citazione.",
 "Local group rooms now let the companion addressed by name answer first even in Everyone mode, with fairer banter cues and grounded non-meta room framing.": "Le stanze di gruppo locali ora fanno rispondere per primo il compagno chiamato per nome anche in modalità Tutti, con battute più equilibrate e un contesto più naturale.",
 "Bare inner_thought:, inner thought:, bolded and bracketed private thoughts are now stripped before broadcast.": "I pensieri privati in formato inner_thought:, inner thought:, in grassetto o tra parentesi quadre vengono ora rimossi prima dell'invio.",
-"Casual non-work group banter no longer triggers false verification self-corrections on playful metaphors.": "Le chiacchiere informali di gruppo non attivano più false autocorrezioni di verifica su metafore giocose."
+"Casual non-work group banter no longer triggers false verification self-corrections on playful metaphors.": "Le chiacchiere informali di gruppo non attivano più false autocorrezioni di verifica su metafore giocose.",
+"Universal public link and media perception across Discord, Telegram and linked group rooms for shortened links, social/video oEmbed cards, GIFs, images, videos and PDFs.": "Percezione universale di link pubblici e media in Discord, Telegram e stanze collegate per link abbreviati, schede oEmbed social e video, GIF, immagini, video e PDF.",
+"Discord embeds now preserve full card text, wait reliably for link unfurls.": "Gli embed di Discord ora mantengono tutto il testo della scheda e attendono in modo affidabile l’anteprima dei link.",
+"Share a shortened link, LinkedIn post, YouTube video or Klipy GIF in a Discord channel where your companion answers.": "Condividi un link abbreviato, un post LinkedIn, un video YouTube o una GIF Klipy in un canale Discord in cui risponde la tua compagna.",
+"Reply to an earlier link message asking what she thinks of it.": "Rispondi a un messaggio precedente con un link chiedendole cosa ne pensa.",
+"Your companion reads the link content and preview image or GIF frames directly and reacts naturally without saying the link cannot be opened.": "La tua compagna legge direttamente il contenuto del link e l’immagine di anteprima o i fotogrammi della GIF e reagisce in modo naturale senza dire che il link non si può aprire.",
+"Test Discord embeds, shortened links and videos": "Prova embed Discord, link abbreviati e video"
 }

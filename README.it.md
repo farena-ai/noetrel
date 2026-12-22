@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 7.16.1 — **Realismo delle chat di gruppo e Raggi X mentali** · Voce personale completa, legame, archi narrativi e memoria attiva nei gruppi locali, ritmo anti-eco e rottura dei loop, priorità a chi viene interpellato per nome, Raggi X mentali mantenuti per tutti i compagni al ricaricamento e pulizia affidabile dei pensieri privati. [Vedi cosa è cambiato](#novità)
+> **Stato:** 7.16.2 — **Percezione universale di link, embed e media + Patch di sicurezza** · Lettura sicura di link abbreviati, schede Discord, GIF, immagini, video, oEmbed e PDF in Discord, Telegram e stanze collegate, più aggiornamento di sicurezza `parse5` 8.1.1 (CVE-2026-133245). [Vedi cosa è cambiato](#novità)
 >
 > Consulta i programmi di installazione disponibili e le firme nella [versione più recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guide di un minuto, registrate su un server di prova con un modello locale (in i
 
 ## Novità
 
+- **7.16.2** · Percezione universale di link pubblici, embed Discord, GIF, immagini, video e PDF in Discord, Telegram e gruppi collegati (redirect brevi, OpenGraph/oEmbed, proxy CDN senza estensione) più la patch di sicurezza `parse5` 8.1.1.
 - **7.16.1** · Realismo completo nei gruppi locali (voce, legame, archi e memoria attiva), ritmo anti-eco, priorità al nome chiamato, Raggi X mentali persistenti al ricaricamento, rimozione di `inner_thought:` senza tag e stop alle false correzioni nelle battute.
 - **7.16.0** · Failover intelligente dei modelli e stato dal vivo, selettore colori e Controlli rapidi migliorati, cattura reale del Copilota visivo, Entra nell’incontro, Studio Co-Dev in background, Ispettore mentale e rafforzamento sicurezza/audit.
-- **7.15.1** · Selettore modelli live nei Guardrail, memoria e Persone complete negli hangout, lettore diviso con Continua (+4 turni), flusso naturale di parola e avvio affidabile di Telegram.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versioni recenti · 22 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutt
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[7.16.2](https://github.com/farena-ai/noetrel/releases/tag/v7.16.2)** | Percezione universale e sicura di link pubblici, embed Discord, GIF, immagini, video, audio e PDF in Discord, Telegram e stanze collegate (redirect brevi, OpenGraph/JSON-LD/estratti, oEmbed YouTube/TikTok/Vimeo/X/Reddit/Spotify, clip Klipy/Tenor/Giphy, testo completo degli embed, proxy CDN senza estensione ed ereditarietà nelle risposte) più la patch di sicurezza `parse5` 8.1.1 (CVE-2026-133245). |
 | **[7.16.1](https://github.com/farena-ai/noetrel/releases/tag/v7.16.1)** | Realismo completo nelle stanze di gruppo web locali (voce personale, legame col proprietario, archi filtrati dai segreti, battute ricorrenti, fase della giornata e continuità tra canali), governo anti-eco e rottura delle ripetizioni, priorità a chi viene chiamato per nome, Raggi X mentali idratati per tutti i compagni al ricaricamento, rimozione di `inner_thought:` senza tag, fine delle false verifiche nelle battute e pulizia automatica del grafo relazionale. |
 | **[7.16.0](https://github.com/farena-ai/noetrel/releases/tag/v7.16.0)** | Failover automatico per fornitore con stato di salute dal vivo, selettore colori in tempo reale per aura, campioni, Classic e colori personalizzati, scorciatoie Comunità e Creazione rapida (`+`) nella barra laterale, cattura JPEG reale nel Copilota visivo, Entra nell’incontro, votazione a 3 scelte, progetti sandbox con versioni, schede di revisione Studio Co-Dev in background, Ispettore mentale ricercabile e rafforzamento sicurezza/audit. |
 | **[7.15.1](https://github.com/farena-ai/noetrel/releases/tag/v7.15.1)** | Selettore modelli live e pulsante di test nei Guardrail, idratazione completa di memoria e Persone con evoluzione salvata in hangout, Consiglio e stanze Regista, lettore diviso con margine di 1024 token e Continua (+4 turni) senza duplicati, impressioni relazionali calibrate e avvio affidabile di Telegram su IPv4. |

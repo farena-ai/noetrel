@@ -3,6 +3,12 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 7.16.2 (2026-12-22)
+
+- New: Universal public link and media perception across Discord, Telegram and linked group rooms for shortened links, social/video oEmbed cards, GIFs, images, videos and PDFs.
+- Fixed: Discord embeds now preserve full card text, wait reliably for link unfurls, accept extensionless Discord CDN proxy URLs and inherit replied-to links without false missing-file notices.
+- Security: Upgraded `parse5` from 8.0.0 to 8.1.1 in the bundled Accessibility Auditor plugin to resolve Dependabot alert #81 (CVE-2026-133245), with SSRF-pinned public routing, private-local enforcement and untrusted data fencing on all link previews.
+
 ## 7.16.1 (2026-12-22)
 
 - New: Local web group rooms now unlock full per-companion conversational realism (personal voice, owner bond, active story arcs, shared lore, time-of-day life and cross-channel working mind) while protecting private chats and secrets.

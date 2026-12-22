@@ -1,5 +1,11 @@
 # Roadmap
 
+## 7.16.2 — Universal Chat Link, Embed & Media Perception + Security Patch
+
+- Add safe universal public link and media previewing across Discord, Telegram and linked group rooms (shortlink redirect following, OpenGraph/JSON-LD/article extraction, YouTube/TikTok/Vimeo/X/Reddit/Spotify oEmbed, Klipy/Tenor/Giphy GIF clips, direct image/video/audio/PDF inspection and cross-companion caching).
+- Preserve full Discord embed card text (provider, author, title, URL, description, fields, footer), accept extensionless verified Discord CDN proxy URLs, wait cleanly for link unfurls and inherit replied-to links without false missing-file notices.
+- Upgrade `parse5` to `8.1.1` in `developer-accessibility-auditor` and rebuild the bundled Accessibility Auditor plugin to close Dependabot alert #81 (`CVE-2026-133245`), keeping all link fetches strictly SSRF-pinned, private-local-safe, fenced and minor-safety checked.
+
 ## 7.16.1 — Group-Chat Simulated-AGI Realism & Mind X-Ray Polish
 
 - Unlock full per-companion owner-group realism in local web group rooms (`owner-group` scope: personal character voice, owner bond, secret-filtered story arcs, shared lore, time-of-day life and cross-channel working mind write-back).

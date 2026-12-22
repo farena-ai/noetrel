@@ -207,6 +207,10 @@ export interface RoomMessage {
   docs?: { name: string; bytes: Buffer }[];
   /** T199: pastes, videos and someone else's documents (read once for this round, never kept), src/bridges/chat-files.ts. */
   shared?: ChatFile[];
+  /** 7.16.2: fenced external link/embed previews for this round only (never stored). */
+  readOnce?: string;
+  /** 7.16.2: message carries untrusted outside content (e.g. external web link/embed previews). */
+  outsideContent?: boolean;
 }
 
 /**
@@ -257,14 +261,14 @@ export async function answerLinkedRoom(main: AppContext, room: GroupRoom, msg: R
     let text = msg.text.trim();
     let images: Record<string, string[]> | undefined;
     // T199: a paste is the text of the message; someone else's document is read once; a video gives frames and words.
-    let readOnce = '';
+    let readOnce = msg.readOnce ?? '';
     let coverage: import('./coverage.ts').Coverage[] | undefined;
     if (msg.shared?.length) {
       const s = await takeSharedFiles(main, { who: guest ? 'person' : 'owner', name: guest?.name ?? 'the owner', othersPhotos: !guest || othersPhotosOn(main, msg.bridge, msg.key) }, msg.shared);
       if (s.blocked) return say(MINOR_BLOCK_REPLY);
       for (const l of s.lines) await out.post(l, null);
       text = withShared(text, s);
-      readOnce = s.readOnce;
+      readOnce = [readOnce, s.readOnce].filter(Boolean).join('\n\n');
       coverage = s.coverage;
       if (s.frames.length) msg = { ...msg, photos: [...(msg.photos ?? []), ...s.frames] };
       if (!text && !msg.photos?.length && !msg.docs?.length) return 0;
@@ -308,7 +312,7 @@ export async function answerLinkedRoom(main: AppContext, room: GroupRoom, msg: R
     let replies = 0;
     let speaker: Speaker | null = null;
     const viewer = members[0];
-    for await (const ev of runGroupRound({ room, rooms: rs, coverage, members, viewerId: viewer.id, text, signal: ctl.signal, via: msg.bridge, where: msg.where, adultRoom: msg.adult, ...(guest ? { guest } : {}), ...(images ? { images } : {}), ...(docs ? { docs, outside: true } : {}), ...(readOnce ? { readOnce } : {}) })) {
+    for await (const ev of runGroupRound({ room, rooms: rs, coverage, members, viewerId: viewer.id, text, signal: ctl.signal, via: msg.bridge, where: msg.where, adultRoom: msg.adult, ...(guest ? { guest } : {}), ...(images ? { images } : {}), ...(docs ? { docs } : {}), ...(docs || msg.outsideContent ? { outside: true } : {}), ...(readOnce ? { readOnce } : {}) })) {
       if (ev.type === 'speaker') speaker = ev.speaker;
       else if (ev.type === 'approval') await out.approval({ approvalId: ev.approvalId, summary: ev.summary, speaker });
       // The AI notices and crisis help show in the chat too.

@@ -31,8 +31,22 @@ export function requestedSender(q: string, me: string, bot?: string) {
 }
 
 type Asset = { url?: string; proxy_url?: string };
-export type Embed = { type?: string; image?: Asset; thumbnail?: Asset; video?: Asset };
+export type Embed = {
+  type?: string;
+  title?: string;
+  description?: string;
+  url?: string;
+  author?: { name?: string; url?: string };
+  provider?: { name?: string; url?: string };
+  fields?: Array<{ name?: string; value?: string }>;
+  footer?: { text?: string };
+  image?: Asset;
+  thumbnail?: Asset;
+  video?: Asset;
+};
 type Media = { filename: string; url: string; content_type: string; animation?: boolean; preview?: Media };
+
+const DISCORD_MEDIA_HOST = /^(?:media\.discordapp\.net|cdn\.discordapp\.com|images-ext-\d+\.discordapp\.net)$/;
 
 function asset(a: Asset | undefined, movie = false): Media | undefined {
   for (const raw of [a?.proxy_url, a?.url]) {
@@ -44,11 +58,16 @@ function asset(a: Asset | undefined, movie = false): Media | undefined {
         u.username ||
         u.password ||
         u.port ||
-        !/^(?:media\.discordapp\.net|cdn\.discordapp\.com|images-ext-[12]\.discordapp\.net)$/.test(u.hostname)
+        !DISCORD_MEDIA_HOST.test(u.hostname)
       )
         continue;
-      const ext = (movie ? /\.(mp4|webm|mov)$/i : /\.(png|jpe?g|webp|gif|avif|heic)$/i).exec(u.pathname)?.[1].toLowerCase();
-      if (!ext) continue;
+      const pathExt = (movie ? /\.(mp4|webm|mov)$/i : /\.(png|jpe?g|webp|gif|avif|heic)$/i).exec(u.pathname)?.[1].toLowerCase();
+      const fmtParam = (u.searchParams.get('format') ?? '').toLowerCase();
+      const paramExt = (movie ? /^(mp4|webm|mov)$/ : /^(png|jpe?g|webp|gif|avif|heic)$/).exec(fmtParam)?.[1];
+      // 7.16.2: Discord's `images-ext-*.discordapp.net` proxy URLs for LinkedIn, X/Twitter, Klipy, and YouTube
+      // frequently omit file extensions from the pathname. Accept verified Discord CDN proxy URLs safely;
+      // real bytes are sniffed by `takeIncoming` / FFmpeg after download.
+      const ext = pathExt ?? paramExt ?? (movie ? 'mp4' : 'jpg');
       const mime = movie ? 'video/' + (ext === 'mov' ? 'quicktime' : ext) : 'image/' + (ext === 'jpg' ? 'jpeg' : ext);
       return { filename: 'embed.' + ext, url: u.href, content_type: mime };
     } catch {
@@ -71,11 +90,34 @@ export function embedPictures(embeds: Embed[] = []): Media[] {
   return files;
 }
 
-// Only a hint to wait for Discord's preview. Never fetch or resolve a URL from message text.
+/** Extract readable text (provider, author, title, resolved URL, description, fields, footer) from Discord embed cards. */
+export function embedText(embeds: Embed[] = []): string {
+  const blocks: string[] = [];
+  for (const e of embeds.slice(0, 5)) {
+    const lines: string[] = [];
+    const meta = [e.provider?.name, e.author?.name].map((x) => (x ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    if (meta.length) lines.push(`Source: ${meta.join(' · ')}`);
+    if (e.title?.trim()) lines.push(`Title: ${e.title.replace(/\s+/g, ' ').trim().slice(0, 260)}`);
+    if (e.url?.trim()) lines.push(`URL: ${e.url.trim().slice(0, 400)}`);
+    if (e.description?.trim()) lines.push(`Description: ${e.description.replace(/\s+/g, ' ').trim().slice(0, 900)}`);
+    for (const f of (e.fields ?? []).slice(0, 6)) {
+      const fn = (f.name ?? '').replace(/\s+/g, ' ').trim();
+      const fv = (f.value ?? '').replace(/\s+/g, ' ').trim();
+      if (fn || fv) lines.push(`${fn ? `${fn}: ` : ''}${fv}`.slice(0, 240));
+    }
+    if (e.footer?.text?.trim()) lines.push(`Footer: ${e.footer.text.replace(/\s+/g, ' ').trim().slice(0, 180)}`);
+    if (lines.length) blocks.push(lines.join('\n'));
+  }
+  return blocks.join('\n---\n');
+}
+
+/** Hint to wait briefly for Discord's embed unfurl (`MESSAGE_UPDATE`) on any non-suppressed http(s) link. */
 export function awaitsPreview(text: string) {
-  return /https:\/\/(?:(?:www\.|media\d*\.)?(?:klipy\.com|tenor\.com|giphy\.com)\/|[^\s<>]+\.(?:gifv?|png|jpe?g|webp|webm|mp4)(?:[?#\s>]|$))/i.test(
-    text,
-  );
+  const s = String(text ?? '');
+  if (!/https?:\/\//i.test(s)) return false;
+  // Angle-bracketed `<https://...>` explicitly suppresses Discord embeds.
+  const withoutSuppressed = s.replace(/<https?:\/\/[^>\s]+>/gi, '');
+  return /https?:\/\/[^\s<>]+/i.test(withoutSuppressed);
 }
 
 /** Fetch only Discord-provided attachment URLs. Never accept a redirect from a preview. */

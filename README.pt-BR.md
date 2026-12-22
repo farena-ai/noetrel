@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.16.1 — **Realismo de chat em grupo e Raio-X Mental** · Voz pessoal completa, vínculo, arcos e memória ativa em grupos locais, ritmo anti-eco e quebra de repetições, prioridade a quem foi chamado pelo nome, Raio-X Mental preservado para todos os companheiros ao recarregar e limpeza confiável de pensamentos privados. [Veja o que mudou](#novidades)
+> **Status:** 7.16.2 — **Percepção universal de links, embeds e mídia + Correção de segurança** · Leitura segura de links encurtados, cartões do Discord, GIFs, imagens, vídeos, oEmbed e PDFs no Discord, Telegram e grupos vinculados, além da atualização de segurança `parse5` 8.1.1 (CVE-2026-133245). [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
+- **7.16.2** · Percepção universal de links públicos, embeds do Discord, GIFs, imagens, vídeos e PDFs no Discord, Telegram e salas vinculadas (redirecionamentos curtos, OpenGraph/oEmbed, proxies CDN sem extensão) e correção de segurança `parse5` 8.1.1.
 - **7.16.1** · Realismo completo em grupos locais (voz, vínculo, arcos e memória ativa), ritmo anti-eco, prioridade ao citado, Raio-X Mental preservado ao recarregar, remoção de `inner_thought:` sem tags e fim de correções falsas em conversas casuais.
 - **7.16.0** · Failover inteligente de modelos e saúde ao vivo, seletor de cores e Controles rápidos corrigidos, captura real no Copiloto visual, Entrar no encontro, Estúdio Co-Dev em segundo plano, Inspetor Mental e reforço de segurança/auditoria.
-- **7.15.1** · Seletor de modelos ao vivo nos Limites, memória e Pessoas completas nos hangouts, leitor dividido com Continuar (+4 turnos), fluxo orgânico de fala e inicialização confiável do Telegram.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versões recentes · 22 de dezembro de 2026. [Histórico completo](CHANGELOG.md)
 
 | Versão | O que muda para você |
 |---|---|
+| **[7.16.2](https://github.com/farena-ai/noetrel/releases/tag/v7.16.2)** | Percepção universal e segura de links públicos, embeds do Discord, GIFs, imagens, vídeos, áudio e PDFs no Discord, Telegram e salas vinculadas (redirecionamentos curtos, OpenGraph/JSON-LD/trechos, oEmbed do YouTube/TikTok/Vimeo/X/Reddit/Spotify, clipes do Klipy/Tenor/Giphy, texto completo dos embeds, proxies CDN sem extensão e herança em respostas) além da correção de segurança `parse5` 8.1.1 (CVE-2026-133245). |
 | **[7.16.1](https://github.com/farena-ai/noetrel/releases/tag/v7.16.1)** | Realismo completo em salas de grupo locais (voz pessoal, vínculo com o dono, arcos filtrados por segredos, piadas internas, ritmo do dia e continuidade entre canais), ritmo anti-eco e quebra de frases repetidas, prioridade a quem foi chamado pelo nome, Raio-X Mental hidratado para todos os companheiros ao recarregar, remoção de `inner_thought:` sem tags, fim de falsas verificações em brincadeiras e limpeza automática do grafo relacional. |
 | **[7.16.0](https://github.com/farena-ai/noetrel/releases/tag/v7.16.0)** | Failover automático por provedor com disjuntor e selos de saúde ao vivo, seletor de cores em tempo real no brilho ambiente, amostras, Classic e cor personalizada, atalhos Comunidade e Criação rápida (`+`) na barra lateral, captura JPEG real no Copiloto visual, Entrar no encontro, votação em 3 opções, projetos sandbox versionados, cartões de revisão do Estúdio Co-Dev em segundo plano, Inspetor Mental pesquisável e reforço de segurança e auditoria. |
 | **[7.15.1](https://github.com/farena-ai/noetrel/releases/tag/v7.15.1)** | Seletor de modelos ao vivo e botão de teste nos Limites da Comunidade, hidratação completa de memória e Pessoas com evolução salva em hangouts, Conselho e salas Diretor, leitor dividido com limite de 1024 tokens e Continuar (+4 turnos) sem duplicatas, impressões relacionais calibradas e inicialização confiável do Telegram em IPv4. |
