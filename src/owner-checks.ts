@@ -28,9 +28,18 @@ export interface OwnerCheck {
 }
 
 /** Newest first in the app; every release here has at least one item (test/u1check-owner-checks). */
-export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0', '3.67.0', '3.68.0', '3.69.0', '3.70.0', '3.71.0', '3.78.0', '6.1.0', '6.2.0', '6.3.0', '6.4.0', '6.10.0', '7.3.0', '7.10.0', '7.12.6', '7.15.1', '7.16.0'];
+export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0', '3.67.0', '3.68.0', '3.69.0', '3.70.0', '3.71.0', '3.78.0', '6.1.0', '6.2.0', '6.3.0', '6.4.0', '6.10.0', '7.3.0', '7.10.0', '7.12.6', '7.15.1', '7.16.0', '7.16.1'];
 
 export const CHECKS: OwnerCheck[] = [
+  {
+    id: 'group-realism-and-xray', release: '7.16.1', title: en('Test group realism and Mind X-Ray reload'),
+    view: '#view=msgs',
+    steps: [
+      en('Open a local group chat with Mind X-Ray enabled, address the second companion by name and send a playful line.'),
+      en('Reload the group chat and inspect each companion reply and Mind X-Ray thought.'),
+    ],
+    expect: en('The addressed companion answers first with distinct voice, zero leaked inner_thought prefixes or false banter corrections, and every companion keeps her Mind X-Ray bubble after reload.'),
+  },
   {
     id: 'appearance-and-community-jump', release: '7.16.0', title: en('Test color picker, Quick Controls and Jump into hangout'),
     view: '#view=settings:you-appearance',

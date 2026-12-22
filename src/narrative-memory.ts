@@ -363,8 +363,9 @@ export class NarrativeStore {
   }
 
   /** Format up to 3 open story arcs relevant to the turn for the Unified Turn Brief. */
-  activeArcsNote(opts: { space: 'personal' | 'work'; privateConvId: string | null; userText: string; nowMs: number }): string | undefined {
-    const open = this.listArcs({ status: 'open', space: opts.space, privateConvId: opts.privateConvId, limit: 10 });
+  activeArcsNote(opts: { space: 'personal' | 'work'; privateConvId: string | null; userText: string; nowMs: number; allow?: (arc: StoryArc) => boolean }): string | undefined {
+    const open = this.listArcs({ status: 'open', space: opts.space, privateConvId: opts.privateConvId, limit: 10 })
+      .filter((a) => !opts.allow || opts.allow(a));
     if (!open.length) return undefined;
     const msgWords = new Set(queryWords(opts.userText));
     const scored = open
@@ -425,11 +426,12 @@ export class NarrativeStore {
   }
 
   /** Find at most 1 shared lore callback whose trigger matches AND whose cooldown has elapsed. */
-  matchingLoreNote(opts: { userText: string; privateConvId: string | null; nowMs: number; markUsed?: boolean }): string | undefined {
+  matchingLoreNote(opts: { userText: string; privateConvId: string | null; nowMs: number; markUsed?: boolean; allow?: (item: SharedLore) => boolean }): string | undefined {
     const words = new Set(queryWords(opts.userText));
     if (!words.size) return undefined;
     const all = this.listLore({ privateConvId: opts.privateConvId, limit: 50 });
     for (const item of all) {
+      if (opts.allow && !opts.allow(item)) continue;
       if (item.lastUsedAt && (opts.nowMs - Date.parse(item.lastUsedAt)) < item.cooldownDays * 86_400_000) continue;
       const matched = item.triggers.some((tr) => words.has(tr) || opts.userText.toLowerCase().includes(tr));
       if (!matched) continue;
@@ -463,9 +465,9 @@ export class NarrativeStore {
    * When continuing with the same companion on a DIFFERENT channel/conversation within 4 hours,
    * surface the last 1–2 beats from the other channel so switching phone <-> web feels seamless.
    */
-  topOfMindNote(opts: { channel: string; conversationId: string; space: 'personal' | 'work'; nowMs: number }): string | undefined {
+  topOfMindNote(opts: { channel: string; conversationId: string; space: 'personal' | 'work'; nowMs: number; allow?: (beat: WorkingBeat) => boolean }): string | undefined {
     const rows = (this.#db.prepare('SELECT * FROM working_mind WHERE space = ? ORDER BY id DESC LIMIT 6').all(opts.space) as Row[]).map(toBeat);
-    const cross = rows.filter((b) => b.conversationId !== opts.conversationId && b.channel !== opts.channel && (opts.nowMs - Date.parse(b.createdAt)) <= 4 * 3_600_000).slice(0, 2);
+    const cross = rows.filter((b) => b.conversationId !== opts.conversationId && b.channel !== opts.channel && (opts.nowMs - Date.parse(b.createdAt)) <= 4 * 3_600_000 && (!opts.allow || opts.allow(b))).slice(0, 2);
     if (!cross.length) return undefined;
     const latest = cross[0];
     const mins = Math.max(1, Math.round((opts.nowMs - Date.parse(latest.createdAt)) / 60_000));

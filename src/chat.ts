@@ -1965,6 +1965,16 @@ export interface GroupTurn {
   mindXray?: boolean;
   /** 7.15.0: Owner-present Co-Dev Work Studio room (workspace coding/review/collab tools enabled under approvals). */
   workRoom?: boolean;
+  /** 7.16.1: Local, unlinked, non-household owner web group room (unlocks owner-group realism & personal character). */
+  localOwnerRoom?: boolean;
+  /** 7.16.1: Turn role in this group round (drives room-wide rhythm & organic beat length). */
+  roomMode?: 'owner' | 'mentioned' | 'banter' | 'crisis';
+  /** 7.16.1: Zero-based index of this reply in the current round (0 = primary responder, 1+ = follow-up/banter). */
+  replyIndex?: number;
+  /** 7.16.1: Name of the companion who just spoke before this reply in the same round. */
+  previousSpeaker?: string;
+  /** 7.16.1: Room is marked Don't spoil owner (keep working-mind/arcs out of owner's main chats). */
+  dontSpoilOwner?: boolean;
 }
 
 /** C24: a group tool is offered when it runs by itself, or when it asks and the owner wrote this message himself. */
@@ -2739,7 +2749,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     const turnSpace = rScope === 'owner-work' || workNow ? 'work' : 'personal';
     const day = localDate(now.toISOString(), curS.timeZone);
     let hasHeavyOpenArc = false;
-    if ((rScope === 'owner-full' || rScope === 'owner-work') && rCfg.narrativeMemory && curS.memory?.enabled !== false && cleanText) {
+    if ((rScope === 'owner-full' || rScope === 'owner-work' || (rScope === 'owner-group' && opts.group?.ownerTurn && !opts.group?.dontSpoilOwner)) && rCfg.narrativeMemory && curS.memory?.enabled !== false && cleanText) {
       try {
         const ns = narrativeStoreOf(store.db);
         ns.observeMessage(cleanText, { day, nowIso: now.toISOString(), space: turnSpace, privateConvId: conv.private ? conv.id : null });
@@ -3808,7 +3818,20 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       const claimReceipts = checks ? [...receipts, ...checks.receipts()] : receipts;
       freshPrior();
       // T93: every claim keeps its level; only clear misses are corrected (and shown by default), possible ones are kept quietly.
-      const claims = await turnClaims(app, reply, claimReceipts, freshPrior(), { attached: attachedThisTurn > 0, pictureMissed: ctx.pictureMissed, lookup: thingLookup(app, wsDir), userText: text }, { private: Boolean(conv.private), receipts }, rec);
+      // 7.16.1: In casual non-work group banter with zero tools/attachments/checks, skip receipt claim-checking so playful metaphors never trigger robotic self-corrections.
+      const casualGroupBanter = Boolean(
+        opts.group &&
+        !opts.group.workRoom &&
+        !opts.group.handoff &&
+        conv.mode === 'chat' &&
+        claimReceipts.length === 0 &&
+        attachedThisTurn === 0 &&
+        !ctx.pictureMissed &&
+        !checks,
+      );
+      const claims = casualGroupBanter
+        ? []
+        : await turnClaims(app, reply, claimReceipts, freshPrior(), { attached: attachedThisTurn > 0, pictureMissed: ctx.pictureMissed, lookup: thingLookup(app, wsDir), userText: text }, { private: Boolean(conv.private), receipts }, rec);
       if (!claims.some((c) => c.sure)) {
         if (claims.length) yield* quietClaims(app, store, saved.id, claims);
         // Phase 120 (§4.7): her own new errors are left: one more step with the app's note (≤ nudges a turn).
@@ -4113,7 +4136,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
         taskCompleted: receipts.length > 0 && receipts.every((r) => r.status === 'ok'),
       });
       const graph = relationshipGraphOf(store.db);
-      if (directOwnerInput) {
+      if (directOwnerInput || (rScope === 'owner-group' && opts.group?.ownerTurn)) {
         graph.observeInteraction({
           entityKind: 'owner',
           entityId: 'owner',
@@ -4121,9 +4144,11 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
           text,
           nowIso,
         });
-        const secret = detectConfidence(text);
-        if (secret && !conv.private) {
-          graph.addSecret({ ...secret, confidedBy: app.settings.get().ownerName?.trim() || 'Owner', nowIso });
+        if (directOwnerInput && !opts.group) {
+          const secret = detectConfidence(text);
+          if (secret && !conv.private) {
+            graph.addSecret({ ...secret, confidedBy: app.settings.get().ownerName?.trim() || 'Owner', nowIso });
+          }
         }
       } else if (opts.soloGuest?.canon) {
         const gid = opts.soloGuest.personId ? `person:${opts.soloGuest.personId}` : `person:${opts.soloGuest.guestName.toLowerCase()}`;
@@ -4131,6 +4156,14 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
           entityKind: 'person',
           entityId: gid,
           entityName: opts.soloGuest.guestName,
+          text,
+          nowIso,
+        });
+      } else if (opts.group?.ownerAbsent && opts.group.ownerTurn && !conv.private && opts.partnerAuthor?.platform === 'guest' && opts.partnerAuthor.name && opts.partnerAuthor.name !== 'Scene') {
+        graph.observeInteraction({
+          entityKind: 'person',
+          entityId: `person:${opts.partnerAuthor.name.toLowerCase()}`,
+          entityName: opts.partnerAuthor.name,
           text,
           nowIso,
         });
@@ -4151,13 +4184,14 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       receipts: receipts.map((r) => ({ name: r.name, status: r.status, output: r.output })),
     });
   }
-  if ((rScope === 'owner-full' || rScope === 'owner-work') && !opts.editor && finalMsg?.content && !finalMsg.meta?.blocked && !signal.aborted) {
+  if ((rScope === 'owner-full' || rScope === 'owner-work' || rScope === 'owner-group') && !opts.editor && finalMsg?.content && !finalMsg.meta?.blocked && !signal.aborted) {
     const rCfg = realismSettings(app);
-    if (rCfg.crossChannelMind && !conv.private) {
+    if (rCfg.crossChannelMind && !conv.private && !opts.group?.dontSpoilOwner) {
       try {
         const inScene = Boolean(store.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='scene_seats'").get() && store.db.prepare('SELECT 1 FROM scene_seats WHERE conversation_id = ? LIMIT 1').get(conv.id));
         if (!inScene) {
-          const snippet = `${stripSpeakerPrefix(text).replace(/\s+/g, ' ').slice(0, 75)} -> ${finalMsg.content.replace(/\s+/g, ' ').slice(0, 85)}`;
+          const prefix = rScope === 'owner-group' ? `Group "${conv.title.slice(0, 32)}": ` : '';
+          const snippet = `${prefix}${stripSpeakerPrefix(text).replace(/\s+/g, ' ').slice(0, 75)} -> ${finalMsg.content.replace(/\s+/g, ' ').slice(0, 85)}`;
           narrativeStoreOf(store.db).recordWorkingBeat({
             channel: conv.channel,
             conversationId: conv.id,

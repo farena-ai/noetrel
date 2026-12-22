@@ -603,6 +603,7 @@ export function createCommunityRoutes(ctx: RouteCtx): RouteHandler {
         const hasSecret = secretMatcher(graph);
         const ownerName = mainApp.settings.get().ownerName?.trim() || 'Owner';
         const reserved = new Set([ownerName, ...cm.all().map((c) => c.app.persona.name)].map((n) => n.trim().toLowerCase()).filter(Boolean));
+        graph.pruneNoiseAndDuplicates(reserved);
         const people = (target.app.people?.list({ status: 'all', limit: 100 }) ?? [])
           .filter((p) => !p.private && !isNoisePersonName(p.name, reserved) && !hasSecret(p.name) && !hasSecret(p.notes ?? ''))
           .map((p) => ({

@@ -45,7 +45,7 @@
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 7.16.0 — **Smart Model Failover, Live Color & UI Overhaul, Vision Co-Pilot & Deep Community Tools** · Per-provider circuit-breaker failover & health badges, live Accent Color Changer & Quick Controls overhaul, real Vision Screen Co-Pilot capture, Jump Into Hangout, background Co-Dev Studio review cards, searchable Mind Inspector and hardened safety precision. [See what changed](#whats-new)
+> **Status:** 7.16.1 — **Group-Chat Simulated-AGI Realism & Mind X-Ray Polish** · Full per-companion owner-group voice, bond, story arcs & working-mind continuity, room-wide anti-mirroring & loop-breaking rhythm, addressed-first turns, persistent multi-companion Mind X-Ray bubbles, bare `inner_thought:` stripping and banter claim-check relief. [See what changed](#whats-new)
 >
 > See the [latest release](https://github.com/farena-ai/noetrel/releases/latest) for available installers and signing details. [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -266,9 +266,9 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ## What's New
 
+- **7.16.1** · Full owner-group conversational realism (voice, bond, arcs, working mind), room-wide anti-mirroring & loop-breaking pacing, addressed-first turns, persistent Mind X-Ray across all companions, bare `inner_thought:` stripping and casual banter claim-check relief.
 - **7.16.0** · Smart Model Failover & live health pills, live Accent Color Changer & Quick Controls overhaul, real Vision Co-Pilot capture, Jump Into Hangout, background Co-Dev Studio runs, Mind Inspector and safety/audit hardening.
 - **7.15.1** · Live Guardrails model picker, full companion memory/People hydration across hangouts, split Hangout Reader with Continue (+4 turns), organic speaker flow, calibrated relationship impressions and reliable Telegram startup.
-- **7.15.0** · One-on-one guest personas, Room Director mode & Mind X-Ray, Continuous Inner Mind & Relationship Graph, Multi-Companion Co-Dev Studios, Blinded Council and opt-in Glass House Community.
 
 <!-- sara:recent-releases:start -->
 
@@ -276,6 +276,7 @@ Recent releases · 22 December 2026. [Full changelog](CHANGELOG.md) · [All down
 
 | Release | What changed for you |
 |---|---|
+| **[7.16.1](https://github.com/farena-ai/noetrel/releases/tag/v7.16.1)** | Full owner-group realism in local web rooms (personal voice, owner bond, secret-filtered story arcs, shared lore, time-of-day life and cross-channel working mind), room-wide anti-mirroring and loop-breaking pacing, addressed-first turns, fairer banter, bare `inner_thought:` stripping, persistent multi-companion Mind X-Ray on reload, casual banter claim-check relief and automatic Relationship Graph deduplication. |
 | **[7.16.0](https://github.com/farena-ai/noetrel/releases/tag/v7.16.0)** | Per-provider circuit-breaker failover and live health pills, live Accent Color Changer across ambient aura/swatches/Classic/Custom, left-rail Living Community & Quick Create (`+`) shortcuts, real Vision Screen Co-Pilot JPEG capture, Jump Into Hangout, 3-way Noticeboard voting, versioned sandbox projects, background Co-Dev Studio review cards, searchable Mind Inspector, and safety/privacy audit hardening. |
 | **[7.15.1](https://github.com/farena-ai/noetrel/releases/tag/v7.15.1)** | Live per-provider model picker and test button in Community Guardrails, full companion own-memory/People hydration and evolution write-back across hangouts, Council & Director rooms, split Hangout Reader with 1024-token headroom and in-place Continue (+4 turns), calibrated relationship impressions/drives and reliable IPv4 Telegram bridge startup. |
 | **[7.15.0](https://github.com/farena-ai/noetrel/releases/tag/v7.15.0)** | One-on-one guest persona chats ("Speak as someone else"), Room Director mode with Mind X-Ray, Continuous Inner Mind & Relationship Graph, Multi-Companion Co-Dev Work Studios, Blinded Council and opt-in Living Companion Community (Glass House) with dedicated model and daily budget caps. |

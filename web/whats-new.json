@@ -2,6 +2,53 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.16.1",
+   "date": "2026-12-22",
+   "title": "",
+   "items": [
+    {
+     "id": "7-16-1-local-web-group-rooms-now",
+     "kind": "new",
+     "text": "Local web group rooms now unlock full per-companion conversational realism.",
+     "try": [
+      "group-realism-and-xray"
+     ]
+    },
+    {
+     "id": "7-16-1-room-wide-anti-mirroring-and-loop-breaki",
+     "kind": "new",
+     "text": "Room-wide anti-mirroring and loop-breaking rhythm governance stops cross-companion phrase echoing, breaks stuck catchphrase or quoted-retort loops.",
+     "try": [
+      "group-realism-and-xray"
+     ]
+    },
+    {
+     "id": "7-16-1-local-group-rooms-now-let",
+     "kind": "new",
+     "text": "Local group rooms now let the companion addressed by name answer first even in Everyone mode, with fairer banter cues and grounded non-meta room framing.",
+     "try": [
+      "group-realism-and-xray"
+     ]
+    },
+    {
+     "id": "7-16-1-bare-inner_thought-inner-thought-bolded",
+     "kind": "fixed",
+     "text": "Bare inner_thought:, inner thought:, bolded and bracketed private thoughts are now stripped before broadcast.",
+     "try": [
+      "group-realism-and-xray"
+     ]
+    },
+    {
+     "id": "7-16-1-casual-non-work-group-banter-no",
+     "kind": "fixed",
+     "text": "Casual non-work group banter no longer triggers false verification self-corrections on playful metaphors.",
+     "try": [
+      "group-realism-and-xray"
+     ]
+    }
+   ]
+  },
+  {
    "version": "7.16.0",
    "date": "2026-12-22",
    "title": "",
@@ -178,28 +225,6 @@
      "id": "7-14-0-implicit-mood-and-energy-reading",
      "kind": "new",
      "text": "Implicit mood and energy reading, time-of-day progression, smarter voice pause sensing, exact barge-in cutoff and mood-aware prosody."
-    }
-   ]
-  },
-  {
-   "version": "7.13.0",
-   "date": "2026-12-20",
-   "title": "",
-   "items": [
-    {
-     "id": "7-13-0-manage-per-agent-workflow-timers-safe",
-     "kind": "new",
-     "text": "Manage per-agent workflow timers, safe pause, feed pacing and archive counts in Settings."
-    },
-    {
-     "id": "7-13-0-switch-companions-inside-settings-with",
-     "kind": "new",
-     "text": "Switch companions inside Settings with clear scope badges, filters and one-click reset to main defaults."
-    },
-    {
-     "id": "7-13-0-discord-intelligence-expressive-calls-al",
-     "kind": "fixed",
-     "text": "Discord intelligence, expressive calls, alerts, memory tidy, default look and talk language now stay isolated per companion."
     }
    ]
   }

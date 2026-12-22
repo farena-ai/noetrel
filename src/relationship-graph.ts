@@ -225,12 +225,63 @@ export function secretMatcher(graph: RelationshipGraphStore): (text: string) => 
   };
 }
 
+/** Pronouns, determiners, and generic labels that must never become `person` relationship edges. */
+const NOISE_PERSON_NAMES = new Set([
+  'a', 'an', 'the', 'my', 'me', 'i', 'you', 'your', 'yours', 'we', 'us', 'our', 'ours',
+  'he', 'him', 'his', 'she', 'her', 'hers', 'they', 'them', 'their', 'theirs', 'it', 'its',
+  'this', 'that', 'these', 'those', 'someone', 'somebody', 'anyone', 'anybody', 'everyone',
+  'everybody', 'nobody', 'no one', 'people', 'person', 'other', 'others', 'friend', 'friends',
+  'guest', 'scene', 'director', 'owner', 'user', 'assistant', 'self',
+]);
+
+export function isNoiseRelationshipName(name: string): boolean {
+  const clean = foldText(String(name ?? '').replace(/\s+/g, ' ').trim());
+  return clean.length < 2 || NOISE_PERSON_NAMES.has(clean);
+}
+
 export class RelationshipGraphStore {
   readonly #db: DatabaseSync;
 
   constructor(db: DatabaseSync) {
     this.#db = db;
     ensureSchema(db, SCHEMA);
+    try {
+      this.pruneNoiseAndDuplicates();
+    } catch { /* best-effort cleanup */ }
+  }
+
+  /**
+   * Removes junk stopword `person` edges (e.g. "my", "guest") and `person` edges that duplicate
+   * an existing `companion` or `owner` edge (or a provided reserved companion/owner name list).
+   */
+  pruneNoiseAndDuplicates(reservedNames?: Iterable<string>): number {
+    const reserved = new Set<string>();
+    if (reservedNames) {
+      for (const n of reservedNames) {
+        const f = foldText(String(n ?? '').trim());
+        if (f) reserved.add(f);
+      }
+    }
+    const nonPerson = this.#db
+      .prepare("SELECT entity_name FROM relationship_edges WHERE entity_kind IN ('companion', 'owner')")
+      .all() as Row[];
+    for (const r of nonPerson) {
+      const f = foldText(String(r.entity_name ?? '').trim());
+      if (f) reserved.add(f);
+    }
+    const personRows = this.#db
+      .prepare("SELECT entity_id, entity_name FROM relationship_edges WHERE entity_kind = 'person'")
+      .all() as Row[];
+    const del = this.#db.prepare("DELETE FROM relationship_edges WHERE entity_kind = 'person' AND entity_id = ?");
+    let removed = 0;
+    for (const r of personRows) {
+      const name = String(r.entity_name ?? '');
+      const f = foldText(name.trim());
+      if (isNoiseRelationshipName(name) || (f && reserved.has(f))) {
+        removed += Number(del.run(String(r.entity_id)).changes);
+      }
+    }
+    return removed;
   }
 
   getEdge(entityKind: EntityKind, entityId: string): RelationshipEdge | undefined {
@@ -313,6 +364,38 @@ export class RelationshipGraphStore {
     nowIso: string;
     note?: string;
   }): RelationshipEdge {
+    // Prevent noise stopwords (e.g. "my") or duplicate companion/owner names from polluting `person` edges.
+    if (input.entityKind === 'person') {
+      if (isNoiseRelationshipName(input.entityName)) {
+        return {
+          entityKind: 'person',
+          entityId: input.entityId,
+          entityName: input.entityName,
+          trust: 0.4,
+          warmth: 0.45,
+          respect: 0.5,
+          friction: 0,
+          loyalty: 0.25,
+          impression: '',
+          insideNotes: [],
+          interactions: 0,
+          firstMetAt: input.nowIso,
+          lastInteractionAt: input.nowIso,
+        };
+      }
+      const folded = foldText(input.entityName.trim());
+      const dup = (this.#db
+        .prepare("SELECT entity_kind, entity_id, entity_name FROM relationship_edges WHERE entity_kind IN ('companion', 'owner')")
+        .all() as Row[]).find((r) => foldText(String(r.entity_name ?? '').trim()) === folded);
+      if (dup) {
+        return this.observeInteraction({
+          ...input,
+          entityKind: dup.entity_kind as EntityKind,
+          entityId: String(dup.entity_id),
+          entityName: String(dup.entity_name),
+        });
+      }
+    }
     const cur = this.ensureEdge(input.entityKind, input.entityId, input.entityName, input.nowIso);
     const hours = Math.max(0, (Date.parse(input.nowIso) - Date.parse(cur.lastInteractionAt)) / 3_600_000);
     // Natural friction cooling over time (half-life ~36h)

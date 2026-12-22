@@ -58,7 +58,7 @@ import { threadsNote, dayPhaseNote } from './life.ts';
 import { analyzeRhythm, buildTurnFlowBrief, CONVERSATION_FLOW_MARK, realismScope, realismSettings, stripSpeakerPrefix } from './conversation-flow.ts';
 import { innerMindOf } from './inner-mind.ts';
 import { narrativeStoreOf } from './narrative-memory.ts';
-import { relationshipGraphOf, type EntityKind } from './relationship-graph.ts';
+import { relationshipGraphOf, secretMatcher, type EntityKind } from './relationship-graph.ts';
 import { atmosphereCue, atmosphereStoreOf } from './atmosphere.ts';
 import { zonedParts } from './planner.ts';
 import { band } from './traits.ts';
@@ -384,23 +384,52 @@ export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions
         taskFocused: Boolean(taskFocused),
         minCuriosity: band(app.persona.traits?.curiosity ?? 5) === 0,
         highTalkative: band(app.persona.traits?.talkative ?? 5) >= 3,
+        ...(opts.group && !opts.group.handoff ? {
+          groupRoom: {
+            mode: opts.group.roomMode ?? (opts.group.crisis ? 'crisis' : 'owner'),
+            replyIndex: opts.group.replyIndex ?? 0,
+            ...(opts.group.previousSpeaker ? { previousSpeaker: opts.group.previousSpeaker } : {}),
+          },
+        } : {}),
       })
       : undefined;
-    const allowOwnerNarrative = rScope === 'owner-full' || rScope === 'owner-work';
+    const isOwnerGroup = rScope === 'owner-group';
+    const allowOwnerNarrative = rScope === 'owner-full' || rScope === 'owner-work' || isOwnerGroup;
     const ns = allowOwnerNarrative ? narrativeStoreOf(store.db) : undefined;
+    const groupSecret = isOwnerGroup ? secretMatcher(relationshipGraphOf(store.db)) : undefined;
+    const safeNote = (raw: string | undefined): string | undefined => (raw && groupSecret && groupSecret(raw) ? undefined : raw);
+    const narrativePrivId = isOwnerGroup ? null : (conv.private ? conv.id : null);
     const arcs = ns && rCfg.narrativeMemory && !taskFocused && currentSettings.memory?.enabled !== false
-      ? ns.activeArcsNote({ space: turnSpace, privateConvId: conv.private ? conv.id : null, userText, nowMs })
+      ? ns.activeArcsNote({
+          space: turnSpace,
+          privateConvId: narrativePrivId,
+          userText,
+          nowMs,
+          ...(groupSecret ? { allow: (a) => !groupSecret(`${a.title} ${a.summary}`) } : {}),
+        })
       : undefined;
-    const lore = ns && rScope === 'owner-full' && rCfg.sharedLore && !taskFocused && !heavyBeat
-      ? ns.matchingLoreNote({ userText, privateConvId: conv.private ? conv.id : null, nowMs, markUsed: true })
+    const lore = ns && (rScope === 'owner-full' || isOwnerGroup) && rCfg.sharedLore && !taskFocused && !heavyBeat
+      ? ns.matchingLoreNote({
+          userText,
+          privateConvId: narrativePrivId,
+          nowMs,
+          markUsed: true,
+          ...(groupSecret ? { allow: (item) => !groupSecret(item.content) } : {}),
+        })
       : undefined;
-    const topOfMind = ns && rCfg.crossChannelMind && !conv.private && !inSharedScene
-      ? ns.topOfMindNote({ channel: conv.channel, conversationId: conv.id, space: turnSpace, nowMs })
+    const topOfMind = ns && rCfg.crossChannelMind && !conv.private && !inSharedScene && !opts.group?.dontSpoilOwner
+      ? ns.topOfMindNote({
+          channel: conv.channel,
+          conversationId: conv.id,
+          space: turnSpace,
+          nowMs,
+          ...(groupSecret ? { allow: (b) => !groupSecret(b.summary) } : {}),
+        })
       : undefined;
     const localHour = zonedParts(now, currentSettings.timeZone).h;
     const today = localDate(now.toISOString(), currentSettings.timeZone);
-    const dayPhase = rScope === 'owner-full' && rCfg.livingDay && !taskFocused && !heavyBeat && app.life
-      ? dayPhaseNote(app.life.get(today), localHour)
+    const dayPhase = (rScope === 'owner-full' || isOwnerGroup) && rCfg.livingDay && !taskFocused && !heavyBeat && app.life
+      ? safeNote(dayPhaseNote(app.life.get(today), localHour))
       : undefined;
     // 7.15.0 Wave 2: Inner Mind (drives, evolving stances, quiet reflections) & Per-Entity Relationship Graph.
     const companionActive = !companionOffIn(app) && !opts.outside && !opts.externalApp && !app.demo;
@@ -408,7 +437,7 @@ export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions
     // room), or a handoff: her private thoughts, stances and confidences are not even in her instructions.
     const localGuest = Boolean((opts.group?.ownerAbsent || opts.soloGuest) && opts.partnerAuthor?.platform === 'guest');
     const outsider = Boolean(opts.group?.handoff || opts.group?.referenceId || (opts.partnerAuthor && !opts.partnerAuthor.owner && !localGuest));
-    const innerMind = companionActive && !outsider && (rScope === 'owner-full' || Boolean(opts.soloGuest) || Boolean(opts.group))
+    const innerMind = companionActive && !outsider && (rScope === 'owner-full' || isOwnerGroup || Boolean(opts.soloGuest) || Boolean(opts.group))
       ? innerMindOf(store.db).mindPromptNote({
           queryText: userText,
           now,
@@ -418,7 +447,7 @@ export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions
     const relTargets: Array<{ kind: EntityKind; id: string; name: string }> = [];
     const audienceNames: string[] = [];
     if (companionActive) {
-      if (rScope === 'owner-full' && !opts.soloGuest && !opts.group?.ownerAbsent) {
+      if ((rScope === 'owner-full' || isOwnerGroup) && !opts.soloGuest && !opts.group?.ownerAbsent) {
         relTargets.push({ kind: 'owner', id: 'owner', name: currentSettings.ownerName?.trim() || 'the owner' });
       }
       if (opts.soloGuest?.guestName) {
@@ -451,6 +480,7 @@ export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions
       dayPhase,
       innerMind,
       relationships,
+      ...(opts.group ? { maxChars: 1150 } : {}),
     });
     if (flowNote) {
       messages[0] = { ...messages[0], content: beforeClock(messages[0].content, flowNote) };
@@ -598,7 +628,7 @@ export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOption
   const focusNow = priv && focusShortNow(app) ? currentFocus(app) : undefined;
   return opts.replay ? replaySystem : buildSystemPrompt(app.persona, {
     conversationVoice: x.conversationVoice,
-    personalCharacter: !!x.conversationVoice && priv && !opts.externalApp && !opts.group && !opts.outside && !opts.partnerAuthor && !opts.kidSafe,
+    personalCharacter: !!x.conversationVoice && priv && !opts.externalApp && (!opts.group || Boolean(opts.group.localOwnerRoom)) && !opts.outside && !opts.partnerAuthor && !opts.kidSafe,
     now,
     timeZone: s.timeZone,
     // Phase 100: an outside request knows the owner only by the label he chose for it.

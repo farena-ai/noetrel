@@ -18,7 +18,7 @@ import { directorCueLine } from './director.ts';
 import { extractInnerThought, hasInnerThought, MIND_XRAY_INSTRUCTION } from './persona-session.ts';
 import { relationshipGraphOf } from './relationship-graph.ts';
 import { AheadTurn, type VoiceAheadEvent, type VoiceRoomCall } from './voice-room.ts';
-import { banterSpeaker, cleanGuestName, fallbackSpeaker, groupNote, guestId, guestLine, guestOf, MAX_DIRECT_REPLIES, otherLine, ownerLine, parseMentions, parseRouterAnswer, PASS_RE, planSpeakers, replyCap, ROUTER_SYSTEM, routerPrompt, type GroupGuest, type GroupRoom, type GroupRooms, type Speaker } from './group.ts';
+import { banterSpeaker, cleanGuestName, fallbackSpeaker, groupNote, guestId, guestLine, guestOf, leadingAddressed, MAX_DIRECT_REPLIES, otherLine, ownerLine, parseMentions, parseRouterAnswer, PASS_RE, planSpeakers, replyCap, ROUTER_SYSTEM, routerPrompt, type GroupGuest, type GroupRoom, type GroupRooms, type Speaker } from './group.ts';
 
 /** One member of the room for this round: her app and her copy of the conversation. */
 export interface RoundMember {
@@ -213,7 +213,10 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     return;
   }
   const mentioned = command ? [from!, to!] : parseMentions(text, names);
-  const plan = planSpeakers({ style: room.turnStyle, memberIds: ids, mentioned, next: room.next, crisis });
+  // In local app rooms, naming someone at the start ("Sara, ...") gives her the floor first even in `everyone` mode;
+  // linked Discord/Telegram bridges require a name just to wake the bot, so they keep room order.
+  const addressed = command || o.where || o.via ? [] : leadingAddressed(text, names);
+  const plan = planSpeakers({ style: room.turnStyle, memberIds: ids, mentioned, addressed, next: room.next, crisis });
   if (!command && plan.next !== room.next) rooms.update(room.id, { next: plan.next });
   let speakers = command ? mentioned : plan.speakers;
   if (!speakers) {
@@ -282,17 +285,25 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     // On a call her words are spoken as they are written, so she is never asked to write a private thought.
     const mindXray = room.mindXray === true && !o.voice;
     const isWorkRoom = room.roomKind === 'work' && !room.ownerAbsent && !guest && !o.household && !o.where;
+    const localOwnerRoom = !room.ownerAbsent && !guest && !o.household && !o.where && !(room.links?.length) && !o.outside && !command && !m.app.member;
+    const alreadySpoke = reacted.has(m.id);
+    const previousSpeaker = replies > 0 ? members.find((x) => x.id === spoken.at(-1))?.speaker.name : undefined;
     const workRoomNote = isWorkRoom
       ? ` This is an owner-authorized multi-companion Work Studio room bound to workspace "${room.workspace || 'main'}". You may collaborate directly with ${others}, inspect files, run tools (subject to approvals and sandbox rules), and hand off or review code with each other.`
       : '';
     // C24: only the owner's own message may start a tool that needs his OK (the card goes to him).
     const group: GroupTurn = {
-      ownerTurn: !guest && !reacted.has(m.id) && mode !== 'banter',
+      ownerTurn: !guest && !alreadySpoke && mode !== 'banter',
       crisis,
       adult,
       others,
       otherIds,
       approvals: !guest && mode !== 'banter',
+      ...(localOwnerRoom ? { localOwnerRoom: true } : {}),
+      roomMode: mode,
+      replyIndex: replies,
+      ...(previousSpeaker ? { previousSpeaker } : {}),
+      ...(room.dontSpoilOwner ? { dontSpoilOwner: true } : {}),
       ...(isWorkRoom ? { workRoom: true } : {}),
       ...(mindXray ? { mindXray: true } : {}),
       ...(room.ownerAbsent ? { ownerAbsent: true, ...(room.guestContext ? { guestContext: room.guestContext } : {}), ...(room.guestLiveAlerts ? { guestLiveAlerts: true } : {}) } : {}),
@@ -303,6 +314,7 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
         others,
         mode,
         lastSpeaker: members.find((x) => x.id === spoken.at(-1))?.speaker.name,
+        ...(alreadySpoke ? { alreadySpoke: true } : {}),
         ...(o.where ? { where: o.where } : {}),
         ...(guest ? { guest: guest.name } : {}),
         ...(room.ownerAbsent ? { ownerAbsent: true, ...(room.guestContext ? { guestContext: room.guestContext } : {}) } : {}),
@@ -381,7 +393,7 @@ export async function* runGroupRound(o: RoundOptions): AsyncGenerator<GroupEvent
     const copies: { app: AppContext; id: number }[] = [{ app: m.app, id: msg.id }];
     for (const x of members) {
       if (x === m) continue;
-      const copy = x.app.store.addMessage(x.convId, 'assistant', msg.content, { groupFrom: { id: m.id, name: m.speaker.name }, speaker: m.speaker, ...(msg.meta?.blocked ? { blocked: msg.meta.blocked } : {}), ...(msg.meta?.model ? { model: msg.meta.model } : {}) });
+      const copy = x.app.store.addMessage(x.convId, 'assistant', msg.content, { groupFrom: { id: m.id, name: m.speaker.name, msgId: msg.id }, speaker: m.speaker, ...(msg.meta?.blocked ? { blocked: msg.meta.blocked } : {}), ...(msg.meta?.model ? { model: msg.meta.model } : {}) });
       if (x === viewer) viewerMsg = copy.id;
       copies.push({ app: x.app, id: copy.id });
       // 7.15.0 Wave 2: Peer companions evolve their relationship edge toward each other organically.

@@ -3779,6 +3779,63 @@ export function createSaraServer(opts: ServerOptions): Server {
           ...(m.meta ? { meta: app.redactor.redactValue(m.meta) } : {}),
           kind: m.role === 'notice' ? m.content.split(':')[0] : undefined,
         });
+        /**
+         * 7.16.1: Hydrate each peer companion's own Mind X-Ray `innerThought` onto the owner's
+         * read-only HTTP response view for local group rooms (never writes cross-companion thoughts
+         * into the viewer's DB or prompts).
+         */
+        const hydrateGroupThoughts = (msgs: StoredMessage[]): StoredMessage[] => {
+          const peers = opts.companions;
+          if (offRecord || opts.demo || opts.member || !peers || !isGroupChannel(conv.channel) || !conv.channelKey) return msgs;
+          if (!rooms().get(conv.channelKey) || householdRoomOf(conv, spaceId)) return msgs;
+          const peerIds = new Set<string>();
+          for (const m of msgs) {
+            const gf = m.role === 'assistant' && !m.meta?.innerThought ? (m.meta?.groupFrom as { id?: string } | undefined) : undefined;
+            if (gf?.id) peerIds.add(gf.id);
+          }
+          if (!peerIds.size) return msgs;
+          const peerData = new Map<string, { convId: string; app: AppContext; ownWithThoughts?: StoredMessage[] }>();
+          for (const pid of peerIds) {
+            const pApp = peers.get(pid)?.app;
+            const pConv = pApp?.store.findChannelConversation(GROUP_CHANNEL, conv.channelKey);
+            if (pApp && pConv) peerData.set(pid, { convId: pConv.id, app: pApp });
+          }
+          if (!peerData.size) return msgs;
+          const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
+          return msgs.map((m) => {
+            if (m.role !== 'assistant' || m.meta?.innerThought) return m;
+            const gf = m.meta?.groupFrom as { id?: string; msgId?: number } | undefined;
+            if (!gf?.id) return m;
+            const peer = peerData.get(gf.id);
+            if (!peer) return m;
+            let thought: string | undefined;
+            if (typeof gf.msgId === 'number' && gf.msgId > 0) {
+              const direct = peer.app.store.messageById(gf.msgId);
+              if (direct && direct.conversationId === peer.convId && direct.role === 'assistant' && !direct.meta?.groupFrom && typeof direct.meta?.innerThought === 'string' && direct.meta.innerThought.trim()) {
+                thought = direct.meta.innerThought;
+              }
+            }
+            if (!thought) {
+              if (!peer.ownWithThoughts) {
+                peer.ownWithThoughts = peer.app.store
+                  .messagesPage(peer.convId, { limit: 400 })
+                  .messages.filter((pm) => pm.role === 'assistant' && !pm.meta?.groupFrom && typeof pm.meta?.innerThought === 'string' && pm.meta.innerThought.trim());
+              }
+              const target = norm(m.content);
+              const ts = Date.parse(m.createdAt);
+              let best: { thought: string; dt: number } | undefined;
+              for (const pm of peer.ownWithThoughts) {
+                if (norm(pm.content) !== target) continue;
+                const dt = Math.abs(Date.parse(pm.createdAt) - ts);
+                if (dt <= 180_000 && (!best || dt < best.dt)) {
+                  best = { thought: String(pm.meta!.innerThought), dt };
+                }
+              }
+              thought = best?.thought;
+            }
+            return thought ? { ...m, meta: { ...(m.meta ?? {}), innerThought: thought } } : m;
+          });
+        };
         const pageOpts = () => {
           const sp = new URL(req.url ?? '/', 'http://x').searchParams;
           const limit = sp.has('limit') ? Math.min(1000, Math.max(20, Number(sp.get('limit')) || 150)) : undefined;
@@ -3862,7 +3919,7 @@ export function createSaraServer(opts: ServerOptions): Server {
           const soloGuest = !offRecord && !opts.demo ? personaStoreOf(cx.store.db).get(b) : undefined;
           // 3.0.3: opening it is seeing it: a failed run here no longer needs the person (other tabs follow).
           if (!offRecord && app.runs?.markSeen(b)) app.events?.publish({ type: 'needs', conversationId: b });
-          return send(res, 200, { ...conv, ...(offRecord ? { offRecord: true, ...neverIds.tag(b) } : {}), ...titleView(cx, conv, ts), ...(offRecord ? { titleNever: 'off-record' } : {}), ...groupInfo(conv), ...(soloGuest ? { soloGuest } : {}), ...sceneInfo(cx, conv), messages: page.messages.map(view), earlier: page.earlier, pinned: pins(), activity: activityView(b), together: cx.together?.activity(b) ?? null, pending: pendOf(b).list(b) });
+          return send(res, 200, { ...conv, ...(offRecord ? { offRecord: true, ...neverIds.tag(b) } : {}), ...titleView(cx, conv, ts), ...(offRecord ? { titleNever: 'off-record' } : {}), ...groupInfo(conv), ...(soloGuest ? { soloGuest } : {}), ...sceneInfo(cx, conv), messages: hydrateGroupThoughts(page.messages).map(view), earlier: page.earlier, pinned: pins(), activity: activityView(b), together: cx.together?.activity(b) ?? null, pending: pendOf(b).list(b) });
         }
         // 3.0.3: the open chat watched her turn end (a failure seen live doesn't light the needs-you dot).
         if (c === 'seen' && !parts[3] && method === 'POST') {
@@ -3872,7 +3929,7 @@ export function createSaraServer(opts: ServerOptions): Server {
         if (c === 'messages' && !parts[3] && method === 'GET') {
           const { limit, before } = pageOpts();
           const page = cx.store.messagesPage(b, { limit: limit ?? 150, ...(before ? { before } : {}) });
-          return send(res, 200, { messages: page.messages.map(view), earlier: page.earlier });
+          return send(res, 200, { messages: hydrateGroupThoughts(page.messages).map(view), earlier: page.earlier });
         }
         if (c === 'messages' && parts[3] && !parts[4] && method === 'PATCH') {
           const body = await readJson(req);

@@ -75,7 +75,7 @@ export function realismSettings(app: Pick<AppContext, 'settings'>): RealismSetti
   return cleanRealism((app.settings.get() as Settings & { realism?: Partial<RealismSettings> }).realism);
 }
 
-export type RealismScope = 'none' | 'room' | 'owner-work' | 'owner-full';
+export type RealismScope = 'none' | 'room' | 'owner-group' | 'owner-work' | 'owner-full';
 
 /** Strip leading `[Speaker]: ` tags added by Discord server / shared-room bridges. */
 export function stripSpeakerPrefix(text: string): string {
@@ -85,8 +85,9 @@ export function stripSpeakerPrefix(text: string): string {
 /**
  * Determine which conversational realism layers are safe and appropriate for a turn:
  * - `'owner-full'`: 1:1 owner chats (web, Discord DM, Telegram DM) -> full stack.
+ * - `'owner-group'`: local, unlinked, owner-present web group rooms (no household/bridge/outside guests) -> full personal realism stack (strictly per-companion isolated & secret-filtered) + room-wide anti-mirroring rhythm.
  * - `'owner-work'`: owner-authenticated Discord work rooms -> rhythm + atmosphere + work-space arcs & working_mind (never personal lore/arcs/mind).
- * - `'room'`: Discord server channels, Telegram groups, and multi-companion group chats -> strictly room-scoped rhythm & deterministic atmosphere ONLY (zero owner private memory/arcs/lore/mind).
+ * - `'room'`: Discord server channels, Telegram groups, household rooms, owner-absent rooms, and bridged group chats -> strictly room-scoped rhythm & deterministic atmosphere ONLY (zero owner private memory/arcs/lore/mind).
  * - `'none'`: demo, replay, external/outside apps, bot turns, farewells, handoffs, or non-chat modes.
  */
 export function realismScope(
@@ -99,6 +100,9 @@ export function realismScope(
   if (opts.replay || opts.externalApp || opts.outside || opts.untrusted || opts.clientHistory || opts.recorder) return 'none';
   if (opts.discordTurn?.bot || opts.discordTurn?.farewell) return 'none';
   if (directOwnerInput && !opts.group && !conv.partner) return 'owner-full';
+  if (opts.group && !opts.group.handoff && opts.group.localOwnerRoom && !opts.group.ownerAbsent && !conv.partner && !opts.partnerAuthor && !app.member) {
+    return 'owner-group';
+  }
   if (!app.member && !conv.partner && !opts.partnerAuthor && !opts.group && /^discord-work(?:-nsfw)?$/.test(conv.channel)) {
     return 'owner-work';
   }
@@ -124,24 +128,75 @@ function endsWithQuestion(text: string): boolean {
   return trimmed.endsWith('?');
 }
 
+const QUOTED_RETORT_OPENER = /^(?:(?:[\p{L}'-]{2,20}[,:\s-]+){0,2})["“][^"”\n]{4,90}["”]\s*[—–-]/u;
+const STAGE_DIRECTION_LINE = /(?:^|\n)\s*\([A-Z][a-z]+[^)\n]{4,70}\)(?:\s*$|\s*\n)/;
+const USER_RP_CUE = /^\s*(?:\([A-Z][^)\n]{4,60}\)|\*[^*\n]{4,60}\*)/m;
+const PHRASE_STOPWORDS = new Set([
+  'the', 'and', 'for', 'that', 'this', 'with', 'you', 'your', 'just', 'like', 'but', 'not',
+  'are', 'was', 'were', 'have', 'has', 'had', 'from', 'they', 'them', 'she', 'her', 'his',
+  'him', 'its', 'out', 'all', 'one', 'what', 'when', 'where', 'here', 'there', 'into', 'over',
+  'about', 'right', 'now', 'still', 'even', 'then', 'than', 'going', 'been', 'will', 'would',
+  'could', 'should', 'can', 'don', 'didn', 'won', 'isn', 'aren', 'really', 'very',
+]);
+
+function detectRepeatedRoomPhrase(roomReplies: readonly StoredMessage[], userText: string): string | null {
+  if (roomReplies.length < 2) return null;
+  const userNorm = userText.toLowerCase().replace(/[^\p{L}\p{N}\s']/gu, ' ').replace(/\s+/g, ' ');
+  const counts = new Map<string, { count: number; display: string }>();
+  for (const m of roomReplies.slice(-5)) {
+    const seenInMsg = new Set<string>();
+    const rawWords = m.content.replace(/[“”"]/g, ' ').match(/[\p{L}\p{N}']+/gu) ?? [];
+    for (let i = 0; i <= rawWords.length - 3; i++) {
+      const slice = rawWords.slice(i, i + 3);
+      const norm = slice.map((w) => w.toLowerCase());
+      const meaningful = norm.filter((w) => w.length >= 3 && !PHRASE_STOPWORDS.has(w));
+      if (meaningful.length < 2) continue;
+      const key = norm.join(' ');
+      if (key.length < 11 || userNorm.includes(key) || seenInMsg.has(key)) continue;
+      seenInMsg.add(key);
+      const cur = counts.get(key);
+      if (cur) cur.count++;
+      else counts.set(key, { count: 1, display: slice.join(' ') });
+    }
+  }
+  let best: { count: number; display: string } | null = null;
+  for (const entry of counts.values()) {
+    if (entry.count >= 2 && (!best || entry.count > best.count || (entry.count === best.count && entry.display.length > best.display.length))) {
+      best = entry;
+    }
+  }
+  return best ? best.display : null;
+}
+
+export interface GroupRhythmContext {
+  mode: 'owner' | 'mentioned' | 'banter' | 'crisis';
+  replyIndex: number;
+  previousSpeaker?: string;
+}
+
 export interface RhythmAnalysis {
   questionStreak: number;
   repeatedOpener: string | null;
   stockOpenerStreak: number;
   lengthMismatch: boolean;
   registerReset: boolean;
+  quotedOpenerLoop?: boolean;
+  repeatedRoomPhrase?: string | null;
+  peerMirroring?: boolean;
+  stageDirectionDrift?: boolean;
   cues: string[];
 }
 
 /**
- * Inspect recent conversation turns (pure, O(1) over last 8 messages) to detect AI conversational
+ * Inspect recent conversation turns (pure, O(1) over last 10 messages) to detect AI conversational
  * drift: trailing question streaks, repeated openings, over-validation openers, length mismatch on
- * short casual beats, and lingering tool/engineering register when returning to casual chat.
+ * short casual beats, lingering tool/engineering register, and (in group rooms) cross-companion
+ * mirroring, quoted-retort loops, stuck room catchphrases, and unprompted stage-direction drift.
  */
 export function analyzeRhythm(
   recent: readonly StoredMessage[],
   userText: string,
-  opts: { casual: boolean; taskFocused: boolean; minCuriosity?: boolean; highTalkative?: boolean } = { casual: true, taskFocused: false },
+  opts: { casual: boolean; taskFocused: boolean; minCuriosity?: boolean; highTalkative?: boolean; groupRoom?: GroupRhythmContext } = { casual: true, taskFocused: false },
 ): RhythmAnalysis {
   const empty: RhythmAnalysis = {
     questionStreak: 0,
@@ -156,7 +211,10 @@ export function analyzeRhythm(
   const assistantReplies = tail
     .filter((m) => m.role === 'assistant' && m.content.trim().length > 0 && !(m.meta && typeof m.meta === 'object' && 'groupFrom' in m.meta && m.meta.groupFrom))
     .slice(-5);
-  if (!assistantReplies.length) return empty;
+  const roomReplies = opts.groupRoom
+    ? tail.filter((m) => m.role === 'assistant' && m.content.trim().length > 0).slice(-6)
+    : [];
+  if (!assistantReplies.length && !roomReplies.length) return empty;
 
   let questionStreak = 0;
   for (let i = assistantReplies.length - 1; i >= 0; i--) {
@@ -182,16 +240,20 @@ export function analyzeRhythm(
 
   const trimmedUser = stripSpeakerPrefix(userText);
   const shortCasual = trimmedUser.length > 0 && trimmedUser.length <= 65 && !trimmedUser.includes('?') && !trimmedUser.includes('\n');
-  const avgAssistantLen = assistantReplies.slice(-3).reduce((n, m) => n + m.content.length, 0) / Math.min(3, assistantReplies.length);
+  const avgAssistantLen = assistantReplies.length
+    ? assistantReplies.slice(-3).reduce((n, m) => n + m.content.length, 0) / Math.min(3, assistantReplies.length)
+    : 0;
   const lengthMismatch = !opts.highTalkative && shortCasual && avgAssistantLen >= 180 && avgAssistantLen > trimmedUser.length * 4;
 
   // Detect transition from tool/code-heavy turn back to casual chat.
   const prevAssistant = assistantReplies[assistantReplies.length - 1];
-  const prevHadTools = Boolean(
-    (prevAssistant.meta && typeof prevAssistant.meta === 'object' && ('steps' in prevAssistant.meta || 'toolCalls' in prevAssistant.meta))
-    || tail.some((m) => m.role === 'tool' && m.id < (prevAssistant.id ?? Number.MAX_SAFE_INTEGER) && m.id > (assistantReplies[assistantReplies.length - 2]?.id ?? 0))
-    || /```[\s\S]{40,}```/.test(prevAssistant.content),
-  );
+  const prevHadTools = prevAssistant
+    ? Boolean(
+        (prevAssistant.meta && typeof prevAssistant.meta === 'object' && ('steps' in prevAssistant.meta || 'toolCalls' in prevAssistant.meta))
+        || tail.some((m) => m.role === 'tool' && m.id < (prevAssistant.id ?? Number.MAX_SAFE_INTEGER) && m.id > (assistantReplies[assistantReplies.length - 2]?.id ?? 0))
+        || /```[\s\S]{40,}```/.test(prevAssistant.content),
+      )
+    : false;
   const registerReset = prevHadTools && trimmedUser.length <= 160 && !/[`{}]|\b(?:code|bug|error|test|file|deploy|git|build|branch|commit)\b/i.test(trimmedUser);
 
   const cues: string[] = [];
@@ -210,7 +272,48 @@ export function analyzeRhythm(
     cues.push('Drop technical/assistant formatting and return to your natural conversational voice.');
   }
 
-  return { questionStreak, repeatedOpener, stockOpenerStreak, lengthMismatch, registerReset, cues };
+  // 7.16.1: Room-wide group-chat realism governance (cross-companion anti-mirroring, loop breaking, beat pacing).
+  let quotedOpenerLoop = false;
+  let repeatedRoomPhrase: string | null = null;
+  let peerMirroring = false;
+  let stageDirectionDrift = false;
+  if (opts.groupRoom && opts.groupRoom.mode !== 'crisis') {
+    const gr = opts.groupRoom;
+    const stripLeadStage = (s: string) => s.trim().replace(/^\([A-Z][a-z]+[^)\n]{4,70}\)\s*/u, '');
+    const quotedHits = roomReplies.slice(-4).filter((m) => QUOTED_RETORT_OPENER.test(stripLeadStage(m.content))).length;
+    if (quotedHits >= 2) {
+      quotedOpenerLoop = true;
+      cues.push('Skip opening by quoting a phrase back ("..." —); jump straight into your own natural reaction.');
+    }
+    repeatedRoomPhrase = detectRepeatedRoomPhrase(roomReplies, trimmedUser);
+    if (repeatedRoomPhrase) {
+      cues.push(`Drop the recurring room phrase ("${repeatedRoomPhrase}") — that beat already landed; move the moment forward naturally.`);
+    }
+    if (gr.replyIndex > 0 && gr.previousSpeaker) {
+      peerMirroring = true;
+      cues.push(`Do not mirror, paraphrase, or invert what ${gr.previousSpeaker} just said or described — respond from your own distinct angle and physical/personal perspective.`);
+    }
+    const recentUserHadRp = tail.some((m) => m.role === 'user' && USER_RP_CUE.test(stripSpeakerPrefix(m.content)));
+    if (!recentUserHadRp && !USER_RP_CUE.test(trimmedUser) && roomReplies.slice(-4).some((m) => STAGE_DIRECTION_LINE.test(m.content))) {
+      stageDirectionDrift = true;
+      cues.push('Keep it natural spoken chat — skip parenthetical stage directions like "(Steps back...)" unless the person talking writes that way.');
+    }
+    if (gr.mode === 'banter') {
+      cues.push('Keep banter punchy (1–2 natural lines max), or reply with exactly (pass) if the beat is already landed.');
+    } else if (gr.replyIndex > 0 && !opts.highTalkative && trimmedUser.length <= 160 && !trimmedUser.includes('\n')) {
+      cues.push(`${gr.previousSpeaker || 'The first speaker'} already took the lead on this; keep your follow-up tight and complementary (1–3 natural lines) instead of re-explaining the whole setup.`);
+    }
+  }
+
+  return {
+    questionStreak,
+    repeatedOpener,
+    stockOpenerStreak,
+    lengthMismatch,
+    registerReset,
+    ...(opts.groupRoom ? { quotedOpenerLoop, repeatedRoomPhrase, peerMirroring, stageDirectionDrift } : {}),
+    cues,
+  };
 }
 
 export interface FlowBriefInput {
@@ -233,12 +336,13 @@ export function buildTurnFlowBrief(input: FlowBriefInput): string | undefined {
   const maxChars = input.maxChars ?? 950;
   const parts: string[] = [];
   // Priority order: emotional atmosphere > relationships/confidences > inner mind > cross-channel continuity > rhythm > active life arcs > lore > day phase
+  const rhythmCap = input.rhythm?.peerMirroring || input.rhythm?.repeatedRoomPhrase || input.rhythm?.quotedOpenerLoop ? 3 : 2;
   const ordered = [
     input.atmosphere?.trim(),
     input.relationships?.trim(),
     input.innerMind?.trim(),
     input.topOfMind?.trim(),
-    ...(input.rhythm?.cues.slice(0, 2) ?? []),
+    ...(input.rhythm?.cues.slice(0, rhythmCap) ?? []),
     input.arcs?.trim(),
     input.lore?.trim(),
     input.dayPhase?.trim(),

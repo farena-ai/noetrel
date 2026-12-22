@@ -3,6 +3,14 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 7.16.1 (2026-12-22)
+
+- New: Local web group rooms now unlock full per-companion conversational realism (personal voice, owner bond, active story arcs, shared lore, time-of-day life and cross-channel working mind) while protecting private chats and secrets.
+- New: Room-wide anti-mirroring and loop-breaking rhythm governance stops cross-companion phrase echoing, breaks stuck catchphrase or quoted-retort loops, and keeps banter and follow-up turns naturally paced.
+- New: Local group rooms now let the companion addressed by name answer first even in Everyone mode, with fairer banter cues and grounded non-meta room framing.
+- Fixed: Bare `inner_thought:`, `inner thought:`, bolded and bracketed private thoughts are now stripped before broadcast, and group chat history hydrates every companion's Mind X-Ray thoughts on reload without cross-companion DB leaks.
+- Fixed: Casual non-work group banter no longer triggers false verification self-corrections on playful metaphors, and Relationship Graph pruning automatically removes duplicate companion or stopword person edges.
+
 ## 7.16.0 (2026-12-22)
 
 - New: Smart Model Routing Cascade with per-provider circuit-breaker cooldowns, automatic failover on transient 5xx/429/timeout errors, and live provider health pills in Community Guardrails.

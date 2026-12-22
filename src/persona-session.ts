@@ -187,31 +187,34 @@ export function soloGuestNote(o: {
 
 /** Prompt instruction asking the model for a brief private thought block stripped before delivery. */
 export const MIND_XRAY_INSTRUCTION =
-  'Before writing your spoken reply, wrap a concise 1–2 sentence private inner thought inside <inner_thought>...</inner_thought> capturing what you genuinely feel, notice, or hesitate about right now (nobody else in the conversation can hear this). Then write your normal spoken reply right after </inner_thought>.';
+  'Before writing your spoken reply, wrap a concise 1–2 sentence private inner thought inside exact <inner_thought>...</inner_thought> tags capturing what you genuinely feel, notice, or hesitate about right now (nobody else in the conversation can hear this). Always use the angle-bracket tags (never write plain "inner_thought:"), then write your normal spoken reply right after </inner_thought>.';
 
 const THOUGHT_TAG = /<\s*(\/?)\s*inner_thought\b[^>]*>/gi;
+const BRACKET_THOUGHT_TAG = /\[\s*(\/?)\s*inner[\s_-]?thought\b[^\]]*\]/gi;
+/**
+ * Bare-prefix inner thought emitted by some models (e.g. `inner_thought: ...\n\n` or
+ * `inner thought: ...\n\n` or `**inner_thought:** ...`). Must start a line and end with `:`
+ * so ordinary prose like "I had an inner thought about dinner" is never matched.
+ */
+const BARE_THOUGHT_RE = /(?:^|\r?\n)[ \t]*(?:\*\*|__)?(?:inner[\s_-]?thought)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?[ \t]*([^\r\n]+(?:(?:\r?\n)(?!\s*(?:\r?\n|$))(?!(?:\*\*|__)?(?:inner[\s_-]?thought)(?:\*\*|__)?[ \t]*:)[^\r\n]+)*)(?=\r?\n[ \t]*\r?\n|$)/gi;
 
-/** True when a reply still carries a private thought tag (open, close or both). */
-export const hasInnerThought = (text: string): boolean => text.search(THOUGHT_TAG) >= 0;
+/** True when a reply carries a private thought tag (XML, bracketed, or bare `inner_thought:` line). */
+export const hasInnerThought = (text: string): boolean => {
+  const s = String(text ?? '');
+  return s.search(THOUGHT_TAG) >= 0 || s.search(BRACKET_THOUGHT_TAG) >= 0 || s.search(BARE_THOUGHT_RE) >= 0;
+};
 
 /** Shown in place of a reply that was nothing but a private thought (never the thought itself). */
 export const SILENT_REPLY = '…';
 
-/**
- * Extracts and strips every `<inner_thought>...</inner_thought>` from a reply. `spoken` never holds
- * private text: a reply that was only a thought (or was cut off inside one) comes back with
- * `spoken: ''`, and the caller decides what to show. An opening tag left out by the model counts as
- * being at the start.
- */
-export function extractInnerThought(raw: string): { thought: string | null; spoken: string } {
-  const text = String(raw ?? '');
+function stripTagPair(input: string, re: RegExp): { thoughts: string[]; spoken: string; seen: boolean } {
   const thoughts: string[] = [];
   let spoken = '';
   let pos = 0;
   let inside = false;
   let seen = false;
-  for (const m of text.matchAll(THOUGHT_TAG)) {
-    const part = text.slice(pos, m.index);
+  for (const m of input.matchAll(re)) {
+    const part = input.slice(pos, m.index);
     const closing = m[1] === '/';
     if (inside || (closing && !seen)) thoughts.push(part);
     else spoken += part;
@@ -219,9 +222,48 @@ export function extractInnerThought(raw: string): { thought: string | null; spok
     seen = true;
     pos = m.index + m[0].length;
   }
-  if (!seen) return { thought: null, spoken: text };
-  if (inside) thoughts.push(text.slice(pos));
-  else spoken += text.slice(pos);
+  if (!seen) return { thoughts: [], spoken: input, seen: false };
+  if (inside) thoughts.push(input.slice(pos));
+  else spoken += input.slice(pos);
+  return { thoughts, spoken, seen: true };
+}
+
+/**
+ * Extracts and strips every `<inner_thought>...</inner_thought>`, `[inner_thought]...[/inner_thought]`,
+ * or bare line-initial `inner_thought:` / `inner thought:` block from a reply. `spoken` never holds
+ * private text: a reply that was only a thought (or was cut off inside one) comes back with
+ * `spoken: ''`, and the caller decides what to show. An opening tag left out by the model counts as
+ * being at the start.
+ */
+export function extractInnerThought(raw: string): { thought: string | null; spoken: string } {
+  const text = String(raw ?? '');
+  const thoughts: string[] = [];
+  let working = text;
+  let anySeen = false;
+
+  const xml = stripTagPair(working, THOUGHT_TAG);
+  if (xml.seen) {
+    thoughts.push(...xml.thoughts);
+    working = xml.spoken;
+    anySeen = true;
+  }
+
+  const bracket = stripTagPair(working, BRACKET_THOUGHT_TAG);
+  if (bracket.seen) {
+    thoughts.push(...bracket.thoughts);
+    working = bracket.spoken;
+    anySeen = true;
+  }
+
+  if (working.search(BARE_THOUGHT_RE) >= 0) {
+    anySeen = true;
+    working = working.replace(BARE_THOUGHT_RE, (_full, body: string) => {
+      if (body && body.trim()) thoughts.push(body);
+      return '';
+    });
+  }
+
+  if (!anySeen) return { thought: null, spoken: text };
   const thought = thoughts.map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ').slice(0, 1200) || null;
-  return { thought, spoken: spoken.trim() };
+  return { thought, spoken: working.replace(/^\s+/, '').replace(/\n{3,}/g, '\n\n').trim() };
 }

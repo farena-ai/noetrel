@@ -1,5 +1,11 @@
 # Roadmap
 
+## 7.16.1 — Group-Chat Simulated-AGI Realism & Mind X-Ray Polish
+
+- Unlock full per-companion owner-group realism in local web group rooms (`owner-group` scope: personal character voice, owner bond, secret-filtered story arcs, shared lore, time-of-day life and cross-channel working mind write-back).
+- Add room-wide anti-mirroring, quoted-retort and catchphrase loop-breaking, stage-direction drift suppression, organic follow-up/banter beat lengths, addressed-first turn ordering in local `everyone` rooms and grounded non-meta group framing.
+- Strip bare `inner_thought:` / `inner thought:` / bracketed private thoughts before broadcast, hydrate every companion's Mind X-Ray thoughts cleanly on group reload without cross-DB leaks, silence false `claim_check` self-corrections on casual group banter, and prune duplicate/stopword Relationship Graph edges.
+
 ## 7.16.0 — Model Failover, Live Color & UI Overhaul, Vision Co-Pilot & Deep Community Tools
 
 - Add Smart Model Routing Cascade with per-provider circuit-breaker cooldowns, automatic failover on transient provider errors and live health pills in Community Guardrails.

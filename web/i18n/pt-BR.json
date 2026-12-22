@@ -30112,9 +30112,6 @@
 "Choose Default polling or a whole second from 0 to 59.": "Escolha Verificação padrão ou um segundo inteiro de 0 a 59.",
 "Unknown workflow.": "Fluxo desconhecido.",
 "No such workflow.": "Esse fluxo não existe.",
-"Manage per-agent workflow timers, safe pause, feed pacing and archive counts in Settings.": "Gerencie temporizadores de fluxos por agente, pausa segura, ritmo de feeds e arquivos nas Configurações.",
-"Switch companions inside Settings with clear scope badges, filters and one-click reset to main defaults.": "Alterne entre agentes nas Configurações com selos de escopo claros, filtros e redefinição em um clique.",
-"Discord intelligence, expressive calls, alerts, memory tidy, default look and talk language now stay isolated per companion.": "Inteligência do Discord, chamadas expressivas, alertas, limpeza de memória, visual padrão e idioma falado agora ficam isolados por agente.",
 "Conversation flow and realism": "Fluxo e realismo da conversa",
 "Natural pacing and anti-repetition": "Ritmo natural e antirretição",
 "Living story arcs and associative memory": "Arcos vivos e memória associativa",
@@ -30493,5 +30490,14 @@
 "Left-rail Living Community shortcut with unread indicator, Quick Create (+) menu, slash shortcuts (/persona, /community, /hangout, /council, /canvas, /diff, /copilot).": "Atalho para Comunidade Viva com indicador de novidades na barra esquerda, menu Criação rápida (+) e atalhos com barra (/persona, /community, /hangout, /council, /canvas, /diff, /copilot).",
 "Accent Color Changer now updates live across the ambient aura, swatch selection rings, Sara Classic buttons/bubbles, and live Custom color drag preview.": "O seletor de cor de destaque agora atualiza ao vivo no brilho ambiente, anéis de seleção, botões/balões do Sara Classic e prévia ao arrastar uma cor personalizada.",
 "Narrowed minor-safety false positives on polite owner warning questions and predicate \"minor\" while keeping all genuine minor-safety hard blocks and crisis…": "Menos falsos positivos de segurança de menores em perguntas educadas sobre avisos e uso cotidiano de \"minor\", mantendo intactos todos os bloqueios reais e crises…",
-"Hardened private-thought isolation, confidence guarding across renames/word orders, Director stage-cue attribution, sandbox/surprise leakage boundaries.": "Isolamento reforçado de pensamentos privados, proteção de confidências em renomeações/ordens de palavras, atribuição de indicações do Diretor e limites de sandbox/surpresas."
+"Hardened private-thought isolation, confidence guarding across renames/word orders, Director stage-cue attribution, sandbox/surprise leakage boundaries.": "Isolamento reforçado de pensamentos privados, proteção de confidências em renomeações/ordens de palavras, atribuição de indicações do Diretor e limites de sandbox/surpresas.",
+"Test group realism and Mind X-Ray reload": "Testar realismo em grupo e recarga do Raio-X Mental",
+"Open a local group chat with Mind X-Ray enabled, address the second companion by name and send a playful line.": "Abra um chat em grupo local com Raio-X Mental ativado, chame o segundo companheiro pelo nome e envie uma frase descontraída.",
+"Reload the group chat and inspect each companion reply and Mind X-Ray thought.": "Recarregue o chat em grupo e verifique a resposta e o pensamento de Raio-X Mental de cada companheiro.",
+"The addressed companion answers first with distinct voice, zero leaked inner_thought prefixes or false banter corrections, and every companion keeps her Mind X-Ray bubble after reload.": "O companheiro chamado responde primeiro com voz própria, sem prefixos inner_thought vazados nem correções falsas em brincadeiras, e todos mantêm seu balão de Raio-X Mental após recarregar.",
+"Local web group rooms now unlock full per-companion conversational realism.": "Salas de grupo web locais agora desbloqueiam todo o realismo conversacional por companheiro.",
+"Room-wide anti-mirroring and loop-breaking rhythm governance stops cross-companion phrase echoing, breaks stuck catchphrase or quoted-retort loops.": "O controle de ritmo anti-eco na sala evita repetições entre companheiros e quebra loops de bordões ou respostas com citações.",
+"Local group rooms now let the companion addressed by name answer first even in Everyone mode, with fairer banter cues and grounded non-meta room framing.": "Salas de grupo locais agora deixam o companheiro chamado pelo nome responder primeiro mesmo no modo Todos, com provocações mais equilibradas e tom natural.",
+"Bare inner_thought:, inner thought:, bolded and bracketed private thoughts are now stripped before broadcast.": "Pensamentos privados em formato inner_thought:, inner thought:, em negrito ou entre colchetes agora são removidos antes do envio.",
+"Casual non-work group banter no longer triggers false verification self-corrections on playful metaphors.": "Conversas casuais em grupo não disparam mais falsas autocorreções de verificação em metáforas e brincadeiras."
 }
