@@ -1,5 +1,10 @@
 # Roadmap
 
+## 8.0.1 — Minor-Safety False-Positive Relief for Discord, Group Rooms & Normal Adult Chat
+
+- Replace bare profanity triggers with explicit sexual-usage detection and broaden non-sexual exclusions (everyday idioms, tech terms, musical keys, inanimate ages and first-person past anecdotes) while keeping direct underage sexual violations strictly hard-blocked everywhere.
+- Eliminate cascading Discord false-block loops on filter complaints, refusal quotes, channel rules and companion boundary replies, and sharpen the optional safety classifier so `MINOR_SEXUAL` fires only on serious, direct, explicit violations.
+
 ## 8.0.0 — Premier UI, Guided Setup Hub, Settings Re-Classification & Living Community Workspace
 
 - Unify the outer shell dock: disambiguate Quick Controls (sliders) vs. Settings (gear), replace unlabeled Space dots with a labeled Workspace Mode popover, add a live Setup & Guides progress ring, enrich Companion switching and unify the Quick Create menu.

@@ -2,6 +2,29 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "8.0.1",
+   "date": "2026-12-23",
+   "title": "",
+   "items": [
+    {
+     "id": "8-0-1-minor-safety-false-positives-in-discord",
+     "kind": "fixed",
+     "text": "Minor-safety false positives in Discord channels, group rooms and everyday adult chat — genuine underage sexual violations remain strictly hard-blocked everywhere."
+    },
+    {
+     "id": "8-0-1-casual-profanity-everyday-idioms-tech",
+     "kind": "fixed",
+     "text": "Casual profanity, everyday idioms, tech terms, musical keys, inanimate ages and past childhood anecdotes no longer trip the minors check.",
+     "link": "#view=trips"
+    },
+    {
+     "id": "8-0-1-quoting-the-refusal-message-complaining",
+     "kind": "fixed",
+     "text": "Quoting the refusal message, complaining about false warnings, channel rules and companion boundary replies in Discord no longer trigger cascading block loops."
+    }
+   ]
+  },
+  {
    "version": "8.0.0",
    "date": "2026-12-23",
    "title": "",
@@ -281,35 +304,6 @@
      "kind": "fixed",
      "text": "Organic hangout speaker flow, evolving relationship impressions, damped drives, cleaner Noticeboard/project filtering and reliable IPv4 Telegram startup retries.",
      "link": "#view=meetings"
-    }
-   ]
-  },
-  {
-   "version": "7.15.0",
-   "date": "2026-12-21",
-   "title": "",
-   "items": [
-    {
-     "id": "7-15-0-one-on-one-guest-persona-chats-speak",
-     "kind": "new",
-     "text": "One-on-one guest persona chats (\"Speak as someone else\") with Sandbox or Canon modes, scenario branching, and Room Director mode with stage cues, private whispers."
-    },
-    {
-     "id": "7-15-0-continuous-inner-mind-per-companion",
-     "kind": "new",
-     "text": "Continuous Inner Mind per companion with dynamic drives, evolving stances, nightly sleep consolidation, curiosity follow-through."
-    },
-    {
-     "id": "7-15-0-multi-companion-co-dev-work-studios-peer",
-     "kind": "new",
-     "text": "Multi-companion Co-Dev Work Studios (peer ask, code review and isolated git worktree handoffs) and the Blinded Council with independent blinded positions."
-    },
-    {
-     "id": "7-15-0-opt-in-living-companion-community-glass",
-     "kind": "new",
-     "text": "Opt-in Living Companion Community (Glass House UI) with a dedicated life-model picker, hard daily token and dollar caps, Between-Us Hangouts, House Noticeboard.",
-     "link": "#view=msgs",
-     "owner": true
     }
    ]
   }

@@ -1928,9 +1928,10 @@ export class DiscordBridge {
       );
     const socialRoom = !isDm && intelligence(this.#app).social &&
       alwaysRespondInChannel(cfg, msg.guild_id, msg.channel_id, this.#threadParent.get(msg.channel_id));
+    const authorMinorOpts = isDiscordOwner(cfg, msg.author.id) ? { owner: true } : { others: true };
     let reason = 'open';
     if (socialRoom && !linkedRoom(this.#app, 'discord', msg.channel_id) &&
-        !detectCrisis(msg.content) && !detectMinorSexualContent(msg.content)) {
+        !detectCrisis(msg.content) && !detectMinorSexualContent(msg.content, authorMinorOpts)) {
       const me = this.#me?.id;
       const reply = msg.referenced_message?.author?.id;
       const addressed = this.#addresses.target(msg.channel_id, msg.content, this.#app.persona.name, this.#app.now().getTime());
@@ -2084,7 +2085,7 @@ export class DiscordBridge {
       !msg.referenced_message &&
       !msg.mentions?.length &&
       !detectCrisis(text) &&
-      !detectMinorSexualContent(text) &&
+      !detectMinorSexualContent(text, authorMinorOpts) &&
       alwaysRespondInChannel(cfg, msg.guild_id, msg.channel_id, this.#threadParent.get(msg.channel_id))
     ) {
       const key = msg.channel_id + ':' + msg.author.id;
@@ -2129,7 +2130,7 @@ export class DiscordBridge {
       heard &&
       !isDm &&
       !detectCrisis(heard) &&
-      !detectMinorSexualContent(heard) &&
+      !detectMinorSexualContent(heard, authorMinorOpts) &&
       this.#addresses.target(msg.channel_id, heard, this.#app.persona.name, this.#app.now().getTime()) === 'other'
     )
       return;
@@ -2598,7 +2599,8 @@ export class DiscordBridge {
     const target = this.#addresses.target(msg.channel_id, msg.content, this.#app.persona.name, this.#app.now().getTime());
     const always = alwaysRespondInChannel(cfg, msg.guild_id, msg.channel_id, this.#threadParent.get(msg.channel_id));
     if (target === 'self' && (cfg.answerName || always)) return true;
-    if (always && (detectCrisis(msg.content) || detectMinorSexualContent(msg.content))) return true;
+    const minorOpts = isDiscordOwner(cfg, msg.author.id) ? { owner: true } : { others: true };
+    if (always && (detectCrisis(msg.content) || detectMinorSexualContent(msg.content, minorOpts))) return true;
     if (target === 'other' || tags.length || mentions.some((u) => u.id !== me)) return false;
     if (reply) return reply === me;
     if (msg.message_reference?.message_id && !msg.referenced_message) return false;
@@ -2913,7 +2915,7 @@ export class DiscordBridge {
         await runOnce(fallbackOpts);
       }
       if (outgoing.length === 1 && !errorLines.size && !roomCrisis && !isSafetyText(outgoing[0]) &&
-          !detectCrisis(content) && !detectMinorSexualContent(content) && peers.some(p => duplicate(p, outgoing[0]))) {
+          !detectCrisis(content) && !detectMinorSexualContent(content, isOwner ? { owner: true } : { others: true }) && peers.some(p => duplicate(p, outgoing[0]))) {
         outgoing.length = 0;
         recordAnalysis(app, 'participation', 'skipped', 'duplicate peer answer');
       }

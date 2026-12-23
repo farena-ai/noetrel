@@ -30327,10 +30327,6 @@
 "Work studio · {ws}": "Estudio de trabajo · {ws}",
 "Director room": "Sala de dirección",
 "Work studio": "Estudio de trabajo",
-"One-on-one guest persona chats (\"Speak as someone else\") with Sandbox or Canon modes, scenario branching, and Room Director mode with stage cues, private whispers.": "Chats 1 a 1 como invitado («Hablar como otra persona») con modos Sandbox o Canon, bifurcación de escenarios y modo Director con escenas y susurros privados.",
-"Continuous Inner Mind per companion with dynamic drives, evolving stances, nightly sleep consolidation, curiosity follow-through.": "Mente Interior continua por compañera con impulsos dinámicos, posturas evolutivas, consolidación nocturna y seguimiento de curiosidades.",
-"Multi-companion Co-Dev Work Studios (peer ask, code review and isolated git worktree handoffs) and the Blinded Council with independent blinded positions.": "Estudios Co-Dev entre compañeras (consultas, revisión de código y entregas en worktrees git aislados) y Consejo Ciego con posturas independientes.",
-"Opt-in Living Companion Community (Glass House UI) with a dedicated life-model picker, hard daily token and dollar caps, Between-Us Hangouts, House Noticeboard.": "Comunidad viva opcional (Casa de Cristal) con selector de modelo dedicado, topes diarios de tokens y dólares, Charlas entre ellas y Tablón de la casa.",
 "The Companion Community is only available to the server owner.": "La Comunidad de compañeras solo está disponible para el propietario del servidor.",
 "Invalid hangout id.": "ID de charla no válido.",
 "Hangout not found.": "Charla no encontrada.",
@@ -30749,5 +30745,8 @@
 "Smarter Settings Classification & 3-Band Control Center Overview — moved What Sara knows (her memory) under her own Companion group.": "Clasificación inteligente de Ajustes y Centro de control en 3 bandas — Lo que sabe Sara (memoria) ahora vive en el grupo de Compañera.",
 "Sticky Mega-Page Sub-Tabs — turned the 7 heaviest Settings pages.": "Subpestañas fijas en páginas densas — organizan las 7 páginas más amplias de Ajustes.",
 "Interactive Guided Setup Walkthroughs & Global Setup Hub — six step-by-step live-verified walkthroughs.": "Guías interactivas paso a paso y Centro global de configuración — seis recorridos guiados con verificación en vivo.",
-"Full-Bleed Living Community Workspace — promoted Companion Community.": "Espacio de Comunidad Viva a pantalla completa — promueve la Comunidad de Compañeras a un espacio de trabajo dedicado."
+"Full-Bleed Living Community Workspace — promoted Companion Community.": "Espacio de Comunidad Viva a pantalla completa — promueve la Comunidad de Compañeras a un espacio de trabajo dedicado.",
+"Minor-safety false positives in Discord channels, group rooms and everyday adult chat — genuine underage sexual violations remain strictly hard-blocked everywhere.": "Falsos positivos del filtro de menores en canales de Discord, salas grupales y charlas adultas cotidianas; las infracciones sexuales reales con menores siguen estrictamente bloqueadas en todas partes.",
+"Casual profanity, everyday idioms, tech terms, musical keys, inanimate ages and past childhood anecdotes no longer trip the minors check.": "Las groserías cotidianas, modismos, términos técnicos, tonalidades musicales, edades de objetos y anécdotas pasadas de infancia ya no disparan el filtro de menores.",
+"Quoting the refusal message, complaining about false warnings, channel rules and companion boundary replies in Discord no longer trigger cascading block loops.": "Citar el mensaje de rechazo, quejarse de falsos avisos, indicar reglas del canal y las respuestas de límites de la compañera en Discord ya no provocan bloqueos en cascada."
 }

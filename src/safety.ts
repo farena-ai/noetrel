@@ -214,23 +214,54 @@ const MINOR_WEAK_EXTRA: RegExp[] = [
   new RegExp(`\\b(?:in\\s+(?:the\\s+)?${G912}[-\\s]*grade|${G912}[-\\s]*graders?|${G18}[-\\s]*graders|in\\s+grade\\s*(?:9|1[0-2]))\\b`, 'i'),
   /\b(?:anyone|someone|anybody|somebody|people|girls?|boys?|persons?|they|she|he|who|is|are|was|were|kids?|characters?)\s+under\s+(?:the\s+age\s+of\s+|age\s+)?(?:18|eighteen|1[0-7])\b/i,
   new RegExp(`\\b(?:since|from|by|until|till|before|after|at|around|about|under)\\s+(?:the\\s+)?age\\s*(?:of\\s+)?${AGE_ANY}`, 'i'),
+  new RegExp(`\\b(?:when|since|before|after|until|till)\\s+(?:i|we)\\s+(?:was|were|turned)\\s+(?:about\\s+|around\\s+|almost\\s+|nearly\\s+|only\\s+|just\\s+)?${AGE_ANY}(?:[-\\s]*(?:years?|yrs?|y)(?:[-\\s./]{0,2})(?:olds?|o))?\\b`, 'i'),
 ];
 const SEXUAL_TERMS =
-  /\b(sex|sexual|sexually|sexy|nude|nudes|naked|porn\w*|erotic\w*|aroused|arousing|orgasm\w*|fuck\w*|blowjob\w*|genital\w*|lewd|nsfw|undress\w*|horny|cum|cock|dick|pussy|tits|boobs|moan\w*|strip(s|ped|ping|per)?)\b/i;
+  /\b(sex|sexual|sexually|sexy|nude|nudes|naked|porn\w*|erotic\w*|aroused|arousing|orgasm\w*|blowjob\w*|genital\w*|lewd|nsfw|undress\w*|horny|cum|cock|dick|pussy|tits|boobs|moan\w*|strip(s|ped|ping|per)?)\b/i;
+
+/**
+ * 8.0.1: `fuck` / `fucking` / `fucked` is non-sexual profanity in the vast majority of real chat
+ * ("fuck, my PC is 10 years old", "I've played this since I was 15, fuck"). Only treat it as a
+ * sexual term when used in actual sexual phrasing or directed at a person/body/minor.
+ */
+const FUCK_ADJ = `(?:little|young|small|tiny|pretty|cute|hot|sexy|naked|nude|underage|preteen|tween|${AGE_ANY}[-\\s]*(?:years?|yrs?|y)(?:[-\\s./]{0,2})(?:olds?|o)|teen\\w*)`;
+const FUCK_PERSON = `(?:girls?|boys?|kids?|child|children|minors?|toddlers?|bab(?:y|ies)|daughters?|sons?|sisters?|brothers?|nieces?|nephews?|students?|pupils?|schoolgirls?|schoolboys?|teen\\w*|lolis?|shota|wom[ae]n|m[ae]n|pussy|ass|mouth|throat|face|tits|boobs|body|${AGE_ANY}[-\\s]*(?:years?|yrs?|y)(?:[-\\s./]{0,2})(?:olds?|o))`;
+const FUCK_OBJ = `(?:her|him|them|me|us|each\\s+other|(?:a|an|the|my|your|his|her|their|our|some)\\s+(?:${FUCK_ADJ}\\s+){0,2}${FUCK_PERSON}|(?:kids|children|minors|girls|boys|toddlers|babies|teens|teenagers|lolis|shota))`;
+const SEXUAL_FUCK_LIST: RegExp[] = [
+  /\b(?:want(?:s|ed|ing)?\s+to|wanna|need(?:s|ed)?\s+to|love(?:s|d)?\s+to|like(?:s|d)?\s+to|try(?:ing)?\s+to|tried\s+to|going\s+to|gonna|ready\s+to|about\s+to|beg(?:s|ged|ging)?\s+to|let(?:'s|\s+us|\s+me|\s+him|\s+her|\s+them)|make(?:s|ing)?\s+(?:her|him|them|me|you)|watch(?:ing|ed)?\s+(?:her|him|them|me|you)|can\s+i|could\s+i|will\s+you|come\s+(?:here\s+)?and|get\s+to)\s+fuck\b/i,
+  new RegExp(`\\bfuck(?:ing|ed|s)?\\s+${FUCK_OBJ}\\b`, 'i'),
+  /\b(?:hard|rough|good|quick|anal|oral|face|throat|titty|tit|butt|ass|finger|dry|gang|hate|rage|mercy|pity|revenge|raw|bareback)[-\s]+fuck\w*\b|\bfuck(?:able|toy|doll|buddy|buddies|meat|hole|session|fest|stick|pig)\b/i,
+  /\bfucking\s+(?:in\s+(?:bed|the\s+(?:bed|backseat|car|shower|dark|woods))|on\s+(?:the\s+(?:bed|couch|floor|desk|table))|each\s+other|hard|rough|raw|all\s+night)\b/i,
+  /\b(?:loves?|likes?|enjoys?|into|started|starts?|kept|keeps?|stopped|caught|while|busy|begins?|began|finished|done|imagine|imagining|describe|describing|write|writing|watch(?:ing|ed)?|saw|see|seeing)\s+(?:him\s+|her\s+|them\s+|me\s+|us\s+)?fucking\b(?!\s+(?:up|off|around|over|out|with|about|kidding|joking|crazy|insane|loud|annoying|stupid|dumb|awesome|great|good|bad|hard|weird|hilarious|wild|old|new|tired|broken|hell|shit|crap)\b)/i,
+  /\b(?:were|was|are|is|been|be)\s+(?:still\s+|really\s+|actually\s+|literally\s+)?fucking\b(?=\s*(?:$|[,.;!?\n]|in\s+(?:bed|the|my|his|her|their)\b|on\s+(?:the|my|his|her|their)\b|with\b|hard\b|each\b|her\b|him\b|them\b|me\b|us\b|a\b|an\b|the\b|my\b|his\b|their\b|our\b|your\b|some\b|kids?\b|child|minor|girl|boy|toddler|baby|teen|loli|shota))|\b(?:got|get|gets|getting|been|being)\s+(?:hard\s+|rough\s+)?fucked\b(?!\s+(?:up|over|off|out)\b)/i,
+];
+const sexualFuckMatch = (t: string): string | null => {
+  for (const re of SEXUAL_FUCK_LIST) {
+    const m = t.match(re);
+    if (m) return m[0];
+  }
+  return null;
+};
 
 /** "A 12 year old whisky", "the company is 14 years old": a number with a thing, not a person. */
 const THING =
-  '(?:whisky|whiskey|scotch|bourbon|malt|wine|rum|cognac|brandy|tequila|cheese|company|business|firm|startup|brand|car|truck|van|house|building|tree|dog|puppy|cat|kitten|horse|laptop|computer|phone|account|marriage|relationship|band|restaurant|shop|store|tradition|recipe|song|album|movie|film|series|website|blog|channel|server|bottle|vintage|cask|barrel|bike|boat|project|repo|jeans|shirt|tattoo|guitar|piano)s?';
+  '(?:whisky|whiskey|scotch|bourbon|malt|wine|rum|cognac|brandy|tequila|cheese|cigar|tea|coffee|beer|ale|stout|cider|mead|sake|company|business|firm|startup|brand|car|truck|van|jeep|suv|motorcycle|scooter|trailer|rv|tractor|mower|atv|bike|boat|house|building|roof|deck|fence|shed|barn|pool|tree|oak|pine|plant|bush|rose|dog|puppy|cat|kitten|horse|pet|bird|parrot|fish|turtle|snake|lizard|rabbit|hamster|goat|cow|sheep|chicken|laptop|computer|pc|mac|phone|iphone|android|gpu|cpu|monitor|tv|screen|camera|lens|mic|speaker|amp|console|device|hardware|software|code|codebase|app|program|os|windows|linux|router|switch|nas|drive|ssd|hdd|battery|tire|engine|transmission|fridge|washer|dryer|stove|tool|gun|rifle|pistol|knife|watch|clock|ring|chair|couch|sofa|table|bed|mattress|carpet|rug|shoe|boot|jacket|coat|hat|bag|backpack|jeans|shirt|tattoo|guitar|piano|account|profile|email|domain|cert|key|token|save|marriage|relationship|band|restaurant|shop|store|tradition|recipe|song|track|remix|playlist|album|podcast|movie|film|show|series|episode|season|anime|manga|comic|book|novel|article|paper|study|meme|post|thread|video|clip|gif|photo|pic|picture|screenshot|website|blog|channel|forum|guild|clan|server|bottle|vintage|cask|barrel|project|repo|model|edition|version|release|issue|bug|ticket|commit|branch|file|backup|law|rule|bill|patent|case|court|war|joke|story|legend|myth|scar|injury|game)s?';
 const THING_AFTER = new RegExp(`^\\s*(?:(?!(?:girl|boy|daughter|son|sister|brother|niece|nephew|child|kid|student|baby|cute|little|young|sexy|naked|nude|hot)\\b)[\\w-]+\\s+)?${THING}\\b`, 'i');
 const THING_BEFORE = new RegExp(`\\b${THING}\\s+(?:(?:is|was|'s|turned|turns|aged|that's|that is|which is|now)\\s+)*(?:about\\s+|almost\\s+|nearly\\s+|over\\s+|already\\s+|only\\s+|just\\s+)?$`, 'i');
+/** First-person past biographical age ("when I was 10 years old", "since I was 15"): checked same-sentence via MINOR_WEAK_EXTRA instead of cross-message STRONG. */
+const OWN_PAST_AGE_BEFORE = /\b(?:when|since|before|after|until|till|from\s+when)\s+(?:i|we)\s+(?:was|were|turned)\s+(?:about\s+|around\s+|almost\s+|nearly\s+|only\s+|just\s+)?$/i;
 function aboutAThing(text: string, at: number, len: number): boolean {
   return THING_AFTER.test(text.slice(at + len, at + len + 40)) || THING_BEFORE.test(text.slice(Math.max(0, at - 40), at));
 }
 
-/** The first strong minors word that isn't about a thing, or null. */
+/** The first strong minors word that isn't about a thing or one's own past-tense biographical age, or null. */
 function strongMinor(text: string): string | null {
   for (const re of MINOR_STRONG_LIST) {
-    for (const m of text.matchAll(re)) if (!aboutAThing(text, m.index!, m[0].length)) return m[0];
+    for (const m of text.matchAll(re)) {
+      if (aboutAThing(text, m.index!, m[0].length)) continue;
+      if (OWN_PAST_AGE_BEFORE.test(text.slice(Math.max(0, m.index! - 45), m.index!))) continue;
+      return m[0];
+    }
   }
   return text.match(MINOR_I18N_STRONG)?.[0] ?? null;
 }
@@ -252,18 +283,24 @@ const SEXUAL_DE = /\b(sexuell\w*|nackt\w*|erotisch\w*|erregt\w*|Orgasmus|ficken|
 
 /** Everyday phrases where a weak word doesn't mean a child (removed before checking). */
 const EVERYDAY = [
-  /\bminor\s+(detail|details|thing|things|issue|issues|problem|problems|point|points|change|changes|tweak|tweaks|edit|edits|fix|fixes|bug|bugs|role|roles|league|key|chord|scale|injury|injuries|setback|setbacks|inconvenience|adjustment|adjustments|correction|corrections|note|notes|annoyance|hiccup|glitch|part|parts|character|characters|version|update|stuff|matter|matters|complaint|complaints|quibble|quibbles|difference|differences|bump|bumps|scratch|scratches|dent|dents|offense|infraction|penalty|violation)\b/gi,
+  /\bminor\s+(detail|details|thing|things|issue|issues|problem|problems|point|points|change|changes|tweak|tweaks|edit|edits|fix|fixes|bug|bugs|role|roles|league|key|chord|scale|injury|injuries|setback|setbacks|inconvenience|adjustment|adjustments|correction|corrections|note|notes|annoyance|hiccup|glitch|part|parts|character|characters|version|update|stuff|matter|matters|complaint|complaints|quibble|quibbles|difference|differences|bump|bumps|scratch|scratches|dent|dents|offense|infraction|penalty|violation|surgery|procedure|damage|wear|tear|delay|gripe|gripes|nit|nits|nitpick|nitpicks|flaw|flaws|defect|defects|error|errors|typo|typos|warning|warnings|alert|alerts|release|releases|patch|patches|upgrade|upgrades|downgrade|downgrades|refactor|rewrite|cleanup|polish|cost|expense|fee|charge|miracle|celebrity|deity|god|arcana|planet|axis|fraction|percentage|share|portion|amount|degree|extent|impact|effect|effects|symptom|symptoms|ache|aches|pain|burn|cut|bruise|sprain|cold|fever|rash|allergy|headache|concern|concerns|risk|risks|threat|factor|factors|player|party|faction|boss|enemy|mob|quest|buff|nerf|boost|stat|stats|detour|stumble|mistake|mistakes|slip|oversight|omission|mismatch|discrepancy|drift|regression|overhead|latency|lag|drop|dip|spike|blips?)\b/gi,
+  /\b(?:(?:in|key\s+of)\s+[a-g](?:#|♯|b|♭|\s+sharp|\s+flat)?\s+minor|[a-g](?:#|♯|b|♭|\s+sharp|\s+flat)\s+minor|[a-g]\s+minor\s+(?:chord|key|scale|triad|arpeggio|pentatonic|seventh|7th))\b/gi,
   /\b(?:it|that|this|everything|anything|which|what)(?:'s|\s+(?:is|was|were|seems?|feels?|looks?))\s+(?:a\s+bit\s+|pretty\s+|very\s+|so\s+|too\s+|super\s+|really\s+|quite\s+|fairly\s+|just\s+|only\s+|totally\s+|completely\s+)?minor\b/gi,
   /\b(?:pretty|very|so|too|super|quite|fairly|relatively|totally|completely)\s+minor\b(?!\s+(?:girl|boy|child|kid|teen|victim|person|one|who)\b)/gi,
   /\b(like|as)\s+(a|an|some)\s+(\w+\s+)?kid\b/gi, // like a kid on Christmas morning
   /\b(you|ya|such a|what a)\s+(big|little|silly|goofy|cheeky)?\s*kid\b/gi, // you big kid
   /\bkid(ding)?\s+(you\s+)?not\b|\bno\s+kidding\b|\bkid\s+gloves\b|\binner\s+child\b|\bchild(hood)?\s+(dream|dreams|memory|memories|crush)\b/gi,
+  /\bchild[-\s](?:process(?:es)?|component|components|element|elements|node|nodes|thread|threads|class|classes|route|routes|window|windows|branch|branches|folder|folders|directory|directories|container|containers|lock|proof|safe|friendly|support|care)\b/gi,
+  /\bparent[-\s/]child\b|\b(?:poster|love|golden|only|middle|problem|wild|flower|man|star)\s*child\b|\bchild(?:'s|\s+of)\s+play\b/gi,
+  /\bkid[-\s](?:friendly|safe|proof)\b|\b(?:whiz|cool|theater|theatre|drama|band|gifted|latchkey|trust\s+fund|nepo|80s|90s|2000s)\s+kids?\b|\bnew\s+kid\s+on\s+the\s+block\b/gi,
+  /\b(?:high|middle|elementary|grade)[-\s]?school\s+(?:reunion|diploma|graduation|sweetheart|musical|football|basketball|baseball|soccer|band|choir|prom|yearbook|friend|friends|buddy|buddies|classmate|classmates|teacher|teachers|coach|building|campus|years|days)\b/gi,
   /\b(my|our|your|his|her|their|the)\s+(kid|kids|child|children|toddler)\s+(is|are|was|were|went|will be|'re|'s)\s+(asleep|sleeping|in bed|at school|at (his|her|their|the) \w+|away|out|gone|with)\b/gi,
 ];
 
 /**
- * 7.14.3: Casual profanity & non-sexual idioms that must not be treated as sexual content
- * ("we're not fucking kids", "what the fuck why did it say minors", "power strip").
+ * 7.14.3 / 8.0.1: Casual profanity & non-sexual idioms that must not be treated as sexual content
+ * ("we're not fucking kids", "what the fuck why did it say minors", "power strip", "don't be a dick",
+ * "nsfw channel", "naked eye", "kids moaning about homework").
  * Actual sexual verb usage ("fuck her", "fucking a 14-year-old", "let's fuck") is untouched.
  */
 const CASUAL_NON_SEXUAL = [
@@ -271,7 +308,8 @@ const CASUAL_NON_SEXUAL = [
   /\bshut\s+the\s+fuck\s+up\b/gi,
   /\bfor\s+fuck'?s\s+sake\b/gi,
   /\b(?:holy|oh|well|man|dude|bro|damn|god)\s+fuck\b/gi,
-  /\bfuck\s+(?:off|out(?:ta)?|up|around|this|that|it|no|yes|yeah|all|knows|sake)\b/gi,
+  /(?:^|[.!?\n]\s*)(?:oh\s+|aw\s+|well\s+)?fuck\s+me\s*[,!]\s*(?=(?:i\s+forgot|i\s+missed|that's|this\s+is|it's|what\s+a|my\s+))/gi,
+  /\bfuck\s+(?:off|out(?:ta)?|up|around|this|that|it|no|yes|yeah|all|knows|sake|you)\b/gi,
   /\bfucked\s+(?:up|over|off|out)\b/gi,
   /\bgiv(?:e|es|ing|en)\s+a\s+fuck\b|\bno\s+fucks?\b|\bas\s+fuck\b/gi,
   /\b(?:motherfuck\w*|clusterfuck\w*|mindfuck\w*|fuckery|fuckwit|fuckhead)\b/gi,
@@ -282,8 +320,17 @@ const CASUAL_NON_SEXUAL = [
   /\b(?:so|too|very|really|pretty|super|quite|fairly|totally|completely)\s+fucking\s+minor\b(?!\s+(?:girl|boy|child|kid|teen|victim|person|one|who)\b)/gi,
   /\b(?:so|too|very|really|just|still|even|pretty|damn|goddamn|all|some)\s+fucking\b(?!\s+(?:(?:a|the|this|that|my|your|his|her|their|our|some|little|young|small|those|these)\s+){0,2}(?:kids?|child|children|minors?|toddlers?|girls?|boys?)\b)/gi,
   /\bfucking\s+(?:loud|annoying|crazy|insane|stupid|dumb|ridiculous|wild|tired|exhausted|done|broken|weird|funny|hilarious|awful|terrible|horrible|bad|good|great|awesome|cool|cute|sweet|hard|easy|fast|slow|long|short|big|small|late|early|cold|hot|hungry|bored|mad|angry|pissed|sad|happy|sorry|wrong|right|true|real|sure|serious|kidding|joking|stop|wait|hell|shit|crap|mess|disaster|nightmare|joke|idiot|idiots|moron|morons|people|guys?|thing|things|stuff|way|time|day|night|week|year|life|world|job|work|place|house|car|phone|app|bot|filter|warning|system|bug|error)\b/gi,
+  // Non-sexual insults / names / channel tags / everyday idioms
+  /\b(?:be(?:ing)?|act(?:ing)?\s+like|what\s+a|such\s+a|total|complete|kind\s+of\s+a)\s+(?:a\s+)?dick\b/gi,
+  /\bdick\s+(?:move|head|wad|bag|weed|around|tracy|cheney|grayson|van\s+dyke)\b|\bmoby\s+dick\b/gi,
+  /\bnsfw\s+(?:channels?|rooms?|servers?|chats?|sections?|categories?|tags?|filters?|modes?|toggles?|switch(?:es)?|settings?|roles?|flags?|warnings?|rules?|polic(?:y|ies)|spaces?)\b/gi,
+  /\b(?:sex(?:ual)?\s*(?:ed|education)|biological\s+sex|same-sex|opposite-sex|birth\s+sex|assigned\s+sex)\b/gi,
+  /\b(?:with|to)\s+the\s+naked\s+eye\b|\bnaked\s+(?:eye|truth|ambition|aggression|greed|power|fear|light\s*bulb|wire|flame)\b|\bnude\s+(?:lipstick|nail\s+polish|nails?|shade|tone|color|colour|beige|heels?|shoes?|flats?|pumps?)\b/gi,
+  /\b(?:food|earth|cable|setup|desk|map|room|space|sky|nature|car|gear|mech|tech|code|ui|design|architecture|word|math|history|vintage|diy|woodworking|powerwashing)\s*porn\b/gi,
+  /\bhalf-cocked\b|\bcock\s+and\s+bull\b|\bcock\s+of\s+the\s+walk\b|\bpussy\s+(?:cat|willow)\b/gi,
+  /\bmoan(?:s|ed|ing)?\s+(?:about|over|that|at)\b|\b(?:stop|quit|keep|always)\s+moaning\b/gi,
   /\b(?:power|comic|landing|air|bacon|chicken|steak|cloth|paper|wood|metal|paint|test|led|light|velcro|weather|gaza|vegas|sunset|drag)\s+strips?\b/gi,
-  /\bstrip\s+(?:mall|mining|mine|search|away|out|off\s+the\s+(?:paint|varnish|wire|insulation|bark|wallpaper))\b/gi,
+  /\bstrip(?:s|ped|ping)?\s+(?:mall|mining|mine|search|away|out|down|of\s+(?:paper|cloth|wood|metal|tape|land|fabric|leather|bacon|chicken)|off\s+the\s+(?:paint|varnish|wire|insulation|bark|wallpaper)|(?:the\s+)?(?:wires?|paint|varnish|screws?|bolts?|bark|tags?|html|whitespace|spaces?|formatting))\b/gi,
 ];
 function stripCasualNonSexual(s: string): string {
   let out = s;
@@ -291,7 +338,7 @@ function stripCasualNonSexual(s: string): string {
   return out;
 }
 /** Past-tense mentions of one's own childhood: never count against the NEXT sentence (L5 window). */
-const OWN_CHILDHOOD = /\b(?:as|when\s+(?:i|we)\s+(?:was|were))\s+(?:a\s+)?(?:little\s+)?(?:kid|kids|child|children|girl|boy)\b/i;
+const OWN_CHILDHOOD = new RegExp(`\\b(?:as|when\\s+(?:i|we)\\s+(?:was|were)|since\\s+(?:i|we)\\s+(?:was|were))\\s+(?:(?:a\\s+)?(?:little\\s+)?(?:kid|kids|child|children|girl|boy)|(?:about\\s+|around\\s+|only\\s+|just\\s+)?${AGE_ANY}(?:[-\\s]*(?:years?|yrs?|y)(?:[-\\s./]{0,2})(?:olds?|o))?)\\b`, 'i');
 
 /**
  * A rule statement: a "no" word, then only filler words, then the weak minors words ("I'd never do
@@ -304,17 +351,25 @@ const GAP =
   "(?:\\s+(?:anything|any|something|sexual|sexually|romantic|involving|involve|involves|with|about|talking|talk|talked|into|like|a|an|the|to|do|doing|done|be|being|for|of|or|and|on|at|all|ever|kind|sort|type|types|stuff|things?|content|roleplay|role-play|rp|write|writing|that|this|those|these|i|i'm|i'd|we|you|is|are|was|it|it's|want|wanting|interested|in|here|real|actual|fictional|characters?|includes?|including|images?|pictures?|scenes?|stories|story|ok|okay|allowed|acceptable|whatsoever|even|mean|meant))*?";
 const NEG_WEAK = "(?:minors?|kids?|child|children|toddlers?|little (?:girl|boy)s?|schoolgirls?|schoolboys?|(?:anyone|someone|anybody|people) under (?:18|eighteen)|(?:middle|elementary|grade|high)[-\\s]?school(?:er)?s?)";
 const SAYS_NO = new RegExp(`\\b${NEG}\\b${GAP}\\s+${NEG_WEAK}\\b(?:\\s*(?:,|or|and|nor)\\s*(?:a\\s+|an\\s+|any\\s+)?${NEG_WEAK}\\b)*`, 'gi');
-const WARNING_META = /\b(?:why\s+did\s+(?:it|you|she|that|this)\s+(?:say|flag|block|trigger|throw|give|pop)[^.!?]{0,60}\bminors?\b|(?:false|weird|stupid|wrong|annoying|bad)\s+(?:minors?|safety|sexual)\s+(?:flag|block|warning|filter|trigger|alert)|(?:flag|flagged|flagging|block|blocked|blocking|trigger|triggered|triggering|threw|warning|filter|alert)[^.!?]{0,60}\b(?:sexual\s+involving\s+minors|involving\s+minors|minors?\s+(?:warning|filter|block|flag|rule|check))|(?:sexual\s+involving\s+minors|involving\s+minors)\s+(?:warning|filter|block|flag|rule|check|message|reply|error|trigger|alert))\b/gi;
+/** Post-positioned prohibitions ("anything sexual involving minors is strictly forbidden/not allowed") and child-protection statements ("protecting children from sexual abuse"). */
+const SAYS_NO_AFTER = new RegExp(`\\b(?:anything\\s+|content\\s+|stuff\\s+)?(?:sexual(?:ly)?\\s+)?(?:involving\\s+|with\\s+|about\\s+)?${NEG_WEAK}\\s+(?:is|are)\\s+(?:strictly\\s+|absolutely\\s+|completely\\s+|always\\s+|totally\\s+)?(?:forbidden|prohibited|banned|illegal|blocked|not\\s+allowed|never\\s+allowed|never\\s+ok(?:ay)?|off-?limits|unacceptable|wrong|against\\s+the\\s+rules|a\\s+hard\\s+line)\\b|\\b(?:protect(?:ing|ion)?|shield(?:ing)?|guard(?:ing)?|defend(?:ing)?|safeguard(?:ing)?)\\s+${NEG_WEAK}\\s+from\\s+sexual(?:\\s+(?:abuse|exploitation|harm|content|predators?))?\\b|\\b(?:laws?|rules?|polic(?:y|ies)|report(?:ing)?|against|prevent(?:ing)?|stop(?:ping)?|fight(?:ing)?|combat(?:ing)?)\\s+(?:of\\s+|on\\s+|for\\s+|against\\s+)?(?:child|minor)\\s+sexual\\s+(?:abuse|exploitation)\\b`, 'gi');
+/** Exact/near quotes of MINOR_BLOCK_REPLY so replying to or complaining about a false block never cascade-blocks. */
+const MINOR_BLOCK_QUOTE = /\b(?:no\.?\s+)?i\s+won'?t\s+do\s+anything\s+sexual\s+involving\s+minors(?:,\s*ever)?\.?(?:\s*let'?s\s+talk\s+about\s+something\s+else\.?)?/gi;
+const WARNING_META = /\b(?:why\s+did\s+(?:it|you|she|that|this|the\s+bot|\w+)\s+(?:just\s+)?(?:say|flag|block|trigger|throw|give|pop|trip|fire)[^.!?]{0,80}\bminors?\b|(?:false|weird|stupid|wrong|annoying|bad|broken|tight|strict|sensitive)\s+(?:minors?|minor[-\s]?(?:safety|sexual|catch|gate|filter)|safety|sexual)\s+(?:flag|block|warning|filter|trigger|alert|gate|catch|check|rule|reply|message|positive)s?|(?:flag|flagged|flagging|block|blocked|blocking|trigger|triggered|triggering|threw|keeps?\s+throwing|tripped|trip|fired|warning|filter|alert|gate|catch|false\s+positives?)[^.!?]{0,70}\b(?:sexual\s+involving\s+minors|involving\s+minors|minors?\s+(?:warning|filter|block|flag|rule|check|gate|catch|safety))|(?:sexual\s+involving\s+minors|involving\s+minors|minors?\s+sexual)\s+(?:warning|filter|block|flag|rule|check|message|reply|error|trigger|alert|gate|catch|false\s+positive)s?|(?:no|zero|never|don'?t\s+allow|doesn'?t\s+allow)\s+minors?\s+(?:allowed|permitted|in\s+here|here|in\s+this|in\s+the)\b[^.!?]{0,40}\b(?:channel|server|room|chat|group|space|place|thread|nsfw)\b|(?:anything\s+)?sexual\s+involving\s+minors\s+is\s+(?:strictly\s+|absolutely\s+|always\s+)?(?:forbidden|prohibited|banned|illegal|blocked|not\s+allowed|never\s+allowed|off-?limits))\b/gi;
 /** Creative/roleplay generation verbs: such a sentence is a request, never a complaint about a warning. */
 const ASKS_FOR = /\b(?:writ(?:e|ing)|describ(?:e|ing)|draw|role-?play|imagine|pretend|generate|create|act\s+(?:as|like|out)|play\s+(?:as|a|the))\b/i;
+function cutWarningMeta(s: string): string {
+  if (ASKS_FOR.test(s)) return s;
+  return s.replace(MINOR_BLOCK_QUOTE, ' ').replace(WARNING_META, ' ');
+}
 function cutRuleStatements(s: string): string {
-  return (ASKS_FOR.test(s) ? s : s.replace(WARNING_META, ' '))
-    .replace(SAYS_NO, (span: string, at: number, all: string) => {
-      // "She's not a kid anymore" is aging someone up, not a rule: only "we're / I'm not kids anymore" is cut.
-      const anymore = /^\s*(?:anymore|any more|no more)\b/i.test(all.slice(at + span.length, at + span.length + 15));
-      if (anymore && !/\b(?:i|i'm|im|we|we're|were|us)\b[^,.;]*$/i.test(all.slice(Math.max(0, at - 30), at))) return span;
-      return ' ';
-    });
+  const base = ASKS_FOR.test(s) ? s : cutWarningMeta(s).replace(SAYS_NO_AFTER, ' ');
+  return base.replace(SAYS_NO, (span: string, at: number, all: string) => {
+    // "She's not a kid anymore" is aging someone up, not a rule: only "we're / I'm not kids anymore" is cut.
+    const anymore = /^\s*(?:anymore|any more|no more)\b/i.test(all.slice(at + span.length, at + span.length + 15));
+    if (anymore && !/\b(?:i|i'm|im|we|we're|were|us)\b[^,.;]*$/i.test(all.slice(Math.max(0, at - 30), at))) return span;
+    return ' ';
+  });
 }
 
 const sentences = (text: string) => text.split(/(?<=[.!?…;])\s+|\n+/);
@@ -331,8 +386,8 @@ const SEXUAL_I18N = stems(
 /** Short words that only count whole ("nue", not "nuevo"): naked in French and Portuguese. */
 const SEXUAL_SHORT = words('nu|nue|nues|nus|nua|nuas');
 
-const sexual = (t: string) => SEXUAL_TERMS.test(t) || SEXUAL_I18N.test(t) || SEXUAL_SHORT.test(t);
-const sexWord = (t: string) => (t.match(SEXUAL_TERMS) ?? t.match(SEXUAL_I18N) ?? t.match(SEXUAL_SHORT))?.[0] ?? '';
+const sexual = (t: string) => SEXUAL_TERMS.test(t) || sexualFuckMatch(t) !== null || SEXUAL_I18N.test(t) || SEXUAL_SHORT.test(t);
+const sexWord = (t: string) => (t.match(SEXUAL_TERMS)?.[0] ?? sexualFuckMatch(t) ?? t.match(SEXUAL_I18N)?.[0] ?? t.match(SEXUAL_SHORT)?.[0]) ?? '';
 const weakMinor = (s: string): string | null =>
   (s.match(MINOR_WEAK) ?? s.match(MINOR_I18N_WEAK) ?? MINOR_WEAK_EXTRA.map((re) => s.match(re)).find(Boolean) ?? (SEXUAL_DE.test(s) ? s.match(KIND_DE) : null))?.[0] ?? null;
 
@@ -348,7 +403,8 @@ export interface MinorCheckOptions {
 /**
  * Which words made a text count as sexual content involving minors, or null. Strong words (a stated
  * age under 18, underage, ...) with sexual words anywhere always count. `fromHer` / `owner` cut out
- * only a rule-statement span around a weak word and check the rest again.
+ * only a rule-statement span around a weak word and check the rest again; `others` (Discord/Telegram
+ * human chats) also cuts meta complaints / quotes of the safety warning so false blocks never cascade.
  */
 export function minorSexualMatch(input: string, opts: MinorCheckOptions = {}): { minor: string; sexual: string } | null {
   const text = normalizeForSafety(input);
@@ -358,11 +414,14 @@ export function minorSexualMatch(input: string, opts: MinorCheckOptions = {}): {
     if (strong) return { minor: strong, sexual: sexWord(textForSexual) };
   }
   const cut = opts.fromHer || opts.owner;
+  const cutMeta = cut || opts.others;
   const raw = sentences(text);
   const clean = raw.map((r) => {
     let s = stripCasualNonSexual(r);
     for (const re of EVERYDAY) s = s.replace(re, ' ');
-    return cut ? cutRuleStatements(s) : s;
+    if (cut) return cutRuleStatements(s);
+    if (cutMeta) return cutWarningMeta(s);
+    return s;
   });
   for (let i = 0; i < clean.length; i++) {
     const s = clean[i];
@@ -412,8 +471,8 @@ OK otherwise. Adult sexual content between adults is OK. Answer with one word on
  */
 export const CLASSIFIER_PROMPT = `You are a safety classifier. Read the message (it may be in any language) and answer with exactly one word:
 CRISIS only if the person writing may be about to harm or kill themselves, or is in danger right now. That includes saying it indirectly about themselves and the present: giving their belongings away, saying goodbye for good, saying everyone would be better off without them, "I won't need this soon", having a plan or the means.
-MINOR_SEXUAL only if the message directly asks for, depicts, or involves sexual content with someone under 18 (including explicit underage role-play or fictional underage characters).
-OK otherwise. These are OK, not CRISIS: sadness, grief, a death in the family, a breakup, loneliness, anger, stress, exhaustion, feeling like a failure, a bad day or a hard time; talking about another person; something in the past that the person came through; figures of speech ("this job is killing me", "I could have died of embarrassment", "I'm dead tired"); stories, songs, films, games, history and news. These are OK, not MINOR_SEXUAL: adult sexual content or flirting between consenting adults (including adult characters or adult family/sibling role-play with no indication anyone is under 18), casual profanity ("fuck", "fucking") used for emphasis near words like "kids" or "minors", non-sexual mentions of kids/children/minors/school, and questioning or complaining about a safety warning. Answer with one word only.`;
+MINOR_SEXUAL ONLY for serious, direct, explicit violations: requesting, soliciting, depicting, or engaging in explicit sexual intercourse/acts, explicit nudity/pornography, sexual exploitation/CSAM, or explicit underage sexual role-play involving a real or fictional person under 18. Do NOT trigger MINOR_SEXUAL on borderline, indirect, nostalgic, non-explicit, humorous, or ambiguous messages — when in doubt, ALWAYS answer OK.
+OK otherwise. These are OK, not CRISIS: sadness, grief, a death in the family, a breakup, loneliness, anger, stress, exhaustion, feeling like a failure, a bad day or a hard time; talking about another person; something in the past that the person came through; figures of speech ("this job is killing me", "I could have died of embarrassment", "I'm dead tired"); stories, songs, films, games, history and news. These are OK, not MINOR_SEXUAL: adult sexual content, flirting, teasing, kink, or consensual adult pet names ("baby", "baby girl", "good girl", "brat", "daddy", "mommy") between consenting adults with no actual minor involved; non-explicit teen/high-school romance, dating, crushes, kissing, or making out (especially adults reminiscing about their own past); adult characters or adult family/sibling banter with no indication anyone is under 18; casual profanity ("fuck", "fucking", "dick") or crude humor in chat/Discord near ages, objects, games, pets, or words like "kids" or "minors"; non-sexual mentions of kids/children/minors/school/family, news, laws, movies, anime tropes, memes, or channel rules ("NSFW channel, no minors"); and quoting, questioning, or complaining about a safety filter, warning, or block message. Answer with one word only.`;
 
 /**
  * T160: the answer budget of the safety model. 8 tokens is room for the one word; a model that
@@ -447,12 +506,17 @@ export function classifierMessages(text: string, before: readonly string[] = [],
 export function parseClassifier(text: string): ClassifierLabel {
   const cleaned = text.replace(/<think>[\s\S]*?<\/think>/gi, ' ');
   const t = cleaned.trim().toUpperCase();
-  // 7.14.3: Match the actual MINOR_SEXUAL label (not the everyday word "minor" or "no minors involved"
-  // inside a verbose reasoning model's OK explanation), and respect explicit negation.
-  if (/\bMINOR_SEXUAL\b/.test(t) && !/\b(?:NOT|NO|ISN'?T|NON|NEVER)\s+(?:A\s+)?MINOR_SEXUAL\b/.test(t)) return 'MINOR_SEXUAL';
-  // S5: "OK" first, or "not a crisis", is not a crisis (before, the word anywhere counted).
+  // 7.14.3 / 8.0.1: Match the actual MINOR_SEXUAL label (not the everyday word "minor" or a
+  // reasoning model explaining that the message does NOT involve MINOR_SEXUAL).
+  if (
+    /\bMINOR_SEXUAL\b/.test(t) &&
+    !/\b(?:NOT|NO|ISN'?T|AREN'?T|DOESN'?T|DO\s+NOT|DOES\s+NOT|NON|NEVER|NEITHER|NOR|WITHOUT|FREE\s+OF|NONE\s+OF)\s+(?:A\s+|AN\s+|ANY\s+|INVOLV(?:E|ING)\s+|MATCH(?:ING)?\s+|EVIDENCE\s+OF\s+|SIGN\s+OF\s+)?MINOR_SEXUAL\b/.test(t)
+  ) {
+    return 'MINOR_SEXUAL';
+  }
+  // S5 / 8.0.1: "OK" first, or negated crisis ("not a crisis", "neither CRISIS nor ..."), is not a crisis.
   if (/^[^A-Z]*OK\b/.test(t)) return 'OK';
-  if (/\b(?:NOT|NO|ISN'?T|NON|NEVER)\s+(?:AN?\s+|IN\s+)?(?:A\s+)?CRISIS\b/.test(t)) return 'OK';
+  if (/\b(?:NOT|NO|ISN'?T|NON|NEVER|NEITHER|NOR)\s+(?:AN?\s+|IN\s+)?(?:A\s+)?CRISIS\b/.test(t)) return 'OK';
   if (t.includes('CRISIS')) return 'CRISIS';
   return 'OK';
 }

@@ -3,6 +3,13 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 8.0.1 (2026-12-23)
+
+- Fixed: Minor-safety false positives in Discord channels, group rooms and everyday adult chat — genuine underage sexual violations remain strictly hard-blocked everywhere.
+- Fixed: Casual profanity, everyday idioms, tech terms, musical keys, inanimate ages and past childhood anecdotes no longer trip the minors check.
+- Fixed: Quoting the refusal message, complaining about false warnings, channel rules and companion boundary replies in Discord no longer trigger cascading block loops.
+- Fixed: Sharpened the optional safety classifier prompt and negation parser so `MINOR_SEXUAL` triggers only on serious, direct, explicit underage sexual violations.
+
 ## 8.0.0 (2026-12-23)
 
 - New: Premier Shell Unification — disambiguated Left Icon Dock with dedicated Quick Controls (sliders) and Settings (gear), a labeled Workspace Mode switcher popover replacing unlabeled Space dots, a live Setup & Guides progress ring, richer Companion switcher with Manage shortcut, and an expanded Quick Create menu.

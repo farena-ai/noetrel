@@ -3812,9 +3812,11 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
         yield { type: 'replace', messageId: saved.id, text: reply };
       }
     }
-    // Phase 28: her own words get the same minors check as the owner's (patterns, then the
-    // optional judge). A failing reply is replaced everywhere and the turn ends (no tools run).
-    const herMatch = reply && reply.trim() !== MINOR_BLOCK_REPLY ? minorSexualMatch(reply, ownerApp ? { fromHer: true } : {}) : null;
+    // Phase 28 / 8.0.1: her own words get the same minors check as the owner's (patterns, then the
+    // optional judge). In non-external chats (web, phone, desktop, Discord, Telegram, group rooms)
+    // her own rule statements ("never anything sexual involving minors") do not self-block; external
+    // API/MCP/HA callers keep the strictest empty-opts check.
+    const herMatch = reply && reply.trim() !== MINOR_BLOCK_REPLY ? minorSexualMatch(reply, !external ? { fromHer: true } : {}) : null;
     if (reply && reply.trim() !== MINOR_BLOCK_REPLY && (herMatch || (await classify(app, reply, rec)) === 'MINOR_SEXUAL')) {
       store.recordSafetyEvent('minor_sexual_block', conv.id);
       store.updateMessageContent(saved.id, MINOR_BLOCK_REPLY, { withhold: true });
