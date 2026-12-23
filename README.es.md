@@ -24,7 +24,7 @@
 
 **Actualizar:** en un servidor Linux, `sudo noetrel update` (antes hace una copia de seguridad y vuelve atrás si el servidor no responde) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows y Mac: Ajustes → Datos y salud → Actualizaciones · Android: Google Play. [Cómo actualizar](docs/INSTALL.md#upgrading).
 
-> **Estado:** 7.17.0 — **Presencia social hiperrealista, voz en Discord, storyboards de vídeo e Inspector de turnos** · Memoria social por persona y matriz de intimidad en Discord/Telegram, transcripciones de YouTube y storyboards FFmpeg, coordinación entre varios compañeros con reacciones, canales de voz nativos de Discord, seguimientos naturales, Inspector de turnos («¿Por qué?») y conservación del desplazamiento en toda la interfaz. [Ver qué cambió](#novedades)
+> **Estado:** 7.18.0 — **Voz multi-compañero, Podcast matutino, Laboratorio de escenarios, Sala de guerra y Guía inicial** · Coordinador de voz multi-compañero en Discord con TTS en streaming, Podcast matutino a dos voces, Laboratorio de invitados NPC y bifurcación de línea temporal con diferencias mentales, Génesis de compañeros y física de confidencias, Watch Party en vivo, Sala de guerra de ingeniería, disparadores para Stream Deck y [Guía de configuración inicial](docs/FIRST_TIME_SETUP.md). [Ver qué cambió](#novedades)
 >
 > Consulta los instaladores y sus firmas en la [última versión](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guías de un minuto, grabadas en un servidor de prueba con un modelo local (en i
 
 ## Novedades
 
+- **7.18.0** · Coordinador de voz multi-compañero en Discord con TTS en streaming, Podcast matutino a dos voces, Laboratorio NPC y bifurcación temporal con diferencias mentales, Génesis de compañeros y confidencias, Watch Party en vivo, Sala de guerra, disparadores Stream Deck y [Guía inicial](docs/FIRST_TIME_SETUP.md).
 - **7.17.0** · Memoria social por persona y matriz de intimidad en Discord/Telegram, transcripciones de YouTube y storyboards FFmpeg, coordinación entre compañeros con reacciones y voz nativa en Discord, seguimientos naturales, Inspector de turnos y conservación del desplazamiento.
 - **7.16.2** · Percepción universal de enlaces públicos, tarjetas de Discord, GIFs, imágenes, vídeos y PDFs en Discord, Telegram y grupos vinculados (redirecciones acortadas, OpenGraph/oEmbed, proxies sin extensión) más el parche de seguridad `parse5` 8.1.1.
-- **7.16.1** · Realismo completo en grupos locales (voz personal, vínculo, arcos y memoria activa), ritmo antieco y ruptura de bucles, turnos por mención directa, Rayos X mentales persistentes al recargar y limpieza de `inner_thought:` sin correcciones falsas en bromas.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versiones recientes · 23 de diciembre de 2026. [Historial completo](CHANGELOG.m
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[7.18.0](https://github.com/farena-ai/noetrel/releases/tag/v7.18.0)** | Coordinador de voz multi-compañero en Discord con memoria por hablante, continuidad voz-a-texto y TTS en streaming por frases, Podcast matutino de la casa a dos voces, Laboratorio de invitados NPC autónomos y bifurcación de líneas temporales con diferencias de Mente Interior, Estudio Génesis (6 arquetipos contrastantes con Llegada Orgánica) y física asimétrica de confidencias, Watch Party en vivo sin consumo en fotogramas estáticos, Identidad visual viva, Sala de guerra de ingeniería (Arquitecto, Constructor y QA implacable), Presencia ambiental con disparadores Stream Deck y [Guía de configuración inicial](docs/FIRST_TIME_SETUP.md). |
 | **[7.17.0](https://github.com/farena-ai/noetrel/releases/tag/v7.17.0)** | Memoria social persistente por persona en Discord/Telegram con aislamiento unidireccional de privacidad del propietario y matriz determinista de límites sociales y de intimidad (`stranger`–`intimate`), transcripciones/capítulos de YouTube y hojas de contacto storyboard con FFmpeg, coordinador de sala multi-compañero en Discord con reacciones y `(pass)`, presencia opcional en canales de voz de Discord (RTP AES-256-GCM + libopus), transferencia social entre chats, seguimientos naturales con horario silencioso, Inspector de turnos para el propietario y desplazamiento fijo en Hoy, Bandeja, Personas y Comunidad. |
 | **[7.16.2](https://github.com/farena-ai/noetrel/releases/tag/v7.16.2)** | Percepción universal y segura de enlaces públicos, tarjetas de Discord, GIFs, imágenes, vídeos, audio y PDFs en Discord, Telegram y salas vinculadas (redirecciones acortadas, OpenGraph/JSON-LD/extractos, oEmbed de YouTube/TikTok/Vimeo/X/Reddit/Spotify, clips de Klipy/Tenor/Giphy, texto completo de embeds, proxies CDN sin extensión y herencia en respuestas) más el parche de seguridad `parse5` 8.1.1 (CVE-2026-133245). |
 | **[7.16.1](https://github.com/farena-ai/noetrel/releases/tag/v7.16.1)** | Realismo completo en salas grupales web locales (voz personal, vínculo con el propietario, arcos filtrados por secretos, chistes internos, ritmo diario y memoria activa entre canales), control antieco y ruptura de muletillas, prioridad al mencionado, Rayos X mentales persistentes para todos los compañeros al recargar, filtrado de `inner_thought:` sin etiquetas, alivio de falsas verificaciones en bromas y depuración del grafo relacional. |

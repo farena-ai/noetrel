@@ -3,6 +3,14 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 7.18.0 (2026-12-23)
+
+- New: Multi-companion Discord Voice Broker (`discord-voice-broker.ts`) and sub-second streaming sentence-chunked TTS pipeline (`SentenceChunker`), coordinating shared Discord voice channels without overlap while preserving speaker-attributed voice memory and voice-to-text room continuity.
+- New: Morning House Podcast — two companions write and record a daily 60–90 second audio briefing in their own distinct voices covering your tasks, Living Community highlights and Noticeboard updates without leaking private chats or secrets.
+- New: Autonomous NPC Guest Actors & Timeline Forking Lab (`scenario-lab.ts`) with 5 built-in presets, Mind X-Ray transcripts, side-by-side branch comparison and exact Before-vs-After Inner Mind diffs, plus Companion Genesis Studio (6 contrasting starter archetypes with Organic Arrival baselines), interactive Living House social map inspection and asymmetric gossip/secret-keeping physics (`living-house.ts`).
+- New: Multi-companion Live Watch Party with zero-token static frame delta gating (`watch-party.ts`), Living Visual Identity mood/wardrobe presence state and per-person-tier-gated candid moment planner (`living-visuals.ts`), Adversarial Engineering War Room (`war-room.ts`: Architect, Builder and Ruthless QA Breaker fix loops in git worktrees) and Ambient Real-World Presence with scoped Stream Deck / Shortcuts hardware triggers (`ambient-presence.ts`).
+- New: Beginner-friendly First-Time Setup Guide (`docs/FIRST_TIME_SETUP.md`), in-app Glass House First-Time Setup Checklist and interactive `/help#first-time-718` walkthrough so new users can configure brains, voice, Discord, Living Community and hardware triggers in minutes.
+
 ## 7.17.0 (2026-12-23)
 
 - New: Persistent per-person Discord and Telegram social memory with a strict one-way owner privacy wall, paired with a per-person social and intimacy boundary matrix (`stranger`, `friend`, `flirty`, `romantic`, `intimate`) enforced deterministically before the model runs.

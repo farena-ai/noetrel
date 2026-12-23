@@ -3,8 +3,10 @@
  * Every endpoint operates strictly on the active companion's own settings and store.db.
  */
 import { cleanRealism, realismSettings } from '../conversation-flow.ts';
+import type { SocialTier } from '../exclusivity.ts';
 import { followThroughOf } from '../follow-through.ts';
 import { HttpError, readJson, send } from '../http.ts';
+import { livePresenceState, planCandidMoment } from '../living-visuals.ts';
 import { narrativeStoreOf, type LoreKind } from '../narrative-memory.ts';
 import { turnTraceOf, type TurnTrace } from '../turn-trace.ts';
 import { truncateAtSpoken } from '../voice-flow.ts';
@@ -90,6 +92,30 @@ export function createRealismRoutes(ctx: RouteCtx): RouteHandler {
       const next = cleanRealism({ ...cur, ...(b.realism && typeof b.realism === 'object' ? (b.realism as Record<string, unknown>) : b) });
       app.settings.update({ realism: next });
       send(res, 200, { realism: next });
+      return;
+    }
+
+    if (parts[1] === 'presence-state' && parts.length === 2 && method === 'GET') {
+      send(res, 200, { presence: livePresenceState(app) });
+      return;
+    }
+
+    if (parts[1] === 'candid-moment' && parts.length === 2 && method === 'POST') {
+      requireOwnerOnly();
+      const b = await readJson(req).catch(() => ({}) as Record<string, unknown>);
+      const tier = (['owner', 'stranger', 'friend', 'flirty', 'romantic', 'intimate'].includes(String(b.tier))
+        ? String(b.tier)
+        : 'owner') as 'owner' | SocialTier;
+      try {
+        const plan = planCandidMoment(app, {
+          sceneHint: typeof b.sceneHint === 'string' ? b.sceneHint : undefined,
+          tier,
+          adultChannel: b.adultChannel === true,
+        });
+        send(res, 200, { plan });
+      } catch (err) {
+        throw new HttpError(400, err instanceof Error ? err.message : String(err));
+      }
       return;
     }
 

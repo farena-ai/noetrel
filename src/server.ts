@@ -261,6 +261,7 @@ import { createHerRoutes } from './routes/her.ts';
 import { createWorkflowRoutes } from './routes/workflows.ts';
 import { createRealismRoutes } from './routes/realism.ts';
 import { createCommunityRoutes } from './routes/community.ts';
+import { createAmbientRoutes } from './routes/ambient.ts';
 import { createVoiceRoutes } from './routes/voice.ts';
 import { createLiveUpgrade } from './routes/live.ts';
 import { refuseUpgrade } from './ws.ts';
@@ -1546,6 +1547,7 @@ export function createSaraServer(opts: ServerOptions): Server {
   const workflowRoutes = createWorkflowRoutes(ctx);
   const realismRoutes = createRealismRoutes(ctx);
   const communityRoutes = createCommunityRoutes(ctx);
+  const ambientRoutes = createAmbientRoutes(ctx);
   const voiceRoutes = createVoiceRoutes(ctx);
   const homeAssistantApi = createHomeAssistantApi(ctx);
   // U4.25: the browser extension (src/routes/extension.ts; docs/EXTENSION.md).
@@ -1951,6 +1953,8 @@ export function createSaraServer(opts: ServerOptions): Server {
     if (a === 'phone' && (await phoneRoutes.publicRoutes(req, res, method, parts)) !== NEXT) return;
     // R4: a Shortcuts token is its own credential, for /api/shortcuts/{share,ask,widget} only.
     if (a === 'shortcuts' && (await shortcutRoutes.publicRoutes(req, res, method, parts)) !== NEXT) return;
+    // 7.18.0: Scoped Stream Deck / hardware ambient trigger token (`X-Ambient-Token`), owner-only server.
+    if (a === 'ambient' && (await ambientRoutes.publicRoutes(req, res, method, parts)) !== NEXT) return;
     // W4.5: the family screen's own token is its credential, for /api/family-screen/* only (src/family-screen.ts).
     if (a === 'family-screen') return familyScreenRoutes(app, req, res, method, parts, clientIp(req, opts.trustProxy));
     // T121: a workspace page in the viewer and the files beside it; its unguessable key is the credential (src/documents/workspace-view.ts).
@@ -2936,6 +2940,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     if ((await workflowRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await realismRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await communityRoutes(req, res, method, parts)) !== NEXT) return;
+    if ((await ambientRoutes(req, res, method, parts)) !== NEXT) return;
 
     // Voice: voice settings and notes, calls (ringing), video frames, push notifications, live-call status: src/routes/voice.ts.
     // Phase 126: Hey Sara: phrases, devices, the claim and the wake turn: src/routes/wake.ts.

@@ -58,7 +58,10 @@ import { alwaysRespondInChannel, alwaysRespondModelFor, channelAccess, forServer
 import { placeExtra } from './place-setup.ts';
 import { discordSocialBroker, DiscordSocialBroker, parseDiscordSocialDirective, secondaryBrokerCue } from './discord-social-broker.ts';
 import { DiscordVoiceSession, type VoiceServerPayload, type VoiceSessionStatus, type VoiceStatePayload, type VoiceUtterance } from './discord-voice.ts';
+import { discordVoiceBroker, DiscordVoiceBroker, secondaryVoiceCue } from './discord-voice-broker.ts';
+import { narrativeStoreOf } from '../narrative-memory.ts';
 import { relationshipGraphOf } from '../relationship-graph.ts';
+import { SentenceChunker } from '../voice-flow.ts';
 
 export interface DiscordSettings {
   enabled: boolean;
@@ -361,13 +364,14 @@ export class DiscordBridge {
   /** 7.16.2: optional test seams for public link previews and Discord embed unfurl wait. */
   readonly #linkPreviewSeams: LinkPreviewSeams | undefined;
   readonly #previewWaitMs: number;
-  /** 7.17.0: In-process multi-companion Discord social broker & native voice channel engine. */
+  /** 7.17.0 / 7.18.0: In-process multi-companion Discord social + voice broker & native voice channel engine. */
   readonly #broker: DiscordSocialBroker;
+  readonly #voiceBroker: DiscordVoiceBroker;
   readonly #voice: DiscordVoiceSession;
   readonly #voiceNames = new Map<string, string>();
   #voiceBusy = false;
 
-  constructor(app: AppContext, opts: { api?: string; gateway?: string; connect?: GatewayConnect; clock?: Clock; reconnectMs?: number; linkPreviewSeams?: LinkPreviewSeams; previewWaitMs?: number; broker?: DiscordSocialBroker } = {}) {
+  constructor(app: AppContext, opts: { api?: string; gateway?: string; connect?: GatewayConnect; clock?: Clock; reconnectMs?: number; linkPreviewSeams?: LinkPreviewSeams; previewWaitMs?: number; broker?: DiscordSocialBroker; voiceBroker?: DiscordVoiceBroker } = {}) {
     this.#app = app;
     this.#api = opts.api ?? 'https://discord.com/api/v10';
     this.#gateway = opts.gateway ?? 'wss://gateway.discord.gg/?v=10&encoding=json';
@@ -377,6 +381,7 @@ export class DiscordBridge {
     this.#linkPreviewSeams = opts.linkPreviewSeams;
     this.#previewWaitMs = opts.previewWaitMs ?? 1500;
     this.#broker = opts.broker ?? discordSocialBroker;
+    this.#voiceBroker = opts.voiceBroker ?? discordVoiceBroker;
     this.#voice = new DiscordVoiceSession({
       sendGateway: (payload) => this.#sock?.send(JSON.stringify(payload)),
       onUtterance: (u) => void this.#onVoiceUtterance(u),
@@ -389,6 +394,7 @@ export class DiscordBridge {
   }
 
   leaveVoice(): void {
+    this.#voiceBroker.unregisterPresence(this.#app.companionId ?? 'main');
     this.#voice.leave();
   }
 
@@ -676,6 +682,7 @@ export class DiscordBridge {
 
   stop(): void {
     this.#broker.unregister(this.#app.companionId ?? 'main');
+    this.#voiceBroker.unregisterPresence(this.#app.companionId ?? 'main');
     this.#voice.leave();
     this.#addresses.clear();
     this.#floor.clear();
@@ -2005,10 +2012,17 @@ export class DiscordBridge {
           return;
         }
         this.#voice.join(guildId, targetVc, this.#me.id);
+        this.#voiceBroker.registerPresence({
+          guildId,
+          channelId: targetVc,
+          companionId: this.#app.companionId ?? 'main',
+          companionName: this.#app.persona.name,
+        });
         await this.send(msg.channel_id, this.#tr('Joining your voice channel now.'));
         return;
       }
       if (leaveReq && (fromOwner || cfg.allowServers)) {
+        this.#voiceBroker.unregisterPresence(this.#app.companionId ?? 'main');
         this.#voice.leave();
         await this.send(msg.channel_id, this.#tr('Left the voice channel.'));
         return;
@@ -2623,18 +2637,48 @@ export class DiscordBridge {
     return this.#app.store.createConversation({ title, titleSource: 'placeholder', channel, channelKey: channelId, partner, projectId: channelProjectId(this.#app, channel) });
   }
 
-  /** 7.17.0: Handle a spoken utterance heard in a Discord voice channel (STT -> companion turn -> TTS -> Opus RTP). */
+  /** 7.17.0 / 7.18.0: Multi-companion coordinated Discord voice utterance (Voice Broker + SSRC memory + streaming sentence-chunked TTS). */
   async #onVoiceUtterance(u: VoiceUtterance): Promise<void> {
     if (this.#voiceBusy || this.#stopped || privateLocalOn()) return;
     const cfg = discordSettings(this.#app);
     if (!cfg.voiceChannels) return;
     this.#voiceBusy = true;
+    const companionId = this.#app.companionId ?? 'main';
+    const myName = this.#app.persona.name;
+    const uttKey = `${u.userId}:${Math.floor(Date.now() / 4000)}`;
+    let claimed = false;
+    let finalSpoken = '';
     try {
       const speech = speechOf(this.#app);
       const heard = (await speech.transcribe(u.wav)).trim();
       if (!heard || heard.length < 2) return;
       const fromOwner = isDiscordOwner(cfg, u.userId);
       const speakerName = this.#voiceNames.get(u.userId) ?? (fromOwner ? (this.#app.settings.get().ownerName?.trim() || 'Owner') : 'someone');
+
+      // Record into shared live voice transcript ring buffer for voice-to-text continuity.
+      this.#voiceBroker.recordVoiceLine(u.channelId, {
+        speakerId: u.userId,
+        speakerName,
+        isCompanion: false,
+        text: heard,
+      });
+
+      // Multi-companion floor coordination: rank addressed > affinity > fair rotation so companions never talk over each other.
+      const addressed = new RegExp(`\\b${myName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(heard);
+      let affinity = 0;
+      try {
+        const edge = relationshipGraphOf(this.#app.store.db).getEdge('person', `discord:${u.userId}`);
+        if (edge) affinity = (edge.warmth + edge.trust) / 2;
+      } catch { /* best-effort */ }
+      const claim = await this.#voiceBroker.claim(u.channelId, uttKey, {
+        companionId,
+        companionName: myName,
+        addressed,
+        affinity,
+      });
+      claimed = true;
+      if (claim.yield || !this.#voice.status().connected) return;
+
       const conv = this.#app.store.currentChannelConversation('discord-voice', u.channelId, 'partner') ??
         this.#app.store.createConversation({
           title: `Discord voice ${u.channelId.slice(-4)}`,
@@ -2644,25 +2688,107 @@ export class DiscordBridge {
           partner: 'people in a Discord voice channel',
           projectId: channelProjectId(this.#app, 'discord'),
         });
+
+      // Speaker-attributed social memory & one-way social working-mind beat (never leaks owner secrets into voice).
+      try {
+        if (!fromOwner) {
+          relationshipGraphOf(this.#app.store.db).observeInteraction({
+            entityKind: 'person',
+            entityId: `discord:${u.userId}`,
+            entityName: speakerName,
+            text: heard,
+            nowIso: this.#app.now().toISOString(),
+          });
+        }
+        narrativeStoreOf(this.#app.store.db).recordWorkingBeat({
+          channel: 'discord-voice',
+          conversationId: conv.id,
+          space: 'social',
+          summary: `Discord voice (${speakerName}): ${heard.slice(0, 140)}`,
+          nowIso: this.#app.now().toISOString(),
+        });
+      } catch { /* best-effort */ }
+
+      const secondaryCue = claim.role === 'secondary' ? secondaryVoiceCue(claim.peerSpeech, myName) : '';
+      const voiceCtx = this.#voiceBroker.recentVoiceContext(u.channelId);
+      const roomNow = [voiceCtx, secondaryCue].filter(Boolean).join('\n');
       const content = `[${speakerName}]: ${heard}`;
       const { runTurn } = await import('../chat.ts');
+
+      // Sub-second streaming sentence-chunked TTS pipeline: speak sentence #1 while sentence #2 is still generating.
+      const chunker = new SentenceChunker({ minChars: 28, softMaxChars: 115 });
+      const speakQueue: string[] = [];
+      let playing = false;
+      let abortedSpeak = false;
+      const drainSpeak = async (): Promise<void> => {
+        if (playing) return;
+        playing = true;
+        try {
+          while (speakQueue.length && !abortedSpeak && this.#voice.status().connected) {
+            const sentence = speakQueue.shift()!;
+            if (!sentence || /^\(pass\)$/i.test(sentence)) continue;
+            const audio = await speech.speak(sentence, undefined, { reply: true, call: true });
+            const ext = audio.type.includes('wav') ? 'wav' : audio.type.includes('ogg') ? 'ogg' : 'mp3';
+            const ok = await this.#voice.speakAudio(audio.data, ext);
+            if (!ok) {
+              abortedSpeak = true;
+              break;
+            }
+          }
+        } finally {
+          playing = false;
+        }
+      };
+
+      let playChain: Promise<void> = Promise.resolve();
       let spoken = '';
+      let replaced = false;
       for await (const ev of runTurn(this.#app, conv.id, content, undefined, {
         talk: true,
         noTools: true,
+        ...(roomNow ? { roomNow } : {}),
         partnerAuthor: { platform: 'discord', id: u.userId, name: speakerName, ...(fromOwner ? { owner: true } : {}) },
       })) {
-        if (ev.type === 'token') spoken += ev.text;
-        else if (ev.type === 'replace') spoken = ev.text;
+        if (ev.type === 'token') {
+          spoken += ev.text;
+          if (!replaced && !abortedSpeak && !/^\s*\(pass\)/i.test(spoken)) {
+            const ready = chunker.push(ev.text);
+            if (ready.length) {
+              speakQueue.push(...ready);
+              playChain = playChain.then(() => drainSpeak());
+            }
+          }
+        } else if (ev.type === 'replace') {
+          spoken = ev.text;
+          replaced = true;
+          chunker.reset();
+        }
       }
       const clean = spoken.trim();
-      if (!clean || !this.#voice.status().connected) return;
-      const audio = await speech.speak(clean, undefined, { reply: true, call: true });
-      const ext = audio.type.includes('wav') ? 'wav' : audio.type.includes('ogg') ? 'ogg' : 'mp3';
-      await this.#voice.speakAudio(audio.data, ext);
+      if (!clean || /^\(pass\)$/i.test(clean) || !this.#voice.status().connected) {
+        abortedSpeak = true;
+        await playChain;
+        return;
+      }
+      finalSpoken = clean;
+      if (replaced) {
+        if (!abortedSpeak) {
+          speakQueue.length = 0;
+          speakQueue.push(clean);
+          await drainSpeak();
+        }
+      } else {
+        const tail = chunker.flush();
+        if (tail.length && !abortedSpeak) {
+          speakQueue.push(...tail);
+          playChain = playChain.then(() => drainSpeak());
+        }
+        await playChain;
+      }
     } catch (err) {
       debugLine(this.#app.log, () => `discord voice utterance: ${(err as Error).message}`);
     } finally {
+      if (claimed) this.#voiceBroker.finish(u.channelId, uttKey, companionId, myName, finalSpoken);
       this.#voiceBusy = false;
     }
   }

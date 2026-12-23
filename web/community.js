@@ -4,6 +4,7 @@
  * Zero inline styles; all controls use semantic CSS classes and accessible markup.
  */
 import { t } from './naming.js';
+import { renderHouseWarRoomTab, renderPodcastWatchTab, renderPulseExtras, renderScenarioLabTab } from './community-next.js';
 
 const $ = (s) => document.querySelector(s);
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -309,11 +310,25 @@ async function renderActiveTab() {
   const body = makeEl('div');
   if (!sameTab || !host.childNodes.length) host.replaceChildren(makeEl('p', 'muted small', t('Loading…')));
   try {
-    if (activeTab === 'pulse') await renderPulseTab(body);
+    const nextDeps = {
+      api: ctx.api,
+      companions: ctx.companions,
+      refresh: () => renderActiveTab(),
+      switchTab: (tab) => {
+        activeTab = tab;
+        paintTabBar();
+        void renderActiveTab();
+      },
+      closeDialog: () => $('#community-dialog')?.close(),
+    };
+    if (activeTab === 'pulse') await renderPulseTab(body, nextDeps);
     else if (activeTab === 'hangouts') await renderHangoutsTab(body);
     else if (activeTab === 'board') await renderBoardProjectsTab(body);
     else if (activeTab === 'council') await renderCouncilTab(body);
     else if (activeTab === 'mind') await renderMindTab(body);
+    else if (activeTab === 'podcast') await renderPodcastWatchTab(body, nextDeps);
+    else if (activeTab === 'lab') await renderScenarioLabTab(body, nextDeps);
+    else if (activeTab === 'house') await renderHouseWarRoomTab(body, nextDeps);
     else if (activeTab === 'settings') await renderSettingsTab(body);
   } catch (err) {
     body.replaceChildren(makeEl('p', 'error', err.message));
@@ -374,7 +389,8 @@ function renderRelationshipSvg(nodes, edges) {
   return wrap;
 }
 
-async function renderPulseTab(body) {
+async function renderPulseTab(body, nextDeps) {
+  if (nextDeps) await renderPulseExtras(body, nextDeps);
   const pulse = await ctx.api('/community/pulse');
   const topGrid = makeEl('div', 'comm-grid');
 

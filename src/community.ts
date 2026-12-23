@@ -183,7 +183,7 @@ export interface CouncilRecord {
 
 export interface DigestEntry {
   id: number;
-  kind: 'hangout' | 'board' | 'project' | 'council' | 'arrival' | 'sleep' | 'studio';
+  kind: 'hangout' | 'board' | 'project' | 'council' | 'arrival' | 'sleep' | 'studio' | 'podcast' | 'scenario' | 'warroom';
   title: string;
   summary: string;
   refId: string | null;

@@ -5,6 +5,8 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { strictAgents } from '../agent-boundary.ts';
+import { AmbientPresenceStore } from '../ambient-presence.ts';
+import { discordVoiceBroker } from '../bridges/discord-voice-broker.ts';
 import {
   buildGlassHousePulse,
   cleanCommunitySettings,
@@ -20,16 +22,34 @@ import { runCompanionStudio } from '../companion-studio.ts';
 import { runBlindedCouncil } from '../council.ts';
 import { GROUP_CHANNEL, groupRooms } from '../group.ts';
 import type { RoundMember } from '../group-round.ts';
+import { generateHousePodcast, HousePodcastStore } from '../house-podcast.ts';
 import { HttpError, readJson, SECURITY_HEADERS, send, validWorkspace } from '../http.ts';
+import { en } from '../i18n.ts';
 import { innerMindOf } from '../inner-mind.ts';
+import {
+  buildLivingHouseGraph,
+  evaluateGossipTransfer,
+  GENESIS_ARCHETYPES,
+  GossipLedgerStore,
+  spawnGenesisCompanion,
+} from '../living-house.ts';
 import { localDate } from '../memory-worker.ts';
 import { providerHealth } from '../model-cascade.ts';
 import { narrativeStoreOf } from '../narrative-memory.ts';
 import { relationshipGraphOf, secretMatcher } from '../relationship-graph.ts';
+import {
+  compareRoomBranches,
+  forkRoomTimeline,
+  NPC_SCENARIO_PRESETS,
+  runNpcScenario,
+  ScenarioLabStore,
+} from '../scenario-lab.ts';
 import { runCuriosityFollowThrough, runSleepConsolidation } from '../sleep-consolidation.ts';
 import { savePersona } from '../studio.ts';
 import { detectMinorSexualContent, MINOR_BLOCK_REPLY } from '../safety.ts';
 import { workspacesBase } from '../tools/workspace.ts';
+import { runAdversarialWarRoom, WarRoomStore } from '../war-room.ts';
+import { watchPartyHub } from '../watch-party.ts';
 import { formatWorkspaceGitNote, workspaceStatus } from '../workspace-git.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
 
@@ -721,6 +741,304 @@ export function createCommunityRoutes(ctx: RouteCtx): RouteHandler {
           if (!snap) throw new HttpError(404, 'Snapshot not found.');
           savePersona(target.app, { ...target.app.persona, traits: { ...(target.app.persona.traits ?? {}), ...(snap.traits as Record<string, unknown>) } as typeof target.app.persona.traits });
           return send(res, 200, { ok: true, restored: snap });
+        }
+      }
+    }
+
+    // 8. 7.18.0: First-Time Easy Setup Readiness Checklist
+    if (sub === 'setup-checklist' && !p2 && method === 'GET') {
+      const s = mainApp.settings.get();
+      const cfg = communitySettingsOf(s);
+      const companions = cm.all();
+      const hasBrain = Boolean((s.providers ?? []).length > 0 && (s.defaultModel || (s.providers ?? []).some((p) => p.defaultModel)));
+      const hasVoice = Boolean((mainApp.voice?.voices().length ?? 0) > 0 || (s.voice?.tts && s.voice.tts !== 'off'));
+      const hasDiscord = companions.some((c) => Boolean(c.app.settings.get().discord?.enabled && c.app.settings.get().discord?.ownerUserId));
+      const hasDiscordVoice = companions.some((c) => Boolean(c.app.settings.get().discord?.voiceChannels));
+      const pStore = new HousePodcastStore(store.db, rootDir);
+      const hasPodcast = pStore.list(1).length > 0;
+      const ambTokens = new AmbientPresenceStore(store.db).listTokens().length;
+      const items = [
+        { id: 'brain', done: hasBrain, title: en('Connect an AI brain'), detail: en('Pick local Ollama (free), your Claude/Codex/Grok subscription, or an API key in Settings -> Models & usage.'), action: 'settings:models-providers' },
+        { id: 'companions', done: companions.length >= 2, title: en('Add a second companion'), detail: en('Use Companion Genesis Studio to spawn contrasting personalities so your house comes alive.'), action: 'tab:house' },
+        { id: 'community', done: cfg.enabled, title: en('Enable Living Community + budget cap'), detail: en('Pick a cheap or local model and a daily cap (e.g., $0.50/day or free local Ollama) in Guardrails & Model.'), action: 'tab:settings' },
+        { id: 'voice', done: hasVoice, title: en('Turn on Voice & Morning House Podcast'), detail: en('Install free local Kokoro/Piper voices or pick a cloud voice in Settings -> Voice, then generate a podcast.'), action: 'tab:podcast' },
+        { id: 'discord', done: hasDiscord, title: en('Connect Discord or Telegram'), detail: en('Link your Discord bot in Settings -> Connections -> Apps and services -> Discord to chat, share links/videos, and set per-person boundaries.'), action: 'settings:co-discord' },
+        { id: 'discord-voice', done: hasDiscordVoice, title: en('Enable Discord Voice Channels'), detail: en('Turn on Discord Voice Channel Presence in Settings -> Connections -> Apps and services -> Discord, then say /voice join in Discord.'), action: 'settings:co-discord' },
+        { id: 'podcast', done: hasPodcast, title: en('Generate your first Morning House Podcast'), detail: en('Let two companions record a 60–90s morning show recapping your day and their latest highlights.'), action: 'tab:podcast' },
+        { id: 'ambient', done: ambTokens > 0, title: en('Connect Stream Deck / Shortcuts (optional)'), detail: en('Create a 1-click hardware trigger token for Focus mode, Morning Podcast, or the Private Local kill-switch.'), action: 'tab:ambient' },
+      ];
+      return send(res, 200, {
+        doneCount: items.filter((i) => i.done).length,
+        totalCount: items.length,
+        items,
+      });
+    }
+
+    // 9. 7.18.0 Pillar 1: Active Multi-Companion Discord Voice Channels
+    if (sub === 'voice-rooms' && !p2 && method === 'GET') {
+      return send(res, 200, { channels: discordVoiceBroker.activeChannels() });
+    }
+
+    // 10. 7.18.0 Pillar 2: Morning House Podcast (Two-Companion Audio Briefing)
+    if (sub === 'podcasts') {
+      const pStore = new HousePodcastStore(store.db, rootDir);
+      if (!p2 && method === 'GET') {
+        return send(res, 200, { podcasts: pStore.list(20) });
+      }
+      if (p2 === 'generate' && !p3 && method === 'POST') {
+        const body = await readJson(req).catch(() => ({}) as Record<string, unknown>);
+        const hostIds = Array.isArray(body.hostIds) ? body.hostIds.map(String) : undefined;
+        const topic = typeof body.topic === 'string' ? body.topic : undefined;
+        const voice = body.voice === 'chosen' ? 'chosen' : 'local';
+        try {
+          const out = await generateHousePodcast({
+            cm,
+            communityStore: store,
+            podcastStore: pStore,
+            ...(hostIds?.length ? { hostIds } : {}),
+            ...(topic ? { topic } : {}),
+            voice,
+          });
+          return send(res, 201, out);
+        } catch (err) {
+          throw new HttpError(400, err instanceof Error ? err.message : String(err));
+        }
+      }
+      const pid = Number(p2);
+      if (Number.isInteger(pid) && pid > 0) {
+        if (p3 === 'audio' && method === 'GET') {
+          const found = pStore.audioBytes(pid);
+          if (!found) throw new HttpError(404, 'Podcast audio not found.');
+          res.writeHead(200, {
+            'content-type': found.mime,
+            'content-length': String(found.bytes.length),
+            'cache-control': 'private, max-age=300',
+            ...SECURITY_HEADERS,
+          });
+          res.end(found.bytes);
+          return;
+        }
+        if (!p3 && method === 'DELETE') {
+          if (!pStore.delete(pid)) throw new HttpError(404, 'Podcast not found.');
+          return send(res, 200, { ok: true });
+        }
+      }
+    }
+
+    // 11. 7.18.0 Pillar 3: Autonomous NPC Guest Actors & Timeline Forking / Inner Mind Diff Lab
+    if (sub === 'lab') {
+      const labStore = new ScenarioLabStore(store.db);
+      if (p2 === 'presets' && !p3 && method === 'GET') {
+        return send(res, 200, { presets: NPC_SCENARIO_PRESETS });
+      }
+      if (p2 === 'runs' && !p3 && method === 'GET') {
+        return send(res, 200, { runs: labStore.listRuns(20) });
+      }
+      if (p2 === 'npc-run' && !p3 && method === 'POST') {
+        const body = await readJson(req).catch(() => ({}) as Record<string, unknown>);
+        const memberIds = Array.isArray(body.memberIds) && body.memberIds.length
+          ? body.memberIds.map(String)
+          : cm.all().slice(0, 2).map((c) => c.id);
+        const whispers: Record<string, string> = {};
+        if (body.whispers && typeof body.whispers === 'object') {
+          for (const [k, v] of Object.entries(body.whispers as Record<string, unknown>)) {
+            if (typeof v === 'string' && v.trim()) whispers[k] = v.trim();
+          }
+        }
+        try {
+          const resRun = await runNpcScenario({
+            cm,
+            rootDir,
+            communityStore: store,
+            labStore,
+            memberIds,
+            presetId: typeof body.presetId === 'string' ? body.presetId : undefined,
+            npcName: typeof body.npcName === 'string' ? body.npcName : undefined,
+            npcPersona: body.npcPersona != null && String(body.npcPersona).trim() ? String(body.npcPersona) : undefined,
+            hiddenMotive: typeof body.hiddenMotive === 'string' ? body.hiddenMotive : undefined,
+            openingCue: typeof body.openingCue === 'string' ? body.openingCue : undefined,
+            rounds: body.rounds !== undefined ? Number(body.rounds) : 2,
+            ...(Object.keys(whispers).length ? { whispers } : {}),
+          });
+          return send(res, 201, resRun);
+        } catch (err) {
+          throw new HttpError(400, err instanceof Error ? err.message : String(err));
+        }
+      }
+      if (p2 === 'branches') {
+        if (!p3 && method === 'GET') {
+          const parentRoomId = new URL(req.url ?? '/', 'http://x').searchParams.get('roomId') || undefined;
+          return send(res, 200, { branches: labStore.listBranches(parentRoomId, 25), rooms: groupRooms(rootDir).list().slice(0, 25) });
+        }
+        const bid = Number(p3);
+        if (Number.isInteger(bid) && bid > 0 && p4 === 'diff' && method === 'GET') {
+          try {
+            return send(res, 200, compareRoomBranches(cm, rootDir, labStore, bid));
+          } catch (err) {
+            throw new HttpError(404, err instanceof Error ? err.message : String(err));
+          }
+        }
+      }
+      if (p2 === 'fork' && !p3 && method === 'POST') {
+        const body = await readJson(req);
+        const roomId = String(body.roomId ?? '').trim();
+        if (!roomId) throw new HttpError(400, 'roomId is required.');
+        try {
+          const forked = forkRoomTimeline({
+            cm,
+            rootDir,
+            labStore,
+            roomId,
+            ...(body.upToIndex !== undefined ? { upToIndex: Number(body.upToIndex) } : {}),
+            ...(typeof body.label === 'string' ? { label: body.label } : {}),
+            ...(typeof body.twist === 'string' ? { twist: body.twist } : {}),
+          });
+          return send(res, 201, forked);
+        } catch (err) {
+          throw new HttpError(400, err instanceof Error ? err.message : String(err));
+        }
+      }
+    }
+
+    // 12. 7.18.0 Pillar 4: Living House Social Map, Asymmetric Gossip Physics & Companion Genesis Studio
+    if (sub === 'house') {
+      if (p2 === 'graph' && !p3 && method === 'GET') {
+        return send(res, 200, buildLivingHouseGraph(cm, store));
+      }
+      if (p2 === 'gossip-check' && !p3 && method === 'POST') {
+        const body = await readJson(req);
+        const sourceId = String(body.sourceId ?? '').trim();
+        const holderId = String(body.holderId ?? '').trim();
+        const topic = String(body.topic ?? '').replace(/\s+/g, ' ').trim().slice(0, 140);
+        const targetName = String(body.targetName ?? mainApp.settings.get().ownerName ?? 'Owner').trim().slice(0, 60);
+        const targetIsOwner = body.targetIsOwner !== false;
+        const src = cm.get(sourceId);
+        const holder = cm.get(holderId);
+        if (!src || !holder || !topic) throw new HttpError(400, 'sourceId, holderId, and topic are required.');
+        const graph = relationshipGraphOf(holder.app.store.db);
+        const secrets = graph.listSecrets({ activeOnly: true, limit: 30 });
+        const protectedBySecret = secrets.some(
+          (s) =>
+            topic.toLowerCase().includes(s.topic.toLowerCase()) &&
+            (s.keepFrom.includes('*') || s.keepFrom.some((k) => k.toLowerCase() === targetName.toLowerCase())),
+        );
+        const srcEdge = graph.getEdge('companion', src.id);
+        const targetEdge = targetIsOwner ? graph.getEdge('owner', 'owner') : graph.listEdges().find((e) => e.entityName.toLowerCase() === targetName.toLowerCase());
+        const traits = (holder.app.persona.traits ?? {}) as Record<string, number>;
+        const holderDiscretion = Math.max(0.2, Math.min(0.95, 1 - ((traits.talkative ?? 5) / 14)));
+        const decision = evaluateGossipTransfer({
+          topic,
+          protectedBySecret,
+          holderDiscretion,
+          trustWithSource: srcEdge?.trust ?? 0.5,
+          warmthWithTarget: targetEdge?.warmth ?? 0.5,
+          loyaltyToOwner: targetEdge?.loyalty ?? 0.75,
+          targetIsOwner,
+        });
+        const entry = new GossipLedgerStore(store.db).record({
+          sourceId: src.id,
+          sourceName: src.app.persona.name,
+          holderId: holder.id,
+          holderName: holder.app.persona.name,
+          targetName,
+          topic,
+          ...decision,
+          createdAt: mainApp.now().toISOString(),
+        });
+        return send(res, 200, { entry });
+      }
+    }
+
+    if (sub === 'genesis') {
+      if (p2 === 'archetypes' && !p3 && method === 'GET') {
+        return send(res, 200, { archetypes: GENESIS_ARCHETYPES });
+      }
+      if (p2 === 'spawn' && !p3 && method === 'POST') {
+        const body = await readJson(req);
+        const archetypeId = String(body.archetypeId ?? '').trim();
+        if (!archetypeId) throw new HttpError(400, 'Pick an archetype first.');
+        const pronouns = body.pronouns === 'he' || body.pronouns === 'they' ? body.pronouns : 'she';
+        try {
+          const out = await spawnGenesisCompanion({
+            cm,
+            communityStore: store,
+            archetypeId,
+            ...(typeof body.name === 'string' && body.name.trim() ? { name: body.name.trim() } : {}),
+            pronouns,
+            arrivalHangout: body.arrivalHangout === true,
+          });
+          return send(res, 201, out);
+        } catch (err) {
+          throw new HttpError(400, err instanceof Error ? err.message : String(err));
+        }
+      }
+    }
+
+    // 13. 7.18.0 Pillar 5: Multi-Companion Live Watch Party
+    if (sub === 'watch-party') {
+      if (p2 === 'status' && !p3 && method === 'GET') {
+        return send(res, 200, { sessions: watchPartyHub.status() });
+      }
+      if (p2 === 'frame' && !p3 && method === 'POST') {
+        const body = await readJson(req);
+        const memberIds = Array.isArray(body.memberIds) && body.memberIds.length
+          ? body.memberIds.map(String)
+          : cm.all().slice(0, 2).map((c) => c.id);
+        try {
+          const out = await watchPartyHub.processFrame(cm, {
+            sessionId: String(body.sessionId ?? 'default'),
+            title: typeof body.title === 'string' ? body.title : undefined,
+            note: typeof body.note === 'string' ? body.note : undefined,
+            memberIds,
+            imageBase64: String(body.imageBase64 ?? ''),
+            mime: typeof body.mime === 'string' ? body.mime : 'image/jpeg',
+            force: body.force === true,
+            minIntervalMs: body.minIntervalMs !== undefined ? Number(body.minIntervalMs) : undefined,
+          });
+          return send(res, 200, out);
+        } catch (err) {
+          throw new HttpError(400, err instanceof Error ? err.message : String(err));
+        }
+      }
+      if (p2 && !p3 && method === 'DELETE') {
+        return send(res, 200, { ok: watchPartyHub.clearSession(p2) });
+      }
+    }
+
+    // 14. 7.18.0 Pillar 7: Adversarial Multi-Companion Engineering War Room
+    if (sub === 'war-room') {
+      const warStore = new WarRoomStore(store.db);
+      if (p2 === 'runs' && !p3 && method === 'GET') {
+        return send(res, 200, { runs: warStore.list(20) });
+      }
+      if (p2 === 'runs' && p3 && method === 'GET') {
+        const wid = Number(p3);
+        if (!Number.isInteger(wid) || wid <= 0) throw new HttpError(400, 'Invalid war room run id.');
+        const run = warStore.get(wid);
+        if (!run) throw new HttpError(404, 'War room run not found.');
+        return send(res, 200, { run });
+      }
+      if (p2 === 'run' && !p3 && method === 'POST') {
+        const body = await readJson(req);
+        const goal = String(body.goal ?? '').trim();
+        if (!goal) throw new HttpError(400, 'Describe a build goal for the Adversarial War Room.');
+        const workspace = validWorkspace(body.workspace ?? 'main');
+        const memberIds = Array.isArray(body.memberIds) && body.memberIds.length ? body.memberIds.map(String) : undefined;
+        try {
+          const run = await runAdversarialWarRoom({
+            cm,
+            rootDir,
+            communityStore: store,
+            warStore,
+            goal,
+            workspace,
+            ...(memberIds?.length ? { memberIds } : {}),
+            maxRounds: body.maxRounds !== undefined ? Number(body.maxRounds) : 2,
+            createWorktree: body.createWorktree !== false,
+          });
+          return send(res, 201, { run });
+        } catch (err) {
+          throw new HttpError(400, err instanceof Error ? err.message : String(err));
         }
       }
     }

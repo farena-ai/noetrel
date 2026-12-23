@@ -5,6 +5,9 @@
   "agenda": {
     "1": "535eb7a414f400f6"
   },
+  "ambient_presence": {
+    "1": "342e6146fa90aede"
+  },
   "apns": {
     "1": "68116f09186af2a8"
   },
@@ -53,6 +56,18 @@
   "community": {
     "1": "1907f593c48a7a15",
     "2": "3db5192009039b85"
+  },
+  "community_gossip": {
+    "1": "93ef29ad92a0bbad"
+  },
+  "community_podcasts": {
+    "1": "46d4f6bcf50d3ef3"
+  },
+  "community_scenarios": {
+    "1": "e5a9ea9d20dc576a"
+  },
+  "community_war_rooms": {
+    "1": "ffa4c365229098a4"
   },
   "conversation_atmosphere": {
     "1": "88d972215ed2d023"

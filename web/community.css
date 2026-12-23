@@ -422,6 +422,84 @@ dialog.community-dialog {
   align-items: start;
 }
 
+/* ---- 7.18.0 Podcast, Watch Party, Scenario Lab, Genesis, War Room & Ambient Presence ---- */
+.comm-setup-card {
+  margin-bottom: 12px;
+}
+
+.comm-setup-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.comm-setup-list {
+  margin-top: 10px;
+}
+
+.comm-setup-done {
+  opacity: 0.72;
+}
+
+.comm-guide-link {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.comm-voice-strip {
+  margin-bottom: 12px;
+}
+
+.comm-audio-player {
+  width: 100%;
+  margin: 6px 0;
+}
+
+.comm-inline-details {
+  margin-top: 6px;
+}
+
+.comm-script-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.comm-thought-line {
+  padding-left: 12px;
+  border-left: 2px solid var(--accent);
+}
+
+.comm-diff-line {
+  color: var(--accent);
+}
+
+.comm-diff-panel {
+  margin-top: 10px;
+}
+
+.comm-arch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.comm-arch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 @media (max-width: 780px) {
   .comm-hangout-split {
     grid-template-columns: 1fr;

@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.17.0 — **Hyperrealistische Sozialpräsenz, Discord-Sprachkanäle, Video-Storyboards & Antwort-Inspektor** · Personenbezogenes Discord/Telegram-Gedächtnis & Intimitätsmatrix, YouTube-Transkripte & FFmpeg-Storyboards, Multi-Gefährten-Discord-Koordination mit Reaktionen, native Discord-Sprachkanäle, natürliche Rückfragen, Antwort-Inspektor („Warum?“) und feste Scroll-Position überall. [Was sich geändert hat](#was-ist-neu)
+> **Status:** 7.18.0 — **Multi-Gefährten-Sprachkanäle, Morgen-Podcast, Szenario-Labor, War Room & Erst-Einrichtung** · Multi-Gefährten-Discord-Voice-Broker & Streaming-TTS, Morgen-Haus-Podcast mit zwei Stimmen, Autonomes NPC-Gast-Labor & Zeitlinien-Forking mit Inner-Mind-Diff, Gefährten-Genesis-Studio & Geheimnis-Physik, Live-Watch-Party, Adversarial Engineering War Room, Stream-Deck-Trigger und [Erst-Einrichtungs-Guide](docs/FIRST_TIME_SETUP.md). [Was sich geändert hat](#was-ist-neu)
 >
 > Verfügbare Installationsprogramme und Angaben zur Signatur findest du in der [aktuellen Version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Einminütige Anleitungen, aufgenommen auf einem Testserver mit einem lokalen Mod
 
 ## Was ist neu
 
+- **7.18.0** · Multi-Gefährten-Discord-Voice-Broker & Streaming-TTS, Morgen-Haus-Podcast mit zwei Stimmen, Autonomes NPC-Labor & Zeitlinien-Forking mit Inner-Mind-Diff, Gefährten-Genesis-Studio, Live-Watch-Party, Engineering War Room, Stream-Deck-Trigger und [Erst-Einrichtungs-Guide](docs/FIRST_TIME_SETUP.md).
 - **7.17.0** · Personenbezogenes Discord/Telegram-Gedächtnis & Intimitätsmatrix, YouTube-Transkripte & FFmpeg-Storyboards, Multi-Gefährten-Discord-Koordination mit Reaktionen & nativen Sprachkanälen, natürliche Rückfragen, Antwort-Inspektor und stabile Scroll-Position.
 - **7.16.2** · Universelle Wahrnehmung öffentlicher Links, Discord-Embeds, GIFs, Bilder, Videos und PDFs in Discord, Telegram und verknüpften Gruppen (Kurzlink-Weiterleitungen, OpenGraph/oEmbed, endungslose CDN-Proxys) plus Sicherheitsupdate `parse5` 8.1.1.
-- **7.16.1** · Voller Gruppenchat-Realismus in lokalen Räumen (Stimme, Bindung, Handlungsbögen, Arbeitsgedächtnis), raumweiter Anti-Echo-Rhythmus, Direktansprache zuerst, vollständiges Mind-X-Ray nach Neuladen und Ende falscher Selbstkorrekturen bei lockerem Geplänkel.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Aktuelle Releases · 23. Dezember 2026. [Vollständiges Änderungsprotokoll](CHA
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[7.18.0](https://github.com/farena-ai/noetrel/releases/tag/v7.18.0)** | Multi-Gefährten-Discord-Voice-Broker mit sprecherbezogenem Gedächtnis, Sprache-zu-Text-Kontinuität und Satz-Streaming-TTS, Morgen-Haus-Podcast mit zwei eigenen Stimmen, Autonomes NPC-Gast-Labor & Zeitlinien-Forking mit Inner-Mind-Diff, Gefährten-Genesis-Studio (6 kontrastreiche Archetypen mit Organic Arrival) & asymmetrischer Geheimnis-Physik, Live-Watch-Party mit Null-Token-Ruhebild-Erkennung, Lebendige visuelle Identität, Adversarial Engineering War Room (Architekt, Entwickler & strenger QA-Breaker), Umgebungspräsenz mit Stream-Deck-Triggern und [5-Minuten-Erst-Einrichtungs-Guide](docs/FIRST_TIME_SETUP.md). |
 | **[7.17.0](https://github.com/farena-ai/noetrel/releases/tag/v7.17.0)** | Dauerhaftes personenbezogenes Sozialgedächtnis in Discord/Telegram mit strenger Einweg-Privatsphäre zum Besitzer und deterministischer Sozial-/Intimitätsmatrix (`stranger`–`intimate`), öffentliche YouTube-Transkripte/Kapitel und FFmpeg-Storyboard-Kontaktbögen, interner Multi-Gefährten-Discord-Koordinator mit Reaktionen und `(pass)`, optionale native Discord-Sprachkanäle (Node 24 AES-256-GCM RTP + libopus), soziale Übernahme in Einzelchats & Hangouts, natürliche Rückfragen außerhalb der Ruhezeiten, Antwort-Inspektor („Warum?“) für den Besitzer sowie erhaltene Scroll-Position in Heute, Posteingang, Personen und Community. |
 | **[7.16.2](https://github.com/farena-ai/noetrel/releases/tag/v7.16.2)** | Sichere universelle Wahrnehmung öffentlicher Links, Discord-Embeds, GIFs, Bilder, Videos, Audio und PDFs in Discord, Telegram und verknüpften Gruppen (Kurzlink-Weiterleitungen, OpenGraph/JSON-LD/Artikelauszüge, oEmbed für YouTube/TikTok/Vimeo/X/Reddit/Spotify, Klipy/Tenor/Giphy-Clips, vollständiger Embed-Text, endungslose CDN-Proxys und Antwort-Vererbung) plus Sicherheitsupdate `parse5` 8.1.1 (CVE-2026-133245). |
 | **[7.16.1](https://github.com/farena-ai/noetrel/releases/tag/v7.16.1)** | Voller Gruppenchat-Realismus in lokalen Web-Räumen (persönliche Stimme, Besitzer-Bindung, geheimnisgefilterte Handlungsbögen, Insider, Tagesverlauf und Arbeitsgedächtnis), raumweiter Anti-Echo- und Schleifenbrecher-Rhythmus, Direktansprache zuerst, ausgeglicheneres Geplänkel, Entfernen nackter `inner_thought:`-Zeilen, vollständige Mind-X-Ray-Anzeige aller Gefährten beim Neuladen, Schutz vor falschen Prüf-Korrekturen im Geplänkel sowie Bereinigung doppelter Beziehungsgraph-Einträge. |

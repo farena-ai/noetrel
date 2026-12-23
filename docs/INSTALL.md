@@ -5,9 +5,12 @@ disk for Noetrel itself, more for optional local voice (1.3 GB) and subscription
 GPU is only needed if you want to run models locally with Ollama. How big a machine you need:
 [REQUIREMENTS.md](REQUIREMENTS.md). Which model to pick: [CHOOSING_A_MODEL.md](CHOOSING_A_MODEL.md).
 
-New to this? These pages help too: [what it costs](COSTS.md), [what leaves your server](PRIVACY.md),
-[your phone](PHONE.md), [moving to a new computer](MOVING.md), the
-[security checklist](SECURITY_CHECKLIST.md) for after installing, and the [FAQ and glossary](FAQ.md).
+New to this? Start with the [First-Time Setup Guide (5-Minute Walkthrough)](FIRST_TIME_SETUP.md) for
+step-by-step clicks covering AI brains, local voice, Discord text & voice, Living Community, Morning
+House Podcast, Scenario Lab, Watch Party, War Room, and Stream Deck triggers. These pages help too:
+[what it costs](COSTS.md), [what leaves your server](PRIVACY.md), [your phone](PHONE.md),
+[moving to a new computer](MOVING.md), the [security checklist](SECURITY_CHECKLIST.md) for after
+installing, and the [FAQ and glossary](FAQ.md).
 
 **Already running Noetrel and adding another device?** Open `/download` on its address (for example
 `https://sara.example.com/download`): it needs no sign-in, sees the device and offers the right

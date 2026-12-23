@@ -1,5 +1,11 @@
 # Roadmap
 
+## 7.18.0 — Multi-Companion Voice Hangouts, Morning Podcast, Scenario Lab, War Room & First-Time Setup
+
+- Add in-process Multi-Companion Discord Voice Broker, voice-to-text room continuity, speaker-attributed voice social memory and a streaming sentence-chunked TTS pipeline for low-latency Discord voice channels.
+- Add Morning House Podcast (two-companion daily audio briefing in distinct voices), Autonomous NPC Guest Actors & Timeline Forking / Inner Mind Diff Lab, Interactive Living House Social Map with asymmetric gossip/secret physics and Companion Genesis Studio (6 contrasting archetypes with Organic Arrival).
+- Add Multi-Companion Live Watch Party with zero-token static-frame delta gating, Living Visual Identity mood/wardrobe presence & candid moment planner, Adversarial Engineering War Room (Architect, Builder and Ruthless QA Breaker), Ambient Real-World Presence with Stream Deck / Shortcuts triggers and a complete beginner-friendly First-Time Setup Guide (`docs/FIRST_TIME_SETUP.md` and live in-app Setup Checklist).
+
 ## 7.17.0 — Hyper-Realistic Social Presence, Discord Voice, Video Storyboards & Turn Inspector
 
 - Preserve scroll position across Today ("From my inbox" Dismiss/Accept/Always/Undo), People, Living Community and Settings so in-place actions never jump back to the top.

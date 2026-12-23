@@ -302,7 +302,9 @@ const OWNER_ONLY = [
   // T208 A: the intent helpers (Shape it, check-ins, questions queue, Start a project) are the owner's.
   'intent',
   // T208 D: platforms and foundations (toolchain, builds, design system, data and API, secrets, app stores, import).
-  'platform'];
+  'platform',
+  // 7.18.0 Pillar 8: Ambient presence and Stream Deck / Shortcuts hardware triggers are the owner's.
+  'ambient'];
 /**
  * Owner-only paths inside a member family (Phase 83: time-travel in `runs`; a member's run view
  * stays read-only). Each must answer a member 403 ownerOnly.
