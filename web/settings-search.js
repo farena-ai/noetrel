@@ -178,3 +178,95 @@ export function rankElsewhere(q, commands = []) {
   }
   return out;
 }
+
+/**
+ * 8.0.0: Plain-English Intent Action Cards for Settings Search.
+ * When users type a goal or problem instead of an internal setting name, surface the exact guided
+ * walkthrough or control page right at the top of results.
+ */
+export const INTENT_ACTIONS = [
+  {
+    id: 'intent-ai-brain',
+    title: 'Connect an AI brain & failover',
+    desc: 'Link Ollama, a subscription, or an API key, verify replies, and set an automatic backup model.',
+    page: 'models-providers',
+    guide: 'ai-brain',
+    terms: ['connect model', 'ai brain', 'no model', 'ollama', 'api key', 'openai', 'anthropic', 'failover', 'model fails', 'backup model', 'wont reply', 'not replying'],
+  },
+  {
+    id: 'intent-discord',
+    title: 'Set up Discord & Voice Channels',
+    desc: 'Step-by-step bot intents, OAuth scopes, owner pairing DM, voice channels, and multi-companion broker.',
+    page: 'co-discord',
+    guide: 'discord',
+    terms: ['discord', 'discord voice', 'discord bot', 'intents', 'message content', 'voice channel', 'discord silent', 'pair discord'],
+  },
+  {
+    id: 'intent-voice',
+    title: 'Enable free local voice & Morning Podcast',
+    desc: 'Install zero-cost local Kokoro/Piper voices, test speech and mic, and generate your morning banter show.',
+    page: 'her-voice',
+    guide: 'voice',
+    terms: ['local voice', 'free voice', 'kokoro', 'piper', 'podcast', 'morning podcast', 'tts', 'voice setup', 'cant hear', 'no audio'],
+  },
+  {
+    id: 'intent-community',
+    title: 'Add companions & turn on Living Community',
+    desc: 'Create contrasting companions, pick a budget-capped life model, and enable autonomous hangouts.',
+    page: 'her-companions',
+    guide: 'living-house',
+    terms: ['living community', 'second companion', 'add companion', 'new companion', 'hangout', 'autonomous life', 'glass house', 'life model', 'stacy', 'ali'],
+  },
+  {
+    id: 'intent-remote',
+    title: 'Connect phone, GPU, Tailscale & Stream Deck',
+    desc: 'Pair another device, test a remote ComfyUI GPU, or mint a Stream Deck / Apple Shortcut trigger token.',
+    page: 'dh-devices',
+    guide: 'remote-triggers',
+    terms: ['stream deck', 'streamdeck', 'tailscale', 'remote access', 'comfyui', 'remote gpu', 'pair phone', 'apple shortcut', 'ambient trigger'],
+  },
+  {
+    id: 'intent-privacy',
+    title: 'Lock down Privacy, Strict Isolation & Backups',
+    desc: 'Turn on Private Local mode, verify strict per-agent walls, run a backup test, and save recovery codes.',
+    page: 'dh-privacy',
+    guide: 'privacy-backup',
+    terms: ['private local', 'nothing leaves', 'strict isolation', 'backup', 'recovery code', 'offline mode', 'privacy lock', 'data safety'],
+  },
+  {
+    id: 'intent-spend',
+    title: 'Set a daily spending cap or Token Saver',
+    desc: 'Prevent surprise API bills with hard daily USD ceilings, per-reply budgets, and automatic compaction.',
+    page: 'dh-usage',
+    guide: 'ai-brain',
+    terms: ['too expensive', 'spend cap', 'spending limit', 'daily limit', 'cost', 'bill', 'token saver', 'save money', 'budget'],
+  },
+  {
+    id: 'intent-boundaries',
+    title: 'Set per-person Discord boundaries & intimacy rules',
+    desc: 'Control Stranger, Friend, Flirty, Romantic, or Intimate permissions per person before the model runs.',
+    page: 'her-relationship',
+    guide: 'discord',
+    terms: ['boundaries', 'exclusivity', 'intimacy matrix', 'per person', 'flirty', 'loyalty', 'stranger', 'discord user id'],
+  },
+];
+
+/** Matches plain-English user intents for Settings search (up to 2 strongest cards). */
+export function matchIntents(q) {
+  const phrase = foldText(q).trim();
+  const stems = searchWords(phrase);
+  if (phrase.length < 3 || !stems.length) return [];
+  const scored = [];
+  for (const item of INTENT_ACTIONS) {
+    let score = 0;
+    for (const term of item.terms) {
+      const f = foldText(term);
+      if (phrase === f) score = Math.max(score, 100);
+      else if (phrase.includes(f) || f.includes(phrase)) score = Math.max(score, 70);
+      else if (stems.every((w) => f.includes(w))) score = Math.max(score, 55);
+      else if (stems.length >= 2 && stems.filter((w) => f.includes(w)).length >= 2) score = Math.max(score, 40);
+    }
+    if (score > 0) scored.push({ item, score });
+  }
+  return scored.sort((a, b) => b.score - a.score).slice(0, 2).map((x) => x.item);
+}

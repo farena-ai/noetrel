@@ -45,7 +45,7 @@
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 7.18.0 — **Multi-Companion Voice Hangouts, Morning Podcast, Scenario Lab, War Room & First-Time Setup** · Multi-companion Discord Voice Broker & streaming sentence-chunked TTS, two-companion Morning House Podcast, Autonomous NPC Guest Lab & Timeline Forking with Inner Mind diffs, Companion Genesis Studio & gossip physics, Live Watch Party, Living Visual Identity, Adversarial Engineering War Room, Stream Deck ambient triggers and a [5-Minute First-Time Setup Guide](docs/FIRST_TIME_SETUP.md). [See what changed](#whats-new)
+> **Status:** 8.0.0 — **Premier UI, Guided Setup Hub, Re-Classified Settings & Living Community Workspace** · Unified left dock with clear Quick Controls vs. Settings, labeled Workspace Modes and a live Setup & Guides progress ring; smarter Settings classification with sticky sub-tabs on mega-pages, Companion settings diff, 3-band Readiness Control Center and Intent Search; 6 interactive step-by-step guided walkthroughs; and a full-bleed Living Community workspace. [See what changed](#whats-new)
 >
 > See the [latest release](https://github.com/farena-ai/noetrel/releases/latest) for available installers and signing details. [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -266,9 +266,9 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ## What's New
 
+- **8.0.0** · Premier UI overhaul: unified dock (Quick Controls vs. Settings, labeled Workspace Modes, live Setup & Guides ring), re-classified Settings with sticky mega-page sub-tabs, 3-band Readiness Control Center & Intent Search, 6 interactive guided walkthroughs, Companion diff and a full-bleed Living Community workspace.
 - **7.18.0** · Multi-companion Discord Voice Broker & streaming sentence-chunked TTS, two-companion Morning House Podcast, Autonomous NPC Guest Lab & Timeline Forking with Inner Mind diffs, Companion Genesis Studio & gossip physics, Live Watch Party, Adversarial War Room, Stream Deck triggers and [First-Time Setup Guide](docs/FIRST_TIME_SETUP.md).
 - **7.17.0** · Per-person Discord/Telegram social memory & intimacy boundary matrix, YouTube transcripts & FFmpeg video storyboards, multi-companion Discord broker & native voice channels, natural follow-throughs, one-click Turn Inspector ("Why?") and scroll-preserving UI actions.
-- **7.16.2** · Universal public link, embed, GIF, image, video and PDF perception across Discord, Telegram and linked group rooms (shortlink redirects, OpenGraph/oEmbed, extensionless Discord CDN proxies, full embed text) plus the `parse5` 8.1.1 security patch.
 
 <!-- sara:recent-releases:start -->
 
@@ -276,6 +276,7 @@ Recent releases · 23 December 2026. [Full changelog](CHANGELOG.md) · [All down
 
 | Release | What changed for you |
 |---|---|
+| **[8.0.0](https://github.com/farena-ai/noetrel/releases/tag/v8.0.0)** | Premier UI & Guided Setup overhaul: unified left dock (distinct Quick Controls vs. Settings, labeled Workspace Mode popover, live Setup & Guides progress ring, expanded Quick Create), re-classified Settings (`What Sara knows` under Companion, clear rail sub-dividers, Companion settings diff), sticky sub-tabs across the 7 densest mega-pages (Discord, Voice, Relationship, Devices, My details, Phone, Policy), 3-band Readiness Control Center & Intent Action Cards in Search, 6 interactive live-verified guided walkthroughs with contextual Guide me banners, and a full-bleed Living Community workspace with a 3-section navigation rail. |
 | **[7.18.0](https://github.com/farena-ai/noetrel/releases/tag/v7.18.0)** | Multi-companion Discord Voice Broker with speaker-attributed voice memory, voice-to-text continuity and streaming sentence-chunked TTS, two-companion Morning House Podcast in distinct voices, Autonomous NPC Guest Lab & Timeline Forking with Inner Mind diffs, Companion Genesis Studio (6 contrasting archetypes with Organic Arrival) & asymmetric gossip physics, zero-token-delta Live Watch Party, Living Visual Identity mood/wardrobe presence & candid planner, Adversarial Engineering War Room (Architect, Builder & Ruthless QA Breaker), Ambient Presence with Stream Deck triggers and a beginner-friendly [First-Time Setup Guide](docs/FIRST_TIME_SETUP.md). |
 | **[7.17.0](https://github.com/farena-ai/noetrel/releases/tag/v7.17.0)** | Persistent per-person Discord/Telegram social memory with one-way owner privacy isolation and a deterministic per-person social & intimacy boundary matrix (`stranger`–`intimate`), public YouTube transcripts/chapters and FFmpeg video storyboard contact sheets, in-process multi-companion Discord social broker with reactions/`(pass)`, opt-in native Discord voice channel presence (Node 24 AES-256-GCM RTP + FFmpeg libopus), cross-life social carryover, natural quiet-hour-safe follow-through check-ins, owner-only Turn Inspector ("Why?"), and harness-wide scroll preservation across Today, Inbox, People and Living Community. |
 | **[7.16.2](https://github.com/farena-ai/noetrel/releases/tag/v7.16.2)** | Safe universal public link, embed, GIF, image, video, audio and PDF perception across Discord, Telegram and linked group rooms (shortlink redirect following, OpenGraph/JSON-LD/article excerpts, YouTube/TikTok/Vimeo/X/Reddit/Spotify oEmbed, Klipy/Tenor/Giphy animated clips, full Discord embed card text, extensionless verified CDN proxies and replied-to link inheritance) plus the `parse5` 8.1.1 security patch (CVE-2026-133245). |

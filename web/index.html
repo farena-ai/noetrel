@@ -4008,7 +4008,9 @@
         <h2>Settings</h2>
         <div id="settings-agent-bar" class="s3-agent-bar" hidden>
           <label class="s3-agent-label"><span class="s3-agent-cap">Configuring</span> <select id="settings-agent-select" aria-label="Companion"></select></label>
+          <button id="settings-compare-btn" type="button" class="ghost small s3-compare-btn" hidden>Compare</button>
         </div>
+        <div id="settings-compare-pop" class="s3-compare-pop" role="region" aria-label="Compare companion settings" hidden></div>
         <div class="s3-search"><input id="settings-search" type="search" placeholder="Search settings" autocomplete="off" aria-label="Search settings"><kbd class="s3-kbd" aria-hidden="true"></kbd></div>
         <div id="settings-scope-filter" class="s3-scope-filter" role="group" aria-label="Filter settings by scope" hidden></div>
         <nav id="settings-nav-list" aria-label="Settings pages"></nav>
@@ -4022,6 +4024,7 @@
           <span id="settings-state" class="s3-chip" role="status"><span class="s3-chip-text">All changes saved</span></span>
         </header>
         <div id="settings-scope-bar" class="s3-scope-bar" hidden></div>
+        <div id="settings-guide-banner" class="s3-guide-banner" hidden></div>
         <p id="settings-page-desc" class="settings-page-desc" hidden><span id="settings-help-text"></span> <a id="settings-help-link" href="/help" target="_blank" rel="noopener">Read the guide ↗</a></p>
         <div id="settings-howto" class="settings-howto"></div>
         <div class="settings-pages settings-body">
@@ -4029,6 +4032,7 @@
         <div id="settings-overview" class="s3-overview" hidden></div>
         <section id="settings-home" class="settings-home" aria-labelledby="settings-page-title" hidden></section>
         <section id="settings-services" class="s3-services" aria-labelledby="settings-page-title" hidden></section>
+        <div id="settings-intents" class="s3-intents" aria-live="polite" hidden></div>
         <div id="settings-hits" class="s3-hits" aria-live="polite" hidden></div>
         <div id="settings-results" class="settings-results" aria-live="polite" hidden></div>
         <div id="settings-elsewhere" class="settings-elsewhere" aria-live="polite" hidden></div>
@@ -5779,7 +5783,7 @@
       </div>
       <p id="upk-status" class="muted small" role="status"></p>
         </section>
-        <section class="settings-page" data-page="you-knows" data-group="You" data-title="What Sara knows" hidden>
+        <section class="settings-page" data-page="you-knows" data-group="Sara" data-title="What Sara knows" hidden>
       <p class="muted small page-lead">What Sara keeps about your world: things you told her and things she read in your Library documents, each with where it came from. Fix anything here; <em>Not true</em> makes her forget it for good. Account and policy numbers keep only their last 4 digits, and card or Social Security numbers are never kept. <a href="/help#what-sara-knows" target="_blank" rel="noopener">How this works</a></p>
       <h3>Renewals and paperwork <button type="button" class="tip" data-tip="What needs renewing, soonest first: dates from your Library documents, renewal mail, the Money page and rows you add. Each date shows once.">?</button></h3>
       <div id="rnw-box" data-nodirty data-noauto>
@@ -8402,21 +8406,34 @@
   <dialog id="community-dialog" class="community-dialog" aria-labelledby="comm-title">
     <div class="comm-shell">
       <div class="comm-head">
-        <h2 id="comm-title">Companion Community (Glass House) <button type="button" class="tip" data-tip="Your multi-companion ecosystem: live relationship web, opt-in autonomous hangouts on a dedicated budget-capped model, House Noticeboard, Blinded Council deliberations, and per-companion Inner Mind.">?</button></h2>
-        <button id="comm-close" type="button" class="ghost icon" aria-label="Close">✕</button>
+        <div class="comm-head-lead">
+          <h2 id="comm-title">Companion Community (Glass House) <button type="button" class="tip" data-tip="Your multi-companion ecosystem: live relationship web, opt-in autonomous hangouts on a dedicated budget-capped model, House Noticeboard, Blinded Council deliberations, and per-companion Inner Mind.">?</button></h2>
+          <p class="comm-head-sub muted small">Living House, interactive labs, multi-companion studio and house guardrails</p>
+        </div>
+        <div class="comm-head-acts">
+          <button id="comm-guide-open" type="button" class="ghost small">Guided setup</button>
+          <button id="comm-close" type="button" class="ghost icon" aria-label="Close">✕</button>
+        </div>
       </div>
-      <div class="comm-tabs" role="tablist" aria-label="Community sections">
-        <button id="comm-tab-pulse" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="pulse" aria-selected="true">Pulse &amp; Web</button>
-        <button id="comm-tab-hangouts" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="hangouts" aria-selected="false">Between-Us Hangouts</button>
-        <button id="comm-tab-board" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="board" aria-selected="false">Noticeboard &amp; Projects</button>
-        <button id="comm-tab-council" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="council" aria-selected="false">Blinded Council</button>
-        <button id="comm-tab-mind" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="mind" aria-selected="false">Inner Mind &amp; Evolution</button>
-        <button id="comm-tab-podcast" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="podcast" aria-selected="false">Podcast &amp; Watch</button>
-        <button id="comm-tab-lab" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="lab" aria-selected="false">Scenario Lab</button>
-        <button id="comm-tab-house" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="house" aria-selected="false">House &amp; War Room</button>
-        <button id="comm-tab-settings" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="settings" aria-selected="false">Guardrails &amp; Model</button>
+      <div class="comm-workspace">
+        <aside class="comm-rail" aria-label="Community navigation">
+          <div class="comm-tabs" role="tablist" aria-label="Community sections">
+            <span class="comm-rail-group">Living House</span>
+            <button id="comm-tab-pulse" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="pulse" aria-selected="true">Pulse &amp; Web</button>
+            <button id="comm-tab-hangouts" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="hangouts" aria-selected="false">Between-Us Hangouts</button>
+            <button id="comm-tab-board" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="board" aria-selected="false">Noticeboard &amp; Projects</button>
+            <button id="comm-tab-mind" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="mind" aria-selected="false">Inner Mind &amp; Evolution</button>
+            <span class="comm-rail-group">Studios &amp; Labs</span>
+            <button id="comm-tab-podcast" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="podcast" aria-selected="false">Podcast &amp; Watch</button>
+            <button id="comm-tab-lab" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="lab" aria-selected="false">Scenario Lab</button>
+            <button id="comm-tab-council" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="council" aria-selected="false">Blinded Council</button>
+            <button id="comm-tab-house" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="house" aria-selected="false">House &amp; War Room</button>
+            <span class="comm-rail-group">House Setup</span>
+            <button id="comm-tab-settings" type="button" class="comm-tab" role="tab" aria-controls="comm-body" data-comm-tab="settings" aria-selected="false">Guardrails &amp; Model</button>
+          </div>
+        </aside>
+        <div id="comm-body" class="comm-body" role="tabpanel" aria-labelledby="comm-tab-pulse" tabindex="0"></div>
       </div>
-      <div id="comm-body" class="comm-body" role="tabpanel" aria-labelledby="comm-tab-pulse" tabindex="0"></div>
     </div>
   </dialog>
   <dialog id="hub-mine" class="small-dialog" aria-labelledby="hub-mine-title">

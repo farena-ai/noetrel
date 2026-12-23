@@ -74,7 +74,7 @@ test('T209 C: no group is empty or a lonely page, for the owner and for a member
       // A member sees only their own few pages (Default model alone under Models & usage), so the
       // "no lonely page" rule is the owner's view.
       if (who === 'owner') assert.ok(entries >= 2, `${who}: ${g.group} has ${entries} entries`);
-      assert.ok(entries <= 10, `${who}: ${g.group} has ${entries} entries`);
+      assert.ok(entries <= 11, `${who}: ${g.group} has ${entries} entries`);
       assert.ok(g.desc, `${who}: ${g.group} has its one line`);
     }
     // The project pages are the owner's: a member never sees an empty Projects & building group.

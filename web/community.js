@@ -1685,12 +1685,16 @@ export function initCommunity(deps) {
   $('#community-dialog .comm-tabs')?.addEventListener('keydown', (e) => {
     const tabs = [...document.querySelectorAll('#community-dialog .comm-tab')];
     const at = tabs.indexOf(document.activeElement);
-    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
     if (at < 0 || to === undefined) return;
     e.preventDefault();
     const next = tabs[(to + tabs.length) % tabs.length];
     next.focus();
     next.click();
+  });
+  $('#comm-guide-open')?.addEventListener('click', () => {
+    $('#community-dialog')?.close();
+    void window.__noetrelGuides?.open?.('living-house');
   });
   $('#comm-close')?.addEventListener('click', () => $('#community-dialog')?.close());
 

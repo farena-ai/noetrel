@@ -1,5 +1,11 @@
 # Roadmap
 
+## 8.0.0 — Premier UI, Guided Setup Hub, Settings Re-Classification & Living Community Workspace
+
+- Unify the outer shell dock: disambiguate Quick Controls (sliders) vs. Settings (gear), replace unlabeled Space dots with a labeled Workspace Mode popover, add a live Setup & Guides progress ring, enrich Companion switching and unify the Quick Create menu.
+- Re-classify Settings around how users think: move What Sara knows under her Companion group, add rail sub-dividers (Multi-agent & work, Daily & records, Governance & admin), add a Compare companion settings diff popover, upgrade Settings Overview into a 3-band Control Center (Intent chips + 6-area Readiness grid) and add Intent Action Cards to Settings Search.
+- Add sticky sub-tabs to the 7 heaviest Settings mega-pages (Discord, Voice, Relationship, Devices, My details, Phone, Policy) with automatic tab switching on Search / Show me jumps, add 6 live-verified Interactive Guided Walkthroughs + contextual Guide me banners, and promote Living Community (Glass House) into a full-bleed workspace with a 3-section left sub-rail.
+
 ## 7.18.0 — Multi-Companion Voice Hangouts, Morning Podcast, Scenario Lab, War Room & First-Time Setup
 
 - Add in-process Multi-Companion Discord Voice Broker, voice-to-text room continuity, speaker-attributed voice social memory and a streaming sentence-chunked TTS pipeline for low-latency Discord voice channels.

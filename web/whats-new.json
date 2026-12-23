@@ -2,6 +2,44 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "8.0.0",
+   "date": "2026-12-23",
+   "title": "",
+   "items": [
+    {
+     "id": "8-0-0-premier-shell-unification-disambiguated-",
+     "kind": "new",
+     "text": "Premier Shell Unification — disambiguated Left Icon Dock with dedicated Quick Controls (sliders) and Settings (gear).",
+     "link": "#view=settings:desktop-app",
+     "owner": true
+    },
+    {
+     "id": "8-0-0-smarter-settings-classification-3-band-c",
+     "kind": "new",
+     "text": "Smarter Settings Classification & 3-Band Control Center Overview — moved What Sara knows (her memory) under her own Companion group."
+    },
+    {
+     "id": "8-0-0-sticky-mega-page-sub-tabs-turned-the",
+     "kind": "new",
+     "text": "Sticky Mega-Page Sub-Tabs — turned the 7 heaviest Settings pages."
+    },
+    {
+     "id": "8-0-0-interactive-guided-setup-walkthroughs-gl",
+     "kind": "new",
+     "text": "Interactive Guided Setup Walkthroughs & Global Setup Hub — six step-by-step live-verified walkthroughs.",
+     "link": "#view=settings:desktop-app",
+     "owner": true
+    },
+    {
+     "id": "8-0-0-full-bleed-living-community-workspace-pr",
+     "kind": "new",
+     "text": "Full-Bleed Living Community Workspace — promoted Companion Community.",
+     "link": "#view=msgs",
+     "owner": true
+    }
+   ]
+  },
+  {
    "version": "7.18.0",
    "date": "2026-12-23",
    "title": "",
@@ -272,18 +310,6 @@
      "text": "Opt-in Living Companion Community (Glass House UI) with a dedicated life-model picker, hard daily token and dollar caps, Between-Us Hangouts, House Noticeboard.",
      "link": "#view=msgs",
      "owner": true
-    }
-   ]
-  },
-  {
-   "version": "7.14.3",
-   "date": "2026-12-20",
-   "title": "",
-   "items": [
-    {
-     "id": "7-14-3-reduced-false-positive-safety-blocks-on",
-     "kind": "fixed",
-     "text": "Reduced false-positive safety blocks on casual profanity, warning complaints and verbose safety-model explanations while keeping hard protection for minors intact."
     }
    ]
   }

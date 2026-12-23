@@ -46,11 +46,70 @@ export function buildOverview(box, ctx) {
     b.addEventListener('click', () => ctx.open(page));
     return b;
   };
-  // Search, the hero.
+  // Search, the hero + 8.0.0 quick intent chips.
+  const hero = el('div', 's3-ov-hero');
   const find = el('button', 's3-ov-search');
   find.type = 'button';
   find.append(el('span', 's3-ov-search-text', t('Search every setting, page and how-to')), el('kbd', 's3-ov-kbd', 'Ctrl K'));
   find.addEventListener('click', () => ctx.search());
+  hero.append(find);
+
+  if (!ctx.member) {
+    const intentRow = el('div', 's3-ov-intents');
+    intentRow.setAttribute('role', 'group');
+    intentRow.setAttribute('aria-label', t('Popular tasks'));
+    const chips = [
+      { label: t('Connect an AI brain'), guide: 'ai-brain', page: 'models-providers' },
+      { label: t('Discord & Voice'), guide: 'discord', page: 'co-discord' },
+      { label: t('Free local voice'), guide: 'voice', page: 'her-voice' },
+      { label: t('Living Community'), guide: 'living-house', page: 'her-companions' },
+      { label: t('Daily spend cap'), page: 'dh-usage' },
+      { label: t('Private Local mode'), guide: 'privacy-backup', page: 'dh-privacy' },
+    ];
+    for (const ch of chips) {
+      const b = el('button', 's3-intent-chip', ch.label);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        if (ch.guide && typeof ctx.openGuide === 'function') ctx.openGuide(ch.guide);
+        else ctx.open(ch.page);
+      });
+      intentRow.append(b);
+    }
+    hero.append(intentRow);
+  }
+
+  // 8.0.0: Band 2 — Guided Setup & Readiness Strip (live status + 1-click guided walkthroughs).
+  let readinessCard = null;
+  if (!ctx.member) {
+    const items = [
+      { id: 'ai-brain', label: t('AI Brain'), done: Boolean(ctx.model), hint: ctx.model || t('Connect Ollama or a provider'), page: 'models-providers' },
+      { id: 'voice', label: t('Voice & Podcast'), done: Boolean(ctx.readiness?.voice), hint: ctx.readiness?.voice ? t('Voice ready') : t('Install free local voice'), page: 'her-voice' },
+      { id: 'discord', label: t('Discord & Chat'), done: Boolean(ctx.facts?.['co-discord']?.state === 'on' || ctx.facts?.['co-telegram']?.state === 'on'), hint: ctx.facts?.['co-discord']?.state === 'on' ? t('Bridge online') : t('Connect Discord or Telegram'), page: 'co-discord' },
+      { id: 'living-house', label: t('Living House'), done: Boolean(ctx.readiness?.community), hint: ctx.readiness?.community ? t('Multi-companion active') : t('Add companions & guardrails'), page: 'her-companions' },
+      { id: 'remote-triggers', label: t('Devices & Triggers'), done: Boolean(ctx.readiness?.remote), hint: ctx.readiness?.remote ? t('Devices / triggers ready') : t('Pair phone, GPU or Stream Deck'), page: 'dh-devices' },
+      { id: 'privacy-backup', label: t('Privacy & Backups'), done: Boolean(ctx.safety && ctx.safety.fine === ctx.safety.total), hint: ctx.safety ? t('{fine} of {total} fine', { fine: ctx.safety.fine, total: ctx.safety.total }) : t('Verify backups & isolation'), page: 'dh-safety' },
+    ];
+    const doneN = items.filter((x) => x.done).length;
+    const badge = el('span', 's3-ov-progress', t('{done} of {total} ready', { done: doneN, total: items.length }));
+    readinessCard = card('s3-ov-readiness', t('Guided setup & readiness'), badge);
+    const rgrid = el('div', 's3-ov-ready-grid');
+    for (const it of items) {
+      const b = el('button', `s3-ov-ready-item${it.done ? ' is-done' : ''}`);
+      b.type = 'button';
+      b.dataset.guide = it.id;
+      const dot = el('span', 's3-ready-mark', it.done ? '✓' : '→');
+      dot.setAttribute('aria-hidden', 'true');
+      const txt = el('span', 's3-ready-txt');
+      txt.append(el('span', 's3-ready-title', it.label), el('span', 's3-ready-hint', it.hint));
+      b.append(dot, txt);
+      b.addEventListener('click', () => {
+        if (typeof ctx.openGuide === 'function') ctx.openGuide(it.id);
+        else ctx.open(it.page);
+      });
+      rgrid.append(b);
+    }
+    readinessCard.append(rgrid);
+  }
   // Her status.
   const status = card('s3-ov-status', ctx.model ? t('Sara is ready') : t('Connect a model'));
   const rows = el('div', 's3-ov-facts');
@@ -162,5 +221,5 @@ export function buildOverview(box, ctx) {
     right.append(hh);
   }
   cols.append(left, right);
-  box.replaceChildren(find, cols);
+  box.replaceChildren(hero, ...(readinessCard ? [readinessCard] : []), cols);
 }

@@ -89,7 +89,11 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation, getCo
     paintAura();
     document.querySelectorAll('.n50-sdot').forEach((b) => {
       b.dataset.active = String(b.dataset.space === activeSpace);
+      const row = b.closest('.n50-space-row');
+      if (row) row.setAttribute('aria-checked', String(b.dataset.space === activeSpace));
     });
+    const spBtn = document.getElementById('n50-space-btn');
+    if (spBtn) spBtn.dataset.space = activeSpace;
   };
   window.addEventListener('noetrel:appearance', paintAura);
 
@@ -200,17 +204,21 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation, getCo
     createPop.replaceChildren();
     const ownerOk = !document.body.classList.contains('member') && !document.body.classList.contains('demo');
     const actions = [
-      { label: t('New chat'), fn: () => document.getElementById('new-chat')?.click() },
+      { label: t('New chat'), sub: t('Start a fresh conversation'), fn: () => document.getElementById('new-chat')?.click() },
+      { label: t('New project'), sub: t('Brief, plan, files and build in one place'), fn: () => document.getElementById('new-project')?.click() },
       ...(ownerOk ? [
-        { label: t('Speak as someone else…'), fn: () => (typeof openSoloPersona === 'function' ? openSoloPersona() : document.getElementById('solo-persona-open')?.click()) },
-        { label: t('New group / Director room'), fn: () => (typeof openNewGroup === 'function' ? openNewGroup() : document.getElementById('new-group')?.click()) },
-        { label: t('Living Community'), fn: () => openCommunity?.('pulse') },
-        { label: t('Blinded Council'), fn: () => openCommunity?.('council') },
+        { label: t('Speak as someone else…'), sub: t('Test a scenario or guest persona'), fn: () => (typeof openSoloPersona === 'function' ? openSoloPersona() : document.getElementById('solo-persona-open')?.click()) },
+        { label: t('New group / Director room'), sub: t('Multiple companions in one room'), fn: () => (typeof openNewGroup === 'function' ? openNewGroup() : document.getElementById('new-group')?.click()) },
+        { label: t('Off the record'), sub: t('No memory, gone when closed'), fn: () => document.getElementById('new-offrecord')?.click() },
+        { label: t('Living Community'), sub: t('House pulse, hangouts and labs'), fn: () => openCommunity?.('pulse') },
+        { label: t('Scenario Lab'), sub: t('Run NPC guests and fork timelines'), fn: () => openCommunity?.('lab') },
+        { label: t('Adversarial War Room'), sub: t('Architect, Builder and QA Breaker'), fn: () => openCommunity?.('house') },
       ] : []),
     ];
     for (const a of actions) {
-      const btn = el('button', 'n50-comp-item', a.label);
+      const btn = el('button', 'n50-comp-item n50-create-item');
       btn.type = 'button';
+      btn.append(el('span', 'n50-item-title', a.label), el('span', 'n50-item-sub', a.sub));
       btn.addEventListener('click', () => {
         createPop.hidden = true;
         a.fn();
@@ -230,22 +238,35 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation, getCo
   topGroup.append(brand, bCreate, div, bToday, bChats, bCommunity, messages, bWorkspaces, bMemory, bMission);
   initWorkspaceSize();
 
-  // Bottom group: 4 Space dots + Companion + Quick Controls Gear
+  // Bottom group: Labeled Space Switcher + Setup & Guides Ring + Companion + Quick Controls + Settings
   const botGroup = el('div', 'n50-rail-group');
-  const spaceDots = el('div', 'n50-space-dots');
-  const spaceLabels = [
-    ['deep-code', t('Deep Code')],
-    ['personal', t('Personal')],
-    ['homelab', t('Homelab Ops')],
-    ['studio', t('Creative Studio')],
+  const spacePop = el('div', 'n50-space-pop');
+  spacePop.id = 'n50-space-pop';
+  spacePop.setAttribute('role', 'menu');
+  spacePop.setAttribute('aria-label', t('Workspace mode'));
+  spacePop.hidden = true;
+  const spaceDefs = [
+    ['deep-code', t('Deep Code'), t('Coding workbench, diffs, terminal and builders')],
+    ['personal', t('Personal'), t('Calm everyday chat, Today, calendar and memory')],
+    ['studio', t('Creative Studio'), t('Images, audio, video and creative workspaces')],
+    ['homelab', t('Homelab Ops'), t('All places, servers, monitoring and full controls')],
   ];
-  for (const [spId, spLabel] of spaceLabels) {
-    const dot = el('button', 'n50-sdot');
-    dot.type = 'button';
+  const spaceDots = el('div', 'n50-space-dots');
+  spacePop.appendChild(el('div', 'n50-pop-head', t('Workspace mode')));
+  for (const [spId, spLabel, spDesc] of spaceDefs) {
+    const row = el('button', 'n50-space-row');
+    row.type = 'button';
+    row.setAttribute('role', 'menuitemradio');
+    row.setAttribute('aria-checked', String(spId === activeSpace));
+    const dot = el('span', 'n50-sdot');
     dot.dataset.space = spId;
-    dot.title = spLabel;
-    dot.setAttribute('aria-label', spLabel);
-    dot.addEventListener('click', async () => {
+    dot.dataset.active = String(spId === activeSpace);
+    dot.setAttribute('aria-hidden', 'true');
+    const txt = el('span', 'n50-space-txt');
+    txt.append(el('span', 'n50-item-title', spLabel), el('span', 'n50-item-sub', spDesc));
+    row.append(dot, txt);
+    row.addEventListener('click', async () => {
+      spacePop.hidden = true;
       applySpaceAura(spId);
       await fetch('/api/spaces/active', {
         method: 'PUT',
@@ -255,8 +276,52 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation, getCo
       }).catch(() => {});
       if (spId === 'personal') setWorkbench(false);
     });
-    spaceDots.appendChild(dot);
+    spaceDots.appendChild(row);
   }
+  spacePop.appendChild(spaceDots);
+  document.body.appendChild(spacePop);
+
+  const bSpace = el('button', 'n50-nav-btn n50-space-btn');
+  bSpace.id = 'n50-space-btn';
+  bSpace.type = 'button';
+  bSpace.dataset.space = activeSpace;
+  bSpace.title = t('Workspace mode');
+  bSpace.setAttribute('aria-label', t('Workspace mode'));
+  bSpace.setAttribute('aria-haspopup', 'menu');
+  bSpace.setAttribute('aria-expanded', 'false');
+  bSpace.append(el('span', 'n50-space-ring'), svgIcon(['M12 2L2 7l10 5 10-5-10-5z', 'M2 17l10 5 10-5', 'M2 12l10 5 10-5']));
+  bSpace.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = spacePop.hidden;
+    spacePop.hidden = !open;
+    bSpace.setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('click', (e) => {
+    if (!spacePop.hidden && !spacePop.contains(e.target) && !bSpace.contains(e.target)) {
+      spacePop.hidden = true;
+      bSpace.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  // 8.0.0: Setup & Guided Walkthroughs Hub button with live completion badge
+  const bGuides = el('button', 'n50-nav-btn n50-guides-btn');
+  bGuides.id = 'n50-guides-btn';
+  bGuides.type = 'button';
+  bGuides.title = t('Setup & Guides');
+  bGuides.setAttribute('aria-label', t('Setup & Guides'));
+  bGuides.setAttribute('data-owner-only', '');
+  bGuides.appendChild(svgIcon(['M12 22a10 10 0 100-20 10 10 0 000 20z', 'M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z']));
+  const guidesBadge = el('span', 'n50-guides-badge', '');
+  guidesBadge.id = 'n50-guides-badge';
+  guidesBadge.hidden = true;
+  bGuides.appendChild(guidesBadge);
+  bGuides.addEventListener('click', () => {
+    if (typeof window.__noetrelGuides?.openHub === 'function') {
+      void window.__noetrelGuides.openHub();
+    } else {
+      document.getElementById('open-settings')?.click();
+    }
+  });
 
   const compPop = el('div', '');
   compPop.id = 'n50-comp-pop';
@@ -267,13 +332,7 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation, getCo
     const willOpen = compPop.hidden;
     if (!willOpen) { compPop.hidden = true; return; }
     compPop.replaceChildren();
-    const pageBtn = el('button', 'n50-comp-item', t('Open companion page'));
-    pageBtn.type = 'button';
-    pageBtn.addEventListener('click', () => {
-      compPop.hidden = true;
-      document.getElementById('v4-word')?.click();
-    });
-    compPop.appendChild(pageBtn);
+    compPop.appendChild(el('div', 'n50-pop-head', t('Companions')));
     const r = await fetch('/api/companions', { credentials: 'same-origin' }).catch(() => null);
     const d = r?.ok ? await r.json().catch(() => null) : null;
     const list = Array.isArray(d?.companions) ? d.companions : Array.isArray(d) ? d : [];
@@ -297,6 +356,20 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation, getCo
       });
       compPop.appendChild(item);
     }
+    compPop.appendChild(el('div', 'n50-pop-div'));
+    const pageBtn = el('button', 'n50-comp-item', t('Open companion page'));
+    pageBtn.type = 'button';
+    pageBtn.addEventListener('click', () => {
+      compPop.hidden = true;
+      document.getElementById('v4-word')?.click();
+    });
+    const manageBtn = el('button', 'n50-comp-item', t('Manage companions'));
+    manageBtn.type = 'button';
+    manageBtn.addEventListener('click', () => {
+      compPop.hidden = true;
+      window.__noetrelSettings?.open?.('her-companions') ?? document.getElementById('open-settings')?.click();
+    });
+    compPop.append(pageBtn, manageBtn);
     compPop.hidden = false;
   };
 
@@ -304,7 +377,8 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation, getCo
     if (!compPop.hidden && !compPop.contains(e.target) && !bComp.contains(e.target)) compPop.hidden = true;
   });
 
-  const bComp = el('button', 'n50-nav-btn');
+  const bComp = el('button', 'n50-nav-btn n50-comp-btn');
+  bComp.id = 'n50-comp-btn';
   bComp.type = 'button';
   bComp.title = t('Companion');
   bComp.setAttribute('aria-label', t('Companion'));
@@ -314,14 +388,24 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation, getCo
     void openCompPop();
   });
 
+  // 8.0.0: Quick Controls uses a sliders icon; Settings uses the gear icon — zero ambiguity.
   const bQuick = el('button', 'n50-nav-btn');
+  bQuick.id = 'n50-quick-btn';
   bQuick.type = 'button';
   bQuick.title = t('Quick Controls');
   bQuick.setAttribute('aria-label', t('Quick Controls'));
-  bQuick.appendChild(svgIcon(['M12 15a3 3 0 100-6 3 3 0 000 6z', 'M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z']));
+  bQuick.appendChild(svgIcon(['M4 21v-7', 'M4 10V3', 'M12 21v-9', 'M12 8V3', 'M20 21v-5', 'M20 12V3', 'M1 14h6', 'M9 8h6', 'M17 16h6']));
   bQuick.addEventListener('click', () => openQuickDrawer());
 
-  botGroup.append(spaceDots, bComp, bQuick);
+  const bSettings = el('button', 'n50-nav-btn');
+  bSettings.id = 'n50-settings-btn';
+  bSettings.type = 'button';
+  bSettings.title = t('Settings (Ctrl+,)');
+  bSettings.setAttribute('aria-label', t('Settings'));
+  bSettings.appendChild(svgIcon(['M12 15a3 3 0 100-6 3 3 0 000 6z', 'M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z']));
+  bSettings.addEventListener('click', () => document.getElementById('open-settings')?.click());
+
+  botGroup.append(bSpace, bGuides, bComp, bQuick, bSettings);
   rail.append(topGroup, botGroup);
   document.body.appendChild(rail);
   // Move the same controls, including their handlers, into More on small phones.
@@ -333,14 +417,15 @@ export function initNoetrel50({ getActiveWorkspace, getActiveConversation, getCo
     if (phone.matches && sidebar) {
       document.body.classList.remove('n50-side-collapsed');
       sidebar.prepend(tools);
-      tools.append(bCommunity, bWorkspaces, bMemory, bMission, bComp, bQuick);
+      tools.append(bCommunity, bWorkspaces, bMemory, bMission, bGuides, bComp, bQuick, bSettings);
     } else {
       topGroup.append(bCommunity, bWorkspaces, bMemory, bMission);
-      botGroup.append(bComp, bQuick);
+      botGroup.append(bSpace, bGuides, bComp, bQuick, bSettings);
       tools.remove();
     }
     compPop.hidden = true;
     createPop.hidden = true;
+    spacePop.hidden = true;
   };
   tools.addEventListener('click', e => {
     if (e.target.closest('button')) document.getElementById('close-sidebar')?.click();

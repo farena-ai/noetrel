@@ -606,6 +606,33 @@ them in one place. In the app, open the box and press **Show me** to see the con
 2. Read her card: everything that will shape her is on it.
 3. Press Add her: she is a new companion and nobody you have changes.
 
+### What Sara knows
+
+**How do I fix something Sara knows about me?**
+
+1. Find it in its topic, or search; its source says where and when she learned it.
+2. Press That’s wrong to fix the words, or Forget to remove it. Undo brings either back.
+3. Press Why do you think that? to see the words it came from.
+4. Press Not true if it is wrong: she forgets it and won’t learn it again.
+
+**How do I ask my documents a question?**
+
+1. Add your lease, policies or warranties to the Library.
+2. Type a question like “what’s my deductible?” here and press Ask.
+3. She shows the exact words with the file and page, or says it isn’t in your documents.
+
+**How do I get a reminder before a renewal or expiry date?**
+
+1. Add the document to the Library, snap a photo of the card, or type it in under Renewals and paperwork.
+2. Find it in the list, soonest first.
+3. Press Remind me: the reminder lands 30 days before the date.
+
+**How do I start renewing my passport or a policy?**
+
+1. Find it under Renewals and paperwork on this page.
+2. Press Start a renewal errand: she plans it on the Errands page.
+3. Press Start there. She fills the form, stops before Submit and asks before paying.
+
 ### Workflows and timing
 
 **How do I align one companion's workflow timers to a specific second?**
@@ -758,33 +785,6 @@ them in one place. In the app, open the box and press **Show me** to see the con
 1. Switch on Count my time in coding chats as project time.
 2. Work in the project's coding chats as usual.
 3. See and fix the entries under Time this week on the project's page.
-
-### What Sara knows
-
-**How do I fix something Sara knows about me?**
-
-1. Find it in its topic, or search; its source says where and when she learned it.
-2. Press That’s wrong to fix the words, or Forget to remove it. Undo brings either back.
-3. Press Why do you think that? to see the words it came from.
-4. Press Not true if it is wrong: she forgets it and won’t learn it again.
-
-**How do I ask my documents a question?**
-
-1. Add your lease, policies or warranties to the Library.
-2. Type a question like “what’s my deductible?” here and press Ask.
-3. She shows the exact words with the file and page, or says it isn’t in your documents.
-
-**How do I get a reminder before a renewal or expiry date?**
-
-1. Add the document to the Library, snap a photo of the card, or type it in under Renewals and paperwork.
-2. Find it in the list, soonest first.
-3. Press Remind me: the reminder lands 30 days before the date.
-
-**How do I start renewing my passport or a policy?**
-
-1. Find it under Renewals and paperwork on this page.
-2. Press Start a renewal errand: she plans it on the Errands page.
-3. Press Start there. She fills the form, stops before Submit and asks before paying.
 
 ### My details
 

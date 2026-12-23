@@ -534,3 +534,294 @@
   gap: var(--s-1);
   flex-shrink: 0;
 }
+
+/* ==========================================================================
+   8.0.0 Premier UI: 3-Band Control Center, Mega-Page Sub-Tabs, Guided Setup
+   Walkthroughs, Intent Action Cards & Companion Diff
+   ========================================================================== */
+
+:root:not([data-palette="classic"]) #settings .s3-agent-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-15);
+}
+:root:not([data-palette="classic"]) #settings .s3-agent-label {
+  flex: 1;
+  min-width: 0;
+}
+:root:not([data-palette="classic"]) #settings .s3-compare-btn {
+  flex: none;
+  min-height: 26px;
+  padding: 0 var(--s-2);
+  font-size: 11.5px;
+}
+:root:not([data-palette="classic"]) #settings .s3-compare-pop {
+  margin: 0 0 var(--s-25);
+  padding: var(--s-25) var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--s3-radius);
+  background: var(--surface-2);
+  box-shadow: var(--elev-1);
+}
+:root:not([data-palette="classic"]) #settings .s3-compare-pop[hidden] { display: none; }
+:root:not([data-palette="classic"]) #settings .s3-cmp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+  font-size: 12.5px;
+  color: var(--text-1);
+}
+:root:not([data-palette="classic"]) #settings .s3-cmp-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+:root:not([data-palette="classic"]) #settings .s3-cmp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  width: 100%;
+  padding: var(--s-15) var(--s-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-1);
+  color: var(--text-1);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+:root:not([data-palette="classic"]) #settings .s3-cmp-row:hover { background: var(--surface-3); }
+
+:root:not([data-palette="classic"]) #settings .s3-group-div {
+  margin-top: var(--s-25);
+  padding-top: var(--s-15);
+  border-top: 1px solid var(--hairline);
+}
+
+/* Band 1: Hero Search + Quick Intent Chips */
+:root:not([data-palette="classic"]) #settings .s3-ov-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-25);
+}
+:root:not([data-palette="classic"]) #settings .s3-ov-intents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-15);
+}
+:root:not([data-palette="classic"]) #settings .s3-intent-chip {
+  min-height: 30px;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--text-2);
+  font: 500 12.5px/1 var(--font-ui);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+:root:not([data-palette="classic"]) #settings .s3-intent-chip:hover {
+  border-color: var(--accent-solid);
+  background: var(--accent-soft);
+  color: var(--text-1);
+}
+
+/* Band 2: Guided Setup & Live Readiness Strip */
+:root:not([data-palette="classic"]) #settings .s3-ov-progress {
+  padding: 3px var(--s-25);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font: 600 12px/1.2 var(--font-ui);
+}
+:root:not([data-palette="classic"]) #settings .s3-ov-ready-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--s-25);
+  padding: var(--s-35) var(--s-4);
+}
+:root:not([data-palette="classic"]) #settings .s3-ov-ready-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-25);
+  padding: var(--s-25) var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-0);
+  color: var(--text-1);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+:root:not([data-palette="classic"]) #settings .s3-ov-ready-item:hover {
+  border-color: var(--accent-solid);
+  background: var(--surface-2);
+}
+:root:not([data-palette="classic"]) #settings .s3-ready-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font: 700 12px/1 var(--font-ui);
+}
+:root:not([data-palette="classic"]) #settings .s3-ov-ready-item.is-done .s3-ready-mark {
+  background: var(--success-soft);
+  color: var(--success);
+}
+:root:not([data-palette="classic"]) #settings .s3-ready-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+:root:not([data-palette="classic"]) #settings .s3-ready-title {
+  font: 600 13px/1.25 var(--font-ui);
+  color: var(--text-1);
+}
+:root:not([data-palette="classic"]) #settings .s3-ready-hint {
+  font: 400 11.5px/1.3 var(--font-ui);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Search Intent Action Cards */
+:root:not([data-palette="classic"]) #settings .s3-intents:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-3);
+}
+:root:not([data-palette="classic"]) #settings .s3-intent-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+:root:not([data-palette="classic"]) #settings .s3-intent-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid color-mix(in srgb, var(--accent-solid) 42%, var(--line));
+  border-radius: var(--s3-radius);
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface-1));
+}
+:root:not([data-palette="classic"]) #settings .s3-intent-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+:root:not([data-palette="classic"]) #settings .s3-intent-title {
+  font: 600 14px/1.3 var(--font-ui);
+  color: var(--text-1);
+}
+:root:not([data-palette="classic"]) #settings .s3-intent-desc {
+  font: 400 12.5px/1.4 var(--font-ui);
+  color: var(--text-2);
+}
+:root:not([data-palette="classic"]) #settings .s3-intent-acts {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-shrink: 0;
+}
+:root:not([data-palette="classic"]) #settings .s3-intent-btn,
+:root:not([data-palette="classic"]) #settings .s3-gb-btn {
+  min-height: 32px;
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent-solid);
+  color: var(--on-mine);
+  font: 600 12.5px/1 var(--font-ui);
+  cursor: pointer;
+}
+:root:not([data-palette="classic"]) #settings .s3-intent-btn:hover,
+:root:not([data-palette="classic"]) #settings .s3-gb-btn:hover { filter: brightness(1.06); }
+
+/* Contextual Guide Banner on Complex Settings Pages */
+:root:not([data-palette="classic"]) #settings .s3-guide-banner {
+  padding: 0 var(--s3-pad) var(--s-2);
+}
+:root:not([data-palette="classic"]) #settings .s3-guide-banner[hidden] { display: none; }
+:root:not([data-palette="classic"]) #settings .s3-gb-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  max-width: 760px;
+  padding: var(--s-25) var(--s-35);
+  border: 1px solid color-mix(in srgb, var(--accent-solid) 32%, var(--line));
+  border-radius: var(--s3-radius);
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface-1));
+}
+:root:not([data-palette="classic"]) #settings .s3-gb-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+:root:not([data-palette="classic"]) #settings .s3-gb-text strong {
+  font: 600 13.5px/1.3 var(--font-ui);
+  color: var(--text-1);
+}
+:root:not([data-palette="classic"]) #settings .s3-gb-text span {
+  font: 400 12px/1.3 var(--font-ui);
+  color: var(--text-3);
+}
+
+/* Mega-Page Sticky Sub-Tabs */
+:root:not([data-palette="classic"]) #settings .s3-subtabs {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-15);
+  padding: var(--s-2) var(--s-25);
+  margin: 0 0 var(--s-1);
+  border: 1px solid var(--line);
+  border-radius: var(--s3-radius);
+  background: var(--surface-1);
+  box-shadow: var(--elev-1);
+}
+:root:not([data-palette="classic"]) #settings .s3-subtab {
+  min-height: 30px;
+  padding: 0 var(--s-3);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font: 500 13px/1 var(--font-ui);
+  cursor: pointer;
+}
+:root:not([data-palette="classic"]) #settings .s3-subtab:hover {
+  background: var(--surface-2);
+  color: var(--text-1);
+}
+:root:not([data-palette="classic"]) #settings .s3-subtab.is-active,
+:root:not([data-palette="classic"]) #settings .s3-subtab[aria-selected="true"] {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent-solid) 40%, var(--line));
+  color: var(--text-1);
+  font-weight: 600;
+}
+:root:not([data-palette="classic"]) #settings .s3-subtab-all {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-3);
+}

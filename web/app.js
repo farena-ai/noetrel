@@ -130,6 +130,7 @@ import { initNoetrel49 } from './noetrel-49.js';
 import { basaltSettings, localImageTurn, imageControls, restoreLocal, resumeImage } from './basalt.js';
 import { paintChat } from './chat-art.js';
 import { initNoetrel50 } from './noetrel-50.js';
+import { openGuidedHub, openGuidedModal, probeReadiness, refreshDockGuidesBadge, renderGuideBanner, toggleCompanionCompare } from './guided-setups.js';
 import { initDrop } from './drop.js';
 import { addSaveButtons, autoSaveMade, fillSaveSettings } from './save-to-pc.js';
 import { initImport, loadImport } from './import.js';
@@ -9176,12 +9177,21 @@ async function switchCompanion(id, convId, settingsPage = '') {
 function renderSettingsAgentBar(d = state.companions) {
   const bar = $('#settings-agent-bar');
   const sel = $('#settings-agent-select');
+  const cmp = $('#settings-compare-btn');
   if (!bar || !sel || !d?.companions?.length) return;
   const many = d.companions.length > 1;
   bar.hidden = !many;
+  if (cmp) cmp.hidden = !many;
   if (!many) return;
   sel.replaceChildren(...d.companions.map((c) => new Option(c.main ? `${c.name} (${t('Main')})` : c.name, c.id, c.current, c.current)));
 }
+$('#settings-compare-btn')?.addEventListener('click', () => {
+  void toggleCompanionCompare($('#settings-compare-pop'), {
+    api,
+    t,
+    openPage: (p) => showSettingsTab(p, { focus: true }),
+  });
+});
 $('#settings-agent-select')?.addEventListener('change', (e) => {
   const id = e.target.value;
   const cur = state.companions?.companions?.find((c) => c.current)?.id;
@@ -10911,6 +10921,7 @@ function showSettingsTab(page, opts = {}) {
   // T62: a second companion's own models, thinking, edit checks and tool rules, or the main one's (web/own-choices.js).
   if (OWN_PAGES[pick]) void paintOwnChoices(pick, { api, t, reload: OWN_RELOAD[pick] });
   if (typeof refreshScopeBar === 'function') void refreshScopeBar(pick);
+  if (typeof renderGuideBanner === 'function') renderGuideBanner($('#settings-guide-banner'), pick, { t, openGuide: (gid) => void openGuidedModal(gid, { api, t, openSettings: (p) => void openSettings(p), openCommunity: (tab) => void openCommunity(tab) }) });
   if (pick === 'her-workflows' && !isMember()) void loadWorkflowsSettings();
   if (pick === 'her-relationship' && typeof loadRealismSettings === 'function' && typeof api === 'function') void loadRealismSettings({ api }).then(() => syncRealismCache());
   if (shown.has('ab-when')) void loadWhenSettings();
@@ -10973,11 +10984,12 @@ function showSettingsHome(group = '', opts = {}) {
   // SETTINGS3 S6: the overview above the groups (status, needs attention, quick settings, apps, household).
   drawOverview();
   $('#settings-overview').hidden = false;
-  if (!isMember()) void Promise.all([refreshServiceFacts(), api('/safety-check').then((s) => (SAFETY_NOW = s)).catch(() => null)]).then(() => !$('#settings-overview').hidden && drawOverview());
+  if (!isMember()) void Promise.all([refreshServiceFacts(), api('/safety-check').then((s) => (SAFETY_NOW = s)).catch(() => null), probeReadiness(api).then((r) => (READINESS_NOW = r)).catch(() => null)]).then(() => !$('#settings-overview').hidden && drawOverview());
   for (const b of document.querySelectorAll('#settings-nav-list [data-page]')) b.setAttribute('aria-current', String(b.dataset.page === 'home'));
   $('#settings-page-title').textContent = t('Overview');
   paintCrumbs(null);
   if ($('#settings-scope-bar')) $('#settings-scope-bar').hidden = true;
+  if ($('#settings-guide-banner')) $('#settings-guide-banner').hidden = true;
   $('#settings-help-text').textContent = t('Everything about Sara, in one place. Changes save as you make them.');
   $('#settings-help-link').href = '/help#start';
   $('#settings-page-desc').hidden = false;
@@ -10997,6 +11009,7 @@ function showSettingsHome(group = '', opts = {}) {
 }
 
 let SAFETY_NOW = null;
+let READINESS_NOW = null;
 function drawOverview() {
   const provider = $('#default-provider')?.selectedOptions?.[0]?.textContent?.trim();
   const model = $('#default-model')?.value?.trim();
@@ -11008,8 +11021,10 @@ function drawOverview() {
     owner: $('#owner-name')?.value?.trim() ?? '',
     facts: SERVICE_FACTS,
     safety: isMember() ? null : SAFETY_NOW,
+    readiness: isMember() ? null : READINESS_NOW,
     tiles: settingsPages().filter((p) => p.dataset.tile).sort((a, b) => settingsOrderOf(a) - settingsOrderOf(b)).map((p) => ({ id: p.dataset.page, title: tileCaption(p.dataset.page, p.dataset.title), mark: tileMark(p.dataset.page, p.dataset.title) })),
     open: (page) => showSettingsTab(page, { focus: true }),
+    openGuide: (gid) => void openGuidedModal(gid, { api, t, openSettings: (p) => void openSettings(p), openCommunity: (tab) => void openCommunity(tab), readiness: READINESS_NOW }),
     search: () => {
       $('#settings').classList.remove('page-open');
       $('#settings-search').focus();
@@ -13010,6 +13025,12 @@ initNoetrel50({
   openNewGroup: () => $('#new-group')?.click(),
   runCompact: () => void runChatCommand('/compact'),
 });
+window.__noetrelSettings = { open: (page) => void openSettings(page) };
+window.__noetrelGuides = {
+  openHub: () => void openGuidedHub({ api, t, openSettings: (p) => void openSettings(p), openCommunity: (tab) => void openCommunity(tab) }),
+  open: (id) => void openGuidedModal(id, { api, t, openSettings: (p) => void openSettings(p), openCommunity: (tab) => void openCommunity(tab) }),
+};
+setTimeout(() => { if (!$('#main')?.hidden && !isMember() && !state.demo) void refreshDockGuidesBadge(api); }, 1800);
 // T121: a web page, SVG, PDF or picture she wrote (T145: and .md/.txt) opens beside the chat from its row in "Files changed".
 setWorkspaceOpener({ can: (path) => Boolean($('#dv-panel')) && !document.body.classList.contains('demo') && canViewWs(path), open: (path) => openViewer({ type: 'ws', ws: state.conv?.workspace || 'main', path, name: String(path).split('/').pop() }) });
 // E4: Watch a file (web/watches.js): Ask about this puts his own question in the message box of the watch's chat.

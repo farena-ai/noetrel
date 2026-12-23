@@ -8,6 +8,7 @@
 //
 // No DOM work at import time, so the data helpers can be checked in Node.
 import { FEATURE_VIEWS, insertAfter } from './features.js';
+import { revealTabForElement } from './settings-tabs.js';
 
 let data = null;
 let loading = null;
@@ -58,6 +59,8 @@ export function howtoForStep(step) {
 export function showMe(sel, doc = document) {
   const hit = [...doc.querySelectorAll(sel)].find((n) => n.getClientRects().length) ?? doc.querySelector(sel);
   if (!hit) return false;
+  // 8.0.0: switch mega-page sub-tab if this control lives in an inactive tab panel.
+  revealTabForElement(hit);
   // SETTINGS3 S3: a control inside a closed Advanced fold opens it first.
   for (let d = hit.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) d.open = true;
   const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

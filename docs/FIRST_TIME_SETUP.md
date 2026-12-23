@@ -2,7 +2,7 @@
 
 Welcome to **Noetrel**. This guide walks you from a brand-new download to a fully working AI companion, voice setup, Discord/Telegram bridge, multi-companion Living Community, Morning House Podcast, Scenario Lab, Live Watch Party, Adversarial War Room, and Stream Deck triggers — in plain English, step by step.
 
-> **In-app checklist:** Once Noetrel is open, click **Community** (Glass House) in the left rail → **First-Time Setup Checklist**. It automatically tracks what is already configured and links you straight to each setting.
+> **In-app guided setup:** Click the **Setup & Guides** compass ring in the bottom-left dock (or open **Settings → Overview → Guided setup & readiness**) for live step-by-step walkthroughs across AI Brains, Voice, Discord, Living Community, Devices & Triggers, and Privacy & Backups. You can also click **Guide me** at the top of any complex Settings page.
 
 ---
 

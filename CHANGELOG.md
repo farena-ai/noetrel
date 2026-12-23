@@ -3,6 +3,14 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 8.0.0 (2026-12-23)
+
+- New: Premier Shell Unification — disambiguated Left Icon Dock with dedicated Quick Controls (sliders) and Settings (gear), a labeled Workspace Mode switcher popover replacing unlabeled Space dots, a live Setup & Guides progress ring, richer Companion switcher with Manage shortcut, and an expanded Quick Create menu.
+- New: Smarter Settings Classification & 3-Band Control Center Overview — moved What Sara knows (her memory) under her own Companion group, added visual sub-dividers across dense rail groups (Multi-agent & work, Daily & records, Governance & admin), added a one-click Compare companion settings popover, upgraded Settings Overview with Quick Intent chips and a live 6-area Guided Setup & Readiness grid, and added Recommended Next Step intent cards to Settings Search.
+- New: Sticky Mega-Page Sub-Tabs — turned the 7 heaviest Settings pages (Discord, Voice, Relationship, Devices & sign-in, My details, Phone & notifications, Policy) into scannable pill-tabbed views with an All sections toggle and automatic tab switching on Search and Show me jumps.
+- New: Interactive Guided Setup Walkthroughs & Global Setup Hub — six step-by-step live-verified walkthroughs (AI Brain & Failover, Discord & Voice, Free Local Voice & Morning Podcast, Living House, Phone/GPU/Tailscale/Stream Deck, Privacy & Backups) reachable from the dock ring, Settings Overview, and contextual Guide me banners on complex pages.
+- New: Full-Bleed Living Community Workspace — promoted Companion Community (Glass House) from a 9-tab modal into a full-bleed 2-column workspace shell with a 3-section left navigation rail (Living House, Studios & Labs, House Setup), responsive mobile tabs, and a direct Guided setup shortcut.
+
 ## 7.18.0 (2026-12-23)
 
 - New: Multi-companion Discord Voice Broker (`discord-voice-broker.ts`) and sub-second streaming sentence-chunked TTS pipeline (`SentenceChunker`), coordinating shared Discord voice channels without overlap while preserving speaker-attributed voice memory and voice-to-text room continuity.

@@ -3,12 +3,13 @@
 // the accordion, and the ranked search with Elsewhere (web/settings-search.js holds the index).
 import { t } from './naming.js';
 import { showHcTab } from './her-tabs.js';
-import { foldText, rankElsewhere, rankPages, SETTINGS_KEYWORDS } from './settings-search.js';
+import { foldText, matchIntents, rankElsewhere, rankPages, SETTINGS_KEYWORDS } from './settings-search.js';
 import { howtoFor, showMe } from './howto.js';
 import { controlRecords, rankControls, rowOf } from './settings-find.js';
 import { slashCommands } from './slash.js';
 import { crumbsFor, filterSettingsForLevel, homeModel, isExpertSetting } from './settings-home.js';
 import { cardify, paintToc } from './settings-look.js';
+import { applyPageTabs } from './settings-tabs.js';
 import { getLevel, onLevel, setLevel } from './ui-level.js';
 import { hasOwnOverride, pageScope } from './own-choices.js';
 
@@ -86,8 +87,8 @@ const WAS_S3 = new Set(['Her', 'Models', 'Chat apps', 'Add-ons', 'Coding', 'Data
 // The order of the pages inside each group. Page ids stay the same: links, tips, tours and tests use them.
 // A merged page follows its host; tile pages follow the group's own pages in tile order.
 const SETTINGS_ORDER = [
-  'her-character', 'her-relationship', 'her-look', 'her-pictures', 'her-voice', 'her-hey', 'her-calls', 'her-companions', 'her-work', 'her-workflows',
-  'you-about', 'you-appearance', 'you-briefing', 'you-leave-by', 'you-tickers', 'ab-when', 'you-automations', 'you-day', 'you-details', 'you-upkeep', 'you-business', 'you-knows', 'you-adult',
+  'her-character', 'her-relationship', 'her-look', 'her-pictures', 'her-voice', 'her-hey', 'her-calls', 'you-knows', 'her-companions', 'her-work', 'her-workflows',
+  'you-about', 'you-appearance', 'you-briefing', 'you-leave-by', 'you-tickers', 'ab-when', 'you-automations', 'you-day', 'you-details', 'you-upkeep', 'you-business', 'you-adult',
   'models-default', 'models-routes', 'models-providers', 'models-subs', 'models-local', /* T212 */ 'models-gpu', /* T212 K */ 'models-offline', 'models-mytests', 'dh-usage', 'ab-budgets',
   // Connections: the tiles of Apps and services first (search breaks ties in this order; T89: "tailscale"
   // finds its own page first), then the group's own pages. 3.0.3: Devices and sign-in
@@ -104,6 +105,12 @@ const SETTINGS_ORDER = [
 // A small heading inside a group, before the first of these pages. SETTINGS3 had Coding as a sub-heading
 // of Skills & tools; T209 C made it the Projects & building group, so none is needed now.
 const SETTINGS_SUB = {};
+// 8.0.0: Clean visual sub-dividers inside dense rail groups so users scan sub-topics at a glance.
+const GROUP_DIVIDERS = {
+  'her-companions': 'Multi-agent & work',
+  'you-briefing': 'Daily & records',
+  'dh-policy': 'Governance & admin',
+};
 const NS_SVG = 'http://www.w3.org/2000/svg';
 function lineIcon(d, cls = '') {
   const s = document.createElementNS(NS_SVG, 'svg');
@@ -257,6 +264,7 @@ export function buildSettingsNav() {
     });
     for (const sec of secs) {
       if (SETTINGS_SUB[sec.dataset.page]) items.append(el('div', 'settings-nav-sub', t(SETTINGS_SUB[sec.dataset.page])));
+      else if (GROUP_DIVIDERS[sec.dataset.page] && secs[0] !== sec) items.append(el('div', 'settings-nav-sub s3-group-div', t(GROUP_DIVIDERS[sec.dataset.page])));
       const b = el('button', 'settings-nav-item');
       b.type = 'button';
       b.dataset.page = sec.dataset.page;
@@ -384,6 +392,7 @@ export function paintCrumbs(page) {
     const parts = partsOf(page);
     for (const p of parts) partHead(p);
     for (const p of [page, ...parts]) cardify(p, t);
+    applyPageTabs(page, parts, t);
     paintToc(toc, [page, ...parts], t);
   }
   const nav = $('#settings-crumbs');
@@ -412,6 +421,7 @@ export function openGroupOf(page) {
 }
 export function clearSettingsSearch() {
   $('.settings-pages').classList.remove('searching');
+  if ($('#settings-intents')) $('#settings-intents').hidden = true;
   if ($('#settings-hits')) $('#settings-hits').hidden = true;
   $('#settings-results').hidden = true;
   $('#settings-results-back').hidden = true;
@@ -523,6 +533,7 @@ export function initSettingsNav(c) {
  */
 export function jumpToSetting(page, id) {
   showSettingsTab(page, { focus: false, searchResult: true });
+  if ($('#settings-intents')) $('#settings-intents').hidden = true;
   $('#settings-hits').hidden = true;
   $('#settings-results').hidden = true;
   $('#settings-elsewhere').hidden = true;
@@ -532,6 +543,11 @@ export function jumpToSetting(page, id) {
     if (!c) return;
     const tab = c.closest('[data-hc]');
     if (tab) showHcTab(c.closest('.settings-page'), tab.dataset.hc, { remember: false });
+    const sub = c.closest('[data-s3-tab-panel]');
+    if (sub) {
+      const btn = c.closest('.settings-page')?.querySelector(`[data-s3-tab="${CSS.escape(sub.dataset.s3TabPanel)}"]`);
+      btn?.click();
+    }
     const segment = id === 'ap-accent' ? document.querySelector('#ap-swatches [data-accent="' + CSS.escape(c.value) + '"]')
       : id === 'ap-palette' ? document.querySelector('#ap-pals [aria-checked=true]')
       : c.closest('.ap-has-seg')?.querySelector('.ap-seg [aria-checked=true]');
@@ -574,6 +590,47 @@ function paintHits(raw, pages) {
   return hits.length;
 }
 
+/** 8.0.0: Plain-English intent action cards above search hits ("Start guide" or direct jump). */
+function paintIntents(raw) {
+  const box = $('#settings-intents');
+  if (!box) return 0;
+  const intents = typeof matchIntents === 'function' ? matchIntents(raw) : [];
+  box.replaceChildren();
+  box.hidden = !intents.length;
+  if (!intents.length) return 0;
+  box.append(el('h3', 's3-hits-head', t('Recommended next step')));
+  const list = el('div', 's3-intent-list');
+  for (const item of intents) {
+    const card = el('div', 's3-intent-card');
+    const txt = el('div', 's3-intent-text');
+    txt.append(el('strong', 's3-intent-title', t(item.title)), el('span', 's3-intent-desc', t(item.desc)));
+    const acts = el('div', 's3-intent-acts');
+    if (item.guide) {
+      const gb = el('button', 's3-intent-btn', t('Start guided setup'));
+      gb.type = 'button';
+      gb.addEventListener('click', () => {
+        if (typeof window.__noetrelGuides?.open === 'function') void window.__noetrelGuides.open(item.guide);
+        else showSettingsTab(item.page, { focus: true, searchResult: true });
+      });
+      acts.append(gb);
+    }
+    const ob = el('button', 'ghost small', t('Open page'));
+    ob.type = 'button';
+    ob.addEventListener('click', () => {
+      showSettingsTab(item.page, { focus: true, searchResult: true });
+      if ($('#settings-intents')) $('#settings-intents').hidden = true;
+      $('#settings-results').hidden = true;
+      $('#settings-elsewhere').hidden = true;
+      $('#settings-results-back').hidden = false;
+    });
+    acts.append(ob);
+    card.append(txt, acts);
+    list.append(card);
+  }
+  box.append(list);
+  return intents.length;
+}
+
 /** Metadata only: choosing a result never dispatches a settings input/change event. */
 export function paintSettingsResults(raw, { focus = false } = {}) {
   const all = settingsPages();
@@ -583,6 +640,7 @@ export function paintSettingsResults(raw, { focus = false } = {}) {
   if ($('#settings-home')) $('#settings-home').hidden = true;
   if ($('#settings-overview')) $('#settings-overview').hidden = true;
   if ($('#settings-services')) $('#settings-services').hidden = true;
+  if ($('#settings-guide-banner')) $('#settings-guide-banner').hidden = true;
   paintCrumbs(null);
   const simple = typeof getLevel === 'function' && getLevel() === 'simple';
   const box = $('#settings-results');
@@ -602,6 +660,7 @@ export function paintSettingsResults(raw, { focus = false } = {}) {
       e.preventDefault();
       box.dataset.last = p.dataset.page;
       showSettingsTab(p.dataset.page, { focus: true, searchResult: true });
+      if ($('#settings-intents')) $('#settings-intents').hidden = true;
       box.hidden = true;
       $('#settings-elsewhere').hidden = true;
       $('#settings-results-back').hidden = false;
@@ -610,12 +669,13 @@ export function paintSettingsResults(raw, { focus = false } = {}) {
   }));
   box.hidden = false;
   $('#settings-results-back').hidden = true;
+  const intentCount = paintIntents(raw);
   const controls = paintHits(raw, pages);
   paintElsewhere(raw);
   $('#settings-page-title').textContent = ranked.length === 1 ? t('1 page with “{q}”', { q: raw }) : t('{n} pages with “{q}”', { n: ranked.length, q: raw });
   $('#settings-page-desc').hidden = true;
   $('#settings-howto').replaceChildren();
-  $('#settings-empty').hidden = ranked.length > 0 || controls > 0 || !$('#settings-elsewhere').hidden;
+  $('#settings-empty').hidden = intentCount > 0 || ranked.length > 0 || controls > 0 || !$('#settings-elsewhere').hidden;
   $('#settings').classList.add('page-open');
   if (focus) (box.querySelector(`[data-result="${box.dataset.last}"]`) ?? box.querySelector('a') ?? $('#settings-search')).focus();
 }
