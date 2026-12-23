@@ -297,14 +297,17 @@ function onAction(btn, fn) {
 }
 
 let tabSeq = 0;
+let lastRenderedTab = null;
 
 async function renderActiveTab() {
   const host = $('#comm-body');
   if (!host) return;
   // Each render builds off screen; a slow one that another tab or click has overtaken is dropped.
   const seq = ++tabSeq;
+  const sameTab = lastRenderedTab === activeTab;
+  const savedScroll = sameTab && typeof host.scrollTop === 'number' ? host.scrollTop : 0;
   const body = makeEl('div');
-  host.replaceChildren(makeEl('p', 'muted small', t('Loading…')));
+  if (!sameTab || !host.childNodes.length) host.replaceChildren(makeEl('p', 'muted small', t('Loading…')));
   try {
     if (activeTab === 'pulse') await renderPulseTab(body);
     else if (activeTab === 'hangouts') await renderHangoutsTab(body);
@@ -315,7 +318,11 @@ async function renderActiveTab() {
   } catch (err) {
     body.replaceChildren(makeEl('p', 'error', err.message));
   }
-  if (seq === tabSeq) host.replaceChildren(...body.childNodes);
+  if (seq === tabSeq) {
+    lastRenderedTab = activeTab;
+    host.replaceChildren(...body.childNodes);
+    if (sameTab && typeof host.scrollTop === 'number' && savedScroll > 0) host.scrollTop = savedScroll;
+  }
 }
 
 function renderRelationshipSvg(nodes, edges) {

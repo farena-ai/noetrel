@@ -56,6 +56,9 @@ import { decideAnyCompanion } from '../group-round.ts';
 import type { GroupRoom } from '../group.ts';
 import { alwaysRespondInChannel, alwaysRespondModelFor, channelAccess, forServer, inviteUrl, refusedReason, refusedWhere, REFUSED_QUIET_MS, serverOf, skipChannel, type DiscordServer, type Overwrite, type PermName } from './discord-servers.ts';
 import { placeExtra } from './place-setup.ts';
+import { discordSocialBroker, DiscordSocialBroker, parseDiscordSocialDirective, secondaryBrokerCue } from './discord-social-broker.ts';
+import { DiscordVoiceSession, type VoiceServerPayload, type VoiceSessionStatus, type VoiceStatePayload, type VoiceUtterance } from './discord-voice.ts';
+import { relationshipGraphOf } from '../relationship-graph.ts';
 
 export interface DiscordSettings {
   enabled: boolean;
@@ -92,6 +95,10 @@ export interface DiscordSettings {
   alwaysRespondChannelIds?: string[];
   alwaysRespondProviderId?: string;
   alwaysRespondModel?: string;
+  /** 7.17.0: Real Discord voice channel presence (opt-in; joins via /voice join or when asked). */
+  voiceChannels?: boolean;
+  /** 7.17.0: Natural follow-up check-ins in server channels (opt-in). */
+  followUpCheckIns?: boolean;
 }
 
 /** T205: what GUILD_CREATE says about a server (the parts the Servers list uses). */
@@ -147,6 +154,8 @@ const MAX_LEN = 1900;
 export const DISCORD_INTENTS = (1 << 0) | (1 << 9) | (1 << 12) | (1 << 15);
 /** T78: GUILD_MEMBERS (privileged: "Server Members Intent"), asked for only while a channel is linked to a group chat. */
 export const DISCORD_MEMBERS_INTENT = 1 << 1;
+/** 7.17.0: GUILD_VOICE_STATES (non-privileged), asked for only when voice channel presence is turned on. */
+export const DISCORD_VOICE_INTENT = 1 << 7;
 /** T78: a linked channel's webhook (its id and token: a secret, like the bot token), in the vault. */
 export const discordHookVault = (channelId: string, companionId?: string): string => `${botVaultKey('discord', companionId)}:hook:${channelId}`;
 /** T78: after a webhook could not be made, the next try waits this long (or until the chat is linked again). */
@@ -352,8 +361,13 @@ export class DiscordBridge {
   /** 7.16.2: optional test seams for public link previews and Discord embed unfurl wait. */
   readonly #linkPreviewSeams: LinkPreviewSeams | undefined;
   readonly #previewWaitMs: number;
+  /** 7.17.0: In-process multi-companion Discord social broker & native voice channel engine. */
+  readonly #broker: DiscordSocialBroker;
+  readonly #voice: DiscordVoiceSession;
+  readonly #voiceNames = new Map<string, string>();
+  #voiceBusy = false;
 
-  constructor(app: AppContext, opts: { api?: string; gateway?: string; connect?: GatewayConnect; clock?: Clock; reconnectMs?: number; linkPreviewSeams?: LinkPreviewSeams; previewWaitMs?: number } = {}) {
+  constructor(app: AppContext, opts: { api?: string; gateway?: string; connect?: GatewayConnect; clock?: Clock; reconnectMs?: number; linkPreviewSeams?: LinkPreviewSeams; previewWaitMs?: number; broker?: DiscordSocialBroker } = {}) {
     this.#app = app;
     this.#api = opts.api ?? 'https://discord.com/api/v10';
     this.#gateway = opts.gateway ?? 'wss://gateway.discord.gg/?v=10&encoding=json';
@@ -362,7 +376,20 @@ export class DiscordBridge {
     this.#reconnectMs = opts.reconnectMs ?? 5000;
     this.#linkPreviewSeams = opts.linkPreviewSeams;
     this.#previewWaitMs = opts.previewWaitMs ?? 1500;
+    this.#broker = opts.broker ?? discordSocialBroker;
+    this.#voice = new DiscordVoiceSession({
+      sendGateway: (payload) => this.#sock?.send(JSON.stringify(payload)),
+      onUtterance: (u) => void this.#onVoiceUtterance(u),
+    });
     this.sendq = new SendQueue({ clock: this.#clock });
+  }
+
+  voiceStatus(): VoiceSessionStatus {
+    return this.#voice.status();
+  }
+
+  leaveVoice(): void {
+    this.#voice.leave();
   }
 
   get #token(): string | undefined {
@@ -648,6 +675,8 @@ export class DiscordBridge {
   }
 
   stop(): void {
+    this.#broker.unregister(this.#app.companionId ?? 'main');
+    this.#voice.leave();
     this.#addresses.clear();
     this.#floor.clear();
     this.#pendingPeers.clear();
@@ -735,8 +764,20 @@ export class DiscordBridge {
       for (const id of batch.ids) this.handleDelete({ id, channel_id: batch.channel_id });
     } else if (p.op === 0 && p.t === 'MESSAGE_DELETE') this.handleDelete(p.d as { id: string; channel_id: string });
     else if (p.op === 0 && p.t === 'GUILD_CREATE') {
-      this.#noteLocale(undefined, (p.d as { id?: string }).id, (p.d as { preferred_locale?: string }).preferred_locale);
-      this.noteGuild(p.d as GuildInfo);
+      const g = p.d as GuildInfo & { preferred_locale?: string; voice_states?: VoiceStatePayload[] };
+      this.#noteLocale(undefined, g.id, g.preferred_locale);
+      this.noteGuild(g);
+      if (Array.isArray(g.voice_states)) {
+        for (const vs of g.voice_states) this.#voice.observeVoiceState({ ...vs, guild_id: g.id }, this.#me?.id);
+      }
+    } else if (p.op === 0 && p.t === 'VOICE_STATE_UPDATE') {
+      const vs = p.d as VoiceStatePayload & { member?: { user?: DUser; nick?: string } };
+      if (vs.user_id && vs.member?.user) {
+        this.#voiceNames.set(vs.user_id, vs.member.nick || vs.member.user.global_name || vs.member.user.username || 'someone');
+      }
+      this.#voice.observeVoiceState(vs, this.#me?.id);
+    } else if (p.op === 0 && p.t === 'VOICE_SERVER_UPDATE') {
+      this.#voice.observeVoiceServer(p.d as VoiceServerPayload);
     } else if (p.op === 0 && p.t === 'GUILD_DELETE') this.#leftGuild((p.d as { id: string; unavailable?: boolean }));
     else if (p.op === 0 && (p.t === 'THREAD_CREATE' || p.t === 'THREAD_UPDATE')) this.#noteThread(p.d as { id?: string; parent_id?: string | null });
     else if (p.op === 0 && (p.t === 'CHANNEL_CREATE' || p.t === 'CHANNEL_UPDATE')) this.#noteChannel(p.d as { id?: string; guild_id?: string; name?: string; type?: number });
@@ -1617,7 +1658,9 @@ export class DiscordBridge {
 
   /** T78: the intents to ask for: the Server Members intent only while a channel is linked (and Discord hasn't refused it). */
   #intents(): number {
-    return DISCORD_INTENTS | (this.#members !== 'refused' && !this.#app.member && this.#linkedChannels().length ? DISCORD_MEMBERS_INTENT : 0);
+    const members = this.#members !== 'refused' && !this.#app.member && this.#linkedChannels().length ? DISCORD_MEMBERS_INTENT : 0;
+    const voice = discordSettings(this.#app).voiceChannels === true ? DISCORD_VOICE_INTENT : 0;
+    return DISCORD_INTENTS | members | voice;
   }
 
   /** T78: a channel was linked or unlinked: when the intents change, the gateway connects again with the new ones. */
@@ -1940,6 +1983,37 @@ export class DiscordBridge {
     const fromOwner = !isBot && isDiscordOwner(cfg, msg.author.id);
     const isOwnerDm = isDm && fromOwner;
     if (isOwnerDm) this.#dmChannel.set(msg.author.id, msg.channel_id);
+    if (!isDm && !isBot && msg.author?.id) {
+      this.#voiceNames.set(msg.author.id, msg.author.global_name || msg.author.username || 'someone');
+      this.#broker.registerChannel(this.#app.companionId ?? 'main', msg.channel_id);
+    }
+    // 7.17.0: Native Discord voice channel join/leave commands (`/voice join`, `/voice leave`, or natural mention).
+    if (!isBot && !isDm && guildId && cfg.voiceChannels === true && text) {
+      const meRe = this.#me?.id ? new RegExp(`^<@!?${this.#me.id}>[\\s,:]*`) : undefined;
+      const bareVoice = (meRe ? text.replace(meRe, '') : text).trim();
+      const directlyCalled = Boolean(
+        (meRe && bareVoice !== text) ||
+        new RegExp(`^${this.#app.persona.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(bareVoice) ||
+        /^\/voice\b/i.test(bareVoice),
+      );
+      const joinReq = /^\/voice\s+join\b/i.test(bareVoice) || (fromOwner && directlyCalled && /\b(?:join|hop\s+in(?:to)?|come\s+to)\s+(?:the\s+)?(?:voice|vc)\b/i.test(bareVoice));
+      const leaveReq = /^\/voice\s+leave\b/i.test(bareVoice) || (fromOwner && directlyCalled && /\b(?:leave|disconnect\s+from|hop\s+out\s+of)\s+(?:the\s+)?(?:voice|vc)\b/i.test(bareVoice));
+      if (joinReq && (fromOwner || cfg.allowServers)) {
+        const targetVc = this.#voice.channelOfUser(guildId, msg.author.id);
+        if (!targetVc || !this.#me?.id) {
+          await this.send(msg.channel_id, this.#tr('Hop into a voice channel first and I will join you there.'));
+          return;
+        }
+        this.#voice.join(guildId, targetVc, this.#me.id);
+        await this.send(msg.channel_id, this.#tr('Joining your voice channel now.'));
+        return;
+      }
+      if (leaveReq && (fromOwner || cfg.allowServers)) {
+        this.#voice.leave();
+        await this.send(msg.channel_id, this.#tr('Left the voice channel.'));
+        return;
+      }
+    }
     // Phase 43: an owner working with her in a server channel (tools, her memory).
     const ownerWork = !isDm && fromOwner && cfg.ownerWorkInServers === true;
     // Phase 107: a typed command reaches her in a DM, with an @mention, or as "Sara new" (the name
@@ -2314,6 +2388,44 @@ export class DiscordBridge {
       recordAnalysis(this.#app, 'participation', 'ready', socialRoom ? reason : 'channel rules');
     }
     if (!isDm) extra = await this.#serverExtra(msg, cfg, extra, { isOwner, isBot, asked: heard || text });
+    // 7.17.0: In-process multi-companion Discord social broker (coordinates sibling companions sharing a channel).
+    if (!isDm && !isOwner && !isBot && !detectCrisis(heard || text) && !detectMinorSexualContent(heard || text) && this.#broker.peersInChannel(msg.channel_id) >= 2) {
+      const myId = this.#app.companionId ?? 'main';
+      const addressed = Boolean(
+        (this.#me?.id && (msg.mentions?.some((u) => u.id === this.#me!.id) || msg.referenced_message?.author?.id === this.#me.id)) ||
+        this.#addresses.target(msg.channel_id, heard || text, this.#app.persona.name, this.#app.now().getTime()) === 'self',
+      );
+      let affinity = 0.5;
+      try {
+        const edge = relationshipGraphOf(this.#app.store.db).getEdge('person', `discord:${msg.author.id}`);
+        if (edge) affinity = edge.warmth + edge.trust;
+      } catch { /* best-effort */ }
+      const claim = await this.#broker.claim(msg.channel_id, msg.id, {
+        companionId: myId,
+        companionName: this.#app.persona.name,
+        addressed,
+        affinity,
+      });
+      if (claim.yield) {
+        recordAnalysis(this.#app, 'participation', 'skipped', 'social broker yielded');
+        return;
+      }
+      if (claim.role !== 'solo') {
+        extra = {
+          ...extra,
+          socialBroker: {
+            role: claim.role,
+            ...(claim.peerReplies.length ? { peers: claim.peerReplies.map((p) => p.name) } : {}),
+          },
+        };
+        if (claim.role === 'secondary' && claim.peerReplies.length) {
+          extra = {
+            ...extra,
+            readOnce: [extra.readOnce, secondaryBrokerCue(claim.peerReplies)].filter(Boolean).join('\n\n'),
+          };
+        }
+      }
+    }
     const where = {
       place: (isOwnerDm ? 'owner-dm' : ownerWork ? 'work-room' : 'room') as Place,
       lang: isOwner ? ownerLanguage(this.#app) : this.#otherLang(msg.author.id, msg.guild_id),
@@ -2511,6 +2623,50 @@ export class DiscordBridge {
     return this.#app.store.createConversation({ title, titleSource: 'placeholder', channel, channelKey: channelId, partner, projectId: channelProjectId(this.#app, channel) });
   }
 
+  /** 7.17.0: Handle a spoken utterance heard in a Discord voice channel (STT -> companion turn -> TTS -> Opus RTP). */
+  async #onVoiceUtterance(u: VoiceUtterance): Promise<void> {
+    if (this.#voiceBusy || this.#stopped || privateLocalOn()) return;
+    const cfg = discordSettings(this.#app);
+    if (!cfg.voiceChannels) return;
+    this.#voiceBusy = true;
+    try {
+      const speech = speechOf(this.#app);
+      const heard = (await speech.transcribe(u.wav)).trim();
+      if (!heard || heard.length < 2) return;
+      const fromOwner = isDiscordOwner(cfg, u.userId);
+      const speakerName = this.#voiceNames.get(u.userId) ?? (fromOwner ? (this.#app.settings.get().ownerName?.trim() || 'Owner') : 'someone');
+      const conv = this.#app.store.currentChannelConversation('discord-voice', u.channelId, 'partner') ??
+        this.#app.store.createConversation({
+          title: `Discord voice ${u.channelId.slice(-4)}`,
+          titleSource: 'placeholder',
+          channel: 'discord-voice',
+          channelKey: u.channelId,
+          partner: 'people in a Discord voice channel',
+          projectId: channelProjectId(this.#app, 'discord'),
+        });
+      const content = `[${speakerName}]: ${heard}`;
+      const { runTurn } = await import('../chat.ts');
+      let spoken = '';
+      for await (const ev of runTurn(this.#app, conv.id, content, undefined, {
+        talk: true,
+        noTools: true,
+        partnerAuthor: { platform: 'discord', id: u.userId, name: speakerName, ...(fromOwner ? { owner: true } : {}) },
+      })) {
+        if (ev.type === 'token') spoken += ev.text;
+        else if (ev.type === 'replace') spoken = ev.text;
+      }
+      const clean = spoken.trim();
+      if (!clean || !this.#voice.status().connected) return;
+      const audio = await speech.speak(clean, undefined, { reply: true, call: true });
+      const ext = audio.type.includes('wav') ? 'wav' : audio.type.includes('ogg') ? 'ogg' : 'mp3';
+      await this.#voice.speakAudio(audio.data, ext);
+    } catch (err) {
+      debugLine(this.#app.log, () => `discord voice utterance: ${(err as Error).message}`);
+    } finally {
+      this.#voiceBusy = false;
+    }
+  }
+
   /** Sends her reply as an audio clip (MP3) with the text alongside. */
   async sendVoice(channelId: string, text: string): Promise<boolean> {
     const speech = speechOf(this.#app);
@@ -2635,7 +2791,24 @@ export class DiscordBridge {
         outgoing.length = 0;
         recordAnalysis(app, 'participation', 'skipped', 'duplicate peer answer');
       }
+      // 7.17.0: Parse `[react: 😂]`, `[react: 🔥] Nice!`, or `(pass)` directives for human-like Discord presence.
+      let reactedEmoji: string | undefined;
+      if (outgoing.length === 1 && !errorLines.size && !roomCrisis && !isSafetyText(outgoing[0]) && conv.partner) {
+        const dir = parseDiscordSocialDirective(outgoing[0]);
+        if (dir.reaction && where?.msgId) {
+          const ok = await this.#rest('PUT', `/channels/${channelId}/messages/${where.msgId}/reactions/${encodeURIComponent(dir.reaction)}/@me`).then(() => true, () => false);
+          if (ok) reactedEmoji = dir.reaction;
+        }
+        if (dir.pass || (dir.reaction && !dir.spoken)) {
+          outgoing.length = 0;
+        } else if (dir.reaction && dir.spoken) {
+          outgoing[0] = dir.spoken;
+        }
+      }
       const answer = outgoing.join('\n\n');
+      if (where?.msgId && extra.socialBroker) {
+        this.#broker.finish(channelId, where.msgId, app.companionId ?? 'main', app.persona.name, answer || (reactedEmoji ? `[reacted ${reactedEmoji}]` : ''));
+      }
       if (extra.discordTurn?.social && answer && where) this.#floor.sent(channelId, answer, app.now().getTime(), where.userId);
       if (conv.channel.startsWith('discord-work')) {
         const last = app.store.messagesPage(conv.id, { limit: 12 }).messages.findLast(m => m.role === 'user');
@@ -2644,6 +2817,9 @@ export class DiscordBridge {
         copyOwnerTurnToRoom(app, partner ?? (receipt ? this.#newConversation(conv.channel.replace('-work', ''), channelId, false, false) : undefined), content, answer, receipt);
       }
     } finally {
+      if (where?.msgId && extra.socialBroker) {
+        this.#broker.finish(channelId, where.msgId, app.companionId ?? 'main', app.persona.name, outgoing.join('\n\n'));
+      }
       const waiting = this.#pendingPeers.get(channelId);
       waiting?.delete(peers);
       if (!waiting?.size) this.#pendingPeers.delete(channelId);

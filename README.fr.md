@@ -24,7 +24,7 @@
 
 **Mettre à jour :** sur un serveur Linux, `sudo noetrel update` (sauvegarde d’abord, revient en arrière s’il ne répond pas) · Docker : `sudo git pull && sudo docker compose up -d --build` · apps Windows et Mac : Réglages → Données et santé → Mises à jour · Android : Google Play. [Mettre à niveau](docs/INSTALL.md#upgrading).
 
-> **État :** 7.16.2 — **Perception universelle des liens, cartes et médias + Correctif de sécurité** · Lecture sécurisée des liens raccourcis, cartes Discord, GIFs, images, vidéos, oEmbed et PDF dans Discord, Telegram et salons liés, et correctif de sécurité `parse5` 8.1.1 (CVE-2026-133245). [Voir les nouveautés](#quoi-de-neuf)
+> **État :** 7.17.0 — **Présence sociale hyperréaliste, voix Discord, storyboards vidéo et Inspecteur de tour** · Mémoire sociale par personne et matrice d’intimité sur Discord/Telegram, transcriptions YouTube et storyboards FFmpeg, coordination multi-compagnons avec réactions, salons vocaux Discord natifs, suivis naturels, Inspecteur de tour (« Pourquoi ? ») et maintien du défilement dans toute l’interface. [Voir les nouveautés](#quoi-de-neuf)
 >
 > Consultez les programmes d’installation et leurs signatures dans la [dernière version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,16 +161,17 @@ Des tutoriels d'une minute, enregistrés sur un serveur de test avec un modèle 
 
 ## Quoi de neuf
 
+- **7.17.0** · Mémoire sociale par personne et matrice d’intimité sur Discord/Telegram, transcriptions YouTube et storyboards FFmpeg, coordination multi-compagnons avec réactions et salons vocaux Discord natifs, suivis naturels, Inspecteur de tour et maintien du défilement.
 - **7.16.2** · Perception universelle des liens publics, cartes Discord, GIFs, images, vidéos et PDF dans Discord, Telegram et salons liés (redirections courtes, OpenGraph/oEmbed, proxys CDN sans extension) et correctif de sécurité `parse5` 8.1.1.
 - **7.16.1** · Réalisme complet en groupe local (voix, lien, arcs, mémoire active), rythme anti-écho, priorité à la personne nommée, Rayons X mentaux conservés pour chaque compagnon, nettoyage des préfixes `inner_thought:` et fin des fausses corrections en discussion détendue.
-- **7.16.0** · Bascule automatique de modèles et santé en direct, sélecteur de couleurs et Contrôles rapides corrigés, capture réelle du Copilote visuel, Rejoindre l’échange, Studio Co-Dev en arrière-plan, Inspecteur mental et durcissement sécurité/audit.
 
 <!-- sara:recent-releases:start -->
 
-Versions récentes · 22 décembre 2026. [Journal complet](CHANGELOG.md) · [Tous les téléchargements](https://github.com/farena-ai/noetrel/releases).
+Versions récentes · 23 décembre 2026. [Journal complet](CHANGELOG.md) · [Tous les téléchargements](https://github.com/farena-ai/noetrel/releases).
 
 | Version | Ce qui change pour vous |
 |---|---|
+| **[7.17.0](https://github.com/farena-ai/noetrel/releases/tag/v7.17.0)** | Mémoire sociale persistante par personne sur Discord/Telegram avec cloisonnement unidirectionnel de la vie privée du propriétaire et matrice déterministe des limites sociales/d’intimité (`stranger`–`intimate`), transcriptions/chapitres YouTube et planches-contacts storyboard FFmpeg, coordinateur multi-compagnons Discord avec réactions et `(pass)`, présence vocale Discord native en option (RTP AES-256-GCM + libopus), continuité sociale, suivis naturels respectant les heures calmes, Inspecteur de tour réservé au propriétaire et préservation du défilement sur Aujourd’hui, Boîte de réception, Personnes et Communauté. |
 | **[7.16.2](https://github.com/farena-ai/noetrel/releases/tag/v7.16.2)** | Perception universelle et sécurisée des liens publics, cartes Discord, GIFs, images, vidéos, audio et PDF dans Discord, Telegram et salons liés (redirections courtes, OpenGraph/JSON-LD/extraits, oEmbed YouTube/TikTok/Vimeo/X/Reddit/Spotify, clips Klipy/Tenor/Giphy, texte complet des embeds, proxys CDN sans extension et héritage des liens en réponse) plus le correctif de sécurité `parse5` 8.1.1 (CVE-2026-133245). |
 | **[7.16.1](https://github.com/farena-ai/noetrel/releases/tag/v7.16.1)** | Réalisme complet dans les salons de groupe web locaux (voix personnelle, lien avec le propriétaire, arcs filtrés des secrets, références partagées, rythme de la journée et continuité inter-canaux), gouvernance anti-écho et rupture des répétitions, priorité à la personne interpellée, Rayons X mentaux hydratés pour tous les compagnons au rechargement, suppression des `inner_thought:` bruts, fin des fausses corrections en badinage et nettoyage du graphe relationnel. |
 | **[7.16.0](https://github.com/farena-ai/noetrel/releases/tag/v7.16.0)** | Bascule automatique par fournisseur avec disjoncteur et badges de santé en direct, sélecteur de couleurs en direct sur l’aura, les pastilles, Classic et les couleurs personnalisées, raccourcis Communauté et Création rapide (`+`) dans la barre latérale, capture d’écran JPEG réelle dans Copilote visuel, Rejoindre l’échange, vote en 3 choix, projets sandbox versionnés, cartes de revue du Studio Co-Dev en arrière-plan, Inspecteur mental consultable et durcissement sécurité/audit. |

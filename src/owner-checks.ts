@@ -28,9 +28,18 @@ export interface OwnerCheck {
 }
 
 /** Newest first in the app; every release here has at least one item (test/u1check-owner-checks). */
-export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0', '3.67.0', '3.68.0', '3.69.0', '3.70.0', '3.71.0', '3.78.0', '6.1.0', '6.2.0', '6.3.0', '6.4.0', '6.10.0', '7.3.0', '7.10.0', '7.12.6', '7.15.1', '7.16.0', '7.16.1', '7.16.2'];
+export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0', '3.67.0', '3.68.0', '3.69.0', '3.70.0', '3.71.0', '3.78.0', '6.1.0', '6.2.0', '6.3.0', '6.4.0', '6.10.0', '7.3.0', '7.10.0', '7.12.6', '7.15.1', '7.16.0', '7.16.1', '7.16.2', '7.17.0'];
 
 export const CHECKS: OwnerCheck[] = [
+  {
+    id: 'social-matrix-voice-and-inspector', release: '7.17.0', title: en('Test per-person intimacy matrix, Turn Inspector and scroll'),
+    view: '#view=settings:her-relationship',
+    steps: [
+      en('Open Settings → Relationship → Exclusivity, set a Discord person boundary tier and verify your companion follows it.'),
+      en('Click Why? on an assistant reply to open the Turn Inspector, and dismiss an item in From my inbox on Today.'),
+    ],
+    expect: en('The per-person social and intimacy matrix saves cleanly, Turn Inspector shows model, boundaries and memories, and Today stays scrolled in place.'),
+  },
   {
     id: 'discord-link-media-perception', release: '7.16.2', title: en('Test Discord embeds, shortened links and videos'),
     view: '#view=settings:co-discord',

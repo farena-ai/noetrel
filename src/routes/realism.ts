@@ -3,8 +3,10 @@
  * Every endpoint operates strictly on the active companion's own settings and store.db.
  */
 import { cleanRealism, realismSettings } from '../conversation-flow.ts';
+import { followThroughOf } from '../follow-through.ts';
 import { HttpError, readJson, send } from '../http.ts';
 import { narrativeStoreOf, type LoreKind } from '../narrative-memory.ts';
+import { turnTraceOf, type TurnTrace } from '../turn-trace.ts';
 import { truncateAtSpoken } from '../voice-flow.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
 
@@ -36,6 +38,42 @@ export function createRealismRoutes(ctx: RouteCtx): RouteHandler {
       }
       send(res, 200, { ok: true, id: msg.id, truncated: result.truncated, content: result.text });
       return;
+    }
+
+    const requireOwnerOnly = () => {
+      if (opts.demo || app.demo || opts.member || app.member) {
+        throw new HttpError(403, 'Only the owner of this server can use this.', { ownerOnly: true });
+      }
+    };
+
+    // 7.17.0: One-Click "Why Did She Say That?" Turn Inspector (owner-only).
+    if (parts[0] === 'messages' && parts[2] === 'trace' && parts.length === 3 && method === 'GET') {
+      requireOwnerOnly();
+      const id = Number(parts[1]);
+      if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Invalid message id.');
+      const msg = app.store.messageById(id);
+      if (!msg || msg.role !== 'assistant') throw new HttpError(404, 'Message not found.');
+      const trace: TurnTrace | null = turnTraceOf(app.store.db).get(msg.id);
+      send(res, 200, { messageId: msg.id, trace });
+      return;
+    }
+
+    // 7.17.0: Pending & recent natural follow-through check-ins (owner-only).
+    if (parts[0] === 'followups') {
+      requireOwnerOnly();
+      const ft = followThroughOf(app.store.db);
+      if (parts.length === 1 && method === 'GET') {
+        send(res, 200, { pending: ft.list({ status: 'pending', limit: 25 }), recent: ft.list({ status: 'sent', limit: 15 }) });
+        return;
+      }
+      if (parts.length === 2 && method === 'DELETE') {
+        const id = Number(parts[1]);
+        if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Invalid follow-up id.');
+        if (!ft.cancel(id)) throw new HttpError(404, 'Follow-up not found.');
+        send(res, 200, { ok: true });
+        return;
+      }
+      return NEXT;
     }
 
     if (parts[0] !== 'realism') return NEXT;

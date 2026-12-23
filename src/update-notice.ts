@@ -16,6 +16,7 @@ export const noticeUrlFor = (version: string): string => `https://github.com/far
 /** Raw Ed25519 public keys (base64) by id (first 16 hex of the key's SHA-256). */
 export const NOTICE_KEYS: Record<string, string> = {
   '0bfd41a73239cf88': 'nbiVWlh8nPGrGcj1vzjzQD9AAMBCWKtoU6lkiWR3UMY=',
+  'f917e79986636c27': 'rpGFuvIjtmybHSvfIxvF44tds9ezmfwRxGvouURm4ZA=',
 };
 
 export interface NoticeAsset {

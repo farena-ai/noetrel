@@ -18,6 +18,19 @@ import type { Conversation } from './store.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export type ExclusivityMode = 'owner' | 'allowed' | 'anyone';
+/** 7.17.0: Per-person social & intimacy tier (enforced deterministically before the model runs). */
+export const SOCIAL_TIERS = ['stranger', 'friend', 'flirty', 'romantic', 'intimate'] as const;
+export type SocialTier = (typeof SOCIAL_TIERS)[number];
+export const LOYALTY_STANCES = ['devoted', 'open', 'custom'] as const;
+export type LoyaltyStance = (typeof LOYALTY_STANCES)[number];
+
+export interface PersonBoundary {
+  tier: SocialTier;
+  name?: string;
+  note?: string;
+  loyalty?: LoyaltyStance;
+}
+
 export interface Exclusivity {
   mode: ExclusivityMode;
   /** Companion ids on this server she may be adult with in an in-app group. */
@@ -26,10 +39,13 @@ export interface Exclusivity {
   discord: string[];
   /** Telegram user ids (as strings). */
   telegram: string[];
+  /** 7.17.0: Per-person social & intimacy overrides keyed by `discord:<id>` or `telegram:<id>`. */
+  people?: Record<string, PersonBoundary>;
 }
 export const DEFAULT_EXCLUSIVITY: Exclusivity = { mode: 'owner', companions: [], discord: [], telegram: [] };
 export const EXCLUSIVITY_MODES: readonly ExclusivityMode[] = ['owner', 'allowed', 'anyone'];
 const MAX_IDS = 50;
+const MAX_PEOPLE = 100;
 
 /** Who wrote the message in a partner chat (set by the bridges). */
 export interface PartnerAuthor {
@@ -45,21 +61,54 @@ const idList = (v: unknown, ok: (s: string) => boolean): string[] => (Array.isAr
 export const validDiscordId = (s: string) => /^\d{5,25}$/.test(s);
 export const validTelegramId = (s: string) => /^-?\d{3,20}$/.test(s);
 export const validCompanionId = (s: string) => /^[\w-]{1,64}$/.test(s);
+export const validPersonBoundaryKey = (s: string): boolean => {
+  const m = /^(discord|telegram):(.+)$/.exec(s.trim());
+  if (!m) return false;
+  return m[1] === 'discord' ? validDiscordId(m[2]) : validTelegramId(m[2]);
+};
+
+export function cleanPeopleBoundaries(raw: unknown): Record<string, PersonBoundary> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, PersonBoundary> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (Object.keys(out).length >= MAX_PEOPLE) break;
+    const key = k.trim();
+    if (!validPersonBoundaryKey(key) || !v || typeof v !== 'object' || Array.isArray(v)) continue;
+    const rec = v as Partial<PersonBoundary>;
+    const tier: SocialTier = SOCIAL_TIERS.includes(rec.tier as SocialTier) ? (rec.tier as SocialTier) : 'friend';
+    const name = typeof rec.name === 'string' ? rec.name.replace(/[\r\n]/g, ' ').trim().slice(0, 60) : '';
+    const note = typeof rec.note === 'string' ? rec.note.replace(/[\r\n]/g, ' ').trim().slice(0, 220) : '';
+    const loyalty = LOYALTY_STANCES.includes(rec.loyalty as LoyaltyStance) ? (rec.loyalty as LoyaltyStance) : undefined;
+    out[key] = { tier, ...(name ? { name } : {}), ...(note ? { note } : {}), ...(loyalty ? { loyalty } : {}) };
+  }
+  return out;
+}
 
 /** Her setting, checked (missing or broken parts are the default: only the owner). */
 export function exclusivityOf(s: Pick<Settings, 'exclusivity'>): Exclusivity {
   const x = (s.exclusivity ?? {}) as Partial<Exclusivity>;
+  const people = cleanPeopleBoundaries(x.people);
   return {
     mode: EXCLUSIVITY_MODES.includes(x.mode as ExclusivityMode) ? (x.mode as ExclusivityMode) : 'owner',
     companions: idList(x.companions, validCompanionId),
     discord: idList(x.discord, validDiscordId),
     telegram: idList(x.telegram, validTelegramId),
+    ...(Object.keys(people).length ? { people } : {}),
   };
 }
 
-/** True when this person may have adult content with her (mode and her allow list only). */
+/** Returns the explicit per-person social & intimacy boundary for this Discord/Telegram speaker, if set. */
+export function personBoundaryFor(ex: Exclusivity, who: PartnerAuthor | undefined): PersonBoundary | undefined {
+  if (!who?.id || (who.platform !== 'discord' && who.platform !== 'telegram')) return undefined;
+  return ex.people?.[`${who.platform}:${String(who.id).trim()}`];
+}
+
+/** True when this person may have adult content with her (mode, allow list, and per-person matrix). */
 export function partnerAllowed(ex: Exclusivity, who: PartnerAuthor | undefined): boolean {
-  if (ex.mode === 'anyone' || who?.owner) return true;
+  if (who?.owner) return true;
+  const bound = personBoundaryFor(ex, who);
+  if (bound) return bound.tier === 'intimate';
+  if (ex.mode === 'anyone') return true;
   if (ex.mode !== 'allowed' || !who?.id || who.platform === 'household' || who.platform === 'guest') return false;
   return (who.platform === 'discord' ? ex.discord : ex.telegram).includes(String(who.id));
 }
@@ -124,6 +173,35 @@ export function committedNote(owner: string, where: 'partner' | 'group'): string
   const who = where === 'partner' ? 'the people here' : 'the other companions in this room';
   const rest = where === 'partner' ? 'Keep it friendly and strictly non-romantic and non-sexual with them, even though this place allows adult content.' : 'Keep everything non-explicit here: no sexual content or explicit descriptions with or about them.';
   return `You are romantically and sexually committed to ${owner}, and ${who} are not part of that. ${rest} If someone flirts sexually or asks for sexual content, decline warmly in your own voice (you can say you're with ${owner}), never with a dry refusal or a lecture, and stay friendly.`;
+}
+
+/** 7.17.0: Per-person social & intimacy boundary cue for Discord/Telegram speakers configured in the matrix. */
+export function socialBoundaryNote(owner: string, ex: Exclusivity, who: PartnerAuthor | undefined, adultOn: boolean): string | undefined {
+  if (!who || who.owner) return undefined;
+  const b = personBoundaryFor(ex, who);
+  if (!b) return undefined;
+  const label = b.name || who.name || 'this person';
+  const loyalty =
+    b.loyalty === 'devoted'
+      ? ` You remain romantically devoted to ${owner}.`
+      : b.loyalty === 'open'
+        ? ` Your relationship with ${owner} is open regarding ${label}.`
+        : '';
+  const custom = b.note ? ` Dynamic note: ${b.note}.` : '';
+  switch (b.tier) {
+    case 'stranger':
+      return `Social boundary with ${label}: keep things polite, casual, and slightly guarded like talking with someone you barely know — strictly platonic and non-sexual.${loyalty}${custom}`;
+    case 'friend':
+      return `Social boundary with ${label}: treat them as a genuine friend — warm, witty, and natural, but strictly platonic and non-sexual.${loyalty}${custom}`;
+    case 'flirty':
+      return `Social boundary with ${label}: playful teasing and light flirty banter are fine in your own voice, but stop clearly before explicit sexual content or roleplay.${loyalty}${custom}`;
+    case 'romantic':
+      return `Social boundary with ${label}: romantic warmth, affection, and close emotional chemistry are welcome, while keeping things non-explicit here.${loyalty}${custom}`;
+    case 'intimate':
+      return adultOn
+        ? `Social boundary with ${label}: full romantic and consensual adult intimacy is permitted here in your own natural voice.${loyalty}${custom}`
+        : `Social boundary with ${label}: close romantic warmth is allowed, though this specific channel is not adult/NSFW so keep explicit details out of this room.${loyalty}${custom}`;
+  }
 }
 
 // ------------------------------------------------------------------ the count (her own database)

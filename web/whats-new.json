@@ -2,6 +2,52 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "7.17.0",
+   "date": "2026-12-23",
+   "title": "",
+   "items": [
+    {
+     "id": "7-17-0-persistent-per-person-discord-and-telegr",
+     "kind": "new",
+     "text": "Persistent per-person Discord and Telegram social memory with a strict one-way owner privacy wall, paired with a per-person social and intimacy boundary matrix.",
+     "try": [
+      "social-matrix-voice-and-inspector"
+     ]
+    },
+    {
+     "id": "7-17-0-next-level-video-perception-with-public",
+     "kind": "new",
+     "text": "Next-level video perception with public YouTube transcript and chapter extraction plus FFmpeg chronological storyboard contact sheets for uploaded videos and animated…"
+    },
+    {
+     "id": "7-17-0-in-process-multi-companion-discord-socia",
+     "kind": "new",
+     "text": "In-process multi-companion Discord social broker with natural primary/secondary turn handoffs, emoji reactions ([react:...]) and quiet (pass) coordination.",
+     "link": "#view=meetings"
+    },
+    {
+     "id": "7-17-0-one-way-cross-life-social-carryover-into",
+     "kind": "new",
+     "text": "One-way cross-life social carryover into owner one-on-one chats and Living Community hangouts, natural time-aware follow-through check-ins.",
+     "link": "#view=msgs",
+     "owner": true,
+     "try": [
+      "social-matrix-voice-and-inspector"
+     ]
+    },
+    {
+     "id": "7-17-0-harness-wide-scroll-position-preservatio",
+     "kind": "fixed",
+     "text": "Harness-wide scroll position preservation across Today (\"From my inbox\" Dismiss, Accept, Always and Undo), People.",
+     "link": "#view=msgs",
+     "owner": true,
+     "try": [
+      "social-matrix-voice-and-inspector"
+     ]
+    }
+   ]
+  },
+  {
    "version": "7.16.2",
    "date": "2026-12-22",
    "title": "",
@@ -204,28 +250,6 @@
      "id": "7-14-2-loyalty-configuration-hardened-with-inte",
      "kind": "fixed",
      "text": "Loyalty configuration hardened with internal features."
-    }
-   ]
-  },
-  {
-   "version": "7.14.1",
-   "date": "2026-12-20",
-   "title": "",
-   "items": [
-    {
-     "id": "7-14-1-discord-server-channels-and-multi-compan",
-     "kind": "fixed",
-     "text": "Discord server channels and multi-companion group chats now use room-scoped conversation pacing and mood cues without sharing private owner memory."
-    },
-    {
-     "id": "7-14-1-discord-work-channels-now-support",
-     "kind": "fixed",
-     "text": "Discord work channels now support work-scoped pacing and cross-channel continuity, and opt-in multi-beat texting works on Discord and Telegram."
-    },
-    {
-     "id": "7-14-1-shared-scenes-stay-isolated-from",
-     "kind": "fixed",
-     "text": "Shared scenes stay isolated from cross-channel working memory."
     }
    ]
   }

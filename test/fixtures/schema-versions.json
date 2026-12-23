@@ -453,6 +453,9 @@
   "skill-store": {
     "1": "4abfcdeaa4c5e5f0"
   },
+  "social_followups": {
+    "1": "262af2b5adda0e93"
+  },
   "sports-bets": {
     "1": "b889e99f722cd293"
   },
@@ -514,6 +517,9 @@
   },
   "turn_checkpoints": {
     "1": "2d99fe095db5b6be"
+  },
+  "turn_traces": {
+    "1": "9110f82e70edaee1"
   },
   "upkeep": {
     "1": "a5bd2a0f439300a2"

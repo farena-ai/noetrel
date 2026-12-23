@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 7.16.2 — **Percepção universal de links, embeds e mídia + Correção de segurança** · Leitura segura de links encurtados, cartões do Discord, GIFs, imagens, vídeos, oEmbed e PDFs no Discord, Telegram e grupos vinculados, além da atualização de segurança `parse5` 8.1.1 (CVE-2026-133245). [Veja o que mudou](#novidades)
+> **Status:** 7.17.0 — **Presença social hiper-realista, voz no Discord, storyboards de vídeo e Inspetor de turnos** · Memória social por pessoa e matriz de intimidade no Discord/Telegram, transcrições do YouTube e storyboards FFmpeg, coordenação multi-companheiros com reações, canais de voz nativos no Discord, acompanhamentos naturais, Inspetor de turnos (“Por quê?”) e preservação de rolagem em todo o app. [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,16 +161,17 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
+- **7.17.0** · Memória social por pessoa e matriz de intimidade no Discord/Telegram, transcrições do YouTube e storyboards FFmpeg, coordenação multi-companheiros com reações e canais de voz nativos no Discord, acompanhamentos naturais, Inspetor de turnos e preservação da rolagem.
 - **7.16.2** · Percepção universal de links públicos, embeds do Discord, GIFs, imagens, vídeos e PDFs no Discord, Telegram e salas vinculadas (redirecionamentos curtos, OpenGraph/oEmbed, proxies CDN sem extensão) e correção de segurança `parse5` 8.1.1.
 - **7.16.1** · Realismo completo em grupos locais (voz, vínculo, arcos e memória ativa), ritmo anti-eco, prioridade ao citado, Raio-X Mental preservado ao recarregar, remoção de `inner_thought:` sem tags e fim de correções falsas em conversas casuais.
-- **7.16.0** · Failover inteligente de modelos e saúde ao vivo, seletor de cores e Controles rápidos corrigidos, captura real no Copiloto visual, Entrar no encontro, Estúdio Co-Dev em segundo plano, Inspetor Mental e reforço de segurança/auditoria.
 
 <!-- sara:recent-releases:start -->
 
-Versões recentes · 22 de dezembro de 2026. [Histórico completo](CHANGELOG.md) · [Todos os downloads](https://github.com/farena-ai/noetrel/releases).
+Versões recentes · 23 de dezembro de 2026. [Histórico completo](CHANGELOG.md) · [Todos os downloads](https://github.com/farena-ai/noetrel/releases).
 
 | Versão | O que muda para você |
 |---|---|
+| **[7.17.0](https://github.com/farena-ai/noetrel/releases/tag/v7.17.0)** | Memória social persistente por pessoa no Discord/Telegram com isolamento unidirecional da privacidade do dono e matriz determinística de limites sociais e de intimidade (`stranger`–`intimate`), transcrições/capítulos do YouTube e folhas storyboard FFmpeg, coordenador multi-companheiros no Discord com reações e `(pass)`, presença opcional em canais de voz do Discord (RTP AES-256-GCM + libopus), continuidade social entre conversas, check-ins naturais respeitando horas silenciosas, Inspetor de turnos para o dono e rolagem preservada em Hoje, Caixa de entrada, Pessoas e Comunidade. |
 | **[7.16.2](https://github.com/farena-ai/noetrel/releases/tag/v7.16.2)** | Percepção universal e segura de links públicos, embeds do Discord, GIFs, imagens, vídeos, áudio e PDFs no Discord, Telegram e salas vinculadas (redirecionamentos curtos, OpenGraph/JSON-LD/trechos, oEmbed do YouTube/TikTok/Vimeo/X/Reddit/Spotify, clipes do Klipy/Tenor/Giphy, texto completo dos embeds, proxies CDN sem extensão e herança em respostas) além da correção de segurança `parse5` 8.1.1 (CVE-2026-133245). |
 | **[7.16.1](https://github.com/farena-ai/noetrel/releases/tag/v7.16.1)** | Realismo completo em salas de grupo locais (voz pessoal, vínculo com o dono, arcos filtrados por segredos, piadas internas, ritmo do dia e continuidade entre canais), ritmo anti-eco e quebra de frases repetidas, prioridade a quem foi chamado pelo nome, Raio-X Mental hidratado para todos os companheiros ao recarregar, remoção de `inner_thought:` sem tags, fim de falsas verificações em brincadeiras e limpeza automática do grafo relacional. |
 | **[7.16.0](https://github.com/farena-ai/noetrel/releases/tag/v7.16.0)** | Failover automático por provedor com disjuntor e selos de saúde ao vivo, seletor de cores em tempo real no brilho ambiente, amostras, Classic e cor personalizada, atalhos Comunidade e Criação rápida (`+`) na barra lateral, captura JPEG real no Copiloto visual, Entrar no encontro, votação em 3 opções, projetos sandbox versionados, cartões de revisão do Estúdio Co-Dev em segundo plano, Inspetor Mental pesquisável e reforço de segurança e auditoria. |

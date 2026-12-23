@@ -40,6 +40,73 @@ function idRows(key) {
   ul.hidden = !ids.length;
 }
 
+const TIER_LABELS = () => ({
+  stranger: t('Stranger'),
+  friend: t('Friend'),
+  flirty: t('Flirty banter'),
+  romantic: t('Romantic'),
+  intimate: t('Full intimacy (NSFW)'),
+});
+
+function renderPeopleMatrix() {
+  const ul = $('#bd-excl-people');
+  if (!ul || !view) return;
+  const people = view.exclusivity.people ?? {};
+  const entries = Object.entries(people);
+  const labels = TIER_LABELS();
+  ul.replaceChildren(
+    ...entries.map(([key, b]) => {
+      const li = el('li', 'excl-id excl-person-row');
+      const who = el('span', 'excl-person-who', `${b.name ? `${b.name} · ` : ''}${key}`);
+      const sel = document.createElement('select');
+      sel.dataset.nodirty = '';
+      for (const tier of ['stranger', 'friend', 'flirty', 'romantic', 'intimate']) {
+        const opt = document.createElement('option');
+        opt.value = tier;
+        opt.textContent = labels[tier];
+        opt.selected = b.tier === tier;
+        sel.append(opt);
+      }
+      sel.addEventListener('change', () => {
+        const next = { ...people, [key]: { ...b, tier: sel.value } };
+        void save({ people: next });
+      });
+      const rm = el('button', 'ghost small', t('Remove'));
+      rm.type = 'button';
+      rm.addEventListener('click', () => {
+        const next = { ...people };
+        delete next[key];
+        void save({ people: next });
+      });
+      li.append(who, document.createTextNode(' '), sel);
+      if (b.note) li.append(el('span', 'muted small', ` · ${b.note}`));
+      li.append(document.createTextNode(' '), rm);
+      return li;
+    }),
+  );
+  ul.hidden = !entries.length;
+  const knownWrap = $('#bd-excl-known-wrap');
+  const knownBox = $('#bd-excl-known');
+  const unseen = (view.knownPeople ?? []).filter((p) => !(p.key in people));
+  if (knownWrap && knownBox) {
+    knownWrap.hidden = !unseen.length;
+    knownBox.replaceChildren(
+      ...unseen.slice(0, 12).map((p) => {
+        const b = el('button', 'ghost small', `${p.name} (${p.key.split(':')[0]})`);
+        b.type = 'button';
+        b.addEventListener('click', () => {
+          const [plat, id] = p.key.split(':');
+          if ($('#bd-excl-person-platform')) $('#bd-excl-person-platform').value = plat;
+          if ($('#bd-excl-person-id')) $('#bd-excl-person-id').value = id;
+          if ($('#bd-excl-person-name')) $('#bd-excl-person-name').value = p.name;
+          $('#bd-excl-person-tier')?.focus();
+        });
+        return b;
+      }),
+    );
+  }
+}
+
 function render() {
   const box = $('#bd-excl');
   if (!box) return;
@@ -66,6 +133,7 @@ function render() {
   );
   idRows('discord');
   idRows('telegram');
+  renderPeopleMatrix();
   $('#bd-excl-count').textContent = view.declined7d ? t('Declined attempts in the last 7 days: {n}', { n: view.declined7d }) : t('No declined attempts in the last 7 days.');
 }
 
@@ -87,6 +155,24 @@ function wire() {
         e.preventDefault();
         add();
       }
+    });
+  }
+  const addPersonBtn = $('#bd-excl-person-add');
+  if (addPersonBtn) {
+    addPersonBtn.addEventListener('click', () => {
+      if (!view) return;
+      const plat = $('#bd-excl-person-platform')?.value || 'discord';
+      const id = ($('#bd-excl-person-id')?.value || '').trim();
+      const name = ($('#bd-excl-person-name')?.value || '').trim();
+      const tier = $('#bd-excl-person-tier')?.value || 'friend';
+      const note = ($('#bd-excl-person-note')?.value || '').trim();
+      if (!id) return;
+      const key = `${plat}:${id}`;
+      const next = { ...(view.exclusivity.people ?? {}), [key]: { tier, ...(name ? { name } : {}), ...(note ? { note } : {}) } };
+      if ($('#bd-excl-person-id')) $('#bd-excl-person-id').value = '';
+      if ($('#bd-excl-person-name')) $('#bd-excl-person-name').value = '';
+      if ($('#bd-excl-person-note')) $('#bd-excl-person-note').value = '';
+      void save({ people: next });
     });
   }
 }

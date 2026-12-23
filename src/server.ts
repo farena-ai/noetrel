@@ -183,6 +183,7 @@ import { createWatchRoutes } from './routes/watches.ts';
 import { familyScreenRoutes } from './family-screen.ts';
 import { serveWsView } from './documents/workspace-view.ts';
 import { createMessagesRoutes } from './routes/messages.ts';
+import { turnTraceOf } from './turn-trace.ts';
 import { createSupportRoutes, handleSupportPeer } from './routes/support.ts';
 import { createRemoteRepairRoutes, handleRepairPeer } from './routes/remote-repair.ts';
 import { createSharedProjectRoutes, handleSharedProjectPeer } from './routes/shared-projects.ts';
@@ -3779,6 +3780,16 @@ export function createSaraServer(opts: ServerOptions): Server {
           ...(m.meta ? { meta: app.redactor.redactValue(m.meta) } : {}),
           kind: m.role === 'notice' ? m.content.split(':')[0] : undefined,
         });
+        const viewMessages = (msgs: StoredMessage[]) => {
+          const out = hydrateGroupThoughts(msgs).map(view);
+          if (opts.member || opts.demo || offRecord || !out.length) return out;
+          let traced = new Set<number>();
+          try {
+            traced = turnTraceOf(cx.store.db).existingIds(out.filter((m) => m.role === 'assistant').map((m) => m.id));
+          } catch { /* best-effort */ }
+          if (!traced.size) return out;
+          return out.map((m) => (m.role === 'assistant' && traced.has(m.id) ? { ...m, meta: { ...(m.meta as Record<string, unknown> | undefined), hasTrace: true } } : m));
+        };
         /**
          * 7.16.1: Hydrate each peer companion's own Mind X-Ray `innerThought` onto the owner's
          * read-only HTTP response view for local group rooms (never writes cross-companion thoughts
@@ -3919,7 +3930,7 @@ export function createSaraServer(opts: ServerOptions): Server {
           const soloGuest = !offRecord && !opts.demo ? personaStoreOf(cx.store.db).get(b) : undefined;
           // 3.0.3: opening it is seeing it: a failed run here no longer needs the person (other tabs follow).
           if (!offRecord && app.runs?.markSeen(b)) app.events?.publish({ type: 'needs', conversationId: b });
-          return send(res, 200, { ...conv, ...(offRecord ? { offRecord: true, ...neverIds.tag(b) } : {}), ...titleView(cx, conv, ts), ...(offRecord ? { titleNever: 'off-record' } : {}), ...groupInfo(conv), ...(soloGuest ? { soloGuest } : {}), ...sceneInfo(cx, conv), messages: hydrateGroupThoughts(page.messages).map(view), earlier: page.earlier, pinned: pins(), activity: activityView(b), together: cx.together?.activity(b) ?? null, pending: pendOf(b).list(b) });
+          return send(res, 200, { ...conv, ...(offRecord ? { offRecord: true, ...neverIds.tag(b) } : {}), ...titleView(cx, conv, ts), ...(offRecord ? { titleNever: 'off-record' } : {}), ...groupInfo(conv), ...(soloGuest ? { soloGuest } : {}), ...sceneInfo(cx, conv), messages: viewMessages(page.messages), earlier: page.earlier, pinned: pins(), activity: activityView(b), together: cx.together?.activity(b) ?? null, pending: pendOf(b).list(b) });
         }
         // 3.0.3: the open chat watched her turn end (a failure seen live doesn't light the needs-you dot).
         if (c === 'seen' && !parts[3] && method === 'POST') {
@@ -3929,7 +3940,7 @@ export function createSaraServer(opts: ServerOptions): Server {
         if (c === 'messages' && !parts[3] && method === 'GET') {
           const { limit, before } = pageOpts();
           const page = cx.store.messagesPage(b, { limit: limit ?? 150, ...(before ? { before } : {}) });
-          return send(res, 200, { messages: hydrateGroupThoughts(page.messages).map(view), earlier: page.earlier });
+          return send(res, 200, { messages: viewMessages(page.messages), earlier: page.earlier });
         }
         if (c === 'messages' && parts[3] && !parts[4] && method === 'PATCH') {
           const body = await readJson(req);

@@ -68,13 +68,16 @@ export function itemLines(it) {
   }
 }
 
-async function act(path, done) {
+async function act(path, done, trigger) {
+  if (trigger) trigger.disabled = true;
   try {
     const r = await ctx.api(path, { method: 'POST', body: {} });
     if (r?.item?.status === 'failed') ctx.toast?.(r.item.result ?? t('That didn’t work.'));
     done?.(r);
   } catch (e) {
     ctx.toast?.(e.message);
+  } finally {
+    if (trigger) trigger.disabled = false;
   }
   ctx.refreshToday?.();
   if ($('#ih-page')) void loadInboxHelper();
@@ -92,27 +95,30 @@ function card(it) {
   const from = el('div', 'ih-from muted small', `${it.sender} · “${it.subject}”${severalBoxes && it.account ? ` · ${it.account}` : ''}`);
   row.append(from);
   const acts = el('div', 'ih-acts');
-  const accept = btn(it.kind === 'file' ? t('File it') : t('Accept'), 'small', () => void act(`/inbox/items/${it.id}/accept`));
+  const accept = btn(it.kind === 'file' ? t('File it') : t('Accept'), 'small', (e) => void act(`/inbox/items/${it.id}/accept`, undefined, e?.currentTarget));
   accept.classList.add('ih-accept');
-  acts.append(accept, btn(t('Dismiss'), 'ghost small', () => void act(`/inbox/items/${it.id}/dismiss`)));
+  acts.append(accept, btn(t('Dismiss'), 'ghost small', (e) => void act(`/inbox/items/${it.id}/dismiss`, undefined, e?.currentTarget)));
   if (it.kind !== 'file') {
-    const always = btn(t('Always for {kind}', { kind: KIND_WORDS()[it.kind] }), 'ghost small ih-always', () => void act(`/inbox/items/${it.id}/always`));
+    const always = btn(t('Always for {kind}', { kind: KIND_WORDS()[it.kind] }), 'ghost small ih-always', (e) => void act(`/inbox/items/${it.id}/always`, undefined, e?.currentTarget));
     always.title = t('From now on she does this on her own for every new one, and tells you with an Undo. You can turn it off in Settings → Email and calendar.');
     acts.append(always);
   }
   // R8: a school card keeps a permission slip's form itself (Accept), so no separate filing button.
-  if (it.kind !== 'file' && it.kind !== 'school' && it.attachments?.length) acts.append(btn(t('File the attachment'), 'ghost small', () => void fileIt(it)));
+  if (it.kind !== 'file' && it.kind !== 'school' && it.attachments?.length) acts.append(btn(t('File the attachment'), 'ghost small', (e) => void fileIt(it, e?.currentTarget)));
   row.append(acts);
   return row;
 }
 
-async function fileIt(it) {
+async function fileIt(it, trigger) {
   // "File the attachment" from any card: it goes to the Library now (the card itself stays).
+  if (trigger) trigger.disabled = true;
   try {
     const r = await ctx.api(`/inbox/items/${it.id}/file`, { method: 'POST', body: {} });
     ctx.toast?.(r.saved.length ? t('Saved to Library/{folder}.', { folder: r.saved[0].folder }) : t('That didn’t work.'));
   } catch (e) {
     ctx.toast?.(e.message);
+  } finally {
+    if (trigger) trigger.disabled = false;
   }
   ctx.refreshToday?.();
 }
@@ -140,7 +146,7 @@ export function renderInboxTile(p, tileHead, dateCard) {
     for (const it of p.done) {
       const li = el('li', 'small');
       li.append(el('span', 'ih-done-text', `${t('Done from your inbox:')} ${KIND_LABEL()[it.kind]} · ${itemLines(it)[0]}`));
-      if (it.canUndo) li.append(btn(t('Undo'), 'ghost small', () => void act(`/inbox/items/${it.id}/undo`)));
+      if (it.canUndo) li.append(btn(t('Undo'), 'ghost small', (e) => void act(`/inbox/items/${it.id}/undo`, undefined, e?.currentTarget)));
       list.append(li);
     }
     parts.push(list);
@@ -157,7 +163,7 @@ export function renderInboxTile(p, tileHead, dateCard) {
   }
   for (const r of p.rules) {
     const box = el('div', 'ih-rule small');
-    box.append(el('span', '', t('File {ext} attachments from {from} into Library/{folder}?', { ext: r.ext.toUpperCase(), from: r.from, folder: r.folder })), btn(t('Turn on'), 'ghost small', () => void act(`/inbox/rules/${r.id}/on`)), btn(t('No thanks'), 'ghost small', () => void act(`/inbox/rules/${r.id}/off`)));
+    box.append(el('span', '', t('File {ext} attachments from {from} into Library/{folder}?', { ext: r.ext.toUpperCase(), from: r.from, folder: r.folder })), btn(t('Turn on'), 'ghost small', (e) => void act(`/inbox/rules/${r.id}/on`, undefined, e?.currentTarget)), btn(t('No thanks'), 'ghost small', (e) => void act(`/inbox/rules/${r.id}/off`, undefined, e?.currentTarget)));
     parts.push(box);
   }
   // N6: dates found in their documents (web/facts.js dateCard; Accept adds a reminder).
@@ -175,6 +181,8 @@ const AUTO = ['bill', 'receipt', 'shipping', 'trip', 'appointment', 'invoice_pai
 export async function loadInboxHelper() {
   const host = $('#ih-page');
   if (!host || !ctx) return;
+  const sc = $('.settings-pages');
+  const savedScroll = sc && typeof sc.scrollTop === 'number' ? sc.scrollTop : 0;
   let d;
   try {
     d = await ctx.api('/inbox');
@@ -266,4 +274,5 @@ export async function loadInboxHelper() {
   rows.push(scan);
   if (d.status.lastScan?.problems?.length) rows.push(el('p', 'muted small', d.status.lastScan.problems.join('; ')));
   host.replaceChildren(...rows);
+  if (sc && typeof sc.scrollTop === 'number' && savedScroll > 0) sc.scrollTop = savedScroll;
 }

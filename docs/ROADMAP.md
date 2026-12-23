@@ -1,5 +1,11 @@
 # Roadmap
 
+## 7.17.0 — Hyper-Realistic Social Presence, Discord Voice, Video Storyboards & Turn Inspector
+
+- Preserve scroll position across Today ("From my inbox" Dismiss/Accept/Always/Undo), People, Living Community and Settings so in-place actions never jump back to the top.
+- Add persistent per-person Discord/Telegram social memory (one-way isolated from owner private chats and secrets) with a deterministic per-person social and intimacy boundary matrix (`stranger`, `friend`, `flirty`, `romantic`, `intimate`) in Settings → Relationship → Exclusivity.
+- Add public YouTube transcript/chapter extraction, FFmpeg chronological video storyboard contact sheets, in-process multi-companion Discord social broker with `[react: ...]` / `(pass)` coordination, opt-in native Discord voice channel presence (Node 24 AES-256-GCM RTP + FFmpeg libopus), one-way cross-life social carryover, natural time-aware follow-through check-ins (`social_followups`) and an owner-only one-click Turn Inspector ("Why?").
+
 ## 7.16.2 — Universal Chat Link, Embed & Media Perception + Security Patch
 
 - Add safe universal public link and media previewing across Discord, Telegram and linked group rooms (shortlink redirect following, OpenGraph/JSON-LD/article extraction, YouTube/TikTok/Vimeo/X/Reddit/Spotify oEmbed, Klipy/Tenor/Giphy GIF clips, direct image/video/audio/PDF inspection and cross-companion caching).

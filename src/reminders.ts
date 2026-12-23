@@ -26,6 +26,7 @@ import { projectTimeTick } from './project-time.ts';
 import { todoSyncTick } from './todo-sync.ts';
 import { shippingTick } from './shipping/tick.ts';
 import { batchTick } from './creating/batches.ts';
+import { deliverFollowThroughs } from './follow-through.ts';
 
 const LATE_MS = 5 * 60_000;
 
@@ -111,6 +112,8 @@ export class ReminderScheduler {
     tickJob('portable', () => portableTick(this.#app, now));
     tickJob('nudges', () => nudgeTick(this.#app, now));
     tickJob('herweek', () => herWeekTick(this.#app, now)); // W1.5: the weekly check-in
+    // 7.17.0: Natural time-aware human follow-throughs (opt-in for Discord, warm home chat for owner).
+    tickJob('follow through', () => deliverFollowThroughs(this.#app, now));
     tickJob('healthcoach', () => coachTick(this.#app, now)); // W4.4: weekly health check-in (opt-in)
     // Phase 118 (PERSIST §3.1 P4): the loops' clock is this tick (no new timer); goals' approval waits too.
     tickJob('loops', () => this.#app.loops?.due(now));

@@ -53,7 +53,7 @@ export interface WorkingBeat {
   id: number;
   channel: string;
   conversationId: string;
-  space: 'personal' | 'work';
+  space: 'personal' | 'work' | 'social';
   summary: string;
   createdAt: string;
 }
@@ -186,7 +186,7 @@ function toBeat(r: Row): WorkingBeat {
     id: Number(r.id),
     channel: String(r.channel),
     conversationId: String(r.conversation_id),
-    space: r.space === 'work' ? 'work' : 'personal',
+    space: r.space === 'work' ? 'work' : r.space === 'social' ? 'social' : 'personal',
     summary: String(r.summary),
     createdAt: String(r.created_at),
   };
@@ -445,7 +445,7 @@ export class NarrativeStore {
 
   // ---- Cross-Channel "Top of Mind" Working Buffer ----
 
-  recordWorkingBeat(input: { channel: string; conversationId: string; space: 'personal' | 'work'; summary: string; nowIso: string }): void {
+  recordWorkingBeat(input: { channel: string; conversationId: string; space: 'personal' | 'work' | 'social'; summary: string; nowIso: string }): void {
     const summary = input.summary.replace(/\s+/g, ' ').trim().slice(0, 180);
     if (!summary) return;
     this.#db.prepare('INSERT INTO working_mind (channel, conversation_id, space, summary, created_at) VALUES (?, ?, ?, ?, ?)').run(
@@ -473,6 +473,21 @@ export class NarrativeStore {
     const mins = Math.max(1, Math.round((opts.nowMs - Date.parse(latest.createdAt)) / 60_000));
     const where = latest.channel === 'web' ? 'web chat' : latest.channel;
     return `Top of mind from your ${where} chat ${mins}m ago: ${cross.map((b) => b.summary).join(' / ')}`;
+  }
+
+  /**
+   * 7.17.0: One-way social carryover from Discord/Telegram rooms into the owner's 1-on-1 chats and
+   * Living Community hangouts. Never called in partner/external chats.
+   */
+  recentSocialNote(opts: { nowMs: number; maxAgeHours?: number; limit?: number; allow?: (beat: WorkingBeat) => boolean }): string | undefined {
+    const maxAgeMs = (opts.maxAgeHours ?? 12) * 3_600_000;
+    const lim = Math.max(1, Math.min(4, opts.limit ?? 2));
+    const rows = (this.#db.prepare("SELECT * FROM working_mind WHERE space = 'social' ORDER BY id DESC LIMIT 10").all() as Row[]).map(toBeat);
+    const fresh = rows
+      .filter((b) => opts.nowMs - Date.parse(b.createdAt) <= maxAgeMs && (!opts.allow || opts.allow(b)))
+      .slice(0, lim);
+    if (!fresh.length) return undefined;
+    return `Recent social moments from chat rooms (mention casually only if natural): ${fresh.map((b) => b.summary).join(' / ')}`;
   }
 }
 

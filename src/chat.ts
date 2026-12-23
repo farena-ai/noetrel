@@ -202,7 +202,9 @@ import type { SecurityPass } from './security/pass.ts';
 import { type AdvisoryCard } from './security/advisories.ts';
 import { type FindingStore } from './security/findings.ts';
 import { pendingFor } from './pending.ts';
-import { committedNote, countDeclinedAttempt, exclusivityGate } from './exclusivity.ts';
+import { committedNote, countDeclinedAttempt, exclusivityGate, exclusivityOf, personBoundaryFor, socialBoundaryNote } from './exclusivity.ts';
+import { detectFollowUpMoment, followThroughOf } from './follow-through.ts';
+import { compactTurnTrace, turnTraceOf } from './turn-trace.ts';
 import { LoopGuard } from './loop-guard.ts';
 import { editorTools, type EditorLink } from './editor-link.ts';
 
@@ -1573,6 +1575,8 @@ export interface TurnOptions {
    * set by the bridge per message), so her exclusivity is decided per author.
    */
   partnerAuthor?: import('./exclusivity.ts').PartnerAuthor;
+  /** 7.17.0: Discord multi-companion social broker coordination metadata (for Turn Inspector). */
+  socialBroker?: { role: string; peers?: string[]; reaction?: string };
   /**
    * Phase 78: the run recorder for this turn, passed explicitly (risk 1: an AsyncLocalStorage scope
    * doesn't reliably carry into code the caller's next() resumes). runTurn opens one when unset.
@@ -2409,8 +2413,14 @@ function scopeSafetyNotes(app: AppContext, conv: Conversation, text: string, opt
   if (conv.partner) {
     // 5.0.2: only attach BOTS_NOTE when the current message is actually from a bot, so human turns aren't forced clipped/short just because a bot spoke earlier in the channel.
     const bots = isBotLine(text);
-    safetyNotes.push(partnerNote(conv.partner, app.settings.get().ownerName?.trim() || 'the owner', conv.channel, adultOn, bots));
-    if (committed) safetyNotes.push(committedNote(app.settings.get().ownerName?.trim() || 'the owner', 'partner'));
+    const ownerWord = app.settings.get().ownerName?.trim() || 'the owner';
+    safetyNotes.push(partnerNote(conv.partner, ownerWord, conv.channel, adultOn, bots));
+    if (committed) safetyNotes.push(committedNote(ownerWord, 'partner'));
+    // 7.17.0: Per-person social & intimacy tier guidance (only appended when an explicit rule is configured for this speaker).
+    if (!bots && opts.partnerAuthor && !opts.partnerAuthor.owner) {
+      const boundNote = socialBoundaryNote(ownerWord, exclusivityOf(app.settings.get()), opts.partnerAuthor, adultOn);
+      if (boundNote) safetyNotes.push(boundNote);
+    }
   }
   else {
     if (isWorkChannel(conv.channel)) safetyNotes.push(workNote(app.settings.get().ownerName?.trim() || 'the owner', conv.channel, adultOn));
@@ -3324,6 +3334,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     }
   };
   // C1: what the steps' context keeps from step to step (src/turn-context.ts).
+  let rhythmSummary: string | undefined;
   const cx: TurnContextState = { injection, notesStamp: '', activeFold, foldStamp, projectRefDue: true, projectNowRef: undefined };
   for (let step = 0; step < maxSteps; step++) {
     if (!mission.started && showMission && (conv.mode === 'coding' || step > 0)) {
@@ -3525,7 +3536,8 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     }
     // E2: source-derived notes are resolved after awaited hooks/approvals, at the actual
     // provider boundary (lateNotes in src/turn-context.ts).
-    lateNotes(app, conv, opts, messages, { directOwnerInput, appSafe, taskFocused: isTaskFocused(proactive) });
+    const rCue = lateNotes(app, conv, opts, messages, { directOwnerInput, appSafe, taskFocused: isTaskFocused(proactive) });
+    if (rCue && !rhythmSummary) rhythmSummary = rCue;
     const coverage = opts.attachmentCoverage;
     let receipt: Coverage[] = [];
     const delivered = (vision: boolean) => {
@@ -4167,6 +4179,111 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
           text,
           nowIso,
         });
+      } else if (
+        conv.partner &&
+        !conv.private &&
+        opts.partnerAuthor &&
+        !opts.partnerAuthor.owner &&
+        !opts.discordTurn?.bot &&
+        (opts.partnerAuthor.platform === 'discord' || opts.partnerAuthor.platform === 'telegram')
+      ) {
+        // 7.17.0: Persistent multi-person Discord/Telegram memory & evolving rapport (strictly one-way isolated).
+        graph.observeExternalPerson({
+          platform: opts.partnerAuthor.platform,
+          userId: opts.partnerAuthor.id,
+          name: opts.partnerAuthor.name || 'someone',
+          text,
+          nowIso,
+        });
+        // 7.17.0: One-way safe social beat carryover into owner 1-on-1 chats & Living Community hangouts.
+        const stripped = stripSpeakerPrefix(text).replace(/\s+/g, ' ').trim();
+        if (stripped.length >= 30 || committed) {
+          const whoLabel = (opts.partnerAuthor.name || 'someone').replace(/[\r\n[\]]/g, '').slice(0, 40);
+          const roomLabel = conv.channel.startsWith('discord') ? 'Discord' : 'Telegram';
+          const beatSummary = `${roomLabel} (${whoLabel}): ${stripped.slice(0, 75)} -> ${finalMsg.content.replace(/\s+/g, ' ').slice(0, 75)}`;
+          narrativeStoreOf(store.db).recordWorkingBeat({
+            channel: conv.channel,
+            conversationId: conv.id,
+            space: 'social',
+            summary: beatSummary,
+            nowIso,
+          });
+        }
+      }
+      // 7.17.0: Natural time-aware follow-through detection (upcoming interviews, vet visits, flights, etc.).
+      let scheduledFollowUp: string | undefined;
+      if (!conv.private && !opts.group && !opts.soloGuest && !opts.discordTurn?.bot && !app.member && !app.offRecord && realismSettings(app).livingDay !== false) {
+        const detected = detectFollowUpMoment(stripSpeakerPrefix(text), app.now(), s.timeZone);
+        if (detected) {
+          const isExternalSpeaker = Boolean(conv.partner && opts.partnerAuthor && !opts.partnerAuthor.owner && (opts.partnerAuthor.platform === 'discord' || opts.partnerAuthor.platform === 'telegram'));
+          const personKind = isExternalSpeaker ? (opts.partnerAuthor!.platform as 'discord' | 'telegram') : directOwnerInput ? 'owner' : null;
+          if (personKind) {
+            const created = followThroughOf(store.db).schedule({
+              personKind,
+              personId: isExternalSpeaker ? opts.partnerAuthor!.id : 'owner',
+              personName: isExternalSpeaker ? (opts.partnerAuthor!.name || 'friend') : (s.ownerName?.trim() || 'you'),
+              channel: conv.channel,
+              channelKey: conv.channelKey ?? '',
+              topic: detected.topic,
+              eventSummary: detected.eventSummary,
+              dueAt: detected.dueAt,
+              nowIso,
+            });
+            if (created) scheduledFollowUp = `${created.topic} (check-in ${created.dueAt})`;
+          }
+        }
+      }
+      // 7.17.0: Persist compact owner-only Turn Trace ("Why did she say that?") on the assistant message.
+      if (!app.offRecord) {
+        const ex = exclusivityOf(app.settings.get());
+        const bound = conv.partner && opts.partnerAuthor && !opts.partnerAuthor.owner ? personBoundaryFor(ex, opts.partnerAuthor) : undefined;
+        let relEdge = directOwnerInput
+          ? graph.getEdge('owner', 'owner')
+          : conv.partner && opts.partnerAuthor && !opts.partnerAuthor.owner && (opts.partnerAuthor.platform === 'discord' || opts.partnerAuthor.platform === 'telegram')
+            ? graph.getEdge('person', `${opts.partnerAuthor.platform}:${opts.partnerAuthor.id}`)
+            : opts.soloGuest
+              ? graph.getEdge('person', opts.soloGuest.personId ? `person:${opts.soloGuest.personId}` : `person:${opts.soloGuest.guestName.toLowerCase()}`)
+              : undefined;
+        const mediaAndLinks: string[] = [];
+        if (opts.images?.length) mediaAndLinks.push(`${opts.images.length} photo(s)`);
+        if (opts.docs?.length) mediaAndLinks.push(...opts.docs.slice(0, 3).map((d) => `doc: ${d.name}`));
+        if (opts.readOnce) {
+          if (opts.readOnce.includes('Video transcript:')) mediaAndLinks.push('YouTube transcript');
+          if (opts.readOnce.includes('storyboard')) mediaAndLinks.push('video storyboard');
+          if (opts.readOnce.includes('--- BEGIN LINK')) mediaAndLinks.push('web link preview');
+          if (opts.readOnce.includes('--- BEGIN EMBED')) mediaAndLinks.push('Discord embed');
+        }
+        const trace = compactTurnTrace({
+          model: `${provider.config.label} (${model})`,
+          scope: rScope,
+          adultOn,
+          intimacy: {
+            mode: ex.mode,
+            ...(bound ? { tier: bound.tier } : {}),
+            ...(committed ? { declined: true } : {}),
+          },
+          ...(relEdge
+            ? {
+                relationship: {
+                  entity: relEdge.entityName,
+                  trust: relEdge.trust,
+                  warmth: relEdge.warmth,
+                  respect: relEdge.respect,
+                  friction: relEdge.friction,
+                  interactions: relEdge.interactions,
+                  impression: relEdge.impression,
+                },
+              }
+            : {}),
+          memories: (injection?.lines ?? []).slice(0, 6).map((line) => ({ preview: line })),
+          people: (peopleFound ?? []).slice(0, 6).map((p) => p.name),
+          ...(rhythmSummary ? { rhythm: rhythmSummary } : {}),
+          mediaAndLinks,
+          ...(opts.socialBroker ? { socialBroker: opts.socialBroker } : {}),
+          ...(scheduledFollowUp ? { followUpScheduled: scheduledFollowUp } : {}),
+          capturedAt: nowIso,
+        });
+        turnTraceOf(store.db).save(finalMsg.id, trace);
       }
     } catch { /* best-effort mind & graph observation */ }
   }

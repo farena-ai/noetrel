@@ -137,6 +137,7 @@ import { initLocalModels, loadLocalModels, setPrivateBadge } from './local-model
 const loadFreeModels = (...args) => import('./free-models.js').then(m => m.loadFreeModels(...args));
 import { faceUrl, groupStrip, groupTag, initGroups, isGroup, openGroupDialog, showGroupButton, speakerHeader, speakingNow } from './group.js';
 import { attachInnerThought, initCommunity, openCommunity, openSoloPersonaDialog, syncChatOverlays } from './community.js';
+import { turnInspectorButton } from './turn-inspector.js';
 import { appLink, inPhoneApp, phoneKind } from './pair-link.js';
 import { turnReuse } from './turn-reuse.js';
 import { byActivity, homeOf, recentOf, showRecent } from './conv-order.js';
@@ -2526,6 +2527,10 @@ function msgActions(div, m, { last, lastUser, other = false }) {
     }
     // D8: a second opinion from two other models (web/second-opinion.js).
     if (!state.conv?.offRecord && !state.conv?.partner && !other) { const so = secondOpinionButton(div, m, act, state.currentId); if (so) bar.append(so); }
+    // 7.17.0: One-Click "Why Did She Say That?" Turn Inspector (owner-only; server sets meta.hasTrace only for owners).
+    if (m.id && m.meta?.hasTrace === true && !state.conv?.offRecord && !state.demo && !other) {
+      bar.append(turnInspectorButton(div, m, { api, t }));
+    }
     // fixreceipts: asked in words, her reply shows the same plan card for her previous reply.
     if (!state.conv?.offRecord && !state.conv?.partner && !other && m.meta?.secondOpinionOffer) secondOpinionOffer(div, m, state.currentId);
   }
@@ -7055,6 +7060,17 @@ function renderDiscord(dc) {
   $('#dc-work').checked = Boolean(dc.ownerWorkInServers);
   $('#dc-name').checked = Boolean(dc.answerName);
   $('#dc-everyone').checked = Boolean(dc.answerEveryone);
+  if ($('#dc-voice-channels')) $('#dc-voice-channels').checked = Boolean(dc.voiceChannels);
+  if ($('#dc-followup-checkins')) $('#dc-followup-checkins').checked = Boolean(dc.followUpCheckIns);
+  if ($('#dc-voice-status') && $('#dc-voice-text')) {
+    const vc = dc.voice;
+    $('#dc-voice-status').hidden = !vc?.connected;
+    if (vc?.connected) {
+      $('#dc-voice-text').textContent = vc.speaking
+        ? t('In voice channel {id} · speaking', { id: vc.channelId ?? '' })
+        : t('In voice channel {id}', { id: vc.channelId ?? '' });
+    }
+  }
   // Phase 47: other bots, with the loop guard.
   $('#dc-bots').checked = Boolean(dc.answerBots);
   $('#dc-bot-list').value = (dc.botAllowList ?? []).join(', ');
@@ -7276,6 +7292,8 @@ async function saveDiscord(extra = {}) {
     ...($('#dc-ar-enabled') ? { alwaysRespond: $('#dc-ar-enabled').checked } : {}),
     ...($('#dc-ar-guilds') ? { alwaysRespondGuildIds: $('#dc-ar-guilds').value } : {}),
     ...($('#dc-ar-channels') ? { alwaysRespondChannelIds: $('#dc-ar-channels').value } : {}),
+    ...($('#dc-voice-channels') ? { voiceChannels: $('#dc-voice-channels').checked } : {}),
+    ...($('#dc-followup-checkins') ? { followUpCheckIns: $('#dc-followup-checkins').checked } : {}),
     ...(() => {
       const v = $('#dc-ar-model')?.value || '';
       if (!v) return { alwaysRespondProviderId: '', alwaysRespondModel: '' };
@@ -7302,6 +7320,12 @@ $('#dc-link').addEventListener('click', async () => {
 $('#dc-unlink').addEventListener('click', async () => {
   if (!confirm(t('Unlink your Discord?'))) return;
   await saveDiscord({ unlink: true });
+});
+$('#dc-voice-leave')?.addEventListener('click', async () => {
+  try {
+    await api('/bridges/discord/voice/leave', { method: 'POST', body: {} });
+    await loadDiscord();
+  } catch { /* ignore */ }
 });
 
 // ---------- Phase 107: chat commands (Settings → Telegram / Discord → Commands) ----------
@@ -15687,7 +15711,9 @@ initInboxHelper({
   api,
   el,
   openSettings: (page) => void openSettings(page),
-  refreshToday: () => void loadToday(true),
+  refreshToday: () => {
+    if (todayOpen()) void reloadParts(['inbox', 'needs']);
+  },
   toast: (msg) => {
     const s = $('#td-status');
     if (s) s.textContent = msg;

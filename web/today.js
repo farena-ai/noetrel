@@ -1841,7 +1841,7 @@ export function applyLayout(prefs, { empty = {}, pending = false, keep = [] } = 
   const place = (grid, x) => {
     const tile = $(`#${x.id}`);
     if (!tile) return false;
-    grid.append(tile);
+    if (tile.parentNode !== grid || grid.lastElementChild !== tile) grid.append(tile);
     const on = isOn(x);
     tile.hidden = !on;
     tile.classList.toggle('td-skel', pending && on);
@@ -1883,7 +1883,7 @@ export function applyLayout(prefs, { empty = {}, pending = false, keep = [] } = 
     for (const sec of model) {
       const node = $(`#td-sec-${sec.id}`);
       if (!node) continue;
-      root.append(node);
+      if (node.parentNode !== root) root.append(node);
       const grid = node.querySelector('.td-grid');
       const shownHere = sec.tiles.filter((x) => place(grid, x));
       const spans = spanClasses(shownHere);
@@ -2201,6 +2201,11 @@ export function drawSkeleton() {
 
 /** Draws every tile from one batched answer, then lays them out (collapse after, not during). */
 export function renderToday(d, { fmtDue, inDaysWords }, parts = d.parts ?? {}) {
+  const sc = document.querySelector('#today .td-scroll');
+  const savedScroll = sc && typeof sc.scrollTop === 'number' ? sc.scrollTop : 0;
+  const activeTile = typeof document.activeElement?.closest === 'function' ? document.activeElement.closest('.td-tile') : null;
+  const anchorId = activeTile?.id && !activeTile.hidden ? activeTile.id : null;
+  const anchorTop = anchorId && typeof activeTile.getBoundingClientRect === 'function' ? activeTile.getBoundingClientRect().top : null;
   state.d = d;
   state.prefs = d.layout ?? state.prefs;
   const prefs = state.prefs;
@@ -2209,8 +2214,9 @@ export function renderToday(d, { fmtDue, inDaysWords }, parts = d.parts ?? {}) {
   // 2.8: her halo here takes the colours of her mood, like her panel's.
   const mood = $('#hp-open-her')?.dataset.mood;
   if (mood) $('#td-face-btn')?.setAttribute('data-mood', mood);
-  // Sizes first (the renderers show more or less), from the saved layout.
-  applyLayout(prefs, { pending: true, keep: [] });
+  // Compute planned tile sizes without hiding visible tiles (hiding every tile collapsed .td-scroll to 0).
+  const preModel = layoutModel(prefs, { member: ctx?.member?.() });
+  currentSizes = Object.fromEntries(preModel.flatMap((s) => s.tiles.map((x) => [x.id, x.size])));
   // A full answer (it has the layout) draws every tile, so a part that isn't there collapses its tile.
   const full = 'layout' in parts;
   const has = (p) => full || p in parts;
@@ -2277,6 +2283,16 @@ export function renderToday(d, { fmtDue, inDaysWords }, parts = d.parts ?? {}) {
   freshHeader(d);
   renderNow(d);
   summarise();
+  if (sc && typeof sc.scrollTop === 'number' && savedScroll > 0) {
+    sc.scrollTop = savedScroll;
+    if (anchorId && anchorTop !== null) {
+      const anchored = $(`#${anchorId}`);
+      if (anchored && !anchored.hidden && typeof anchored.getBoundingClientRect === 'function') {
+        const delta = anchored.getBoundingClientRect().top - anchorTop;
+        if (Math.abs(delta) > 1) sc.scrollTop = Math.max(0, savedScroll + delta);
+      }
+    }
+  }
 }
 const lastEmpty = {};
 

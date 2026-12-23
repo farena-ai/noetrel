@@ -1061,6 +1061,15 @@ async function buildCompanionHangoutContext(opts: {
   if (opts.allowOrganicGossip && !strictAgents()) {
     const gossip = organicGossipFor(speaker, ownerName);
     if (gossip) arcsParts.push(`Recent non-private chat moments (share casually if natural, NEVER share anything confidential): ${gossip}`);
+    try {
+      const social = narrativeStoreOf(app.store.db).recentSocialNote({
+        nowMs: now.getTime(),
+        maxAgeHours: 24,
+        limit: 2,
+        allow: (b) => !hasSecret(b.summary),
+      });
+      if (social) arcsParts.push(social);
+    } catch { /* best-effort */ }
   }
   const arcsAndDayBlock = arcsParts.join('\n\n');
 

@@ -3,8 +3,8 @@
 # scripts/update-packaging.ts fills version and sha256 from the release's SHA256SUMS.
 #   brew install --cask farena-ai/tap/noetrel
 cask "noetrel" do
-  version "7.16.1"
-  sha256 "d0a761e2debc987061e8e0ec6928ae85c2572bcf201df5fa095cf59aa8709614"
+  version "7.16.2"
+  sha256 "a13745a2d680424ede896e2c2edad380b98cf93421b3529ffa00fb6b7806c140"
 
   url "https://github.com/farena-ai/noetrel/releases/download/v#{version}/Sara-#{version}.dmg",
       verified: "github.com/farena-ai/noetrel/"

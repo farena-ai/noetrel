@@ -514,3 +514,18 @@ export function openWebSocket(url: string, opts?: unknown): WebSocket {
   record({ target: url });
   return new WebSocket(url, opts as string[] | undefined);
 }
+
+export type UdpSocket = import('node:dgram').Socket;
+
+/**
+ * 7.17.0: A guarded UDP socket for Discord Voice RTP after checking `checkOutbound` against the
+ * target voice server address (refused in private local mode; counted in the privacy ledger).
+ */
+export async function openUdpSocket(targetHost: string, targetPort: number, what = 'discord voice'): Promise<UdpSocket> {
+  const host = targetHost.includes(':') ? `[${targetHost}]` : targetHost;
+  const target = `https://${host}:${targetPort}`;
+  checkOutbound(target, what);
+  noteOutbound(target, what);
+  const { createSocket } = await import('node:dgram');
+  return createSocket(targetHost.includes(':') ? 'udp6' : 'udp4');
+}

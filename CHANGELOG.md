@@ -3,6 +3,14 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 7.17.0 (2026-12-23)
+
+- New: Persistent per-person Discord and Telegram social memory with a strict one-way owner privacy wall, paired with a per-person social and intimacy boundary matrix (`stranger`, `friend`, `flirty`, `romantic`, `intimate`) enforced deterministically before the model runs.
+- New: Next-level video perception with public YouTube transcript and chapter extraction plus FFmpeg chronological storyboard contact sheets for uploaded videos and animated clips.
+- New: In-process multi-companion Discord social broker with natural primary/secondary turn handoffs, emoji reactions (`[react: ...]`) and quiet `(pass)` coordination, plus opt-in native Discord voice channel presence (Node 24 AES-256-GCM RTP + FFmpeg libopus with per-speaker VAD and barge-in).
+- New: One-way cross-life social carryover into owner one-on-one chats and Living Community hangouts, natural time-aware follow-through check-ins (`social_followups`, quiet-hour safe), and a one-click owner-only Turn Inspector ("Why?") showing model, boundaries, relationship rapport, memories and media context.
+- Fixed: Harness-wide scroll position preservation across Today ("From my inbox" Dismiss, Accept, Always and Undo), People, Living Community and Settings so in-place actions never jump back to the top of the page.
+
 ## 7.16.2 (2026-12-22)
 
 - New: Universal public link and media perception across Discord, Telegram and linked group rooms for shortened links, social/video oEmbed cards, GIFs, images, videos and PDFs.

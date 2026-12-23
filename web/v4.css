@@ -769,3 +769,24 @@ img.alive-swap { animation: alive-swap 400ms ease-out; }
 /* Left Sidebar Compact Segmented Spaces Rail */
 #n48-spaces.n48-spaces { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 4px; margin: 6px 8px 8px; border-radius: 10px; background: var(--hairline); border: 1px solid var(--hairline); }
 #n48-spaces .n48-space-pill { padding: 5px 7px; font-size: 11px; border-radius: 7px; justify-content: center; }
+
+/* 7.17.0: Per-Person Social & Intimacy Matrix + Turn Inspector */
+.excl-matrix { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hairline); display: grid; gap: 8px; }
+.excl-matrix h4 { margin: 0; font-size: 13px; font-weight: 600; }
+.excl-matrix-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.excl-matrix-form input, .excl-matrix-form select { flex: 1 1 120px; min-width: 110px; }
+.excl-matrix-list { display: grid; gap: 6px; }
+.excl-person-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--hairline); background: var(--surface-1); }
+.excl-person-meta { flex: 1 1 180px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.excl-person-acts { display: flex; align-items: center; gap: 6px; }
+.excl-known-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ti-btn { font-size: 11px; padding: 2px 7px; border-radius: 999px; opacity: 0.78; }
+.ti-btn:hover, .ti-btn.on { opacity: 1; background: var(--accent-soft); color: var(--accent-text); }
+.ti-card { margin-top: 8px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--hairline-strong); background: var(--surface-0); display: grid; gap: 6px; font-size: 12px; }
+.ti-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ti-badge { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.ti-grid { display: grid; gap: 4px; }
+.ti-row { display: flex; gap: 8px; align-items: baseline; }
+.ti-k { font-size: 11px; font-weight: 600; color: var(--muted, var(--text-2)); min-width: 104px; flex-shrink: 0; }
+.ti-v { color: var(--text-1); word-break: break-word; }
+.ti-mem ul { margin: 4px 0 0; padding-left: 16px; display: grid; gap: 2px; color: var(--text-1); }

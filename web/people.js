@@ -448,13 +448,14 @@ function editFact(li, f) {
 export async function openPerson(id, opts = {}) {
   try {
     const d = await api(`/people/${id}${opts.sensitive || (opts.keep && st.sensitive) ? '?sensitive=1' : ''}`);
+    const samePerson = st.open?.person?.id === d.person?.id;
     if (!opts.keep) {
       st.sensitive = Boolean(opts.sensitive);
       st.editing = false;
       st.splitting = null;
     }
     st.open = d;
-    renderCard();
+    renderCard({ preserveScroll: Boolean(opts.keep || samePerson) });
   } catch (err) {
     showErr(err);
   }
@@ -469,10 +470,11 @@ function closeCard() {
   document.getElementById('memory')?.classList.remove('ppl-full');
 }
 
-function renderCard() {
+function renderCard(opts = {}) {
   const box = $('#ppl-card');
   const d = st.open;
   if (!d) return closeCard();
+  const savedScroll = opts.preserveScroll && typeof box.scrollTop === 'number' ? box.scrollTop : 0;
   const p = d.person;
   $('#ppl-home').hidden = true;
   box.hidden = false;
@@ -655,8 +657,8 @@ function renderCard() {
   parts.push(notes);
   parts.push(el('p', 'muted small ppl-foot', t('These are things about {name}, a real person: you can correct or remove any of them, and Forget removes the card for good.', { name: p.name })));
   box.replaceChildren(...parts);
-  box.scrollTop = 0;
-  back.focus({ preventScroll: true });
+  box.scrollTop = opts.preserveScroll ? savedScroll : 0;
+  if (!opts.preserveScroll) back.focus({ preventScroll: true });
 }
 
 function editForm(p) {

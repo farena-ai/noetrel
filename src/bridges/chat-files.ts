@@ -29,6 +29,7 @@ import type { AppContext } from '../chat.ts';
 import { fenceLines } from '../cheap.ts';
 import { en } from '../i18n.ts';
 import { minorSexualMatch } from '../safety.ts';
+import { sniffImage } from '../uploads.ts';
 import { decodeText, readDocument, SUPPORTED } from '../library/read.ts';
 import { MAX_PHOTOS_IN, MAX_VISUALS_IN, type IncomingFile } from './media.ts';
 
@@ -202,7 +203,46 @@ export async function lookAtVideo(app: AppContext, name: string, bytes: Buffer, 
       const frame = r.code === 0 && outputBytes(out);
       if (frame) frames.push({ bytes: frame, mime: 'image/jpeg', name: `frame-${i + 1}.jpg`, label: `Frame at ${clock(at)}${animation ? " (sample " + (i + 1) + " of " + times.length + ")" : ""} of the video "${name}"` });
     }
-    const look: VideoLook = { frames, times, ...(seconds ? { seconds } : {}) };
+    // 7.17.0: Composite >=3 sequential video/GIF frames into a single chronological storyboard grid
+    // so one vision call sees the complete motion arc, expression shifts, and comedic timing.
+    // Falls back gracefully to individual frames if FFmpeg tile compositing isn't available.
+    let finalFrames: IncomingFile[] = frames;
+    if (!audioOnly && frames.length >= 3 && frames.length === times.length) {
+      const cols = frames.length <= 4 ? 2 : frames.length <= 9 ? 3 : 4;
+      const rows = Math.ceil(frames.length / cols);
+      const tileW = cols <= 2 ? 512 : cols === 3 ? 400 : 320;
+      const sbPath = join(dir, 'storyboard.jpg');
+      const sb = await videoTools
+        .run(bin, [
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-y',
+          '-start_number',
+          '0',
+          '-i',
+          join(dir, 'frame-%d.jpg'),
+          '-filter_complex',
+          `scale=${tileW}:-2:force_original_aspect_ratio=decrease,tile=${cols}x${rows}:padding=6:margin=6:color=black`,
+          '-q:v',
+          '4',
+          sbPath,
+        ])
+        .catch(() => ({ code: 1 }));
+      const sbBytes = sb.code === 0 ? outputBytes(sbPath) : undefined;
+      if (sbBytes && sniffImage(sbBytes) === 'image/jpeg') {
+        const panelMap = times.map((t, idx) => `Panel ${idx + 1} (${clock(t)})`).join(', ');
+        finalFrames = [
+          {
+            bytes: sbBytes,
+            mime: 'image/jpeg',
+            name: 'storyboard.jpg',
+            label: `${animation ? 'Animated GIF' : 'Video'} chronological storyboard of "${name}" (${cols}x${rows} grid, read left-to-right, top-to-bottom): ${panelMap}`,
+          },
+        ];
+      }
+    }
+    const look: VideoLook = { frames: finalFrames, times, ...(seconds ? { seconds } : {}) };
     if (frames.length < n) problems.push(`only ${frames.length} of ${n} frame samples decoded`);
     if (reuse) { look.words = reuse.words; look.ranges = reuse.ranges; }
     else if (sound) {

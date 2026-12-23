@@ -385,6 +385,9 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
           alwaysRespondChannelIds: s.alwaysRespondChannelIds ?? [],
           alwaysRespondProviderId: s.alwaysRespondProviderId ?? '',
           alwaysRespondModel: s.alwaysRespondModel ?? '',
+          voiceChannels: s.voiceChannels === true,
+          followUpCheckIns: s.followUpCheckIns === true,
+          voice: dc.voiceStatus?.() ?? null,
           ...(dc.servers?.() ?? { guilds: [], invite: null }),
           // Adult channels are part of Adult mode: only while it's on, and never in the phone and desktop apps.
           ...(fromPhoneApp(req) || !adultModeOn(app.settings.get()) ? {} : { nsfwChannelIds: s.nsfwChannelIds ?? [] }),
@@ -411,7 +414,7 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
         }
         const cur = discordSettings(app);
         // T205: a change to the servers list or Always Respond settings is read per message: it never reconnects the bot.
-        const botPart = () => JSON.stringify({ ...(app.settings.get().discord ?? {}), servers: undefined, alwaysRespond: undefined, alwaysRespondGuildIds: undefined, alwaysRespondChannelIds: undefined, alwaysRespondProviderId: undefined, alwaysRespondModel: undefined });
+        const botPart = () => JSON.stringify({ ...(app.settings.get().discord ?? {}), servers: undefined, alwaysRespond: undefined, alwaysRespondGuildIds: undefined, alwaysRespondChannelIds: undefined, alwaysRespondProviderId: undefined, alwaysRespondModel: undefined, followUpCheckIns: undefined });
         const before = botPart();
         app.settings.update({
           discord: {
@@ -435,6 +438,8 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
             ...(body.alwaysRespondChannelIds !== undefined ? { alwaysRespondChannelIds: cleanDiscordIds(body.alwaysRespondChannelIds) } : {}),
             ...(body.alwaysRespondProviderId !== undefined ? { alwaysRespondProviderId: String(body.alwaysRespondProviderId || '').trim().slice(0, 80) || undefined } : {}),
             ...(body.alwaysRespondModel !== undefined ? { alwaysRespondModel: String(body.alwaysRespondModel || '').trim().slice(0, 120) || undefined } : {}),
+            ...(body.voiceChannels !== undefined ? { voiceChannels: Boolean(body.voiceChannels) } : {}),
+            ...(body.followUpCheckIns !== undefined ? { followUpCheckIns: Boolean(body.followUpCheckIns) } : {}),
           },
         });
         // H1: only a change to the bot's own settings reconnects it (autosave elsewhere must not drop the gateway).
@@ -461,6 +466,10 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
         const st = dc.status();
         if (!st.running) throw new HttpError(400, st.error ? `Discord isn't connected: ${st.error}` : 'Turn Discord on and save a bot token first.');
         return send(res, 200, { code: dc.newLinkCode(), bot: st.bot });
+      }
+      if (c === 'voice' && parts[3] === 'leave' && method === 'POST') {
+        dc.leaveVoice?.();
+        return send(res, 200, { ok: true, voice: dc.voiceStatus?.() ?? null });
       }
     }
 

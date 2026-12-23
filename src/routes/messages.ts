@@ -40,7 +40,7 @@ export function createMessagesRoutes(ctx: RouteCtx): RouteHandler {
   };
   return async (req, res, method, parts) => {
     const [a, b, c, d, e, f] = parts;
-    if (a !== 'messages') return NEXT;
+    if (a !== 'messages' || (c === 'trace' && !d)) return NEXT;
     const m = app.messages;
     if (ctx.opts.demo || ctx.opts.member || !m) {
       if (method !== 'GET') await readJson(req).catch(() => undefined);

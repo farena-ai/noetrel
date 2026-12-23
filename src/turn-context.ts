@@ -333,7 +333,7 @@ export async function* stepContext(cx: TurnContextState, e: StepContextEnv): Asy
  * approvals and waits): follow-ups, cues, how to work with him, writing style, the starter pack, who is
  * linked. They stay out of the saved base persona and the dialogue.
  */
-export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions, messages: ChatMessage[], o: { directOwnerInput: boolean; appSafe: ((m: { conversationId: string | null; id?: number; content?: string }) => boolean) | undefined; taskFocused?: boolean }): void {
+export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions, messages: ChatMessage[], o: { directOwnerInput: boolean; appSafe: ((m: { conversationId: string | null; id?: number; content?: string }) => boolean) | undefined; taskFocused?: boolean }): string | undefined {
   const { store } = app;
   const { directOwnerInput, appSafe, taskFocused } = o;
   const currentSettings = app.settings.get();
@@ -417,7 +417,7 @@ export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions
           ...(groupSecret ? { allow: (item) => !groupSecret(item.content) } : {}),
         })
       : undefined;
-    const topOfMind = ns && rCfg.crossChannelMind && !conv.private && !inSharedScene && !opts.group?.dontSpoilOwner
+    let topOfMind = ns && rCfg.crossChannelMind && !conv.private && !inSharedScene && !opts.group?.dontSpoilOwner
       ? ns.topOfMindNote({
           channel: conv.channel,
           conversationId: conv.id,
@@ -426,6 +426,12 @@ export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions
           ...(groupSecret ? { allow: (b) => !groupSecret(b.summary) } : {}),
         })
       : undefined;
+    // 7.17.0: One-way social carryover — owner 1-on-1 chats hear recent memorable Discord/Telegram moments
+    // (never flows the other direction into Discord/partner chats).
+    if (ns && rScope === 'owner-full' && rCfg.crossChannelMind && !conv.private && !inSharedScene && !taskFocused) {
+      const socialMind = ns.recentSocialNote({ nowMs, maxAgeHours: 12, limit: 2 });
+      if (socialMind) topOfMind = topOfMind ? `${topOfMind} | ${socialMind}` : socialMind;
+    }
     const localHour = zonedParts(now, currentSettings.timeZone).h;
     const today = localDate(now.toISOString(), currentSettings.timeZone);
     const dayPhase = (rScope === 'owner-full' || isOwnerGroup) && rCfg.livingDay && !taskFocused && !heavyBeat && app.life
@@ -468,9 +474,18 @@ export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions
         audienceNames.push(opts.partnerAuthor.name);
       }
     }
-    const relationships = relTargets.length
+    let relationships = relTargets.length
       ? relationshipGraphOf(store.db).promptSectionFor(relTargets, { ...(audienceNames.length && !outsider ? { includeSecretsForNames: audienceNames } : {}) })
       : undefined;
+    // 7.17.0: Strictly one-way isolated external person memory for Discord/Telegram speakers (zero owner info/secrets).
+    if (!relationships && companionActive && conv.partner && !conv.private && opts.partnerAuthor && !opts.partnerAuthor.owner && !opts.discordTurn?.bot && (opts.partnerAuthor.platform === 'discord' || opts.partnerAuthor.platform === 'telegram')) {
+      const ext = relationshipGraphOf(store.db).promptSectionForExternalPerson({
+        platform: opts.partnerAuthor.platform,
+        id: opts.partnerAuthor.id,
+        ...(opts.partnerAuthor.name ? { name: opts.partnerAuthor.name } : {}),
+      });
+      if (ext.text) relationships = ext.text;
+    }
     const flowNote = buildTurnFlowBrief({
       rhythm,
       atmosphere: atmosphereCue(snap),
@@ -485,7 +500,33 @@ export function lateNotes(app: AppContext, conv: Conversation, opts: TurnOptions
     if (flowNote) {
       messages[0] = { ...messages[0], content: beforeClock(messages[0].content, flowNote) };
     }
+    return rhythm?.cues.length ? rhythm.cues.slice(0, 2).join(' · ') : undefined;
   }
+  // 7.17.0: Even when Conversation Realism is off, keep one-way external Discord/Telegram person memory active.
+  if (
+    !companionOffIn(app) &&
+    !opts.outside &&
+    !opts.externalApp &&
+    !app.demo &&
+    conv.partner &&
+    !conv.private &&
+    opts.partnerAuthor &&
+    !opts.partnerAuthor.owner &&
+    !opts.discordTurn?.bot &&
+    (opts.partnerAuthor.platform === 'discord' || opts.partnerAuthor.platform === 'telegram') &&
+    messages.length > 0 &&
+    messages[0].role === 'system'
+  ) {
+    const ext = relationshipGraphOf(store.db).promptSectionForExternalPerson({
+      platform: opts.partnerAuthor.platform,
+      id: opts.partnerAuthor.id,
+      ...(opts.partnerAuthor.name ? { name: opts.partnerAuthor.name } : {}),
+    });
+    if (ext.text) {
+      messages[0] = { ...messages[0], content: beforeClock(messages[0].content, ext.text) };
+    }
+  }
+  return undefined;
 }
 
 /** S6: what the history of one step needs from the turn. */

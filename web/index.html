@@ -4252,6 +4252,26 @@
           <ul id="bd-excl-telegram" class="excl-ids"></ul>
           <div class="add-row"><label>Add a Telegram id <input id="bd-excl-telegram-new" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="123456789"> <button type="button" class="tip" data-tip="Ids, not names: anyone can copy a name. A Telegram id is a number; the person can get theirs from a bot like @userinfobot and send it to you.">?</button></label> <button id="bd-excl-telegram-add" type="button" class="ghost small">Add</button></div>
         </div>
+        <div id="bd-excl-matrix" class="excl-matrix">
+          <h4>Per-person social and intimacy boundaries</h4>
+          <ul id="bd-excl-people" class="excl-ids"></ul>
+          <div class="add-row excl-matrix-add">
+            <button type="button" class="tip" data-tip="Ids, not names: anyone can copy a name. In Discord, turn on Developer Mode (Settings, Advanced), then right-click the person or bot and choose Copy User ID.">?</button>
+            <select id="bd-excl-person-platform" aria-label="Platform"><option value="discord">Discord</option><option value="telegram">Telegram</option></select>
+            <input id="bd-excl-person-id" inputmode="numeric" maxlength="25" autocomplete="off" placeholder="User ID">
+            <input id="bd-excl-person-name" maxlength="60" autocomplete="off" placeholder="Name (optional)">
+          </div>
+          <div class="add-row excl-matrix-add">
+            <button type="button" class="tip" data-tip="Set exact boundaries per Discord or Telegram person (Stranger, Friend, Flirty, Romantic, or Full intimacy). Explicit intimacy only unlocks in adult channels with Adult mode on; lower tiers always stay enforced even if global mode is open.">?</button>
+            <select id="bd-excl-person-tier" aria-label="Boundary tier"><option value="stranger">Stranger</option><option value="friend" selected>Friend</option><option value="flirty">Flirty banter</option><option value="romantic">Romantic</option><option value="intimate">Full intimacy (NSFW)</option></select>
+            <input id="bd-excl-person-note" maxlength="200" autocomplete="off" placeholder="Optional dynamic note">
+            <button id="bd-excl-person-add" type="button" class="ghost small">Add</button>
+          </div>
+          <div id="bd-excl-known-wrap" class="excl-known" hidden>
+            <p class="muted small">Recent people she met in chat rooms (click to add):</p>
+            <div id="bd-excl-known" class="excl-known-chips"></div>
+          </div>
+        </div>
         <p id="bd-excl-count" class="muted small"></p>
         <p id="bd-excl-status" class="muted small" role="status"></p>
       </div>
@@ -6888,6 +6908,9 @@
       <label class="row"><input id="dc-work" type="checkbox"> Owners can use her tools in server channels too</label>
       <label class="row"><input id="dc-name" type="checkbox"> Answer when her name is said in a server (no @ needed)</label>
       <label class="row"><input id="dc-everyone" type="checkbox"> Answer @everyone and @here</label>
+      <label class="row"><input id="dc-voice-channels" type="checkbox"> Join voice channels when asked (/voice join or "join voice") <button type="button" class="tip" data-tip="Lets her join your Discord voice channel, hear each speaker separately, and talk back in her own voice. Leaves immediately in Private Local mode.">?</button></label>
+      <p id="dc-voice-status" class="muted small" hidden><span id="dc-voice-text"></span> <button id="dc-voice-leave" type="button" class="ghost">Leave voice</button></p>
+      <label class="row"><input id="dc-followup-checkins" type="checkbox"> Natural follow-up check-ins in server channels <button type="button" class="tip" data-tip="When someone mentions an upcoming interview, trip, or big moment, she can naturally check in afterward (at most once per person per day, never during quiet hours).">?</button></label>
       </div>
       <div class="kit-card">
       <h3>Always Respond Personality Mode</h3>

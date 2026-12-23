@@ -56,6 +56,10 @@ export interface SingleLinkPreview {
   title?: string;
   description?: string;
   excerpt?: string;
+  /** 7.17.0: Video duration (seconds), chapter markers, and spoken transcript excerpt for YouTube/video pages. */
+  durationSeconds?: number;
+  chapters?: string[];
+  transcript?: string;
   mediaType?: string;
   /** Preview image or direct image (only populated when `includeMedia` is true and bytes are safe). */
   image?: IncomingFile;
@@ -395,6 +399,170 @@ export function parseHtmlMetadata(html: string, finalUrl: string): ParsedHtmlMet
   return { title, site, author, type, description, excerpt, imageUrls, videoUrls };
 }
 
+function isYouTubeUrl(finalUrl: string): boolean {
+  try {
+    const u = new URL(finalUrl);
+    const h = u.hostname.toLowerCase().replace(/^www\./, '');
+    return h === 'youtu.be' || ((h === 'youtube.com' || h === 'm.youtube.com') && /^\/(?:watch|shorts\/|live\/)/i.test(u.pathname));
+  } catch {
+    return false;
+  }
+}
+
+function fmtClock(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`;
+}
+
+/** Extract a balanced JSON object literal right after a JS assignment marker without catastrophic regexes. */
+function extractAssignedJson(html: string, marker: string, maxChars = 250_000): unknown {
+  const idx = html.indexOf(marker);
+  if (idx < 0) return undefined;
+  const start = html.indexOf('{', idx + marker.length);
+  if (start < 0 || start - idx > marker.length + 40) return undefined;
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  const endLimit = Math.min(html.length, start + maxChars);
+  for (let i = start; i < endLimit; i++) {
+    const ch = html[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') inStr = true;
+    else if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        try {
+          return JSON.parse(html.slice(start, i + 1));
+        } catch {
+          return undefined;
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
+/** 7.17.0: Safely parse public YouTube watch-page metadata: duration, description chapters, and best caption track URL. */
+export function extractYouTubeWatchData(html: string): { durationSeconds?: number; chapters: string[]; captionTrackUrl?: string; shortDescription?: string } {
+  const player = extractAssignedJson(html, 'ytInitialPlayerResponse') as Record<string, unknown> | undefined;
+  if (!player || typeof player !== 'object') return { chapters: [] };
+  const details = player.videoDetails as Record<string, unknown> | undefined;
+  const lenNum = Number(details?.lengthSeconds);
+  const durationSeconds = Number.isFinite(lenNum) && lenNum > 0 ? lenNum : undefined;
+  const shortDesc = typeof details?.shortDescription === 'string' ? details.shortDescription : '';
+  const chapters: string[] = [];
+  if (shortDesc) {
+    for (const line of shortDesc.split(/\r?\n/)) {
+      const m = /^\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*[-–—|]?\s*(.{2,90})/.exec(line);
+      if (m) {
+        chapters.push(`${m[1]} ${m[2].replace(/\s+/g, ' ').trim()}`);
+        if (chapters.length >= 12) break;
+      }
+    }
+  }
+  const caps = (player.captions as Record<string, unknown> | undefined)?.playerCaptionsTracklistRenderer as Record<string, unknown> | undefined;
+  const tracks = Array.isArray(caps?.captionTracks) ? (caps.captionTracks as Array<Record<string, unknown>>) : [];
+  const validTracks = tracks.filter((t) => typeof t?.baseUrl === 'string' && /^https:\/\//i.test(String(t.baseUrl)));
+  const pick =
+    validTracks.find((t) => /^en\b/i.test(String(t.languageCode ?? '')) && t.kind !== 'asr') ??
+    validTracks.find((t) => /^en\b/i.test(String(t.languageCode ?? ''))) ??
+    validTracks[0];
+  const captionTrackUrl = pick ? String(pick.baseUrl) : undefined;
+  return {
+    ...(durationSeconds ? { durationSeconds } : {}),
+    chapters,
+    ...(captionTrackUrl ? { captionTrackUrl } : {}),
+    ...(shortDesc ? { shortDescription: shortDesc.replace(/\s+/g, ' ').trim().slice(0, 700) } : {}),
+  };
+}
+
+/** Parses YouTube timedtext XML or JSON3 captions into timestamped spoken transcript excerpts (<= 2200 chars). */
+export function parseYouTubeCaptions(raw: string): string {
+  const entries: Array<{ at: number; text: string }> = [];
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('{')) {
+    try {
+      const j = JSON.parse(trimmed) as { events?: Array<{ tStartMs?: number; segs?: Array<{ utf8?: string }> }> };
+      for (const ev of j.events ?? []) {
+        const line = (ev.segs ?? []).map((s) => s.utf8 ?? '').join('').replace(/\s+/g, ' ').trim();
+        if (line && line !== '\n') entries.push({ at: Math.floor((ev.tStartMs ?? 0) / 1000), text: line });
+      }
+    } catch {
+      /* ignore invalid JSON3 */
+    }
+  } else {
+    for (const m of trimmed.matchAll(/<text\b[^>]*\bstart="([\d.]+)"[^>]*>([\s\S]*?)<\/text>/gi)) {
+      const line = decodeHtmlEntities(m[2].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+      if (line) entries.push({ at: Math.floor(Number(m[1]) || 0), text: line });
+    }
+  }
+  if (!entries.length) return '';
+  // Group caption fragments into ~25-second blocks so long videos stay dense and readable.
+  const blocks: string[] = [];
+  let bucketAt = entries[0].at;
+  let bucketWords: string[] = [];
+  const flush = () => {
+    const joined = bucketWords.join(' ').replace(/\s+/g, ' ').trim();
+    if (joined) blocks.push(`[${fmtClock(bucketAt)}] ${joined}`);
+    bucketWords = [];
+  };
+  for (const e of entries) {
+    if (e.at - bucketAt >= 25 && bucketWords.length) {
+      flush();
+      bucketAt = e.at;
+    }
+    bucketWords.push(e.text);
+  }
+  flush();
+  const full = blocks.join('\n');
+  if (full.length <= 2200) return full;
+  // Long video: sample evenly from opening, middle, and closing sections.
+  const picked: string[] = [];
+  const step = Math.max(1, Math.floor(blocks.length / 10));
+  let total = 0;
+  for (let i = 0; i < blocks.length; i += step) {
+    const b = blocks[i];
+    if (total + b.length > 2150) break;
+    picked.push(b);
+    total += b.length + 1;
+  }
+  const last = blocks.at(-1);
+  if (last && !picked.includes(last) && total + last.length <= 2250) picked.push(last);
+  return picked.join('\n');
+}
+
+async function fetchYouTubeTranscript(
+  trackUrl: string,
+  opts: { signal?: AbortSignal; seams?: LinkPreviewSeams },
+): Promise<string | undefined> {
+  try {
+    const { res } = await guardedFetchStream(trackUrl, {
+      timeoutMs: OEMBED_TIMEOUT_MS,
+      accept: 'application/xml,text/xml,application/json,*/*;q=0.5',
+      signal: opts.signal,
+      seams: opts.seams,
+    });
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
+      return undefined;
+    }
+    const buf = await readBounded(res, 220_000, true);
+    const parsed = parseYouTubeCaptions(buf.toString('utf8'));
+    return parsed || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function oembedEndpointFor(finalUrl: string): string | undefined {
   let u: URL;
   try {
@@ -684,13 +852,15 @@ async function inspectOneUrl(
   }
 
   const parsed = parseHtmlMetadata(html, finalUrl);
+  const yt = isYouTubeUrl(finalUrl) ? extractYouTubeWatchData(html) : undefined;
+  const ytTranscript = yt?.captionTrackUrl ? await fetchYouTubeTranscript(yt.captionTrackUrl, opts) : undefined;
   const title = parsed.title || oembed?.title;
   const site = parsed.site || oembed?.provider;
   const author = parsed.author || oembed?.author;
-  const description = parsed.description || oembed?.htmlText;
+  const description = parsed.description || yt?.shortDescription || oembed?.htmlText;
   const excerpt = parsed.excerpt || (oembed?.htmlText && oembed.htmlText !== description ? oembed.htmlText : undefined);
 
-  const combinedText = [title, site, author, description, excerpt].filter(Boolean).join('\n');
+  const combinedText = [title, site, author, description, excerpt, ...(yt?.chapters ?? []), ytTranscript].filter(Boolean).join('\n');
   if (minorInText(combinedText)) {
     return { originalUrl, finalUrl, kind: 'unavailable', blocked: true };
   }
@@ -698,12 +868,15 @@ async function inspectOneUrl(
   const preview: SingleLinkPreview = {
     originalUrl,
     finalUrl,
-    kind: title || description || excerpt ? 'page' : 'unavailable',
+    kind: title || description || excerpt || ytTranscript ? 'page' : 'unavailable',
     site,
     author,
     title,
     description,
     excerpt,
+    ...(yt?.durationSeconds ? { durationSeconds: yt.durationSeconds } : {}),
+    ...(yt?.chapters.length ? { chapters: yt.chapters } : {}),
+    ...(ytTranscript ? { transcript: ytTranscript } : {}),
   };
 
   // Attach visual preview (direct og:video, GIF on GIF sites, or og:image / oEmbed thumbnail) when allowed.
@@ -780,16 +953,18 @@ export async function inspectLinks(
   for (const r of results) {
     if (r.image) images.push(r.image);
     if (r.clip) clips.push(r.clip);
-    const hasContent = Boolean(r.title || r.description || r.excerpt || r.image || r.clip);
+    const hasContent = Boolean(r.title || r.description || r.excerpt || r.transcript || r.chapters?.length || r.image || r.clip);
     if (hasContent) resolved++;
 
-    const headerParts = [r.site, r.author ? `by ${r.author}` : ''].filter(Boolean);
+    const headerParts = [r.site, r.author ? `by ${r.author}` : '', r.durationSeconds ? fmtClock(r.durationSeconds) : ''].filter(Boolean);
     const dest = r.finalUrl !== r.originalUrl ? `${r.originalUrl} -> ${r.finalUrl}` : r.originalUrl;
     if (hasContent) {
       lines.push(`Link: ${dest}${headerParts.length ? ` (${headerParts.join(' · ')})` : ''}`);
       if (r.title) lines.push(`Title: ${r.title}`);
       if (r.description) lines.push(`Summary: ${r.description}`);
-      if (r.excerpt) lines.push(`Excerpt: ${r.excerpt}`);
+      if (r.chapters?.length) lines.push(`Chapters: ${r.chapters.join(' | ')}`);
+      if (r.transcript) lines.push(`Video transcript:\n${r.transcript}`);
+      if (r.excerpt && !r.transcript) lines.push(`Excerpt: ${r.excerpt}`);
       if (r.image || r.clip) {
         lines.push(`Media: ${r.clip ? (r.clip.animation ? 'animated GIF frames attached' : 'video/audio clip attached') : 'preview image attached'}`);
       }
