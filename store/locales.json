@@ -1783,6 +1783,160 @@
     "summary": "Cerca sul web ed estrae il contenuto delle pagine. Cosa può fare dipende dal fornitore e dai permessi concessi esplicitamente.",
     "description": "Cerca sul web ed estrae il contenuto delle pagine. Cosa può fare dipende dal fornitore e dai permessi concessi esplicitamente."
    }
+  },
+  "deep-research-workbench": {
+   "es": {
+    "summary": "Registra fuentes citadas, contrasta afirmaciones, detecta contradicciones, puntúa la confianza y exporta informes estructurados.",
+    "description": "Mesa de investigación local multifuente: organiza fuentes primarias y secundarias, vincula afirmaciones con evidencia a favor o en contra, calcula niveles de confianza y exporta informes citados en Markdown. Sin peticiones web no aprobadas."
+   },
+   "fr": {
+    "summary": "Suivez des sources citées, croisez les affirmations, détectez les contradictions, notez la confiance et exportez des synthèses structurées.",
+    "description": "Atelier local de recherche multisource : organisez vos sources primaires et secondaires, reliez les affirmations aux preuves convergentes ou contradictoires, calculez la confiance et exportez des synthèses Markdown sourcées. Aucune requête web non approuvée."
+   },
+   "de": {
+    "summary": "Verwalte zitierte Quellen, prüfe Aussagen gegeneinander, erkenne Widersprüche, bewerte Konfidenz und exportiere strukturierte Berichte.",
+    "description": "Lokale Mehrquellen-Recherchewerkbank: Primär- und Sekundärquellen ordnen, Aussagen mit stützenden oder widersprechenden Belegen verknüpfen, Konfidenzstufen berechnen und zitierte Markdown-Berichte exportieren. Keine ungenehmigten Webabfragen."
+   },
+   "pt-BR": {
+    "summary": "Acompanhe fontes citadas, cruze afirmações, detecte contradições, pontue a confiança e exporte relatórios estruturados.",
+    "description": "Bancada local de pesquisa multifonte: organize fontes primárias e secundárias, vincule afirmações a evidências de apoio ou contradição, calcule níveis de confiança e exporte relatórios citados em Markdown. Sem requisições web não aprovadas."
+   },
+   "it": {
+    "summary": "Traccia fonti citate, incrocia affermazioni, rileva contraddizioni, valuta la confidenza ed esporta brief strutturati.",
+    "description": "Banco locale di ricerca multifonte: organizza fonti primarie e secondarie, collega affermazioni con prove a supporto o in contrasto, calcola la confidenza ed esporta brief citati in Markdown. Nessuna richiesta web non approvata."
+   }
+  },
+  "trace-observability": {
+   "es": {
+    "summary": "Registra trazas locales de modelos/herramientas, calcula latencia p50/p95 y costos de tokens, detecta cuellos de botella y exporta OTLP JSON.",
+    "description": "Inspector local de observabilidad de agentes (estilo Langfuse/OpenTelemetry sin atadura a la nube): guarda trazas acotadas, resume percentiles de latencia, tasas de error y costos, señala pasos lentos y exporta OTLP JSON."
+   },
+   "fr": {
+    "summary": "Enregistrez les spans LLM/outils locaux, calculez les latences p50/p95 et coûts en tokens, repérez les goulots et exportez en OTLP JSON.",
+    "description": "Inspecteur local d’observabilité d’agent (style Langfuse/OpenTelemetry sans cloud imposé) : stockez des spans bornés, résumez percentiles de latence, taux d’erreur et coûts, repérez les étapes lentes et exportez en OTLP JSON."
+   },
+   "de": {
+    "summary": "Erfasse lokale LLM-/Tool-Spans, berechne p50/p95-Latenz und Token-Kosten, erkenne Engpässe und exportiere OTLP-JSON.",
+    "description": "Lokaler Agenten-Observability-Inspektor (Langfuse-/OpenTelemetry-Stil ohne Cloud-Zwang): speichere begrenzte Ausführungs-Spans, fasse Latenz-Perzentile, Fehlerquoten und Kosten zusammen, markiere langsame Schritte und exportiere OTLP-JSON."
+   },
+   "pt-BR": {
+    "summary": "Registre spans locais de LLM/ferramentas, calcule latência p50/p95 e custos de tokens, detecte gargalos e exporte OTLP JSON.",
+    "description": "Inspetor local de observabilidade de agentes (estilo Langfuse/OpenTelemetry sem dependência de nuvem): armazene spans limitados, resuma percentis de latência, taxas de erro e custos, sinalize etapas lentas e exporte OTLP JSON."
+   },
+   "it": {
+    "summary": "Registra span locali di LLM/strumenti, calcola latenze p50/p95 e costi token, rileva colli di bottiglia ed esporta OTLP JSON.",
+    "description": "Ispettore locale di osservabilità per agenti (stile Langfuse/OpenTelemetry senza vincolo cloud): archivia span limitati, riassumi percentili di latenza, tassi di errore e costi, segnala passaggi lenti ed esporta OTLP JSON."
+   }
+  },
+  "diagram-studio": {
+   "es": {
+    "summary": "Valida, versiona, compara y genera diagramas de arquitectura Mermaid C4, de flujo, secuencia, estado y ERD.",
+    "description": "Taller local de diagramas de arquitectura: plantillas iniciales para Flowchart, Sequence, ERD, State y C4, validación de sintaxis y seguridad, inspección de nodos/aristas y comparación de versiones en almacenamiento local."
+   },
+   "fr": {
+    "summary": "Validez, versionnez, comparez et générez des diagrammes d’architecture Mermaid C4, organigrammes, séquences, états et ERD.",
+    "description": "Atelier local de diagrammes d’architecture : modèles de départ Flowchart, Sequence, ERD, State et C4, validation syntaxe/sécurité, inspection nœuds/arêtes et comparaison de versions en stockage local."
+   },
+   "de": {
+    "summary": "Validiere, versioniere, vergleiche und erstelle Mermaid-Architekturdiagramme für C4, Flowchart, Sequence, State und ERD.",
+    "description": "Lokale Architektur-Diagramm-Werkbank: Startvorlagen für Flowchart, Sequence, ERD, State und C4, Syntax-/Sicherheitsprüfung, Knoten-/Kantenanalyse und versionierter Diff im lokalen Plugin-Speicher."
+   },
+   "pt-BR": {
+    "summary": "Valide, versione, compare e gere diagramas de arquitetura Mermaid C4, fluxograma, sequência, estado e ERD.",
+    "description": "Bancada local de diagramas de arquitetura: modelos iniciais para Flowchart, Sequence, ERD, State e C4, validação de sintaxe e segurança, inspeção de nós/arestas e diff versionado no armazenamento local."
+   },
+   "it": {
+    "summary": "Valida, versiona, confronta e genera diagrammi architetturali Mermaid C4, flowchart, sequenza, stati ed ERD.",
+    "description": "Banco locale di diagrammi architetturali: modelli iniziali per Flowchart, Sequence, ERD, State e C4, validazione sintassi/sicurezza, ispezione nodi/archi e diff versionato in archiviazione locale."
+   }
+  },
+  "workspace-hygiene": {
+   "es": {
+    "summary": "Analiza cachés pesados, worktrees obsoletos y habilidades o notas casi duplicadas para crear planes seguros de limpieza en simulacro.",
+    "description": "Asesor de mantenimiento en simulacro: audita inventarios de archivos/carpetas para detectar cachés grandes, carpetas temporales y worktrees obsoletos, detecta habilidades o notas casi duplicadas por similitud de tokens y genera planes reversibles sin borrar nada automáticamente."
+   },
+   "fr": {
+    "summary": "Analysez les caches volumineux, worktrees obsolètes et compétences ou notes quasi identiques pour préparer des plans de nettoyage à blanc.",
+    "description": "Conseiller d’entretien à blanc : audite les inventaires de fichiers/dossiers pour repérer caches volumineux, dossiers temporaires et worktrees obsolètes, détecte les compétences ou notes quasi identiques par similarité de tokens et produit des plans réversibles sans rien supprimer automatiquement."
+   },
+   "de": {
+    "summary": "Analysiere Cache-Aufblähung, veraltete Worktrees und nahezu doppelte Skills oder Notizen für sichere Trockenlauf-Aufräumpläne.",
+    "description": "Trockenlauf-Wartungsberater: prüft bereitgestellte Datei-/Ordnerlisten auf große Caches, Temp-Ordner und veraltete Worktrees, erkennt nahezu doppelte Skills oder Notizen per Token-Ähnlichkeit und erstellt umkehrbare Aufräumpläne ohne automatisches Löschen."
+   },
+   "pt-BR": {
+    "summary": "Analise excesso de cache/disco, worktrees antigos e habilidades ou notas quase duplicadas para gerar planos seguros em simulação.",
+    "description": "Consultor de automanutenção em simulação: audita inventários de arquivos/pastas em busca de caches grandes, pastas temporárias e worktrees antigos, detecta habilidades ou notas quase duplicadas por similaridade de tokens e gera planos reversíveis sem apagar nada automaticamente."
+   },
+   "it": {
+    "summary": "Analizza cache ingombranti, worktree obsoleti e competenze o note quasi duplicate per creare piani di pulizia sicuri in simulazione.",
+    "description": "Consulente di manutenzione in simulazione: esamina inventari di file/cartelle per cache pesanti, cartelle temporanee e worktree obsoleti, rileva competenze o note quasi duplicate per similarità di token e produce piani reversibili senza eliminare nulla automaticamente."
+   }
+  },
+  "meeting-action-extractor": {
+   "es": {
+    "summary": "Extrae decisiones, tareas con responsables, fechas límite y borradores de correos de seguimiento desde transcripciones de reuniones.",
+    "description": "Analizador determinista de transcripciones de reuniones (Google Meet, Zoom, Teams o notas pegadas): extrae decisiones, tareas con responsables y fechas, preguntas abiertas y bloqueos, sigue el avance entre reuniones y redacta borradores sin enviarlos automáticamente."
+   },
+   "fr": {
+    "summary": "Extrayez décisions, actions avec responsables, échéances et brouillons d’e-mails de suivi à partir de transcriptions de réunions.",
+    "description": "Analyseur déterministe de transcriptions (Google Meet, Zoom, Teams ou notes collées) : extrait décisions, actions avec responsables et dates, questions ouvertes et blocages, suit l’avancement entre réunions et prépare des résumés sans envoi automatique."
+   },
+   "de": {
+    "summary": "Extrahiere Entscheidungen, zugewiesene Aufgaben, Fristen und Follow-up-E-Mail-Entwürfe aus Meeting-Transkripten.",
+    "description": "Deterministischer Transkript-Analyzer (Google Meet, Zoom, Teams oder eingefügte Notizen): extrahiert Entscheidungen, Aufgaben mit Verantwortlichen/Terminen, offene Fragen und Blocker, verfolgt den Fortschritt über Meetings hinweg und entwirft Follow-ups ohne automatischen Versand."
+   },
+   "pt-BR": {
+    "summary": "Extraia decisões, ações com responsáveis, prazos e rascunhos de e-mails de acompanhamento a partir de transcrições de reuniões.",
+    "description": "Analisador determinístico de transcrições (Google Meet, Zoom, Teams ou notas coladas): extrai decisões, ações com responsáveis e datas, dúvidas abertas e bloqueios, acompanha a conclusão entre reuniões e redige resumos sem enviar automaticamente."
+   },
+   "it": {
+    "summary": "Estrai decisioni, azioni con responsabili, scadenze e bozze di email di follow-up dalle trascrizioni delle riunioni.",
+    "description": "Analizzatore deterministico di trascrizioni (Google Meet, Zoom, Teams o appunti incollati): estrae decisioni, azioni con responsabili e date, domande aperte e blocchi, traccia il completamento tra riunioni e prepara bozze di riepilogo senza invio automatico."
+   }
+  },
+  "social-content-publisher": {
+   "es": {
+    "summary": "Divide borradores largos en hilos adaptados a cada red (X, Bluesky, LinkedIn, Mastodon), valida longitudes/enlaces y prepara tarjetas de revisión humana.",
+    "description": "Compositor multiplataforma de redes y boletines con supervisión humana: divide hilos en los límites exactos de caracteres (X 280, Bluesky 300, Mastodon 500, LinkedIn 3000), revisa enlaces/etiquetas y guarda borradores de campaña localmente. Nunca publica automáticamente."
+   },
+   "fr": {
+    "summary": "Découpez des brouillons longs en fils adaptés à chaque réseau (X, Bluesky, LinkedIn, Mastodon), validez longueurs/liens et préparez des cartes de revue humaine.",
+    "description": "Compositeur multiplateforme social et newsletter avec validation humaine : découpe automatiquement les fils aux limites exactes (X 280, Bluesky 300, Mastodon 500, LinkedIn 3000), vérifie liens/hashtags et stocke les brouillons localement. Ne publie jamais automatiquement."
+   },
+   "de": {
+    "summary": "Teile lange Entwürfe in plattformgerechte Threads (X, Bluesky, LinkedIn, Mastodon), prüfe Längen/Links und erstelle Prüfkarten mit Freigabe.",
+    "description": "Multi-Plattform-Composer für Social & Newsletter mit menschlicher Freigabe: teilt Threads exakt nach Zeichenlimits (X 280, Bluesky 300, Mastodon 500, LinkedIn 3000), prüft Links/Hashtags und speichert Kampagnen-Entwürfe lokal. Postet niemals automatisch."
+   },
+   "pt-BR": {
+    "summary": "Divida rascunhos longos em threads ideais para cada rede (X, Bluesky, LinkedIn, Mastodon), valide tamanhos/links e enfileire cartões de revisão humana.",
+    "description": "Compositor multiplataforma social e de newsletters com revisão humana: divide threads nos limites exatos de caracteres (X 280, Bluesky 300, Mastodon 500, LinkedIn 3000), verifica links/hashtags e armazena rascunhos de campanha localmente. Nunca posta automaticamente."
+   },
+   "it": {
+    "summary": "Suddividi bozze lunghe in thread su misura per ogni piattaforma (X, Bluesky, LinkedIn, Mastodon), verifica lunghezze/link e prepara schede di revisione umana.",
+    "description": "Compositore multipiattaforma per social e newsletter con revisione umana: suddivide i thread nei limiti esatti di caratteri (X 280, Bluesky 300, Mastodon 500, LinkedIn 3000), controlla link/hashtag e salva le bozze di campagna in locale. Non pubblica mai automaticamente."
+   }
+  },
+  "subscription-drift-radar": {
+   "es": {
+    "summary": "Registra suscripciones SaaS y facturas, detecta subidas silenciosas de precio, señala categorías duplicadas y calcula ahorros anuales.",
+    "description": "Radar local de cargos recurrentes: mantiene un registro personal de SaaS y facturas en almacenamiento del plugin, detecta subidas de precio entre ciclos, señala solapamientos de categoría, destaca renovaciones próximas y calcula el gasto mensual y anual."
+   },
+   "fr": {
+    "summary": "Suivez abonnements SaaS et factures, détectez les hausses de prix silencieuses, signalez les doublons de catégorie et calculez les économies annuelles.",
+    "description": "Radar local de frais récurrents : tient un registre personnel d’abonnements SaaS et factures dans le stockage du plugin, détecte les hausses de prix entre cycles, signale les doublons de catégorie, met en avant les renouvellements à venir et calcule le coût mensuel/annuel."
+   },
+   "de": {
+    "summary": "Verfolge wiederkehrende SaaS-Abos/Rechnungen, erkenne stille Preiserhöhungen, markiere doppelte Kategorien und berechne jährliche Einsparungen.",
+    "description": "Lokales Abo- und Kostenradar: führt ein persönliches SaaS- und Rechnungsbuch im Plugin-Speicher, erkennt Preiserhöhungen über Abrechnungszyklen, markiert doppelte Kategorien, hebt kommende Verlängerungen hervor und berechnet Monats-/Jahreskosten."
+   },
+   "pt-BR": {
+    "summary": "Acompanhe SaaS e contas recorrentes, detecte aumentos silenciosos de preço, sinalize categorias duplicadas e calcule economias anuais.",
+    "description": "Radar local de cobranças recorrentes: mantém um registro pessoal de SaaS e contas no armazenamento do plugin, detecta aumentos de preço entre ciclos, aponta sobreposição de categorias, destaca próximas renovações e calcula o gasto mensal e anual."
+   },
+   "it": {
+    "summary": "Traccia SaaS e bollette ricorrenti, rileva rincari silenziosi, segnala categorie duplicate e calcola i risparmi annuali.",
+    "description": "Radar locale delle spese ricorrenti: mantiene un registro personale di SaaS e bollette nell’archivio del plugin, rileva aumenti di prezzo tra cicli, segnala sovrapposizioni di categoria, evidenzia i prossimi rinnovi e calcola la spesa mensile/annuale."
+   }
   }
  }
 }

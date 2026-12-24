@@ -3,6 +3,12 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 8.3.0 (2026-12-24)
+
+- New: 7 Flagship Native Power Plugins — ships seven original, local-first, MIT-licensed workflow plugins in Settings → Skills & tools → Plugins → Local workflow candidates (`deep-research-workbench`, `trace-observability`, `diagram-studio`, `workspace-hygiene`, `meeting-action-extractor`, `social-content-publisher` and `subscription-drift-radar`), each with full 5-language translations, zero unapproved network/filesystem/model access, explicit `Ask` tool approvals and bounded local storage.
+- New: Local Agent Observability & Research Tools — inspect LLM/tool spans with p50/p95 latencies, token costs, bottlenecks and OpenTelemetry OTLP JSON export (`trace`), cross-check multi-source claims for contradictions and confidence scores (`research`), and validate, version and diff Mermaid C4/flowchart/sequence/state/ERD architecture diagrams (`diagram`).
+- New: Daily Ops & Creator Power Plugins — run dry-run workspace cache/bloat and near-duplicate skill/note audits (`hygiene`), extract decisions, owners, due dates and follow-up drafts from meeting transcripts (`actions`), auto-split HITL-safe multi-platform social threads (`compose`) and track SaaS/bill price hikes and duplicate categories (`radar`).
+
 ## 8.2.0 (2026-12-24)
 
 - New: Noetrel Skill Superpowers Pack — expanded built-in AgentSkills from 6 to 30 MIT-licensed native skills across 5 curated packs (Engineering Superpowers, Deep Research & Synthesis, Architecture & Diagrams, Security & DevSecOps, and Founder, Creator & Daily Ops) with one-click pack enable/disable controls in Settings → Skills.

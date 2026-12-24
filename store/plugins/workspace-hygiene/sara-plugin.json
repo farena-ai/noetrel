@@ -1,0 +1,57 @@
+{
+  "manifest": 1,
+  "id": "workspace-hygiene",
+  "name": "Workspace Hygiene Doctor",
+  "version": "1.0.0",
+  "description": "Dry-run workspace self-maintenance advisor: audits supplied file/folder inventories for oversized caches, temp dirs and stale worktrees, detects near-duplicate skills or notes via token similarity, and produces reversible cleanup plans without deleting anything automatically.",
+  "author": "Noetrel team",
+  "license": "MIT",
+  "sara": ">=8.3.0",
+  "main": "main.mjs",
+  "permissions": {
+    "hooks": [],
+    "tools": [
+      "hygiene"
+    ],
+    "callTools": [],
+    "network": [],
+    "files": {
+      "read": [
+        "none"
+      ],
+      "write": [
+        "none"
+      ]
+    },
+    "settings": false,
+    "cards": true,
+    "bridges": [],
+    "model": {
+      "callsPerDay": 0,
+      "tokensPerDay": 0
+    },
+    "memory": "none"
+  },
+  "i18n": {
+    "es": {
+      "Workspace Hygiene Doctor": "Doctor de higiene del espacio de trabajo",
+      "Dry-run workspace self-maintenance advisor: audits supplied file/folder inventories for oversized caches, temp dirs and stale worktrees, detects near-duplicate skills or notes via token similarity, and produces reversible cleanup plans without deleting anything automatically.": "Asesor de mantenimiento en simulacro: analiza cachés pesados, archivos temporales, worktrees obsoletos y habilidades o notas duplicadas, generando planes de limpieza seguros sin borrar nada por sí solo."
+    },
+    "fr": {
+      "Workspace Hygiene Doctor": "Docteur d’hygiène de l’espace de travail",
+      "Dry-run workspace self-maintenance advisor: audits supplied file/folder inventories for oversized caches, temp dirs and stale worktrees, detects near-duplicate skills or notes via token similarity, and produces reversible cleanup plans without deleting anything automatically.": "Conseiller de maintenance à blanc : analyse les caches volumineux, fichiers temporaires, worktrees obsolètes et compétences ou notes en doublon, et prépare un plan réversible sans rien supprimer automatiquement."
+    },
+    "de": {
+      "Workspace Hygiene Doctor": "Workspace-Hygiene-Doktor",
+      "Dry-run workspace self-maintenance advisor: audits supplied file/folder inventories for oversized caches, temp dirs and stale worktrees, detects near-duplicate skills or notes via token similarity, and produces reversible cleanup plans without deleting anything automatically.": "Trockenlauf-Wartungsberater: erkennt aufgeblähte Caches, Temp-Dateien, veraltete Worktrees sowie doppelte Skills oder Notizen und erstellt sichere Aufräumpläne ohne automatisches Löschen."
+    },
+    "pt-BR": {
+      "Workspace Hygiene Doctor": "Doutor de higiene do workspace",
+      "Dry-run workspace self-maintenance advisor: audits supplied file/folder inventories for oversized caches, temp dirs and stale worktrees, detects near-duplicate skills or notes via token similarity, and produces reversible cleanup plans without deleting anything automatically.": "Consultor de manutenção em simulação: analisa caches grandes, arquivos temporários, worktrees antigos e habilidades ou notas duplicadas, criando planos reversíveis sem apagar nada automaticamente."
+    },
+    "it": {
+      "Workspace Hygiene Doctor": "Dottore igiene workspace",
+      "Dry-run workspace self-maintenance advisor: audits supplied file/folder inventories for oversized caches, temp dirs and stale worktrees, detects near-duplicate skills or notes via token similarity, and produces reversible cleanup plans without deleting anything automatically.": "Consulente di manutenzione in simulazione: analizza cache pesanti, file temporanei, worktree obsoleti e competenze o note duplicate, creando piani reversibili senza eliminare nulla automaticamente."
+    }
+  }
+}

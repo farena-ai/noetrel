@@ -1,0 +1,57 @@
+{
+  "manifest": 1,
+  "id": "trace-observability",
+  "name": "Trace & Observability Inspector",
+  "version": "1.0.0",
+  "description": "Local-first agent observability inspector (Langfuse/OpenTelemetry style without forced cloud lock-in): store bounded execution spans, summarize latency percentiles, error rates and costs, flag slow steps and export OTLP JSON.",
+  "author": "Noetrel team",
+  "license": "MIT",
+  "sara": ">=8.3.0",
+  "main": "main.mjs",
+  "permissions": {
+    "hooks": [],
+    "tools": [
+      "trace"
+    ],
+    "callTools": [],
+    "network": [],
+    "files": {
+      "read": [
+        "none"
+      ],
+      "write": [
+        "none"
+      ]
+    },
+    "settings": false,
+    "cards": true,
+    "bridges": [],
+    "model": {
+      "callsPerDay": 0,
+      "tokensPerDay": 0
+    },
+    "memory": "none"
+  },
+  "i18n": {
+    "es": {
+      "Trace & Observability Inspector": "Inspector de trazas y observabilidad",
+      "Local-first agent observability inspector (Langfuse/OpenTelemetry style without forced cloud lock-in): store bounded execution spans, summarize latency percentiles, error rates and costs, flag slow steps and export OTLP JSON.": "Inspector local de observabilidad de agentes (estilo OpenTelemetry/Langfuse sin dependencia en la nube): guarda trazas de modelos y herramientas, calcula p50/p95, costos y exporta OTLP JSON."
+    },
+    "fr": {
+      "Trace & Observability Inspector": "Inspecteur de traces et d’observabilité",
+      "Local-first agent observability inspector (Langfuse/OpenTelemetry style without forced cloud lock-in): store bounded execution spans, summarize latency percentiles, error rates and costs, flag slow steps and export OTLP JSON.": "Inspecteur local d’observabilité d’agent (style OpenTelemetry/Langfuse sans cloud imposé) : enregistrez les spans, calculez p50/p95, coûts et erreurs, et exportez en OTLP JSON."
+    },
+    "de": {
+      "Trace & Observability Inspector": "Trace- & Observability-Inspektor",
+      "Local-first agent observability inspector (Langfuse/OpenTelemetry style without forced cloud lock-in): store bounded execution spans, summarize latency percentiles, error rates and costs, flag slow steps and export OTLP JSON.": "Lokaler Agenten-Observability-Inspektor (OpenTelemetry-/Langfuse-Stil ohne Cloud-Zwang): Spans erfassen, p50/p95-Latenzen und Kosten berechnen, Engpässe finden und OTLP-JSON exportieren."
+    },
+    "pt-BR": {
+      "Trace & Observability Inspector": "Inspetor de rastros e observabilidade",
+      "Local-first agent observability inspector (Langfuse/OpenTelemetry style without forced cloud lock-in): store bounded execution spans, summarize latency percentiles, error rates and costs, flag slow steps and export OTLP JSON.": "Inspetor local de observabilidade de agentes (estilo OpenTelemetry/Langfuse sem nuvem obrigatória): registre spans, calcule p50/p95, custos e gargalos, e exporte OTLP JSON."
+    },
+    "it": {
+      "Trace & Observability Inspector": "Ispettore di tracce e osservabilità",
+      "Local-first agent observability inspector (Langfuse/OpenTelemetry style without forced cloud lock-in): store bounded execution spans, summarize latency percentiles, error rates and costs, flag slow steps and export OTLP JSON.": "Ispettore locale di osservabilità per agenti (stile OpenTelemetry/Langfuse senza cloud obbligatorio): registra span, calcola p50/p95, costi ed errori ed esporta OTLP JSON."
+    }
+  }
+}

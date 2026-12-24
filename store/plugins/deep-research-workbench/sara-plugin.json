@@ -1,0 +1,57 @@
+{
+  "manifest": 1,
+  "id": "deep-research-workbench",
+  "name": "Deep Research Workbench",
+  "version": "1.0.0",
+  "description": "Local-first multi-source research workbench: organize primary/secondary sources, link claims with supporting or contradicting evidence, compute confidence ratings and export cited Markdown briefs. No unapproved web requests.",
+  "author": "Noetrel team",
+  "license": "MIT",
+  "sara": ">=8.3.0",
+  "main": "main.mjs",
+  "permissions": {
+    "hooks": [],
+    "tools": [
+      "research"
+    ],
+    "callTools": [],
+    "network": [],
+    "files": {
+      "read": [
+        "none"
+      ],
+      "write": [
+        "none"
+      ]
+    },
+    "settings": false,
+    "cards": true,
+    "bridges": [],
+    "model": {
+      "callsPerDay": 0,
+      "tokensPerDay": 0
+    },
+    "memory": "none"
+  },
+  "i18n": {
+    "es": {
+      "Deep Research Workbench": "Mesa de investigación profunda",
+      "Local-first multi-source research workbench: organize primary/secondary sources, link claims with supporting or contradicting evidence, compute confidence ratings and export cited Markdown briefs. No unapproved web requests.": "Mesa de investigación local multifuente: organiza fuentes primarias y secundarias, vincula afirmaciones con evidencia, detecta contradicciones y exporta informes citados en Markdown."
+    },
+    "fr": {
+      "Deep Research Workbench": "Atelier de recherche approfondie",
+      "Local-first multi-source research workbench: organize primary/secondary sources, link claims with supporting or contradicting evidence, compute confidence ratings and export cited Markdown briefs. No unapproved web requests.": "Atelier local de recherche multisource : organisez vos sources primaires et secondaires, reliez les affirmations aux preuves, détectez les contradictions et exportez des synthèses Markdown sourcées."
+    },
+    "de": {
+      "Deep Research Workbench": "Deep-Research-Werkbank",
+      "Local-first multi-source research workbench: organize primary/secondary sources, link claims with supporting or contradicting evidence, compute confidence ratings and export cited Markdown briefs. No unapproved web requests.": "Lokale Mehrquellen-Recherchewerkbank: Primär- und Sekundärquellen verwalten, Aussagen mit Belegen verknüpfen, Widersprüche erkennen und zitierte Markdown-Berichte exportieren."
+    },
+    "pt-BR": {
+      "Deep Research Workbench": "Bancada de pesquisa profunda",
+      "Local-first multi-source research workbench: organize primary/secondary sources, link claims with supporting or contradicting evidence, compute confidence ratings and export cited Markdown briefs. No unapproved web requests.": "Bancada local de pesquisa multifonte: organize fontes primárias e secundárias, vincule afirmações a evidências, detecte contradições e exporte relatórios citados em Markdown."
+    },
+    "it": {
+      "Deep Research Workbench": "Banco di ricerca approfondita",
+      "Local-first multi-source research workbench: organize primary/secondary sources, link claims with supporting or contradicting evidence, compute confidence ratings and export cited Markdown briefs. No unapproved web requests.": "Banco locale di ricerca multifonte: organizza fonti primarie e secondarie, collega affermazioni e prove, rileva contraddizioni ed esporta brief citati in Markdown."
+    }
+  }
+}

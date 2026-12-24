@@ -1,5 +1,10 @@
 # Roadmap
 
+## 8.3.0 — Seven Flagship Native Power Plugins (Local-First, Sandboxed, HITL-Safe)
+
+- Ship seven original MIT-licensed native workflow plugins discoverable in Settings → Skills & tools → Plugins → Local workflow candidates: Deep Research Workbench (`research`), Trace & Observability Inspector (`trace`), Diagram Studio (`diagram`), Workspace Hygiene Doctor (`hygiene`), Meeting Action Extractor (`actions`), Social & Content Publisher (`compose`) and Subscription & Bill Drift Radar (`radar`).
+- Every plugin includes 5-language localization, runs locally with zero unapproved network/filesystem/model access, installs Off until explicitly reviewed and enabled, and defaults every tool action to `Ask` approval.
+
 ## 8.2.0 — Native Skill Superpowers, 27-Server MCP Catalog & Safe External Skill Importer
 
 - Expand built-in MIT AgentSkills from 6 to 30 across 5 one-click curated packs (Engineering Superpowers, Deep Research & Synthesis, Architecture & Diagrams, Security & DevSecOps, Founder/Creator/Daily Ops) right inside Settings → Skills.

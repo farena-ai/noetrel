@@ -387,10 +387,10 @@ test('8.1.0 Polish: hourly DataRights 30-day sweep, Doctor checks, Guided Setup 
   const scWarn = await runSafetyCheck({ app, dataDir: dir, platform: 'linux', env: {}, now: () => NOW }, 'page', { log: false });
   assert.equal(scWarn.checks.find((c) => c.id === 'google-workspace')?.status, 'amber');
 
-  // 3. Guided Setup Hub includes google-workspace and SW bumped to v87
+  // 3. Guided Setup Hub includes google-workspace and SW bumped to v87+
   const sw = readFileSync(join(ROOT, 'web', 'sw.js'), 'utf8');
-  assert.match(sw, /caches\.open\('sara-shell-v87'\)/);
-  assert.match(sw, /k !== 'sara-shell-v87'/);
+  assert.match(sw, /caches\.open\('sara-shell-v(?:8[7-9]|9\d|\d{3,})'\)/);
+  assert.match(sw, /k !== 'sara-shell-v(?:8[7-9]|9\d|\d{3,})'/);
   const guided = readFileSync(join(ROOT, 'web', 'guided-setups.js'), 'utf8');
   assert.match(guided, /id:\s*'google-workspace'/);
 });

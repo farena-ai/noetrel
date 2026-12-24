@@ -1,0 +1,57 @@
+{
+  "manifest": 1,
+  "id": "meeting-action-extractor",
+  "name": "Meeting Action Extractor",
+  "version": "1.0.0",
+  "description": "Deterministic meeting transcript analyzer (Google Meet, Zoom, Teams or pasted notes): extracts decisions, action items with owners/dates, open questions and blockers, tracks completion across meetings and drafts follow-up recaps without sending automatically.",
+  "author": "Noetrel team",
+  "license": "MIT",
+  "sara": ">=8.3.0",
+  "main": "main.mjs",
+  "permissions": {
+    "hooks": [],
+    "tools": [
+      "actions"
+    ],
+    "callTools": [],
+    "network": [],
+    "files": {
+      "read": [
+        "none"
+      ],
+      "write": [
+        "none"
+      ]
+    },
+    "settings": false,
+    "cards": true,
+    "bridges": [],
+    "model": {
+      "callsPerDay": 0,
+      "tokensPerDay": 0
+    },
+    "memory": "none"
+  },
+  "i18n": {
+    "es": {
+      "Meeting Action Extractor": "Extractor de acciones de reuniones",
+      "Deterministic meeting transcript analyzer (Google Meet, Zoom, Teams or pasted notes): extracts decisions, action items with owners/dates, open questions and blockers, tracks completion across meetings and drafts follow-up recaps without sending automatically.": "Analizador determinista de transcripciones de reuniones (Google Meet, Zoom, Teams o notas): extrae decisiones, tareas con responsables/fechas, dudas y borradores de seguimiento sin enviar nada automáticamente."
+    },
+    "fr": {
+      "Meeting Action Extractor": "Extracteur d’actions de réunion",
+      "Deterministic meeting transcript analyzer (Google Meet, Zoom, Teams or pasted notes): extracts decisions, action items with owners/dates, open questions and blockers, tracks completion across meetings and drafts follow-up recaps without sending automatically.": "Analyseur déterministe de transcriptions de réunions (Google Meet, Zoom, Teams ou notes) : extrait décisions, actions avec responsables/échéances, questions ouvertes et brouillons de suivi sans envoi automatique."
+    },
+    "de": {
+      "Meeting Action Extractor": "Meeting-Aufgaben-Extraktor",
+      "Deterministic meeting transcript analyzer (Google Meet, Zoom, Teams or pasted notes): extracts decisions, action items with owners/dates, open questions and blockers, tracks completion across meetings and drafts follow-up recaps without sending automatically.": "Deterministischer Protokoll- und Transkript-Analyzer (Google Meet, Zoom, Teams oder Notizen): extrahiert Entscheidungen, Aufgaben mit Verantwortlichen/Terminen, offene Fragen und Follow-up-Entwürfe ohne automatischen Versand."
+    },
+    "pt-BR": {
+      "Meeting Action Extractor": "Extrator de ações de reuniões",
+      "Deterministic meeting transcript analyzer (Google Meet, Zoom, Teams or pasted notes): extracts decisions, action items with owners/dates, open questions and blockers, tracks completion across meetings and drafts follow-up recaps without sending automatically.": "Analisador determinístico de transcrições (Google Meet, Zoom, Teams ou notas): extrai decisões, ações com responsáveis/prazos, dúvidas em aberto e rascunhos de acompanhamento sem envio automático."
+    },
+    "it": {
+      "Meeting Action Extractor": "Estrattore azioni riunioni",
+      "Deterministic meeting transcript analyzer (Google Meet, Zoom, Teams or pasted notes): extracts decisions, action items with owners/dates, open questions and blockers, tracks completion across meetings and drafts follow-up recaps without sending automatically.": "Analizzatore deterministico di trascrizioni (Google Meet, Zoom, Teams o appunti): estrae decisioni, azioni con responsabili/scadenze, domande aperte e bozze di follow-up senza invio automatico."
+    }
+  }
+}

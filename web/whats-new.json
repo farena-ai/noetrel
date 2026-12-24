@@ -2,6 +2,30 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "8.3.0",
+   "date": "2026-12-24",
+   "title": "",
+   "items": [
+    {
+     "id": "8-3-0-7-flagship-native-power-plugins",
+     "kind": "new",
+     "text": "7 Flagship Native Power Plugins — ships seven original, local-first, MIT-licensed workflow plugins in Settings → Skills & tools → Plugins → Local workflow candidates.",
+     "link": "#view=meetings"
+    },
+    {
+     "id": "8-3-0-local-agent-observability-research-tools",
+     "kind": "new",
+     "text": "Local Agent Observability & Research Tools — inspect LLM/tool spans with p50/p95 latencies, token costs, bottlenecks and OpenTelemetry OTLP JSON export (trace)."
+    },
+    {
+     "id": "8-3-0-daily-ops-creator-power-plugins",
+     "kind": "new",
+     "text": "Daily Ops & Creator Power Plugins — run dry-run workspace cache/bloat and near-duplicate skill/note audits (hygiene), extract decisions, owners.",
+     "link": "#view=meetings"
+    }
+   ]
+  },
+  {
    "version": "8.2.0",
    "date": "2026-12-24",
    "title": "",
@@ -227,53 +251,6 @@
      "text": "Discord embeds now preserve full card text, wait reliably for link unfurls.",
      "try": [
       "discord-link-media-perception"
-     ]
-    }
-   ]
-  },
-  {
-   "version": "7.16.1",
-   "date": "2026-12-22",
-   "title": "",
-   "items": [
-    {
-     "id": "7-16-1-local-web-group-rooms-now",
-     "kind": "new",
-     "text": "Local web group rooms now unlock full per-companion conversational realism.",
-     "try": [
-      "group-realism-and-xray"
-     ]
-    },
-    {
-     "id": "7-16-1-room-wide-anti-mirroring-and-loop-breaki",
-     "kind": "new",
-     "text": "Room-wide anti-mirroring and loop-breaking rhythm governance stops cross-companion phrase echoing, breaks stuck catchphrase or quoted-retort loops.",
-     "try": [
-      "group-realism-and-xray"
-     ]
-    },
-    {
-     "id": "7-16-1-local-group-rooms-now-let",
-     "kind": "new",
-     "text": "Local group rooms now let the companion addressed by name answer first even in Everyone mode, with fairer banter cues and grounded non-meta room framing.",
-     "try": [
-      "group-realism-and-xray"
-     ]
-    },
-    {
-     "id": "7-16-1-bare-inner_thought-inner-thought-bolded",
-     "kind": "fixed",
-     "text": "Bare inner_thought:, inner thought:, bolded and bracketed private thoughts are now stripped before broadcast.",
-     "try": [
-      "group-realism-and-xray"
-     ]
-    },
-    {
-     "id": "7-16-1-casual-non-work-group-banter-no",
-     "kind": "fixed",
-     "text": "Casual non-work group banter no longer triggers false verification self-corrections on playful metaphors.",
-     "try": [
-      "group-realism-and-xray"
      ]
     }
    ]

@@ -115,6 +115,13 @@ COPY store/plugins/flaky-test-lab ./store/plugins/flaky-test-lab
 COPY store/plugins/documentation-doctor ./store/plugins/documentation-doctor
 COPY store/plugins/release-readiness ./store/plugins/release-readiness
 COPY store/plugins/repository-onboarding ./store/plugins/repository-onboarding
+COPY store/plugins/deep-research-workbench ./store/plugins/deep-research-workbench
+COPY store/plugins/trace-observability ./store/plugins/trace-observability
+COPY store/plugins/diagram-studio ./store/plugins/diagram-studio
+COPY store/plugins/workspace-hygiene ./store/plugins/workspace-hygiene
+COPY store/plugins/meeting-action-extractor ./store/plugins/meeting-action-extractor
+COPY store/plugins/social-content-publisher ./store/plugins/social-content-publisher
+COPY store/plugins/subscription-drift-radar ./store/plugins/subscription-drift-radar
 # Phase 87: the shared page agent her testing browser reads pages with (also in the desktop apps).
 COPY desktop/shared/page-agent.js ./desktop/shared/page-agent.js
 

@@ -1,0 +1,57 @@
+{
+  "manifest": 1,
+  "id": "social-content-publisher",
+  "name": "Social & Content Publisher",
+  "version": "1.0.0",
+  "description": "HITL-safe multi-platform social & newsletter composer: automatically splits threads to exact character limits (X 280, Bluesky 300, Mastodon 500, LinkedIn 3000), checks links/hashtags and stores reviewable campaign drafts locally. Never posts automatically.",
+  "author": "Noetrel team",
+  "license": "MIT",
+  "sara": ">=8.3.0",
+  "main": "main.mjs",
+  "permissions": {
+    "hooks": [],
+    "tools": [
+      "compose"
+    ],
+    "callTools": [],
+    "network": [],
+    "files": {
+      "read": [
+        "none"
+      ],
+      "write": [
+        "none"
+      ]
+    },
+    "settings": false,
+    "cards": true,
+    "bridges": [],
+    "model": {
+      "callsPerDay": 0,
+      "tokensPerDay": 0
+    },
+    "memory": "none"
+  },
+  "i18n": {
+    "es": {
+      "Social & Content Publisher": "Publicador social y de contenido",
+      "HITL-safe multi-platform social & newsletter composer: automatically splits threads to exact character limits (X 280, Bluesky 300, Mastodon 500, LinkedIn 3000), checks links/hashtags and stores reviewable campaign drafts locally. Never posts automatically.": "Compositor multiplataforma con aprobación humana: divide hilos a los límites exactos (X 280, Bluesky 300, Mastodon 500, LinkedIn 3000), valida enlaces/etiquetas y guarda campañas localmente sin publicar solo."
+    },
+    "fr": {
+      "Social & Content Publisher": "Compositeur social et contenu",
+      "HITL-safe multi-platform social & newsletter composer: automatically splits threads to exact character limits (X 280, Bluesky 300, Mastodon 500, LinkedIn 3000), checks links/hashtags and stores reviewable campaign drafts locally. Never posts automatically.": "Compositeur multiplateforme avec validation humaine : découpe les fils aux limites exactes (X 280, Bluesky 300, Mastodon 500, LinkedIn 3000), vérifie liens/hashtags et stocke les campagnes localement sans publication automatique."
+    },
+    "de": {
+      "Social & Content Publisher": "Social- & Content-Studio",
+      "HITL-safe multi-platform social & newsletter composer: automatically splits threads to exact character limits (X 280, Bluesky 300, Mastodon 500, LinkedIn 3000), checks links/hashtags and stores reviewable campaign drafts locally. Never posts automatically.": "Multi-Plattform-Composer mit Freigabepflicht: teilt Threads passgenau (X 280, Bluesky 300, Mastodon 500, LinkedIn 3000), prüft Links/Hashtags und speichert Kampagnen lokal ohne automatisches Posten."
+    },
+    "pt-BR": {
+      "Social & Content Publisher": "Publicador social e de conteúdo",
+      "HITL-safe multi-platform social & newsletter composer: automatically splits threads to exact character limits (X 280, Bluesky 300, Mastodon 500, LinkedIn 3000), checks links/hashtags and stores reviewable campaign drafts locally. Never posts automatically.": "Compositor multiplataforma com revisão humana: divide threads nos limites exatos (X 280, Bluesky 300, Mastodon 500, LinkedIn 3000), valida links/hashtags e salva campanhas localmente sem postar automaticamente."
+    },
+    "it": {
+      "Social & Content Publisher": "Compositore social e contenuti",
+      "HITL-safe multi-platform social & newsletter composer: automatically splits threads to exact character limits (X 280, Bluesky 300, Mastodon 500, LinkedIn 3000), checks links/hashtags and stores reviewable campaign drafts locally. Never posts automatically.": "Compositore multipiattaforma con approvazione umana: suddivide i thread nei limiti esatti (X 280, Bluesky 300, Mastodon 500, LinkedIn 3000), verifica link/hashtag e salva campagne in locale senza pubblicazione automatica."
+    }
+  }
+}

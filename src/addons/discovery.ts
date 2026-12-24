@@ -8,7 +8,9 @@ export const NATIVE_CANDIDATE_IDS = Object.freeze(['daily-briefing', 'meeting-as
   // Lab add-ons (N09, N25, N28): staged-snapshot execution, same local-candidate path.
   'performance-regression-lab', 'code-migration-studio', 'build-reproducibility-inspector',
   // H_EXEC add-ons (N03, N04, N24, N10, N01): an owner-approved job in a disposable copy, same local-candidate path.
-  'test-doctor', 'flaky-test-lab', 'documentation-doctor', 'release-readiness', 'repository-onboarding'] as const);
+  'test-doctor', 'flaky-test-lab', 'documentation-doctor', 'release-readiness', 'repository-onboarding',
+  // 8.3.0 Flagship Power Plugins: local-first, zero-network, explicit-approval workflow power tools.
+  'deep-research-workbench', 'trace-observability', 'diagram-studio', 'workspace-hygiene', 'meeting-action-extractor', 'social-content-publisher', 'subscription-drift-radar'] as const);
 export type CandidateId = typeof NATIVE_CANDIDATE_IDS[number];
 export type CostTier = 'local-only' | 'mixed' | 'provider' | 'unconfirmed';
 export type QualificationState = 'in-testing' | 'tested' | 'needs-account' | 'blocked';
@@ -55,7 +57,7 @@ const GUIDES = ['everyday-assistant', 'research-documents', 'developer', 'creato
 // These legacy references are navigation identities, never availability claims.
 const GUIDE_REFERENCES: readonly string[] = [...NATIVE_CANDIDATE_IDS, ...PREVIEWS, ...BLOCKED, 'focus', 'weather-alerts', 'filesystem', 'reading-list', 'github', 'context7', 'playwright', 'comfyui', 'blender'];
 const COMMON = ['id', 'kind', 'name', 'summary', 'description', 'status', 'costTier', 'source', 'documentation', 'qualification', 'prerequisites', 'permissions', 'limitations', 'cost', 'privacy'];
-const TOOLS = ['brief', 'extract', 'inspect', 'notebook', 'snapshot', 'review', 'workflow', 'workflow', 'workflow', 'workflow', 'workflow', 'workflow', 'analyze', 'analyze', 'analyze', 'analyze', 'analyze', 'analyze', 'analyze', 'analyze', 'analyze', 'analyze', 'analyze', 'analyze', 'rehearse', 'compare', 'check', 'audit', 'inspect', 'compare', 'request', 'compare', 'migrate', 'inspect', 'diagnose', 'repeat', 'docs', 'gates', 'onboard'];
+const TOOLS = ['brief', 'extract', 'inspect', 'notebook', 'snapshot', 'review', 'workflow', 'workflow', 'workflow', 'workflow', 'workflow', 'workflow', 'analyze', 'analyze', 'analyze', 'analyze', 'analyze', 'analyze', 'analyze', 'analyze', 'analyze', 'analyze', 'analyze', 'analyze', 'rehearse', 'compare', 'check', 'audit', 'inspect', 'compare', 'request', 'compare', 'migrate', 'inspect', 'diagnose', 'repeat', 'docs', 'gates', 'onboard', 'research', 'trace', 'diagram', 'hygiene', 'actions', 'compose', 'radar'];
 // Pinned manifest versions; every other candidate is 1.0.0.
 const VERSIONS: Readonly<Record<string, string>> = { 'api-contract-guard': '0.1.0', 'data-contract-validator': '1.0.1' };
 const COSTS: readonly CostTier[] = ['local-only', 'mixed', 'provider', 'unconfirmed'];

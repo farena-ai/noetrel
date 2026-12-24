@@ -76,6 +76,8 @@ CANDIDATE_PLUGINS=(
   http-webhook-workbench
   performance-regression-lab code-migration-studio build-reproducibility-inspector
   test-doctor flaky-test-lab documentation-doctor release-readiness repository-onboarding
+  deep-research-workbench trace-observability diagram-studio workspace-hygiene
+  meeting-action-extractor social-content-publisher subscription-drift-radar
 )
 mkdir -p "$STAGE/server/store/plugins"
 for id in "${CANDIDATE_PLUGINS[@]}"; do

@@ -1,0 +1,57 @@
+{
+  "manifest": 1,
+  "id": "subscription-drift-radar",
+  "name": "Subscription & Bill Drift Radar",
+  "version": "1.0.0",
+  "description": "Local recurring-charge radar: maintains a personal SaaS and bill ledger in plugin storage, detects price increases across billing cycles, flags duplicate category overlap, highlights upcoming renewals and calculates monthly/annual run-rate.",
+  "author": "Noetrel team",
+  "license": "MIT",
+  "sara": ">=8.3.0",
+  "main": "main.mjs",
+  "permissions": {
+    "hooks": [],
+    "tools": [
+      "radar"
+    ],
+    "callTools": [],
+    "network": [],
+    "files": {
+      "read": [
+        "none"
+      ],
+      "write": [
+        "none"
+      ]
+    },
+    "settings": false,
+    "cards": true,
+    "bridges": [],
+    "model": {
+      "callsPerDay": 0,
+      "tokensPerDay": 0
+    },
+    "memory": "none"
+  },
+  "i18n": {
+    "es": {
+      "Subscription & Bill Drift Radar": "Radar de suscripciones y facturas",
+      "Local recurring-charge radar: maintains a personal SaaS and bill ledger in plugin storage, detects price increases across billing cycles, flags duplicate category overlap, highlights upcoming renewals and calculates monthly/annual run-rate.": "Radar local de cargos recurrentes: registra suscripciones SaaS y facturas, detecta subidas silenciosas de precio, señala herramientas duplicadas por categoría y calcula el ahorro anual."
+    },
+    "fr": {
+      "Subscription & Bill Drift Radar": "Radar d’abonnements et factures",
+      "Local recurring-charge radar: maintains a personal SaaS and bill ledger in plugin storage, detects price increases across billing cycles, flags duplicate category overlap, highlights upcoming renewals and calculates monthly/annual run-rate.": "Radar local de frais récurrents : suit vos abonnements SaaS et factures, détecte les hausses de prix silencieuses, signale les doublons par catégorie et calcule les économies annuelles."
+    },
+    "de": {
+      "Subscription & Bill Drift Radar": "Abo- & Rechnungs-Radar",
+      "Local recurring-charge radar: maintains a personal SaaS and bill ledger in plugin storage, detects price increases across billing cycles, flags duplicate category overlap, highlights upcoming renewals and calculates monthly/annual run-rate.": "Lokales Abo- und Kostenradar: verwaltet laufende SaaS-Abos und Rechnungen, erkennt stille Preiserhöhungen, findet doppelte Kategorien und berechnet das jährliche Sparpotenzial."
+    },
+    "pt-BR": {
+      "Subscription & Bill Drift Radar": "Radar de assinaturas e contas",
+      "Local recurring-charge radar: maintains a personal SaaS and bill ledger in plugin storage, detects price increases across billing cycles, flags duplicate category overlap, highlights upcoming renewals and calculates monthly/annual run-rate.": "Radar local de cobranças recorrentes: acompanha assinaturas SaaS e contas, detecta aumentos silenciosos de preço, aponta sobreposição de categorias e calcula a economia anual."
+    },
+    "it": {
+      "Subscription & Bill Drift Radar": "Radar abbonamenti e bollette",
+      "Local recurring-charge radar: maintains a personal SaaS and bill ledger in plugin storage, detects price increases across billing cycles, flags duplicate category overlap, highlights upcoming renewals and calculates monthly/annual run-rate.": "Radar locale delle spese ricorrenti: traccia abbonamenti SaaS e bollette, rileva aumenti silenziosi di prezzo, segnala sovrapposizioni di categoria e calcola il risparmio annuale."
+    }
+  }
+}

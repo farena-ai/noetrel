@@ -1023,8 +1023,7 @@ export const discoveryData ={
       "version": "1.0.0",
       "tool": "request",
       "contentSha": "cafef41c0d07665c6f676f049024e5d0dd2cda92d24bbfced230f02d50db7d45"
-    }
-,
+    },
     {
       "id": "performance-regression-lab",
       "kind": "plugin",
@@ -1058,7 +1057,7 @@ export const discoveryData ={
       "tool": "compare",
       "contentSha": "d020d786c5ee513488d2e03e4a44c2c5450065d26f2695aa2cdf5ff486312bef"
     },
-{
+    {
       "id": "code-migration-studio",
       "kind": "plugin",
       "name": "Code Migration Studio",
@@ -1091,7 +1090,7 @@ export const discoveryData ={
       "tool": "migrate",
       "contentSha": "b9c701b12d67bda7633c863ffa44f286ab582a2ba1c1d13e1596a534bb5de63c"
     },
-{
+    {
       "id": "build-reproducibility-inspector",
       "kind": "plugin",
       "name": "Build Reproducibility Inspector",
@@ -1124,7 +1123,7 @@ export const discoveryData ={
       "tool": "inspect",
       "contentSha": "f60aab7f3aed849ad2700e237f87da6109b55b13faf1ac329c82d1ae5fccc951"
     },
-{
+    {
       "id": "test-doctor",
       "kind": "plugin",
       "name": "Test Doctor",
@@ -1157,7 +1156,7 @@ export const discoveryData ={
       "tool": "diagnose",
       "contentSha": "eaa0f3634a34a5e7bcc6e0cc54bd7954b4e6c30fbac270d65d2b33a1718b1346"
     },
-{
+    {
       "id": "flaky-test-lab",
       "kind": "plugin",
       "name": "Flaky Test Lab",
@@ -1190,7 +1189,7 @@ export const discoveryData ={
       "tool": "repeat",
       "contentSha": "53fc914fc8b50a90c4962c21317c06496ce2bf9afed091da0834de35a90893de"
     },
-{
+    {
       "id": "documentation-doctor",
       "kind": "plugin",
       "name": "Documentation Doctor",
@@ -1223,7 +1222,7 @@ export const discoveryData ={
       "tool": "docs",
       "contentSha": "850a861cfd47de933f7d54a6dd68c97ca7995c0449ea5afaef8821d1548bd2c4"
     },
-{
+    {
       "id": "release-readiness",
       "kind": "plugin",
       "name": "Release Readiness",
@@ -1256,7 +1255,7 @@ export const discoveryData ={
       "tool": "gates",
       "contentSha": "b0764bfccd8cc475cb85800c06e11b0791c6813976f1f6cfd4bb6fcacffe123c"
     },
-{
+    {
       "id": "repository-onboarding",
       "kind": "plugin",
       "name": "Repository Onboarding",
@@ -1288,6 +1287,209 @@ export const discoveryData ={
       "version": "1.0.0",
       "tool": "onboard",
       "contentSha": "338772a37d3ecbb178cbe7c2d5444462adf055a5b1c9c0ec6c5c2d2417c1dac6"
+    },
+    {
+      "id": "deep-research-workbench",
+      "kind": "plugin",
+      "name": "Deep Research Workbench",
+      "summary": "Track cited sources, cross-check claims, detect contradictions, score confidence and export structured research briefs.",
+      "description": "Local-first multi-source research workbench: organize primary/secondary sources, link claims with supporting or contradicting evidence, compute confidence ratings and export cited Markdown briefs. No unapproved web requests.",
+      "status": "tested",
+      "costTier": "local-only",
+      "source": "https://backstagecoding.com/sara/store/",
+      "documentation": "https://backstagecoding.com/sara/store/",
+      "qualification": "Pinned source scope: Verified through real PluginManager staging, explicit trust approval, disabled-by-default install, permission-limited JSON channel execution and disablement for the exact package bytes.",
+      "prerequisites": [
+        "Noetrel >=8.3.0; Node 24+",
+        "Review installation trust and explicitly enable for the intended companion; tool access defaults to Ask."
+      ],
+      "permissions": [
+        "Adds research tool (Ask)",
+        "Local plugin key-value storage only; no network, no filesystem, no shell and no model calls."
+      ],
+      "limitations": [
+        "Operates only on explicitly supplied inputs; performs no autonomous external posting, fetching or file deletion.",
+        "Local qualification is separate from signed Store shelf publication."
+      ],
+      "cost": "No model or API requests. Local machine resources only.",
+      "privacy": "local",
+      "version": "1.0.0",
+      "tool": "research",
+      "contentSha": "3e9386f6a740719e73392b96c3238f3d7fcb2d240c8f982dd0b0c8de1b58da29"
+    },
+    {
+      "id": "trace-observability",
+      "kind": "plugin",
+      "name": "Trace & Observability Inspector",
+      "summary": "Record local LLM/tool spans, compute p50/p95 latency & token costs, detect bottlenecks and export OTLP JSON.",
+      "description": "Local-first agent observability inspector (Langfuse/OpenTelemetry style without forced cloud lock-in): store bounded execution spans, summarize latency percentiles, error rates and costs, flag slow steps and export OTLP JSON.",
+      "status": "tested",
+      "costTier": "local-only",
+      "source": "https://backstagecoding.com/sara/store/",
+      "documentation": "https://backstagecoding.com/sara/store/",
+      "qualification": "Pinned source scope: Verified through real PluginManager staging, explicit trust approval, disabled-by-default install, permission-limited JSON channel execution and disablement for the exact package bytes.",
+      "prerequisites": [
+        "Noetrel >=8.3.0; Node 24+",
+        "Review installation trust and explicitly enable for the intended companion; tool access defaults to Ask."
+      ],
+      "permissions": [
+        "Adds trace tool (Ask)",
+        "Local plugin key-value storage only; no network, no filesystem, no shell and no model calls."
+      ],
+      "limitations": [
+        "Operates only on explicitly supplied inputs; performs no autonomous external posting, fetching or file deletion.",
+        "Local qualification is separate from signed Store shelf publication."
+      ],
+      "cost": "No model or API requests. Local machine resources only.",
+      "privacy": "local",
+      "version": "1.0.0",
+      "tool": "trace",
+      "contentSha": "ba2624d024dc3103d510aa57efdcec3978507cc6cd966ea5dc27ecda1e815bda"
+    },
+    {
+      "id": "diagram-studio",
+      "kind": "plugin",
+      "name": "Diagram Studio",
+      "summary": "Validate, version, diff and generate Mermaid C4, flowchart, sequence, state and ERD architecture diagrams.",
+      "description": "Local architecture diagram workbench: starter templates for Flowchart, Sequence, ERD, State and C4 diagrams, syntax/safety validation, node/edge inspection and versioned diffing in local plugin storage.",
+      "status": "tested",
+      "costTier": "local-only",
+      "source": "https://backstagecoding.com/sara/store/",
+      "documentation": "https://backstagecoding.com/sara/store/",
+      "qualification": "Pinned source scope: Verified through real PluginManager staging, explicit trust approval, disabled-by-default install, permission-limited JSON channel execution and disablement for the exact package bytes.",
+      "prerequisites": [
+        "Noetrel >=8.3.0; Node 24+",
+        "Review installation trust and explicitly enable for the intended companion; tool access defaults to Ask."
+      ],
+      "permissions": [
+        "Adds diagram tool (Ask)",
+        "Local plugin key-value storage only; no network, no filesystem, no shell and no model calls."
+      ],
+      "limitations": [
+        "Operates only on explicitly supplied inputs; performs no autonomous external posting, fetching or file deletion.",
+        "Local qualification is separate from signed Store shelf publication."
+      ],
+      "cost": "No model or API requests. Local machine resources only.",
+      "privacy": "local",
+      "version": "1.0.0",
+      "tool": "diagram",
+      "contentSha": "9f7764db1fbc6fedfdd7a62e92c5426a6df2b81f97e127a67b76278bc3323d40"
+    },
+    {
+      "id": "workspace-hygiene",
+      "kind": "plugin",
+      "name": "Workspace Hygiene Doctor",
+      "summary": "Analyze disk/cache bloat, stale worktrees and near-duplicate skills or notes to build safe dry-run cleanup plans.",
+      "description": "Dry-run workspace self-maintenance advisor: audits supplied file/folder inventories for oversized caches, temp dirs and stale worktrees, detects near-duplicate skills or notes via token similarity, and produces reversible cleanup plans without deleting anything automatically.",
+      "status": "tested",
+      "costTier": "local-only",
+      "source": "https://backstagecoding.com/sara/store/",
+      "documentation": "https://backstagecoding.com/sara/store/",
+      "qualification": "Pinned source scope: Verified through real PluginManager staging, explicit trust approval, disabled-by-default install, permission-limited JSON channel execution and disablement for the exact package bytes.",
+      "prerequisites": [
+        "Noetrel >=8.3.0; Node 24+",
+        "Review installation trust and explicitly enable for the intended companion; tool access defaults to Ask."
+      ],
+      "permissions": [
+        "Adds hygiene tool (Ask)",
+        "Local plugin key-value storage only; no network, no filesystem, no shell and no model calls."
+      ],
+      "limitations": [
+        "Operates only on explicitly supplied inputs; performs no autonomous external posting, fetching or file deletion.",
+        "Local qualification is separate from signed Store shelf publication."
+      ],
+      "cost": "No model or API requests. Local machine resources only.",
+      "privacy": "local",
+      "version": "1.0.0",
+      "tool": "hygiene",
+      "contentSha": "5eed600bd512a568230555b0600185a5f111b38e8c8b01729f5b1ccf196cbed9"
+    },
+    {
+      "id": "meeting-action-extractor",
+      "kind": "plugin",
+      "name": "Meeting Action Extractor",
+      "summary": "Extract decisions, owner-assigned action items, due dates and draft follow-up emails from meeting transcripts.",
+      "description": "Deterministic meeting transcript analyzer (Google Meet, Zoom, Teams or pasted notes): extracts decisions, action items with owners/dates, open questions and blockers, tracks completion across meetings and drafts follow-up recaps without sending automatically.",
+      "status": "tested",
+      "costTier": "local-only",
+      "source": "https://backstagecoding.com/sara/store/",
+      "documentation": "https://backstagecoding.com/sara/store/",
+      "qualification": "Pinned source scope: Verified through real PluginManager staging, explicit trust approval, disabled-by-default install, permission-limited JSON channel execution and disablement for the exact package bytes.",
+      "prerequisites": [
+        "Noetrel >=8.3.0; Node 24+",
+        "Review installation trust and explicitly enable for the intended companion; tool access defaults to Ask."
+      ],
+      "permissions": [
+        "Adds actions tool (Ask)",
+        "Local plugin key-value storage only; no network, no filesystem, no shell and no model calls."
+      ],
+      "limitations": [
+        "Operates only on explicitly supplied inputs; performs no autonomous external posting, fetching or file deletion.",
+        "Local qualification is separate from signed Store shelf publication."
+      ],
+      "cost": "No model or API requests. Local machine resources only.",
+      "privacy": "local",
+      "version": "1.0.0",
+      "tool": "actions",
+      "contentSha": "028e6aa45b61b14f67d73d7900ab61c02558fac2f705422699f0bd375f41dd4e"
+    },
+    {
+      "id": "social-content-publisher",
+      "kind": "plugin",
+      "name": "Social & Content Publisher",
+      "summary": "Split long drafts into platform-perfect threads (X, Bluesky, LinkedIn, Mastodon), validate lengths/links and queue HITL review cards.",
+      "description": "HITL-safe multi-platform social & newsletter composer: automatically splits threads to exact character limits (X 280, Bluesky 300, Mastodon 500, LinkedIn 3000), checks links/hashtags and stores reviewable campaign drafts locally. Never posts automatically.",
+      "status": "tested",
+      "costTier": "local-only",
+      "source": "https://backstagecoding.com/sara/store/",
+      "documentation": "https://backstagecoding.com/sara/store/",
+      "qualification": "Pinned source scope: Verified through real PluginManager staging, explicit trust approval, disabled-by-default install, permission-limited JSON channel execution and disablement for the exact package bytes.",
+      "prerequisites": [
+        "Noetrel >=8.3.0; Node 24+",
+        "Review installation trust and explicitly enable for the intended companion; tool access defaults to Ask."
+      ],
+      "permissions": [
+        "Adds compose tool (Ask)",
+        "Local plugin key-value storage only; no network, no filesystem, no shell and no model calls."
+      ],
+      "limitations": [
+        "Operates only on explicitly supplied inputs; performs no autonomous external posting, fetching or file deletion.",
+        "Local qualification is separate from signed Store shelf publication."
+      ],
+      "cost": "No model or API requests. Local machine resources only.",
+      "privacy": "local",
+      "version": "1.0.0",
+      "tool": "compose",
+      "contentSha": "e7742414859a1d958f6a1fdc98f6d5d2460df807ac1b4e2b1d933bb653877578"
+    },
+    {
+      "id": "subscription-drift-radar",
+      "kind": "plugin",
+      "name": "Subscription & Bill Drift Radar",
+      "summary": "Track recurring SaaS/bills, detect silent price hikes, flag duplicate categories and calculate annualized savings.",
+      "description": "Local recurring-charge radar: maintains a personal SaaS and bill ledger in plugin storage, detects price increases across billing cycles, flags duplicate category overlap, highlights upcoming renewals and calculates monthly/annual run-rate.",
+      "status": "tested",
+      "costTier": "local-only",
+      "source": "https://backstagecoding.com/sara/store/",
+      "documentation": "https://backstagecoding.com/sara/store/",
+      "qualification": "Pinned source scope: Verified through real PluginManager staging, explicit trust approval, disabled-by-default install, permission-limited JSON channel execution and disablement for the exact package bytes.",
+      "prerequisites": [
+        "Noetrel >=8.3.0; Node 24+",
+        "Review installation trust and explicitly enable for the intended companion; tool access defaults to Ask."
+      ],
+      "permissions": [
+        "Adds radar tool (Ask)",
+        "Local plugin key-value storage only; no network, no filesystem, no shell and no model calls."
+      ],
+      "limitations": [
+        "Operates only on explicitly supplied inputs; performs no autonomous external posting, fetching or file deletion.",
+        "Local qualification is separate from signed Store shelf publication."
+      ],
+      "cost": "No model or API requests. Local machine resources only.",
+      "privacy": "local",
+      "version": "1.0.0",
+      "tool": "radar",
+      "contentSha": "7e04d1349c00dec98b81a56031ce1ea0042b740a09a4f63ecb7f901e1240e162"
     }
   ],
   "investigations": [

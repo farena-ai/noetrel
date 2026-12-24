@@ -1,0 +1,57 @@
+{
+  "manifest": 1,
+  "id": "diagram-studio",
+  "name": "Diagram Studio",
+  "version": "1.0.0",
+  "description": "Local architecture diagram workbench: starter templates for Flowchart, Sequence, ERD, State and C4 diagrams, syntax/safety validation, node/edge inspection and versioned diffing in local plugin storage.",
+  "author": "Noetrel team",
+  "license": "MIT",
+  "sara": ">=8.3.0",
+  "main": "main.mjs",
+  "permissions": {
+    "hooks": [],
+    "tools": [
+      "diagram"
+    ],
+    "callTools": [],
+    "network": [],
+    "files": {
+      "read": [
+        "none"
+      ],
+      "write": [
+        "none"
+      ]
+    },
+    "settings": false,
+    "cards": true,
+    "bridges": [],
+    "model": {
+      "callsPerDay": 0,
+      "tokensPerDay": 0
+    },
+    "memory": "none"
+  },
+  "i18n": {
+    "es": {
+      "Diagram Studio": "Estudio de diagramas",
+      "Local architecture diagram workbench: starter templates for Flowchart, Sequence, ERD, State and C4 diagrams, syntax/safety validation, node/edge inspection and versioned diffing in local plugin storage.": "Taller local de diagramas de arquitectura: plantillas Mermaid (flujo, secuencia, ERD, estado, C4), validación de sintaxis y seguridad, y control de versiones con diferencias."
+    },
+    "fr": {
+      "Diagram Studio": "Studio de diagrammes",
+      "Local architecture diagram workbench: starter templates for Flowchart, Sequence, ERD, State and C4 diagrams, syntax/safety validation, node/edge inspection and versioned diffing in local plugin storage.": "Atelier local de diagrammes d’architecture : modèles Mermaid (organigramme, séquence, ERD, état, C4), validation syntaxique et sécurité, et comparaison de versions."
+    },
+    "de": {
+      "Diagram Studio": "Diagramm-Studio",
+      "Local architecture diagram workbench: starter templates for Flowchart, Sequence, ERD, State and C4 diagrams, syntax/safety validation, node/edge inspection and versioned diffing in local plugin storage.": "Lokales Architektur-Diagramm-Studio: Vorlagen für Flowchart, Sequence, ERD, State und C4 in Mermaid, Syntax- und Sicherheitsprüfung sowie Versionen mit Diff."
+    },
+    "pt-BR": {
+      "Diagram Studio": "Estúdio de diagramas",
+      "Local architecture diagram workbench: starter templates for Flowchart, Sequence, ERD, State and C4 diagrams, syntax/safety validation, node/edge inspection and versioned diffing in local plugin storage.": "Estúdio local de diagramas de arquitetura: modelos Mermaid (fluxograma, sequência, ERD, estado, C4), validação de sintaxe e segurança e comparação de versões."
+    },
+    "it": {
+      "Diagram Studio": "Studio diagrammi",
+      "Local architecture diagram workbench: starter templates for Flowchart, Sequence, ERD, State and C4 diagrams, syntax/safety validation, node/edge inspection and versioned diffing in local plugin storage.": "Studio locale di diagrammi architetturali: modelli Mermaid (flowchart, sequenza, ERD, stati, C4), validazione sintassi/sicurezza e confronto tra versioni."
+    }
+  }
+}
