@@ -4,6 +4,7 @@ description: "A calm weekly review with the owner: what got done, what is still 
 license: MIT
 metadata:
   "sara-version": "1"
+  "sara-pack": "founder-ops"
 ---
 
 # Weekly review

@@ -3,6 +3,12 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 8.2.0 (2026-12-24)
+
+- New: Noetrel Skill Superpowers Pack — expanded built-in AgentSkills from 6 to 30 MIT-licensed native skills across 5 curated packs (Engineering Superpowers, Deep Research & Synthesis, Architecture & Diagrams, Security & DevSecOps, and Founder, Creator & Daily Ops) with one-click pack enable/disable controls in Settings → Skills.
+- New: Expanded 1-Click MCP Catalog (27 pinned servers) — added 15 high-demand official and community MCP servers including Context7 live library docs, Chrome DevTools, draw.io, DBHub SQL, Firecrawl, Tavily, Qdrant, Blender, Linear, Notion, Stripe, Cloudflare Docs, Sentry, Figma and Vercel, each sandboxed with explicit approval cards.
+- New: Safe External SKILL.md Importer — paste a direct HTTPS or GitHub `blob/.../SKILL.md` URL (in addition to git repositories, `.zip` archives and local folders) to inspect external Hermes/OpenClaw/community skills through SSRF-safe fetching and a deep static security scanner that flags pipe-to-shell RCE, destructive filesystem wipes, obfuscated eval, prompt injection and credential exfiltration right on the review card.
+
 ## 8.1.0 (2026-12-24)
 
 - New: Google Gemini subscription & API support — connect personal Free, Google AI Pro or Google AI Ultra plans through Google's official unmodified `@google/gemini-cli` (`gemini-sub`, streaming JSON with built-in shell/filesystem tools isolated behind Noetrel's MCP bridge), add a built-in Google AI Studio API preset (`google-ai-studio`, 1M context), and configure an approved Google AI Ultra 3P partner OAuth client with inference-only PKCE scope (`cloudcode.agent.inference`).

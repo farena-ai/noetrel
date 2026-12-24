@@ -1,5 +1,10 @@
 # Roadmap
 
+## 8.2.0 — Native Skill Superpowers, 27-Server MCP Catalog & Safe External Skill Importer
+
+- Expand built-in MIT AgentSkills from 6 to 30 across 5 one-click curated packs (Engineering Superpowers, Deep Research & Synthesis, Architecture & Diagrams, Security & DevSecOps, Founder/Creator/Daily Ops) right inside Settings → Skills.
+- Expand the built-in 1-click MCP catalog to 27 pinned, sandboxed servers (Context7, Chrome DevTools, draw.io, DBHub, Firecrawl, Tavily, Qdrant, Blender, Linear, Notion, Stripe, Cloudflare Docs, Sentry, Figma, Vercel) and upgrade external `SKILL.md` URL importing with a static security risk scanner on the review card.
+
 ## 8.1.0 — Google Gemini Subscriptions & Google Workspace MCP Compliance (Feb 2027 Ready)
 
 - Add compliant Google Gemini subscription & API support via Google's official `@google/gemini-cli` (Free, AI Pro, AI Ultra), a built-in Google AI Studio preset, and a partner-ready Google AI Ultra 3P OAuth PKCE flow (`cloudcode.agent.inference`).

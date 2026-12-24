@@ -96,7 +96,38 @@ function usedLine(s) {
   return day ? t('Uses: {n} · last on {day}', { n: s.uses, day }) : t('Uses: {n}', { n: s.uses });
 }
 
-let state = { skills: [], scopes: [], projects: [], trusted: [], recipes: [], member: false, migration: null };
+let state = { skills: [], scopes: [], projects: [], trusted: [], recipes: [], member: false, migration: null, packs: [] };
+
+function renderPacks() {
+  const box = $('#skl-packs');
+  const sec = $('#skl-packs-section');
+  if (!box || !sec) return;
+  const packs = state.packs ?? [];
+  sec.hidden = !packs.length;
+  if (!packs.length) return;
+  box.replaceChildren(...packs.map((p) => {
+    const card = el('div', 'skl-pack-card');
+    const head = el('div', 'skl-pack-head');
+    head.append(
+      el('strong', '', t(p.name)),
+      chip(t('{on}/{total} on', { on: p.enabled, total: p.total }), p.allEnabled ? '' : 'warn'),
+    );
+    const act = btn(p.allEnabled ? t('Disable pack') : t('Enable pack'), p.allEnabled ? 'ghost small' : 'small', async (b) => {
+      b.disabled = true;
+      try {
+        await api(`/skills/packs/${enc(p.id)}/toggle`, { method: 'POST', body: { enabled: !p.allEnabled } });
+        await loadSkills();
+      } catch (err) {
+        status(err.message);
+        b.disabled = false;
+      }
+    });
+    const foot = el('div', 'skl-pack-foot');
+    foot.append(act);
+    card.append(head, el('p', 'muted small', t(p.summary)), foot);
+    return card;
+  }));
+}
 
 function status(text) {
   const s = $('#skl-status');
@@ -107,12 +138,14 @@ export async function loadSkills() {
   const box = $('#skl-list');
   if (!box) return;
   try {
-    state = await api('/skills');
+    const [main, pk] = await Promise.all([api('/skills'), api('/skills/packs').catch(() => ({ packs: [] }))]);
+    state = { ...main, packs: Array.isArray(pk?.packs) ? pk.packs : [] };
   } catch (err) {
     box.replaceChildren(el('p', 'muted small', err.message));
     return;
   }
   renderMigration();
+  renderPacks();
   renderProjects();
   renderRecipes();
   renderList();
@@ -662,6 +695,12 @@ export function reviewCard(s, many) {
   facts.append(chip(t('Files: {n}', { n: s.files.length })));
   facts.append(chip(scripts.length ? t('Scripts: {n}', { n: scripts.length }) : t('No scripts'), scripts.length ? 'warn' : ''));
   if (s.license) facts.append(chip(t('License: {l}', { l: s.license })));
+  if (s.security) {
+    facts.append(chip(
+      t('Security scan: {score}/100 ({risk})', { score: s.security.score, risk: s.security.risk }),
+      s.security.safe ? '' : 'warn',
+    ));
+  }
   c.append(facts);
   if (s.allowedTools) c.append(el('p', 'small', t('The skill says it uses: {tools} (shown only; it changes nothing)', { tools: s.allowedTools })));
   if (s.compatibility) c.append(el('p', 'small', t('Needs: {c}', { c: s.compatibility })));

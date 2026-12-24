@@ -1305,3 +1305,10 @@ dialog#guided-setup-dialog > .dialog-top { display: none; }
 .gw-server-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 8px; background: var(--surface-2); }
 .gw-server-info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .gw-server-actions { flex-shrink: 0; }
+
+/* 8.2.0: Curated native Skill Packs grid */
+.skl-packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.skl-pack-card { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-1); }
+.skl-pack-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.skl-pack-card p { margin: 0; flex: 1; }
+.skl-pack-foot { display: flex; justify-content: flex-end; margin-top: 4px; }

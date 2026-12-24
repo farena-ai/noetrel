@@ -14,8 +14,10 @@ import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { openZip } from './library/zip.ts';
-import { checkOutbound, noteOutbound } from './net-guard.ts';
+import { checkOutbound, netFetch, noteOutbound } from './net-guard.ts';
 import { KEY_SHAPED } from './redact.ts';
+import { scanContentForRisks } from './skill-scanner.ts';
+import { MAX_SKILL_MD, slugify } from './skills.ts';
 import { GIT_SAFE } from './tools/coding.ts';
 import { commandPath } from './tools/sandbox.ts';
 
@@ -251,8 +253,51 @@ export function scanPackage(files: readonly PackageFile[]): PackageFinding[] {
       }
       if (PRIVATE_KEY.test(line) || KEY_SHAPED.some((re) => re.test(line))) push({ kind: 'secret', file: f.path, line: i + 1, text: '' });
     });
+    // 8.2.0: Deep static risk scanner (pipe-to-shell RCE, destructive wipes, obfuscated eval, secret exfil).
+    const deep = scanContentForRisks(text);
+    for (const df of deep.findings) {
+      const mapped: FindingKind = df.category === 'exfiltration' ? 'egress' : 'injection';
+      push({ kind: mapped, file: f.path, text: `[${df.severity}] ${df.reason}: ${df.sample}`.slice(0, 160) });
+    }
   }
   return out;
+}
+
+/** 8.2.0: Detects direct single-file SKILL.md URLs (including GitHub blob URLs from Hermes/OpenClaw catalogs). */
+export function normalizeRawSkillUrl(raw: string): URL | undefined {
+  let u: URL;
+  try {
+    u = new URL(String(raw ?? '').trim());
+  } catch {
+    return undefined;
+  }
+  if (u.protocol !== 'https:' || u.username || u.password) return undefined;
+  const ghBlob = /^\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+\/SKILL\.md|SKILL\.md)$/i.exec(u.pathname);
+  if (u.hostname.toLowerCase() === 'github.com' && ghBlob) {
+    return new URL(`https://raw.githubusercontent.com/${ghBlob[1]}/${ghBlob[2]}/${ghBlob[3]}/${ghBlob[4]}`);
+  }
+  if (/\/SKILL\.md$/i.test(u.pathname)) return u;
+  return undefined;
+}
+
+/**
+ * 8.2.0: Safely downloads a single external SKILL.md (GitHub raw/blob or HTTPS SKILL.md URL)
+ * through netFetch (SSRF & Private Local enforced) and wraps it as a PackageFile[] for the review card.
+ */
+export async function fromRawSkillUrl(raw: string, fetcher: typeof netFetch = netFetch): Promise<PackageFile[]> {
+  const u = normalizeRawSkillUrl(raw);
+  if (!u) throw new PackageError("That isn't an https:// SKILL.md address.");
+  checkOutbound(u, 'skill import');
+  noteOutbound(u, 'skill import');
+  const res = await fetcher(u.href, { headers: { accept: 'text/plain, text/markdown;q=0.9, */*;q=0.1' }, redirect: 'follow' });
+  if (!res.ok) throw new PackageError(`Couldn't fetch that SKILL.md (HTTP ${res.status}).`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (!buf.length) throw new PackageError('That SKILL.md file was empty.');
+  if (buf.length > MAX_SKILL_MD) throw new PackageError('That SKILL.md file is larger than 256 KB.');
+  const parts = u.pathname.split('/').filter(Boolean);
+  const parent = parts.length >= 2 ? parts[parts.length - 2] : '';
+  const folder = slugify(parent) || 'imported-skill';
+  return [{ path: `${folder}/SKILL.md`, data: buf }];
 }
 
 /** Only https git URLs without a user name or password in them. */

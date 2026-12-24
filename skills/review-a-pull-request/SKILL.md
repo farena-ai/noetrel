@@ -4,6 +4,7 @@ description: "A careful code review of a change, a branch or a pull request: cor
 license: MIT
 metadata:
   "sara-version": "1"
+  "sara-pack": "engineering-superpowers"
 ---
 
 # Review a pull request

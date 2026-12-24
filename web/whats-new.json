@@ -2,6 +2,32 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "8.2.0",
+   "date": "2026-12-24",
+   "title": "",
+   "items": [
+    {
+     "id": "8-2-0-noetrel-skill-superpowers-pack-expanded",
+     "kind": "new",
+     "text": "Noetrel Skill Superpowers Pack — expanded built-in AgentSkills from 6 to 30 MIT-licensed native skills across 5 curated packs."
+    },
+    {
+     "id": "8-2-0-expanded-1-click-mcp-catalog-27",
+     "kind": "new",
+     "text": "Expanded 1-Click MCP Catalog (27 pinned servers) — added 15 high-demand official and community MCP servers including Context7 live library docs, Chrome DevTools.",
+     "link": "#view=msgs",
+     "owner": true
+    },
+    {
+     "id": "8-2-0-safe-external-skillmd-importer-paste",
+     "kind": "new",
+     "text": "Safe External SKILL.md Importer — paste a direct HTTPS or GitHub blob/.../SKILL.md URL.",
+     "link": "#view=msgs",
+     "owner": true
+    }
+   ]
+  },
+  {
    "version": "8.1.0",
    "date": "2026-12-24",
    "title": "",
@@ -249,53 +275,6 @@
      "try": [
       "group-realism-and-xray"
      ]
-    }
-   ]
-  },
-  {
-   "version": "7.16.0",
-   "date": "2026-12-22",
-   "title": "",
-   "items": [
-    {
-     "id": "7-16-0-smart-model-routing-cascade-with",
-     "kind": "new",
-     "text": "Smart Model Routing Cascade with per-provider circuit-breaker cooldowns, automatic failover on transient 5xx/429/timeout errors.",
-     "link": "#view=msgs",
-     "owner": true
-    },
-    {
-     "id": "7-16-0-real-screen-vision-co-pilot-captures",
-     "kind": "new",
-     "text": "Real Screen + Vision Co-Pilot (captures and attaches live screen frames directly to the vision composer), Jump Into Hangout (live group chat or Director mode)."
-    },
-    {
-     "id": "7-16-0-left-rail-living-community-shortcut-with",
-     "kind": "new",
-     "text": "Left-rail Living Community shortcut with unread indicator, Quick Create (+) menu, slash shortcuts (/persona, /community, /hangout, /council, /canvas, /diff, /copilot).",
-     "link": "#view=msgs",
-     "owner": true,
-     "try": [
-      "appearance-and-community-jump"
-     ]
-    },
-    {
-     "id": "7-16-0-accent-color-changer-now-updates",
-     "kind": "fixed",
-     "text": "Accent Color Changer now updates live across the ambient aura, swatch selection rings, Sara Classic buttons/bubbles, and live Custom color drag preview.",
-     "try": [
-      "appearance-and-community-jump"
-     ]
-    },
-    {
-     "id": "7-16-0-narrowed-minor-safety-false-positives-on",
-     "kind": "fixed",
-     "text": "Narrowed minor-safety false positives on polite owner warning questions and predicate \"minor\" while keeping all genuine minor-safety hard blocks and crisis…"
-    },
-    {
-     "id": "7-16-0-hardened-private-thought-isolation-confi",
-     "kind": "fixed",
-     "text": "Hardened private-thought isolation, confidence guarding across renames/word orders, Director stage-cue attribution, sandbox/surprise leakage boundaries."
     }
    ]
   }

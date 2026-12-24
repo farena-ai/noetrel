@@ -4,6 +4,7 @@ description: "Writes a changelog entry for a release or a change, in plain words
 license: MIT
 metadata:
   "sara-version": "1"
+  "sara-pack": "engineering-superpowers"
 ---
 
 # Write a changelog entry

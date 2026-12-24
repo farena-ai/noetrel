@@ -3957,7 +3957,7 @@
       <button id="ski-path-row" type="button" class="pick-card" role="radio" data-kind="folder" aria-checked="false"><strong>A folder on this server</strong><span class="muted small">The full path of a skill folder on the server.</span></button>
     </div>
     <div id="ski-zip-row" class="add-row"><input id="ski-file" aria-label="Skill file (.zip)" type="file" accept=".zip,application/zip"></div>
-    <div id="ski-url-row" class="skl-form" hidden><label>Git address <input id="ski-url" maxlength="500" placeholder="https://github.com/owner/skills" autocomplete="off" data-nodirty></label></div>
+    <div id="ski-url-row" class="skl-form" hidden><label>Git or SKILL.md address <input id="ski-url" maxlength="500" placeholder="https://github.com/owner/skills/blob/main/my-skill/SKILL.md" autocomplete="off" data-nodirty></label></div>
     <div id="ski-folder-row" class="skl-form" hidden><label>Folder on the server <input id="ski-path" maxlength="1000" placeholder="/home/alex/skills/my-skill" autocomplete="off" data-nodirty></label></div>
     <div class="add-row"><button id="ski-look" type="button">Look at it</button></div>
     <p id="ski-status" class="muted small" role="status"></p>
@@ -6391,6 +6391,10 @@
         <h3>Shown in your browser <button type="button" class="tip" data-tip="In the browser extension, press Watch me do this and do a task once. The steps wait here: save them as a skill or an automation. Passwords, cards and codes are never recorded.">?</button></h3>
         <div id="tch-list" class="lsk-list tch-list"></div>
         <p id="tch-status" class="muted small" role="status"></p>
+      </div>
+      <div id="skl-packs-section" class="lsk-section" data-nodirty data-noauto>
+        <h3>Curated skill packs <button type="button" class="tip" data-tip="Five built-in skill packs (Engineering Superpowers, Deep Research, Architecture & Diagrams, Security & DevSecOps, Founder & Daily Ops). Toggle an entire pack on or off for this companion in one click.">?</button></h3>
+        <div id="skl-packs" class="skl-packs"></div>
       </div>
       <label class="skl-filter">Show <select id="skl-show"><option value="all">All skills</option><option value="on">Switched on</option><option value="mine">Mine</option><option value="builtin">Built in</option></select></label>
       <h3 id="skl-projects-head" hidden>Project skills <button type="button" class="tip" data-tip="A workspace can carry its own skills in .agents/skills. A cloned project could use them to steer her, so they are left out until you trust that workspace here. Stop trusting removes them again.">?</button></h3>

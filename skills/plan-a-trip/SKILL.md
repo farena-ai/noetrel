@@ -4,6 +4,7 @@ description: "Plans a trip with the owner: dates, budget, getting there, where t
 license: MIT
 metadata:
   "sara-version": "1"
+  "sara-pack": "founder-ops"
 ---
 
 # Plan a trip

@@ -4,6 +4,7 @@ description: "How to write a good skill (a SKILL.md how-to) for a task you or th
 license: MIT
 metadata:
   "sara-version": "1"
+  "sara-pack": "founder-ops"
 ---
 
 # Write a skill

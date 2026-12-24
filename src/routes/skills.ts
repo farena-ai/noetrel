@@ -44,8 +44,10 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { HttpError, readJson, readRaw, SECURITY_HEADERS, send } from '../http.ts';
 import { isPrivateLocalError } from '../net-guard.ts';
-import { fromFolder, fromGit, fromZip, PackageError, SKILL_LIMITS } from '../packages.ts';
+import { fromFolder, fromGit, fromRawSkillUrl, fromZip, normalizeRawSkillUrl, PackageError, SKILL_LIMITS } from '../packages.ts';
 import { connectedModels, resolveSkillModel } from '../skill-model.ts';
+import { skillPacksStatus, toggleSkillPack } from '../skill-packs.ts';
+import { scanContentForRisks } from '../skill-scanner.ts';
 import { automationsFor } from '../automations.ts';
 import { en } from '../i18n.ts';
 import { automationDraftOf, skillDraftOf, stepLine, TaughtStore, titleOf } from '../teach.ts';
@@ -113,7 +115,23 @@ export function createSkillRoutes(ctx: RouteCtx): RouteHandler {
       models: connectedModels(app).map((m) => ({ providerId: m.providerId, model: m.model, label: `${m.label} (${m.model})` })),
     };
   };
-  const review = (p: NonNullable<ReturnType<SkillStore['pending']>>) => ({ id: p.id, origin: p.origin, kind: p.kind, skills: p.skills, scopes: app.skills!.writableScopes() });
+  const review = (p: NonNullable<ReturnType<SkillStore['pending']>>) => ({
+    id: p.id,
+    origin: p.origin,
+    kind: p.kind,
+    skills: p.skills.map((s) => {
+      const combined = (s.findings ?? []).map((f) => f.text).join('\n');
+      const deep = scanContentForRisks(`${s.description ?? ''}\n${combined}`);
+      const hasHigh = s.findings.some((f) => f.kind === 'injection' || f.kind === 'secret' || f.kind === 'egress' || f.kind === 'binary');
+      const risk = !deep.safe ? deep.risk : hasHigh ? 'medium' : 'low';
+      const score = Math.min(deep.score, hasHigh ? Math.max(20, 100 - s.findings.length * 15) : 100);
+      return {
+        ...s,
+        security: { safe: risk === 'low' && s.findings.length === 0, risk, score, findingCount: s.findings.length },
+      };
+    }),
+    scopes: app.skills!.writableScopes(),
+  });
   const zip = (res: Parameters<RouteHandler>[1], name: string, buf: Buffer) => {
     res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${name.replace(/[^a-z0-9-]/g, '')}.zip"`, 'content-length': String(buf.length), 'cache-control': 'no-store', ...SECURITY_HEADERS });
     res.end(buf);
@@ -193,6 +211,19 @@ export function createSkillRoutes(ctx: RouteCtx): RouteHandler {
       }
     }
 
+    // 8.2.0: Curated native Skill Packs (1-click inspect & toggle per pack)
+    if (a === 'skills' && b === 'packs') {
+      if (!c && method === 'GET') return send(res, 200, { packs: skillPacksStatus(skills) });
+      if (c && d === 'toggle' && method === 'POST') {
+        const body = await readJson(req);
+        if (typeof body.enabled !== 'boolean') throw new HttpError(400, 'Send { enabled: true | false }.');
+        const updated = toggleSkillPack(skills, c, body.enabled);
+        if (!updated) throw new HttpError(404, 'No such skill pack.');
+        publish();
+        return send(res, 200, { pack: updated, packs: skillPacksStatus(skills) });
+      }
+    }
+
     if (a === 'skills' && b === 'import') {
       if (!c && method === 'POST') {
         const type = String(req.headers['content-type'] ?? '');
@@ -206,9 +237,12 @@ export function createSkillRoutes(ctx: RouteCtx): RouteHandler {
               const dir = checkServerFolder(body.path);
               p = skills.stage(fromFolder(dir), dir, 'folder');
             } else if (typeof body.url === 'string' && body.url.trim()) {
-              const files = await fromGit(body.url, skills.opts.scratchDir ?? join(app.dataDir, 'cache', 'skill-imports'));
+              const rawUrl = normalizeRawSkillUrl(body.url);
+              const files = rawUrl
+                ? await fromRawSkillUrl(body.url)
+                : await fromGit(body.url, skills.opts.scratchDir ?? join(app.dataDir, 'cache', 'skill-imports'));
               p = skills.stage(files, body.url.trim(), 'git');
-            } else throw new HttpError(400, 'Send a .zip, a git address or a folder on the server.');
+            } else throw new HttpError(400, 'Send a .zip, a git or SKILL.md address, or a folder on the server.');
           } else {
             const buf = await readRaw(req, SKILL_LIMITS.maxZipBytes + 1);
             const name = new URL(req.url ?? '/', 'http://x').searchParams.get('name') ?? 'skill.zip';

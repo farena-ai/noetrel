@@ -4,6 +4,7 @@ description: "Finds out why a test fails and fixes the cause, not the test: repr
 license: MIT
 metadata:
   "sara-version": "1"
+  "sara-pack": "engineering-superpowers"
 ---
 
 # Debug a failing test

@@ -33,9 +33,9 @@ export type SkillSource = 'made' | 'recipe' | 'imported' | 'learned' | 'topic' |
 /** Phase 124 (#16): 'archived' = out of her list, kept on disk and in the index (*Bring back*). */
 export type SkillStatus = 'ready' | 'needs-review' | 'trial' | 'broken' | 'archived';
 
-/** §4.5: small sets go whole (up to 24 skills or ~1,600 tokens); bigger ones go ranked. */
-export const CATALOG_WHOLE_MAX = 24;
-export const CATALOG_TOKENS = 1600;
+/** §4.5: small sets go whole (up to 30 skills or ~2,400 tokens); bigger ones go ranked. */
+export const CATALOG_WHOLE_MAX = 30;
+export const CATALOG_TOKENS = 2400;
 export const CATALOG_RANKED = 12;
 /** §4.5: the meaning-search floor for loading a body up front (the recipes' floor) and the margin over the next. */
 export const AUTO_MIN_SCORE = 0.55;
