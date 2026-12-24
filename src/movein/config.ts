@@ -150,6 +150,7 @@ const SIGN_IN: { re: RegExp; preset: string }[] = [
   { re: /codex|chatgpt|openai[-_ ]?(oauth|codex|plan)/i, preset: 'chatgpt' },
   { re: /claude[-_ ]?(code|max|pro|sub|oauth)|anthropic[-_ ]?oauth/i, preset: 'claude-sub' },
   { re: /grok[-_ ]?(cli|sub|oauth)|supergrok|x[-_ ]?premium/i, preset: 'grok-sub' },
+  { re: /gemini[-_ ]?(cli|sub|oauth)|google[-_ ]?ai[-_ ]?(pro|ultra)/i, preset: 'gemini-sub' },
 ];
 const OTHER = 'other-openai';
 

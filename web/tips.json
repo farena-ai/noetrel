@@ -513,6 +513,22 @@
       "On a computer with Claude Code, run claude setup-token and paste what it prints.",
       "brain"
     ],
+    "sub-gemini-code": [
+      "Paste the authorization code Google shows after you approve Gemini CLI sign-in.",
+      "brain"
+    ],
+    "sub-gemini-ultra-id": [
+      "Optional partner-approved Google AI Ultra 3P OAuth Client ID (ends in .apps.googleusercontent.com).",
+      "brain"
+    ],
+    "sub-gemini-ultra-secret": [
+      "Optional OAuth client secret for your approved Google AI Ultra 3P partner client.",
+      "brain"
+    ],
+    "po-kind-gemini": [
+      "Allow Google Gemini subscriptions (official Gemini CLI or approved AI Ultra partner OAuth).",
+      "security"
+    ],
     "sub-quota-each": [
       "Untick a subscription to take its ring out of the top bar; the others stay. Every signed-in subscription shows until you change this here.",
       "brain"
@@ -923,6 +939,30 @@
     ],
     "g-client-id": [
       "From your Google Cloud project's OAuth client (the steps above). Ends in .apps.googleusercontent.com.",
+      "accounts"
+    ],
+    "gw-mode": [
+      "Use Official Google Workspace MCP (required by Feb 1, 2027) or keep Legacy REST during transition.",
+      "accounts"
+    ],
+    "gw-agent-flag": [
+      "Confirm you checked 'Use this client for an AI-powered agent' on your Google Cloud Web OAuth client.",
+      "accounts"
+    ],
+    "gw-svc-gmail": [
+      "Provision Google's official hosted Gmail MCP server (gmailmcp.googleapis.com).",
+      "accounts"
+    ],
+    "gw-svc-calendar": [
+      "Provision Google's official hosted Calendar MCP server (calendarmcp.googleapis.com).",
+      "accounts"
+    ],
+    "gw-svc-drive": [
+      "Provision Google's official hosted Drive MCP server (drivemcp.googleapis.com).",
+      "accounts"
+    ],
+    "gw-self-mode": [
+      "Optional: use Google's /mcp/v1self endpoints instead of /mcp/v1 if you run automated jobs without interactive form elicitation prompts.",
       "accounts"
     ],
     "g-client-secret": [

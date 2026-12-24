@@ -1,17 +1,67 @@
 // Subscription logins: ChatGPT (OpenAI's documented Sign in with ChatGPT for open-source apps),
-// Claude (the owner's own Claude Code token, used by the official `claude` program) and Grok
-// (the official `grok` program, signed in with xAI's device-code login). All optional and off
-// until the owner signs in. Tokens live in the encrypted vault or in the CLI's private home under
-// the data directory; nothing is shipped with Sara.
+// Claude (the owner's own Claude Code token, used by the official `claude` program), Grok
+// (the official `grok` program, signed in with xAI's device-code login), and Google Gemini
+// (Google's official `@google/gemini-cli` program, plus an optional slot for an approved Google AI
+// Ultra 3P partner OAuth client with inference-only scope). All optional and off until the owner
+// signs in. Tokens live in the encrypted vault or in the CLI's private home under the data
+// directory; nothing is shipped with Sara.
 import { agentInstallHint } from '../platform.ts';
+import { netFetch } from '../net-guard.ts';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
 import type { AgentKind, AgentRuntime } from '../providers/cli-agent.ts';
 import type { Vault } from '../vault.ts';
 import { ChatGptAuth } from './chatgpt.ts';
 
 export const CLAUDE_VAULT = 'sub:claude';
+/** 8.1.0: Optional partner-approved Google AI Ultra 3P inference-only OAuth client + tokens. */
+export const GEMINI_ULTRA_VAULT = 'sub:gemini-ultra';
+export const GEMINI_ULTRA_INFERENCE_SCOPE = 'https://www.googleapis.com/auth/cloudcode.agent.inference';
+const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
+const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
+const GOOGLE_REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
+
+export interface GeminiLogin {
+  url: string;
+  state: 'waiting' | 'done' | 'failed';
+  error?: string;
+  codeSentAt?: number;
+}
+
+export interface GeminiUltraState {
+  clientId?: string;
+  clientSecret?: string;
+  access?: string;
+  refresh?: string;
+  expiresAt?: number;
+  email?: string;
+  scope?: string;
+}
+
+export interface GeminiStatus {
+  installed: boolean;
+  signedIn: boolean;
+  mode: 'cli' | 'ultra-oauth' | 'none';
+  ultraConfigured: boolean;
+  ultraSignedIn: boolean;
+  ultraClientId?: string;
+  ultraEmail?: string;
+  login: GeminiLogin | null;
+}
+
+function findOnPath(name: string): string | undefined {
+  const dirs = (process.env.PATH ?? '').split(delimiter).filter(Boolean);
+  const exts = process.platform === 'win32' ? ['.exe', '.cmd', '.bat', ''] : [''];
+  for (const d of dirs) {
+    for (const ext of exts) {
+      const p = join(d, `${name}${ext}`);
+      if (existsSync(p)) return p;
+    }
+  }
+  return undefined;
+}
 
 export interface ClaudeLogin {
   url: string;
@@ -66,13 +116,17 @@ export class Subscriptions {
   #grokLogin: { proc: ChildProcess; info: GrokLogin } | undefined;
   #grokRenew: Promise<void> | undefined;
   #claudeLogin: { proc: ChildProcess; info: ClaudeLogin; out: () => string } | undefined;
+  #geminiLogin: { proc: ChildProcess; info: GeminiLogin; out: () => string } | undefined;
+  readonly #geminiUltraPending = new Map<string, { verifier: string; redirect: string; at: number }>();
+  readonly #fetch: typeof fetch;
   /** Test hook: run the CLI directly instead of under a pseudo-terminal. */
   readonly #pty: boolean;
   readonly #binArgs: Partial<Record<AgentKind, string[]>>;
 
-  constructor(vault: Vault, dataDir: string, opts: { agentsDir?: string; chatgpt?: ChatGptAuth; pty?: boolean; bins?: Partial<Record<AgentKind, { bin: string; args?: string[] }>> } = {}) {
+  constructor(vault: Vault, dataDir: string, opts: { agentsDir?: string; chatgpt?: ChatGptAuth; pty?: boolean; fetch?: typeof fetch; bins?: Partial<Record<AgentKind, { bin: string; args?: string[] }>> } = {}) {
     this.#vault = vault;
     this.#pty = opts.pty ?? process.platform === 'linux';
+    this.#fetch = opts.fetch ?? netFetch;
     this.#bins = opts.bins ?? {};
     this.#binArgs = Object.fromEntries(Object.entries(this.#bins).map(([k, v]) => [k, v?.args ?? []]));
     this.#dataDir = dataDir;
@@ -84,17 +138,21 @@ export class Subscriptions {
 
   bin(kind: AgentKind): string {
     if (this.#bins[kind]) return this.#bins[kind]!.bin;
-    const env = process.env[kind === 'claude' ? 'SARA_CLAUDE_BIN' : 'SARA_GROK_BIN'];
+    const envName = kind === 'claude' ? 'SARA_CLAUDE_BIN' : kind === 'grok' ? 'SARA_GROK_BIN' : 'SARA_GEMINI_BIN';
+    const env = process.env[envName];
     if (env) return env;
     // deploy/install-agents.sh puts the native binaries here.
     const local = join(this.#agentsDir, 'bin', kind);
-    return existsSync(local) ? local : kind;
+    if (existsSync(local)) return local;
+    if (kind === 'gemini') return findOnPath('gemini') ?? 'gemini';
+    return kind;
   }
 
   installed(kind: AgentKind): boolean {
     if (this.#bins[kind]) return true;
+    const envName = kind === 'claude' ? 'SARA_CLAUDE_BIN' : kind === 'grok' ? 'SARA_GROK_BIN' : 'SARA_GEMINI_BIN';
     const b = this.bin(kind);
-    return b !== kind || Boolean(process.env[kind === 'claude' ? 'SARA_CLAUDE_BIN' : 'SARA_GROK_BIN']);
+    return b !== kind || Boolean(process.env[envName]);
   }
 
   agent(kind: AgentKind): AgentRuntime {
@@ -104,8 +162,15 @@ export class Subscriptions {
       home: join(this.#dataDir, 'agents', kind),
       tmpDir: join(this.#dataDir, 'tmp', 'agents'),
       env: (): Record<string, string> => {
-        const t = kind === 'claude' ? this.#vault.get(CLAUDE_VAULT) : undefined;
-        return t ? { CLAUDE_CODE_OAUTH_TOKEN: t } : {};
+        if (kind === 'claude') {
+          const t = this.#vault.get(CLAUDE_VAULT);
+          return t ? { CLAUDE_CODE_OAUTH_TOKEN: t } : {};
+        }
+        if (kind === 'gemini') {
+          const u = this.#geminiUltra();
+          return u?.access ? { GOOGLE_OAUTH_ACCESS_TOKEN: u.access } : {};
+        }
+        return {};
       },
       tools: true,
       ...(this.#binArgs[kind]?.length ? { binArgs: this.#binArgs[kind] } : {}),
@@ -313,5 +378,237 @@ export class Subscriptions {
       p.on('error', () => r());
       p.on('close', () => r());
     });
+  }
+
+  // ---- Google Gemini (official @google/gemini-cli + optional AI Ultra 3P Partner OAuth slot) ----
+  #geminiUltra(): GeminiUltraState | undefined {
+    const raw = this.#vault.get(GEMINI_ULTRA_VAULT);
+    if (!raw) return undefined;
+    try {
+      return JSON.parse(raw) as GeminiUltraState;
+    } catch {
+      return undefined;
+    }
+  }
+
+  geminiStatus(): GeminiStatus {
+    const home = this.agent('gemini').home;
+    const cliSignedIn = existsSync(join(home, '.gemini', 'oauth_creds.json'));
+    const ultra = this.#geminiUltra();
+    const ultraSignedIn = Boolean(ultra?.access || ultra?.refresh);
+    const mode: GeminiStatus['mode'] = ultraSignedIn ? 'ultra-oauth' : cliSignedIn ? 'cli' : 'none';
+    return {
+      installed: this.installed('gemini'),
+      signedIn: cliSignedIn || ultraSignedIn,
+      mode,
+      ultraConfigured: Boolean(ultra?.clientId),
+      ultraSignedIn,
+      ...(ultra?.clientId ? { ultraClientId: ultra.clientId } : {}),
+      ...(ultra?.email ? { ultraEmail: ultra.email } : {}),
+      login: this.#geminiLogin?.info ?? null,
+    };
+  }
+
+  /**
+   * Starts Google's official `@google/gemini-cli` interactive OAuth login under a private HOME with
+   * `NO_BROWSER=true` so the CLI prints its Google authorization URL without hanging on headless
+   * servers. Works for personal Google accounts (Free, AI Pro, AI Ultra).
+   */
+  startGeminiLogin(): Promise<GeminiLogin> {
+    this.#geminiLogin?.proc.kill();
+    const rt = this.agent('gemini');
+    const env: NodeJS.ProcessEnv = {
+      PATH: process.env.PATH,
+      HOME: rt.home,
+      USERPROFILE: rt.home,
+      NO_BROWSER: 'true',
+      TERM: 'xterm-256color',
+      ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+    };
+    const args = [...(rt.binArgs ?? [])];
+    const [cmd, argv] = this.#pty ? ['script', ['-qfc', `stty cols 4000 rows 60; exec ${[rt.bin, ...args].map(shq).join(' ')}`, '/dev/null']] : [rt.bin, args];
+    return new Promise((resolve, reject) => {
+      mkdirSync(rt.home, { recursive: true, mode: 0o700 });
+      const proc = spawn(cmd, argv as string[], { env, cwd: rt.home, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+      const info: GeminiLogin = { url: '', state: 'waiting' };
+      let raw = '';
+      let urlTimer: NodeJS.Timeout | undefined;
+      this.#geminiLogin = { proc, info, out: () => stripAnsi(raw) };
+      const credsFile = join(rt.home, '.gemini', 'oauth_creds.json');
+      const onData = (d: Buffer) => {
+        raw = (raw + d).slice(-200_000);
+        const text = stripAnsi(raw);
+        if (info.state === 'waiting' && info.codeSentAt !== undefined) {
+          const after = text.slice(info.codeSentAt);
+          const err = /OAuth error:[^\n]*|Invalid (?:code|grant)[^\n]*|failed to authenticate[^\n]*/i.exec(after)?.[0]?.trim();
+          if (err && !existsSync(credsFile)) {
+            info.state = 'failed';
+            info.error = `Google Gemini CLI refused that code (${err.replace(/\s+/g, ' ').slice(0, 200)}). Start sign-in again and paste the fresh code.`;
+            setTimeout(() => proc.kill(), 200);
+          }
+        }
+        const url = findWrapped(text, /https:\/\/accounts\.google\.com\/o\/oauth2\/\S+/);
+        if (url && !info.url) {
+          const done = () => {
+            if (info.url) return;
+            info.url = findWrapped(stripAnsi(raw), /https:\/\/accounts\.google\.com\/o\/oauth2\/\S+/) ?? url;
+            resolve(info);
+          };
+          if (/authorization code|paste.*code|enter.*code/i.test(text.slice(text.indexOf('accounts.google.com')))) done();
+          else urlTimer ??= setTimeout(done, 2000);
+        }
+        if (info.state === 'waiting' && existsSync(credsFile)) {
+          info.state = 'done';
+          setTimeout(() => proc.kill(), 500);
+        }
+      };
+      proc.stdout.on('data', onData);
+      proc.stderr.on('data', onData);
+      const timer = setTimeout(() => proc.kill(), 15 * 60_000);
+      proc.on('error', (e) => {
+        info.state = 'failed';
+        info.error = `Google Gemini CLI isn't installed on this server (${e.message}). Install @google/gemini-cli (npm i -g @google/gemini-cli) or set SARA_GEMINI_BIN.`;
+        reject(new Error(info.error));
+      });
+      proc.on('close', () => {
+        clearTimeout(timer);
+        if (info.state === 'waiting') {
+          info.state = existsSync(credsFile) ? 'done' : 'failed';
+          if (info.state === 'failed') {
+            const lines = stripAnsi(raw).split('\n').map((l) => l.trim()).filter(Boolean);
+            info.error = lines.filter((l) => /error|invalid|fail/i.test(l)).slice(-1)[0]?.slice(0, 300) ?? 'Google Gemini sign-in did not finish. Try again.';
+          }
+        }
+        if (!info.url) reject(new Error(info.error ?? 'Google Gemini sign-in could not start.'));
+      });
+    });
+  }
+
+  /** Types the authorization code Google displayed into the waiting Gemini CLI sign-in. */
+  async finishGeminiLogin(code: string): Promise<GeminiStatus> {
+    const l = this.#geminiLogin;
+    if (!l || l.info.state !== 'waiting') throw new Error('Press "Sign in to Google Gemini" first.');
+    const c = code.trim().replace(/\s+/g, '');
+    if (!c || c.length > 2000) throw new Error('Paste the authorization code Google showed you after signing in.');
+    const info: GeminiLogin = l.info;
+    info.codeSentAt = l.out().length;
+    const credsFile = join(this.agent('gemini').home, '.gemini', 'oauth_creds.json');
+    l.proc.stdin?.write(c);
+    await new Promise((r) => setTimeout(r, 400));
+    l.proc.stdin?.write('\r');
+    for (let i = 0; i < 120 && info.state === 'waiting'; i++) {
+      if (existsSync(credsFile)) {
+        info.state = 'done';
+        setTimeout(() => l.proc.kill(), 300);
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    if (info.state !== 'done') throw new Error(l.info.error ?? 'Google Gemini CLI did not accept that code. Start sign-in again and paste the fresh code.');
+    return this.geminiStatus();
+  }
+
+  /**
+   * 8.1.0: Saves an approved Google AI Ultra 3P Partner OAuth Client ID (and optional secret)
+   * obtained from Google's AI Ultra in 3P Coding Agents Partner program. Never spoofs another app's ID.
+   */
+  setGeminiUltraClient(clientId: string, clientSecret = ''): GeminiStatus {
+    const id = clientId.trim();
+    const secret = clientSecret.trim();
+    if (!/^[\w.-]+\.apps\.googleusercontent\.com$/.test(id)) {
+      throw new Error('The Google AI Ultra partner OAuth Client ID must end with .apps.googleusercontent.com.');
+    }
+    const cur = this.#geminiUltra() ?? {};
+    const changed = cur.clientId !== id;
+    const next: GeminiUltraState = changed ? { clientId: id, ...(secret ? { clientSecret: secret } : {}) } : { ...cur, clientId: id, ...(secret ? { clientSecret: secret } : {}) };
+    this.#vault.set(GEMINI_ULTRA_VAULT, JSON.stringify(next));
+    return this.geminiStatus();
+  }
+
+  /** Starts inference-only PKCE OAuth 2.0 using an approved Google AI Ultra 3P partner Client ID. */
+  startGeminiUltraOAuth(redirect: string): { url: string; state: string } {
+    const u = this.#geminiUltra();
+    if (!u?.clientId) throw new Error('Save an approved Google AI Ultra 3P partner OAuth Client ID first.');
+    const now = Date.now();
+    for (const [k, v] of this.#geminiUltraPending) if (now - v.at > 10 * 60_000) this.#geminiUltraPending.delete(k);
+    const state = randomBytes(16).toString('base64url');
+    const verifier = randomBytes(32).toString('base64url');
+    this.#geminiUltraPending.set(state, { verifier, redirect, at: now });
+    const q = new URLSearchParams({
+      client_id: u.clientId,
+      redirect_uri: redirect,
+      response_type: 'code',
+      scope: `${GEMINI_ULTRA_INFERENCE_SCOPE} openid email`,
+      access_type: 'offline',
+      prompt: 'select_account consent',
+      state,
+      code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+      code_challenge_method: 'S256',
+    });
+    return { url: `${GOOGLE_AUTH_URL}?${q}`, state };
+  }
+
+  hasGeminiUltraPending(state: string): boolean {
+    return this.#geminiUltraPending.has(state);
+  }
+
+  async finishGeminiUltraOAuth(code: string, state: string): Promise<GeminiStatus> {
+    const p = this.#geminiUltraPending.get(state);
+    this.#geminiUltraPending.delete(state);
+    if (!p || Date.now() - p.at > 10 * 60_000) throw new Error('That Google AI Ultra sign-in link expired. Start again from Settings.');
+    const u = this.#geminiUltra();
+    if (!u?.clientId) throw new Error('The Google AI Ultra partner OAuth client was removed.');
+    const body = new URLSearchParams({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: p.redirect,
+      code_verifier: p.verifier,
+      client_id: u.clientId,
+      ...(u.clientSecret ? { client_secret: u.clientSecret } : {}),
+    });
+    const r = await this.#fetch(GOOGLE_TOKEN_URL, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body, signal: AbortSignal.timeout(20_000) });
+    const j = (await r.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string; id_token?: string; error?: string; error_description?: string };
+    if (!r.ok || !j.access_token) throw new Error(`Google AI Ultra sign-in failed: ${j.error_description ?? j.error ?? r.status}`);
+    let email: string | undefined;
+    if (j.id_token && j.id_token.split('.').length === 3) {
+      try {
+        const payload = JSON.parse(Buffer.from(j.id_token.split('.')[1]!, 'base64url').toString('utf8')) as { email?: string };
+        if (typeof payload.email === 'string') email = payload.email;
+      } catch {
+        /* email optional */
+      }
+    }
+    const next: GeminiUltraState = {
+      ...u,
+      access: j.access_token,
+      ...(j.refresh_token ? { refresh: j.refresh_token } : {}),
+      expiresAt: Date.now() + ((j.expires_in ?? 3600) - 60) * 1000,
+      ...(j.scope ? { scope: j.scope } : {}),
+      ...(email ? { email } : {}),
+    };
+    this.#vault.set(GEMINI_ULTRA_VAULT, JSON.stringify(next));
+    return this.geminiStatus();
+  }
+
+  async geminiLogout(forgetUltraClient = false): Promise<GeminiStatus> {
+    this.#geminiLogin?.proc.kill();
+    this.#geminiLogin = undefined;
+    const credsFile = join(this.agent('gemini').home, '.gemini', 'oauth_creds.json');
+    try {
+      rmSync(credsFile, { force: true });
+    } catch {
+      /* already gone */
+    }
+    const u = this.#geminiUltra();
+    if (u?.refresh || u?.access) {
+      const tok = u.refresh ?? u.access!;
+      await this.#fetch(`${GOOGLE_REVOKE_URL}?token=${encodeURIComponent(tok)}`, { method: 'POST', signal: AbortSignal.timeout(10_000) }).catch(() => undefined);
+    }
+    if (forgetUltraClient) {
+      this.#vault.delete(GEMINI_ULTRA_VAULT);
+    } else if (u?.clientId) {
+      this.#vault.set(GEMINI_ULTRA_VAULT, JSON.stringify({ clientId: u.clientId, ...(u.clientSecret ? { clientSecret: u.clientSecret } : {}) }));
+    }
+    return this.geminiStatus();
   }
 }

@@ -529,6 +529,21 @@ export async function runSafetyCheck(d: SafetyDeps, by: 'page' | 'cli' | 'weekly
     const name = policy().get().name || 'Policy';
     add({ id: 'policy', title: T(en('Your admin\'s policy')), status: drift.length ? 'amber' : 'green', line: drift.length ? T(en('Some settings are looser than the policy “{name}” allows: {list}.'), { name, list: drift.map((x) => `${x.key} (${x.items.slice(0, 3).join(', ')})`).join('; ') }) : T(en('Every setting is within the policy “{name}”.'), { name }), why: T(en('Pinned rules are enforced anyway; a looser setting left over from before the policy is shown here so you can tidy it.')), ...(drift.length ? { fixes: [{ id: 'open-policy', label: T(en('Open the policy')), kind: 'guided', undo: 'none', changes: T(en('Opens Household → Policy.')), open: 'settings:dh-policy' }] } : {}) });
   }
+  // 8.1.0: Google Workspace AI Tools Addendum (February 1, 2027) compliance check (only when Google is connected).
+  const gwRow = row('Google Workspace');
+  if (gwRow) {
+    const ok = gwRow.status === 'ok';
+    add({
+      id: 'google-workspace',
+      title: T(en('Google Workspace compliance')),
+      status: ok ? 'green' : 'amber',
+      line: ok
+        ? T(en('Google Workspace MCP is active with an AI-powered agent OAuth client and a 30-day data retention cap.'))
+        : T(en('Your Google connection needs attention before February 1, 2027: switch to official Google Workspace MCP and confirm the AI-powered agent OAuth client.')),
+      why: T(en('Starting February 1, 2027, Google requires external AI agents to use Google Workspace MCP with an AI-powered agent OAuth client, 30-day max retention, and purge on disconnect.')),
+      ...(ok ? {} : { fixes: [{ id: 'open-google', label: T(en('Open Google settings')), kind: 'guided', undo: 'none', changes: T(en('Opens Connections → Google.')), open: 'settings:ab-google' }] }),
+    });
+  }
   const accepted = s.safetyCheck?.accepted ?? {};
   for (const c of out) if (c.status === 'amber' && accepted[c.id]) c.accepted = accepted[c.id];
   const report = verdictOf(out, now, s);

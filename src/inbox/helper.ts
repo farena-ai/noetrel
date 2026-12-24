@@ -34,8 +34,9 @@ import { zonedParts, zonedToUtc } from '../planner.ts';
 import type { Permission, ToolContext } from '../tools/types.ts';
 import { AUTO_KINDS, classify, findingFromModel, htmlText, MAIL_SCHEMA, senderDomain, senderName, type Finding, type InboxKind, type InboxMail, type PackageStatus } from './classify.ts';
 import { defineSchema, ensureSchema } from '../db-schema.ts';
+import { purgeGoogleTechnicalInfo } from '../google-workspace-mcp.ts';
 
-export const INBOX = { everyMs: 10 * 60_000, firstDays: 3, perScan: 25, seenRing: 500, maxAttachBytes: 25 * 1024 * 1024, modelRuns: 30, keepDays: 60 } as const;
+export const INBOX = { everyMs: 10 * 60_000, firstDays: 3, perScan: 25, seenRing: 500, maxAttachBytes: 25 * 1024 * 1024, modelRuns: 30, keepDays: 30 } as const;
 export type AutoKind = (typeof AUTO_KINDS)[number];
 /** Tools the helper must never run on its own (or at all): anything that sends mail or pays. */
 export const NEVER_AUTO_TOOLS: ReadonlySet<string> = new Set(['mail_send', 'gmail_send', 'mail_draft', 'gmail_draft', 'mail_reply', 'pay', 'payment', 'checkout', 'buy']);
@@ -885,6 +886,8 @@ export class InboxHelper {
   #prune(): void {
     const cutoff = new Date(this.#now().getTime() - INBOX.keepDays * 86_400_000).toISOString();
     this.#db.prepare("DELETE FROM inbox_items WHERE status != 'pending' AND created_at < ?").run(cutoff);
+    // 8.1.0: Hard <= 30-day retention cap on derived Google Technical Information (Workspace AI Tools Addendum).
+    purgeGoogleTechnicalInfo(this.#db, { mode: 'expired', retentionDays: INBOX.keepDays, now: this.#now() });
   }
 
   // ------------------------------------------------------------ Today

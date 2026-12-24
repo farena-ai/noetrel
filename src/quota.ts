@@ -54,7 +54,7 @@ export interface QuotaReading {
   purchasedUsd?: number;
 }
 
-export type QuotaKind = 'chatgpt' | 'claude' | 'grok' | 'ollama-cloud';
+export type QuotaKind = 'chatgpt' | 'claude' | 'grok' | 'gemini' | 'ollama-cloud';
 
 const num = (v: unknown): number | undefined => {
   const n = typeof v === 'string' ? Number(v.trim()) : typeof v === 'number' ? v : NaN;

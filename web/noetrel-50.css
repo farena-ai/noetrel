@@ -1292,3 +1292,16 @@ dialog#guided-setup-dialog > .dialog-top { display: none; }
   cursor: pointer;
 }
 .gs-recheck:hover { filter: brightness(1.06); }
+
+/* 8.1.0: Google Workspace MCP compliance card */
+.gw-card { gap: 10px; }
+.gw-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gw-badge { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: var(--surface-2); color: var(--text-1); }
+.gw-badge[data-state="ok"] { background: var(--success-soft); color: var(--success); }
+.gw-badge[data-state="warn"] { background: var(--warn-soft); color: var(--warn); }
+.gw-badge[data-state="progress"] { background: var(--accent-soft); color: var(--accent-text); }
+.gw-services { gap: 14px; flex-wrap: wrap; }
+.gw-servers { display: flex; flex-direction: column; gap: 6px; }
+.gw-server-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 8px; background: var(--surface-2); }
+.gw-server-info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.gw-server-actions { flex-shrink: 0; }

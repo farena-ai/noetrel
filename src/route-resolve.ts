@@ -264,7 +264,7 @@ export interface NamedModel {
 }
 
 /** Words that name a provider kind ("Claude" is the Claude subscription or the Anthropic API). */
-const KIND_WORDS: Record<string, string[]> = { 'claude-code': ['claude', 'anthropic'], anthropic: ['claude', 'anthropic'], chatgpt: ['chatgpt', 'gpt', 'openai', 'codex'], 'grok-cli': ['grok', 'xai'] };
+const KIND_WORDS: Record<string, string[]> = { 'claude-code': ['claude', 'anthropic'], anthropic: ['claude', 'anthropic'], chatgpt: ['chatgpt', 'gpt', 'openai', 'codex'], 'grok-cli': ['grok', 'xai'], 'gemini-cli': ['gemini', 'google'] };
 const words = (s: string): string[] => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 /** "qwen3-coder:480b-cloud" → its name without the tag ("qwen3-coder"). */
 const untagged = (m: string): string => m.toLowerCase().replace(/:[^/]*$/, '');

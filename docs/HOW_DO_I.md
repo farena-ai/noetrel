@@ -2,7 +2,7 @@
 
 <!-- Generated from web/howto.json by node scripts/gen-guide.ts. Edit howto.json, not this file. -->
 
-Every page of the app has a **How do I…?** box at the top with short, step-by-step answers. These are all 339 of
+Every page of the app has a **How do I…?** box at the top with short, step-by-step answers. These are all 340 of
 them in one place. In the app, open the box and press **Show me** to see the control it talks about. New here? Start with
 [Start here](START_HERE.md); writing code with her? [For coders](FOR_CODERS.md).
 
@@ -936,6 +936,12 @@ them in one place. In the app, open the box and press **Show me** to see the con
 2. Finish the sign-in in the browser tab that opens.
 3. Pick the model in Default model.
 
+**How do I use my Google Gemini plan?**
+
+1. Under Google Gemini, press Sign in to Google Gemini (uses Google's official Gemini CLI for Free, AI Pro or AI Ultra).
+2. Open the Google sign-in link, paste the code back in, and pick a Gemini model in Default model.
+3. Have an approved Google AI Ultra 3P partner Client ID? Expand Advanced: Google AI Ultra 3P Partner OAuth instead.
+
 **How do I sign out of a plan?**
 
 1. Press Sign out under that plan.
@@ -1062,10 +1068,11 @@ them in one place. In the app, open the box and press **Show me** to see the con
 
 ### Gmail and Calendar
 
-**How do I connect Gmail and Calendar?**
+**How do I connect Gmail, Calendar and Drive (Workspace MCP)?**
 
-1. Paste your Google Client ID and secret.
-2. Press Save, then Sign in with Google.
+1. In Google Cloud Console, turn on gmailmcp, calendarmcp and drivemcp and check "Use this client for an AI-powered agent" on your Web OAuth client.
+2. Add both redirect addresses shown below, paste your Client ID and secret, and press Save.
+3. Tick the AI-powered agent box and press Enable Google Workspace MCP, then sign in to each service.
 
 ▶ [Watch it (11 s)](media/howto/ab-google-connect.webm)
 

@@ -578,6 +578,7 @@ export function lookupTable(config: Pick<ProviderConfig, 'kind'>, model: string)
   // Claude subscription aliases ("sonnet", "opus") and Grok CLI models.
   if (!t && config.kind === 'claude-code') t = { context: 200_000, maxOutput: 32_000 };
   if (!t && config.kind === 'grok-cli') t = { context: 256_000, maxOutput: 32_768 };
+  if (!t && config.kind === 'gemini-cli') t = { context: 1_000_000, maxOutput: 65_536 };
   return t ? { limits: t, source: 'table' } : { source: 'default' };
 }
 

@@ -21,10 +21,12 @@ export const PROVIDER_PRESETS: readonly ProviderConfig[] = [
   { id: 'openai', label: 'OpenAI', kind: 'openai-compatible', baseUrl: 'https://api.openai.com/v1', needsKey: true },
   { id: 'anthropic', label: 'Anthropic (Claude)', kind: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', needsKey: true },
   { id: 'xai', label: 'xAI (Grok)', kind: 'openai-compatible', baseUrl: 'https://api.x.ai/v1', needsKey: true },
+  { id: 'google-ai-studio', label: 'Google AI Studio (Gemini API key)', kind: 'openai-compatible', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/', needsKey: true },
   { id: 'openrouter', label: 'OpenRouter', kind: 'openai-compatible', baseUrl: 'https://openrouter.ai/api/v1', needsKey: true },
   { id: 'chatgpt', label: 'ChatGPT (your plan)', kind: 'chatgpt', baseUrl: 'https://api.openai.com/v1', needsKey: false },
   { id: 'claude-sub', label: 'Claude (your subscription)', kind: 'claude-code', baseUrl: 'https://api.anthropic.com', defaultModel: 'sonnet', needsKey: false },
   { id: 'grok-sub', label: 'Grok (SuperGrok / X Premium+)', kind: 'grok-cli', baseUrl: 'https://cli-chat-proxy.grok.com', needsKey: false },
+  { id: 'gemini-sub', label: 'Google Gemini (your subscription)', kind: 'gemini-cli', baseUrl: 'https://generativelanguage.googleapis.com', defaultModel: 'gemini-2.5-pro', needsKey: false },
 ];
 
 export function createProvider(config: ProviderConfig, apiKey?: string, subs?: Subscriptions): Provider {
@@ -43,6 +45,8 @@ function adapter(config: ProviderConfig, apiKey?: string, subs?: Subscriptions):
       return new CliAgentProvider(config, subs!.agent('claude'));
     case 'grok-cli':
       return new CliAgentProvider(config, subs!.agent('grok'));
+    case 'gemini-cli':
+      return new CliAgentProvider(config, subs!.agent('gemini'));
     case 'anthropic':
       return new AnthropicProvider(config, apiKey);
     case 'openai-compatible':

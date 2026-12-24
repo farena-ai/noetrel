@@ -11,6 +11,7 @@ import { exportAll } from './export.ts';
 import { writeFileAtomic } from './fs-util.ts';
 import { HttpError } from './http.ts';
 import { editHistory, editHistoryCount, LegalHoldError, setDbHold, setHoldResolver } from './legal-hold.ts';
+import { cleanGoogleWorkspaceSettings, purgeGoogleTechnicalInfo } from './google-workspace-mcp.ts';
 import { LOG_DIR } from './log.ts';
 import { policy } from './policy-profile.ts';
 import { zipStored, type ZipFileIn } from './zip-write.ts';
@@ -170,16 +171,24 @@ export class DataRights {
   runRetention(spaces: PersonSpace[] = this.#host?.spaces() ?? []): { chats: number; memories: number; files: number; runs: number; logs: number; inbox: number; heldSpaces: number } {
     const r = this.#cur.retention;
     const out = { chats: 0, memories: 0, files: 0, runs: 0, logs: 0, inbox: 0, heldSpaces: 0 };
-    if (!RETENTION_KINDS.some((k) => r[k])) return out;
-    const now = this.#now().getTime();
+    const hasGeneral = RETENTION_KINDS.some((k) => r[k]);
+    const nowDate = this.#now();
+    const now = nowDate.getTime();
     const cutoff = (days: number) => new Date(now - days * 86_400_000).toISOString();
     for (const space of spaces) {
       if (this.held(space.dir)) {
-        out.heldSpaces++;
+        if (hasGeneral) out.heldSpaces++;
         continue;
       }
       for (const app of space.apps()) {
         if (this.held(app.dataDir)) continue;
+        // 8.1.0: Google Workspace AI Tools Addendum hard <= 30-day cap on derived Google Technical Information,
+        // enforced on every hourly retention tick even when general retention and Inbox Helper are off.
+        const gw = cleanGoogleWorkspaceSettings(app.settings?.get?.().googleWorkspace);
+        const gp = purgeGoogleTechnicalInfo(app.store.db, { mode: 'expired', retentionDays: gw.retentionDays, now: nowDate });
+        out.inbox += gp.inboxItems;
+        out.memories += gp.memories;
+        if (!hasGeneral) continue;
         if (r.chats) {
           for (const row of app.store.db.prepare('SELECT id FROM conversations WHERE updated_at < ?').all(cutoff(r.chats)) as { id: string }[]) {
             app.library?.deleteForConversation(row.id);

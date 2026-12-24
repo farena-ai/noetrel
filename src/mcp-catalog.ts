@@ -101,6 +101,24 @@ export const MCP_CATALOG: readonly CatalogItem[] = [
     secret: { key: 'GITHUB_TOKEN', label: en('Your GitHub token'), help: en('Make a fine-grained token at github.com → Settings → Developer settings, with only the repositories and rights you want her to have.'), header: 'Authorization', prefix: 'Bearer ' },
     touches: [en('What your token allows: read repositories, issues and pull requests'), en('Open issues, pull requests and comments (each change asks you first)'), en('Runs on GitHub\'s servers, not on this computer')],
   },
+  {
+    id: 'google-gmail', name: en('Google Gmail (Workspace MCP)'), runner: 'remote', url: 'https://gmailmcp.googleapis.com/mcp/v1',
+    summary: en('Official Google-hosted Gmail MCP server (February 2027 Workspace AI Tools compliant).'),
+    repo: 'https://github.com/googleworkspace/cli', license: 'Apache-2.0', network: true,
+    touches: [en('Search and read your Gmail messages through Google\'s official MCP server'), en('Draft, send or organize mail with human-in-the-loop approval'), en('Enforces 30-day max retention and purges cached data on disconnect')],
+  },
+  {
+    id: 'google-calendar', name: en('Google Calendar (Workspace MCP)'), runner: 'remote', url: 'https://calendarmcp.googleapis.com/mcp/v1',
+    summary: en('Official Google-hosted Calendar MCP server (February 2027 Workspace AI Tools compliant).'),
+    repo: 'https://github.com/googleworkspace/cli', license: 'Apache-2.0', network: true,
+    touches: [en('List calendars, check free/busy times and read events through Google\'s official MCP server'), en('Create, update or cancel events with human-in-the-loop approval'), en('Enforces 30-day max retention and purges cached data on disconnect')],
+  },
+  {
+    id: 'google-drive', name: en('Google Drive (Workspace MCP)'), runner: 'remote', url: 'https://drivemcp.googleapis.com/mcp/v1',
+    summary: en('Official Google-hosted Drive MCP server (February 2027 Workspace AI Tools compliant).'),
+    repo: 'https://github.com/googleworkspace/cli', license: 'Apache-2.0', network: true,
+    touches: [en('Search and read Drive files you grant access to through Google\'s official MCP server'), en('Create or organize files with human-in-the-loop approval'), en('Enforces 30-day max retention and purges cached data on disconnect')],
+  },
 ];
 
 export interface CatalogInput {

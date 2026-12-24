@@ -451,7 +451,7 @@ export function createModelsRoutes(ctx: RouteCtx): RouteHandler {
           void app.modelCatalog.refresh(preset.id).then((v) => adoptDefaultModel(app, preset.id, v.models), () => undefined);
         }
       };
-      const view = () => ({ chatgpt: subs.chatgpt.status(), claude: subs.claudeStatus(), grok: subs.grokStatus() });
+      const view = () => ({ chatgpt: subs.chatgpt.status(), claude: subs.claudeStatus(), grok: subs.grokStatus(), gemini: subs.geminiStatus() });
       if (!b && method === 'GET') return send(res, 200, await view());
       if (b === 'chatgpt') {
         if (c === 'start' && method === 'POST') {
@@ -528,6 +528,51 @@ export function createModelsRoutes(ctx: RouteCtx): RouteHandler {
           const v = view();
           if (v.grok.signedIn) ensureProvider('grok-sub');
           return send(res, 200, v);
+        }
+      }
+      // 8.1.0: Google Gemini subscription (official @google/gemini-cli + optional AI Ultra 3P Partner OAuth slot)
+      if (b === 'gemini') {
+        const origin = typeof req.headers.origin === 'string' && req.headers.origin !== 'null' ? req.headers.origin : `${opts.trustProxy && req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${req.headers.host}`;
+        const ultraRedirect = `${origin}/api/subscriptions/gemini/ultra/callback`;
+        if (c === 'login' && method === 'POST') {
+          try {
+            const login = await subs.startGeminiLogin();
+            return send(res, 200, { ...view(), login });
+          } catch (err) {
+            throw as400(err);
+          }
+        }
+        if (c === 'code' && method === 'POST') {
+          const body = await readJson(req);
+          try {
+            await subs.finishGeminiLogin(String(body.code ?? ''));
+          } catch (err) {
+            throw as400(err);
+          }
+          ensureProvider('gemini-sub');
+          return send(res, 200, await view());
+        }
+        if (c === 'logout' && method === 'POST') {
+          const body = (await readJson(req).catch(() => ({}))) as Record<string, unknown>;
+          await subs.geminiLogout(body.forgetUltraClient === true);
+          return send(res, 200, await view());
+        }
+        if (c === 'ultra' && parts[3] === 'client' && method === 'PUT') {
+          const body = await readJson(req);
+          try {
+            subs.setGeminiUltraClient(String(body.clientId ?? ''), String(body.clientSecret ?? ''));
+          } catch (err) {
+            throw as400(err);
+          }
+          return send(res, 200, { ...view(), ultraRedirect });
+        }
+        if (c === 'ultra' && parts[3] === 'start' && method === 'POST') {
+          try {
+            const r = subs.startGeminiUltraOAuth(ultraRedirect);
+            return send(res, 200, { url: r.url, redirect: ultraRedirect });
+          } catch (err) {
+            throw as400(err);
+          }
         }
       }
     }

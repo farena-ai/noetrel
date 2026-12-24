@@ -250,8 +250,8 @@ export async function ollamaSees(baseUrl: string, model: string, now = Date.now(
 
 /** Does this provider's model take pictures? Ollama is asked; otherwise known model names. */
 export async function modelSees(config: Pick<ProviderConfig, 'kind' | 'baseUrl'>, model: string, now = Date.now(), fetchFn?: typeof fetch): Promise<boolean> {
-  // Subscription command-line agents (Claude Code, Grok CLI) get text only through Sara.
-  if (config.kind === 'claude-code' || config.kind === 'grok-cli') return false;
+  // Subscription command-line agents (Claude Code, Grok CLI, Gemini CLI) get text only through Sara.
+  if (config.kind === 'claude-code' || config.kind === 'grok-cli' || config.kind === 'gemini-cli') return false;
   if (config.kind === 'openai-compatible' && /:11434\b|ollama/i.test(config.baseUrl)) {
     const asked = await ollamaSees(config.baseUrl, model, now, fetchFn);
     if (asked !== undefined) return asked;

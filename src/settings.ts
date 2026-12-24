@@ -80,6 +80,8 @@ export interface Settings {
   dataSources?: Partial<Record<import('./data-sources.ts').DataKind, string>>;
   /** MCP servers (secrets for env/headers are in the vault under mcp:<name>). */
   mcpServers?: McpServerConfig[];
+  /** 8.1.0: Google Workspace AI Tools Addendum (Feb 1, 2027) compliance & MCP transition settings. */
+  googleWorkspace?: import('./google-workspace-mcp.ts').GoogleWorkspaceSettings;
   /** Pictures from Sara (Phase 9). */
   photos?: Partial<PhotoSettings>;
   /** U4.28: picture editing and short video through ComfyUI (src/media-studio.ts). */

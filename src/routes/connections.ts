@@ -33,6 +33,8 @@ import { cleanPresence, morningTodayView, PRESENCE_KINDS, presenceSettings } fro
 import { DEFAULT_REPORT_INBOX, REASON_LABELS, validReason } from '../reports.ts';
 import { disclosureText } from '../safety.ts';
 import { adultModeOn } from '../settings.ts';
+import { cleanGoogleWorkspaceSettings, googleWorkspaceComplianceStatus, provisionGoogleWorkspaceMcp, purgeGoogleTechnicalInfo, type GoogleWorkspaceService } from '../google-workspace-mcp.ts';
+import { MCP_OAUTH_CALLBACK } from '../mcp-oauth.ts';
 import { clearTodayCache, todayChanged } from '../today.ts';
 import { IMAP_PRESETS } from '../mail/presets.ts';
 import { explainSignIn } from '../mail/explain.ts';
@@ -750,26 +752,88 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
       if (!g) throw new HttpError(404, 'Not available');
       const origin = typeof req.headers.origin === 'string' && req.headers.origin !== 'null' ? req.headers.origin : `${opts.trustProxy && req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${req.headers.host}`;
       const redirect = `${origin}/api/google/callback`;
+      const mcpRedirect = `${origin}${MCP_OAUTH_CALLBACK}`;
       // MULTIMAIL: every Google sign-in (the first one is `google`, as before).
       const gl = realOf(app.googleAccounts);
-      if (!b && method === 'GET') return send(res, 200, { ...g.status(), redirect, ...(gl ? { accounts: gl.list().map((x) => ({ id: x.id, email: x.email ?? null, gmail: x.gmail, calendar: x.calendar, docs: x.docs })) } : {}) });
+      const googleEmails = () => [...new Set([g.status().email, ...(gl?.list().map((x) => x.email) ?? [])].filter((e): e is string => Boolean(e)))];
+      const purgeAllSpaces = () => {
+        const emails = googleEmails();
+        const targets = opts.companions?.all().map((cx) => cx.app) ?? [app];
+        let total = 0;
+        let last: ReturnType<typeof purgeGoogleTechnicalInfo> | undefined;
+        for (const t of targets) {
+          clearTodayCache(t);
+          last = purgeGoogleTechnicalInfo(t.store.db, { mode: 'all', now: app.now(), googleEmails: emails });
+          total += last.total;
+        }
+        clearTodayCache(app);
+        const nowIso = app.now().toISOString();
+        const curGw = app.settings.get().googleWorkspace;
+        app.settings.update({ googleWorkspace: { ...curGw, lastPurgedAt: nowIso } });
+        return { ...(last ?? { mode: 'all' as const, retentionDays: 30, inboxItems: 0, inboxCursors: 0, gmailUndo: 0, memories: 0, total: 0, purgedAt: nowIso }), total };
+      };
+      const googleView = () => ({
+        ...g.status(),
+        redirect,
+        mcpRedirect,
+        workspaceCompliance: googleWorkspaceComplianceStatus(app, app.now()),
+        ...(gl ? { accounts: gl.list().map((x) => ({ id: x.id, email: x.email ?? null, gmail: x.gmail, calendar: x.calendar, docs: x.docs })) } : {}),
+      });
+      if (!b && method === 'GET') return send(res, 200, googleView());
+      // 8.1.0: Google Workspace AI Tools Addendum (Feb 1, 2027) compliance settings, provisioning & purge
+      if (b === 'workspace' && !c && method === 'PUT') {
+        const body = await readJson(req);
+        const cur = app.settings.get().googleWorkspace;
+        const next = cleanGoogleWorkspaceSettings(
+          {
+            ...cur,
+            ...(body.mode === 'mcp' || body.mode === 'legacy' ? { mode: body.mode } : {}),
+            ...(typeof body.agentClientConfirmed === 'boolean' ? { agentClientConfirmed: body.agentClientConfirmed } : {}),
+            ...(typeof body.selfMode === 'boolean' ? { selfMode: body.selfMode } : {}),
+            ...(Array.isArray(body.services) ? { services: body.services as GoogleWorkspaceService[] } : {}),
+            ...(typeof body.retentionDays === 'number' ? { retentionDays: body.retentionDays } : {}),
+          },
+          g.status().connected,
+        );
+        app.settings.update({ googleWorkspace: next });
+        return send(res, 200, googleView());
+      }
+      if (b === 'workspace' && c === 'provision' && method === 'POST') {
+        const body = (await readJson(req).catch(() => ({}))) as Record<string, unknown>;
+        const { provisioned } = provisionGoogleWorkspaceMcp(app, {
+          ...(Array.isArray(body.services) ? { services: body.services as GoogleWorkspaceService[] } : {}),
+          ...(typeof body.selfMode === 'boolean' ? { selfMode: body.selfMode } : {}),
+          ...(typeof body.agentClientConfirmed === 'boolean' ? { agentClientConfirmed: body.agentClientConfirmed } : {}),
+          ...(typeof body.retentionDays === 'number' ? { retentionDays: body.retentionDays } : {}),
+        });
+        for (const cfg of provisioned) await app.mcp?.start(cfg).catch(() => undefined);
+        return send(res, 200, { ...googleView(), provisioned: provisioned.map((x) => x.name) });
+      }
+      if (b === 'workspace' && c === 'purge' && method === 'POST') {
+        const purged = purgeAllSpaces();
+        return send(res, 200, { ...googleView(), purged });
+      }
       if (b === 'accounts' && c && method === 'DELETE' && gl) {
+        const removedEmail = gl.get(c)?.status().email;
         try {
           // U1.2: through the mailbox list when there is one, so its combined-view choices and the default go too.
           await (app.mailAccounts && /^google:\d+$/.test(c) ? app.mailAccounts.remove(c) : gl.remove(c));
         } catch (err) {
           throw as400(err);
         }
-        for (const cx of opts.companions?.all() ?? []) clearTodayCache(cx.app);
+        for (const cx of opts.companions?.all() ?? []) {
+          clearTodayCache(cx.app);
+          if (removedEmail) purgeGoogleTechnicalInfo(cx.app.store.db, { mode: 'all', now: app.now(), googleEmails: [removedEmail] });
+        }
         clearTodayCache(app);
-        return send(res, 200, { ...g.status(), accounts: gl.list().map((x) => ({ id: x.id, email: x.email ?? null, gmail: x.gmail, calendar: x.calendar, docs: x.docs })) });
+        if (removedEmail) purgeGoogleTechnicalInfo(app.store.db, { mode: 'all', now: app.now(), googleEmails: [removedEmail] });
+        return send(res, 200, googleView());
       }
       if (!b && method === 'DELETE') {
-        // Phase 111: every companion's Today forgets the Google parts (the first Google account; MULTIMAIL's later ones are removed under /api/google/accounts/:id).
-        for (const cx of opts.companions?.all() ?? []) clearTodayCache(cx.app);
-        clearTodayCache(app);
+        // Phase 111 / 8.1.0: purge derived Google Technical Information and Today caches on disconnect.
+        const purged = purgeAllSpaces();
         await g.disconnect();
-        return send(res, 200, g.status());
+        return send(res, 200, { ...googleView(), purged });
       }
       if (b === 'client' && method === 'PUT') {
         const body = await readJson(req);
@@ -779,13 +843,14 @@ export function createConnectionsRoutes(ctx: RouteCtx): RouteHandler {
         } catch (err) {
           throw as400(err);
         }
-        return send(res, 200, { ...g.status(), redirect });
+        return send(res, 200, googleView());
       }
       if (b === 'client' && method === 'DELETE') {
+        const purged = purgeAllSpaces();
         await g.disconnect();
         g.forgetClient();
         gl?.forgetExtras();
-        return send(res, 200, g.status());
+        return send(res, 200, { ...googleView(), purged });
       }
       // Gmail organizing: the result card's Undo button (exactly the emails that change touched).
       if (b === 'undo' && c && method === 'POST' && c.startsWith('m_')) return mailUndo(c);

@@ -99,7 +99,7 @@ export async function workerAgent(app: AppContext, task: SwarmTaskSpec, cwd: str
     const st = app.settings.get();
     const route = st.routes?.coding;
     const { provider, model } = resolveProvider(app, scope.providerId ?? route?.providerId ?? null, scope.model ?? route?.model ?? null, { purpose: 'swarm-' + task.role, conversationId: scope.conversationId });
-    if (['claude-code', 'grok-cli'].includes(provider.config.kind)) throw new Error('External agent tools cannot inherit worker restrictions.');
+    if (['claude-code', 'grok-cli', 'gemini-cli'].includes(provider.config.kind)) throw new Error('External agent tools cannot inherit worker restrictions.');
     const tools = names.filter(scope.allowed).flatMap(n => app.tools.get(n)?.spec ?? []);
     const maxTokens = task.role === 'advice' ? 1000 : 3000;
     const input = Math.ceil(JSON.stringify({ messages, tools }).length / 3);

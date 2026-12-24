@@ -2,6 +2,34 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "8.1.0",
+   "date": "2026-12-24",
+   "title": "",
+   "items": [
+    {
+     "id": "8-1-0-google-gemini-subscription-api-support",
+     "kind": "new",
+     "text": "Google Gemini subscription & API support — connect personal Free, Google AI Pro or Google AI Ultra plans through Google's official unmodified @google/gemini-cli."
+    },
+    {
+     "id": "8-1-0-google-workspace-mcp-compliance-for",
+     "kind": "new",
+     "text": "Google Workspace MCP compliance for Google's February 1, 2027 Workspace AI Tools Addendum — provision official hosted remote MCP servers for Gmail."
+    },
+    {
+     "id": "8-1-0-dual-mode-google-transition-data-governa",
+     "kind": "new",
+     "text": "Dual-mode Google transition & data governance — new Google setups default to official Workspace MCP while existing legacy REST connections keep working with a…"
+    },
+    {
+     "id": "8-1-0-google-gemini-workspace-mcp-visibility",
+     "kind": "new",
+     "text": "Google Gemini & Workspace MCP visibility across Health/Doctor, Safety check-up, inline \"How do I…?\" help.",
+     "link": "#view=health"
+    }
+   ]
+  },
+  {
    "version": "8.0.1",
    "date": "2026-12-23",
    "title": "",
@@ -268,42 +296,6 @@
      "id": "7-16-0-hardened-private-thought-isolation-confi",
      "kind": "fixed",
      "text": "Hardened private-thought isolation, confidence guarding across renames/word orders, Director stage-cue attribution, sandbox/surprise leakage boundaries."
-    }
-   ]
-  },
-  {
-   "version": "7.15.1",
-   "date": "2026-12-21",
-   "title": "",
-   "items": [
-    {
-     "id": "7-15-1-community-guardrails-now-offer-a",
-     "kind": "new",
-     "text": "Community Guardrails now offer a live per-provider model picker, one-click model testing, clearer failure feedback and strict-agent hangout support.",
-     "link": "#view=msgs",
-     "owner": true,
-     "try": [
-      "community-reader"
-     ]
-    },
-    {
-     "id": "7-15-1-split-hangout-reader-with-clickable",
-     "kind": "new",
-     "text": "Split Hangout Reader with clickable Pulse digest, expand-all Mind X-Ray, in-place Continue (+4 turns) and 1024-token turn headroom without mid-sentence cutoffs.",
-     "try": [
-      "community-reader"
-     ]
-    },
-    {
-     "id": "7-15-1-between-us-hangouts-blinded-council-and",
-     "kind": "fixed",
-     "text": "Between-Us Hangouts, Blinded Council and Room Director rooms now hydrate full companion memories, People cards and past chats and persist post-hangout evolution."
-    },
-    {
-     "id": "7-15-1-organic-hangout-speaker-flow-evolving",
-     "kind": "fixed",
-     "text": "Organic hangout speaker flow, evolving relationship impressions, damped drives, cleaner Noticeboard/project filtering and reliable IPv4 Telegram startup retries.",
-     "link": "#view=meetings"
     }
    ]
   }

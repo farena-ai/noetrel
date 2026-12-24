@@ -4,8 +4,10 @@
 // provider sends the browser back to /api/mcp-oauth/callback, which only the one-time `state` opens.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { HttpError, readJson, SECURITY_HEADERS } from '../http.ts';
+import { isGoogleWorkspaceMcpServer, savedGoogleOAuthClient } from '../google-workspace-mcp.ts';
 import { MCP_OAUTH_CALLBACK, type McpOAuth } from '../mcp-oauth.ts';
 import type { McpManager, McpServerConfig } from '../tools/mcp.ts';
+import type { Vault } from '../vault.ts';
 
 /** What a server's card shows about its sign-in (nothing for stdio servers or a saved key). */
 export function mcpSignInView(mcp: McpManager | undefined, cfg: McpServerConfig, headerKeys: string[]): Record<string, unknown> {
@@ -27,19 +29,36 @@ export function mcpRedirect(req: IncomingMessage, trustProxy?: unknown): string 
  * /api/mcp/<name>/signin. POST → { url } to open (body: clientId, clientSecret for the owner's own
  * app); DELETE → signed out and reconnected.
  */
-export async function mcpSignInRoute(mcp: McpManager | undefined, cfg: McpServerConfig | undefined, req: IncomingMessage, method: string, redirect: string): Promise<{ url: string; redirect: string } | 'signed-out'> {
+export async function mcpSignInRoute(
+  mcp: McpManager | undefined,
+  cfg: McpServerConfig | undefined,
+  req: IncomingMessage,
+  method: string,
+  redirect: string,
+  extra: { vault?: Vault; onGoogleSignOut?: () => void } = {},
+): Promise<{ url: string; redirect: string } | 'signed-out'> {
   const oauth = mcp?.oauth;
   if (!oauth || !cfg) throw new HttpError(404, 'MCP server not found');
   if (cfg.transport !== 'http' || !cfg.url) throw new HttpError(400, 'Only tool servers reached by an address (HTTP) have a sign-in.');
+  const isGoogleMcp = isGoogleWorkspaceMcpServer(cfg.name, cfg.url);
   if (method === 'DELETE') {
     await oauth.signOut(cfg.name);
+    if (isGoogleMcp) extra.onGoogleSignOut?.();
     await mcp.start(cfg);
     return 'signed-out';
   }
   if (method !== 'POST') throw new HttpError(405, 'Method not allowed');
   const body = (await readJson(req).catch(() => ({}))) as Record<string, unknown>;
-  const clientId = typeof body.clientId === 'string' ? body.clientId.trim() : '';
-  const clientSecret = typeof body.clientSecret === 'string' ? body.clientSecret.trim() : '';
+  let clientId = typeof body.clientId === 'string' ? body.clientId.trim() : '';
+  let clientSecret = typeof body.clientSecret === 'string' ? body.clientSecret.trim() : '';
+  // 8.1.0: Automatically reuse the owner's saved Google AI-agent OAuth Web client for official Google Workspace MCP servers.
+  if (!clientId && isGoogleMcp && extra.vault) {
+    const saved = savedGoogleOAuthClient(extra.vault);
+    if (saved) {
+      clientId = saved.clientId;
+      clientSecret = saved.clientSecret ?? '';
+    }
+  }
   try {
     const challenge = mcp.get(cfg.name)?.signIn;
     const r = await oauth.start(cfg.name, cfg.url, redirect, { ...(challenge ? { challenge } : {}), ...(clientId ? { own: { clientId, ...(clientSecret ? { clientSecret } : {}) } } : {}) });

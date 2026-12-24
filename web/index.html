@@ -5200,6 +5200,21 @@
         <p id="sub-grok-code" class="small" hidden></p>
         <label id="sub-grok-search-row" class="row small" hidden><input id="sub-grok-search" type="checkbox"> Let Grok search the web itself <button type="button" class="tip" data-tip="On: a Grok model may use its own web and X search instead of Sara&#39;s, and names its sources. Never in private chats, private local mode or adult chats. What it finds counts as other people&#39;s words.">?</button></label>
       </div>
+      <div class="sub-card">
+        <strong>Google Gemini</strong> <span id="sub-gemini-status" class="muted small"></span>
+        <p class="muted small">Uses your Google AI subscription (Free, AI Pro or AI Ultra) through Google's official Gemini CLI (<code>@google/gemini-cli</code>) with built-in tools isolated behind {brand}'s approvals, or an approved Google AI Ultra 3P partner OAuth client.</p>
+        <p class="small"><button id="sub-gemini-go" type="button">Sign in to Google Gemini</button> <button id="sub-gemini-out" type="button" class="ghost" hidden>Sign out</button></p>
+        <div id="sub-gemini-finish" hidden>
+          <p class="small">Open <a id="sub-gemini-link" href="#" target="_blank" rel="noopener">this Google sign-in link</a>, sign in and approve. Google then shows a code: copy it and paste it here.</p>
+          <p class="small"><input id="sub-gemini-code" autocomplete="off" placeholder="code from Google"> <button id="sub-gemini-done" type="button">Finish</button></p>
+        </div>
+        <details class="small">
+          <summary>Or use Google AI Ultra partner OAuth / API key</summary>
+          <p class="muted small">Google's direct third-party OAuth pilot is inference-only and requires a Google-approved partner OAuth Client ID (AI Ultra personal accounts). Prefer a pay-as-you-go key? Add <strong>Google AI Studio (Gemini API key)</strong> under Providers and plans.</p>
+          <p class="muted small">Partner OAuth callback URL: <code id="sub-gemini-ultra-redirect"></code></p>
+          <p class="add-row"><input id="sub-gemini-ultra-id" autocomplete="off" placeholder="…apps.googleusercontent.com"> <input id="sub-gemini-ultra-secret" type="password" autocomplete="off" placeholder="optional secret"> <button id="sub-gemini-ultra-save" type="button">Save</button> <button id="sub-gemini-ultra-go" type="button" hidden>Continue with Google AI Ultra</button></p>
+        </details>
+      </div>
       <label class="row small sub-quota-row"><input id="sub-quota" type="checkbox" checked> Show what is left in the top bar</label>
       <!-- T134 (web/quota.js renderQuotaChoices): one checkbox per signed-in subscription. -->
       <div class="sub-quota-pick" data-quota-pick hidden>
@@ -5213,7 +5228,7 @@
 
       <details id="add-provider" data-noauto>
         <summary>Add or update a provider</summary>
-        <p class="muted small">A Claude, ChatGPT or Grok subscription? Sign in under Settings → Models & usage → Subscriptions instead: it adds itself here.</p>
+        <p class="muted small">A Claude, ChatGPT, Grok or Google Gemini subscription? Sign in under Settings → Models & usage → Subscriptions instead: it adds itself here.</p>
         <label>Template <select id="preset"></select></label>
         <label>ID <input id="p-id" pattern="[a-z0-9][a-z0-9\-]*"></label>
         <label>Name <input id="p-label"></label>
@@ -5965,6 +5980,36 @@
       <h3>Your accounts <button type="button" class="tip" data-tip="Every account she reads: each Google account with what it is used for, and your other mailboxes. + Add an account adds one more next to them; it never replaces one.">?</button></h3>
       <div id="g-accounts" data-nodirty data-noauto></div>
       <div id="cacc-google" class="cacc-block" data-nodirty data-noauto hidden></div>
+      <h3>Google Workspace MCP (February 2027 compliance) <button type="button" class="tip" data-tip="Starting February 1, 2027, Google requires external AI agents to use Google's official Workspace MCP servers (Gmail, Calendar, Drive) with an AI-powered agent OAuth client, 30-day max retention, and purge on disconnect.">?</button></h3>
+      <div id="g-workspace-card" class="tidy-card tidy-stack gw-card" data-nodirty data-noauto>
+        <div class="gw-head">
+          <span id="gw-badge" class="gw-badge">Checking…</span>
+          <span id="gw-deadline" class="muted small"></span>
+        </div>
+        <p id="gw-summary" class="muted small" role="status"></p>
+        <label class="small">Connection mode
+          <select id="gw-mode">
+            <option value="mcp">Official Google Workspace MCP (Feb 2027 compliant — Recommended)</option>
+            <option value="legacy">Legacy REST API (transition only — upgrade before Feb 1, 2027)</option>
+          </select>
+        </label>
+        <label class="row small"><input id="gw-agent-flag" type="checkbox"> I checked "Use this client for an AI-powered agent" on my Google Cloud OAuth Web client</label>
+        <div class="add-row small gw-services">
+          <label class="row small"><input id="gw-svc-gmail" type="checkbox" checked> Gmail MCP</label>
+          <label class="row small"><input id="gw-svc-calendar" type="checkbox" checked> Calendar MCP</label>
+          <label class="row small"><input id="gw-svc-drive" type="checkbox" checked> Drive MCP</label>
+        </div>
+        <details class="small">
+          <summary>Advanced MCP options</summary>
+          <label class="row small"><input id="gw-self-mode" type="checkbox"> Use non-interactive /mcp/v1self endpoints (for automated setups without interactive form prompts)</label>
+        </details>
+        <div class="add-row">
+          <button id="gw-provision" type="button">Enable Google Workspace MCP</button>
+          <button id="gw-purge" type="button" class="ghost small">Purge Google cache now</button>
+        </div>
+        <div id="gw-servers" class="gw-servers"></div>
+        <p id="gw-governance" class="muted small"></p>
+      </div>
       <h3>Your Google app <button type="button" class="tip" data-tip="Google sign-in goes through a small Google app you own (set up once). Every Google account you add signs in through it.">?</button></h3>
       <p id="g-status" class="muted small" role="status"></p>
       <div id="g-connected" class="add-row" hidden><button id="g-disconnect" type="button" class="ghost">Sign out of Google</button></div>
@@ -5973,15 +6018,15 @@
         <summary>Set it up (about 10 minutes, once)</summary>
         <p class="muted small">Only need your calendar, read only? Add it by link under Email and calendar → Add a calendar by link: no Google app needed.</p>
         <div class="add-row"><span><button type="button" class="tip" data-tip="She opens her own browser on your computer and does these steps for you, without a card on every click. You only sign in to Google and copy two values into {brand}.">?</button></span><button id="g-auto" type="button">Let her set it up for me</button></div>
-        <p class="muted small">She reads your email and calendar through Google's own APIs, using a small Google app that <strong>you</strong> own, so nothing goes through anyone else. Reading is automatic; drafting, sending and adding events always ask you first.</p>
+        <p class="muted small">She reads your email, calendar and Drive through Google's official Workspace MCP servers and APIs using a Google app that <strong>you</strong> own, so nothing goes through anyone else. Reading is automatic; drafting, sending, deleting and adding events always ask you first.</p>
         <ol class="small setup-steps">
           <li>Open <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud Console</a> and make a project (any name, e.g. "{brand}").</li>
-          <li>Turn on the <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank" rel="noopener">Gmail API</a> and the <a href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com" target="_blank" rel="noopener">Google Calendar API</a> (press Enable on each).</li>
+          <li>Turn on the <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank" rel="noopener">Gmail API</a>, <a href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com" target="_blank" rel="noopener">Google Calendar API</a>, and the official Workspace MCP APIs (<code>gmailmcp.googleapis.com</code>, <code>calendarmcp.googleapis.com</code>, <code>drivemcp.googleapis.com</code>).</li>
           <li>Open <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">Google Auth Platform</a> → Get started: app name "{brand}", your email, Audience <em>External</em>.</li>
           <li>Under <strong>Audience</strong>, press <em>Publish app</em> (otherwise Google signs her out every 7 days). Google will call it unverified; that's expected for your own app.</li>
-          <li>Under <strong>Clients</strong> → Create client → <em>Web application</em>. Under <em>Authorized redirect URIs</em> add exactly:<br><code id="g-redirect"></code> <button id="g-copy" type="button" class="ghost small">Copy</button></li>
+          <li>Under <strong>Clients</strong> → Create client → <em>Web application</em>, and tick <strong>Use this client for an AI-powered agent</strong>. Under <em>Authorized redirect URIs</em> add both:<br><code id="g-redirect"></code> <button id="g-copy" type="button" class="ghost small">Copy</button><br><code id="g-mcp-redirect"></code> <button id="g-mcp-copy" type="button" class="ghost small">Copy</button></li>
           <li>Copy the <strong>Client ID</strong> and <strong>Client secret</strong> it shows into the boxes below and press Save.</li>
-          <li>Press <strong>Sign in with Google</strong>. On the "Google hasn't verified this app" page choose <em>Advanced</em> → <em>Go to Sara</em>, and leave all the boxes ticked.</li>
+          <li>Press <strong>Enable Google Workspace MCP</strong> above and sign in to each server (or use <strong>Sign in with Google</strong> below for legacy REST during transition).</li>
         </ol>
         <p class="muted small">Organizing your mail (archive, labels, trash, spam) uses Google's gmail.modify permission. If your Google app lists its permissions under Data access, add gmail.modify there too.</p>
         <div class="add-row"><label>Client ID <input id="g-client-id" autocomplete="off" placeholder="…apps.googleusercontent.com"></label><label>Client secret <input id="g-client-secret" type="password" autocomplete="off" placeholder="GOCSPX-…"></label><button id="g-save" type="button">Save</button></div>
@@ -7443,6 +7488,7 @@
           <label><input type="checkbox" data-kind="chatgpt"> ChatGPT subscription</label>
           <label><input type="checkbox" data-kind="claude-code"> Claude Code subscription</label>
           <label><input type="checkbox" data-kind="grok-cli"> Grok subscription</label>
+          <label><input id="po-kind-gemini" type="checkbox" data-kind="gemini-cli"> Google Gemini subscription</label>
         </div>
         <h3>Tools</h3>
         <label class="row">Commands <select id="po-commands"><option value="">No limit</option><option value="ask">Always ask</option><option value="never">Never allow</option></select> <button type="button" class="tip" data-tip="The most her command tools (shell, running code) may do. Never allow hides them. Always ask beats every Always allow.">?</button></label>

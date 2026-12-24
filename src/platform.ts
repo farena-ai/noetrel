@@ -126,8 +126,8 @@ export function localVoiceMissingText(platform: NodeJS.Platform = process.platfo
 
 /** How to install Claude Code / Grok Build for her (deploy/install-agents.sh is Linux only). */
 export function agentInstallHint(platform: NodeJS.Platform = process.platform): string {
-  if (platform === 'linux') return 'Run deploy/install-agents.sh.';
-  return 'Install it on this computer so it is on the PATH (or set SARA_CLAUDE_BIN / SARA_GROK_BIN to where it is).';
+  if (platform === 'linux') return 'Run deploy/install-agents.sh (or npm i -g @google/gemini-cli for Google Gemini).';
+  return 'Install it on this computer so it is on the PATH (or set SARA_CLAUDE_BIN / SARA_GROK_BIN / SARA_GEMINI_BIN to where it is).';
 }
 
 // ---- How the owner reaches her (set by the installers) ----

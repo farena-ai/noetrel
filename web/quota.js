@@ -21,7 +21,7 @@ const FIRST_MS = 15_000;
 const $ = (s) => document.querySelector(s);
 
 // T170: Ollama Cloud through t(), so the ring, the details and Settings all use the app language's one name.
-const NAMES = { chatgpt: () => 'ChatGPT', claude: () => 'Claude', grok: () => 'Grok', 'ollama-cloud': () => t('Ollama Cloud') };
+const NAMES = { chatgpt: () => 'ChatGPT', claude: () => 'Claude', grok: () => 'Grok', gemini: () => 'Google Gemini', 'ollama-cloud': () => t('Ollama Cloud') };
 /** The provider's short name ("from Claude"). */
 export const providerName = (kind) => (NAMES[kind] ?? (() => String(kind)))();
 

@@ -46,6 +46,7 @@ import { qrSvg } from '../qr.ts';
 import { ROUTE_PURPOSES, type RoutePurpose, type Settings, USE_PATHS, type UsePath, usePathOf } from '../settings.ts';
 import { MCP_PRESETS, type McpServerConfig, mcpVaultKey, validateMcpConfig, mcpToolName } from '../tools/mcp.ts';
 import { mcpRedirect, mcpSignInRoute, mcpSignInView } from './mcp-signin.ts';
+import { purgeGoogleTechnicalInfo } from '../google-workspace-mcp.ts';
 import { newlyAllowed } from '../tools/mcp-pins.ts';
 import { catalogCard, catalogConfig, catalogDeps, MCP_CATALOG, runnerFound } from '../mcp-catalog.ts';
 import { recipeEdit } from '../store/install.ts';
@@ -584,9 +585,21 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
         await app.mcp?.start(cfg);
         return send(res, 200, await view());
       }
-      // G7 (T114): Sign in / Sign out for a hosted server (src/routes/mcp-signin.ts).
+      // G7 (T114) / 8.1.0: Sign in / Sign out for a hosted server (reuses Google AI-agent OAuth client & purges on Google sign-out).
       if (b && c === 'signin' && !parts[3]) {
-        const r = await mcpSignInRoute(app.mcp, (app.settings.get().mcpServers ?? []).find((s) => s.name === b), req, method, mcpRedirect(req, opts.trustProxy));
+        const r = await mcpSignInRoute(
+          app.mcp,
+          (app.settings.get().mcpServers ?? []).find((s) => s.name === b),
+          req,
+          method,
+          mcpRedirect(req, opts.trustProxy),
+          {
+            vault: app.vault,
+            onGoogleSignOut: () => {
+              purgeGoogleTechnicalInfo(app.store.db, { mode: 'all', now: app.now() });
+            },
+          },
+        );
         return send(res, 200, r === 'signed-out' ? await view() : r);
       }
       if (b && !c && method === 'DELETE') {

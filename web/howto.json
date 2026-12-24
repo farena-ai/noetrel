@@ -700,6 +700,16 @@
       "show": "#sub-chatgpt-go"
     },
     {
+      "id": "gemini",
+      "q": "How do I use my Google Gemini plan?",
+      "steps": [
+        "Under Google Gemini, press Sign in to Google Gemini (uses Google's official Gemini CLI for Free, AI Pro or AI Ultra).",
+        "Open the Google sign-in link, paste the code back in, and pick a Gemini model in Default model.",
+        "Have an approved Google AI Ultra 3P partner Client ID? Expand Advanced: Google AI Ultra 3P Partner OAuth instead."
+      ],
+      "show": "#sub-gemini-go"
+    },
+    {
       "id": "out",
       "q": "How do I sign out of a plan?",
       "steps": [
@@ -967,12 +977,13 @@
   "ab-google": [
     {
       "id": "connect",
-      "q": "How do I connect Gmail and Calendar?",
+      "q": "How do I connect Gmail, Calendar and Drive (Workspace MCP)?",
       "steps": [
-        "Paste your Google Client ID and secret.",
-        "Press Save, then Sign in with Google."
+        "In Google Cloud Console, turn on gmailmcp, calendarmcp and drivemcp and check \"Use this client for an AI-powered agent\" on your Web OAuth client.",
+        "Add both redirect addresses shown below, paste your Client ID and secret, and press Save.",
+        "Tick the AI-powered agent box and press Enable Google Workspace MCP, then sign in to each service."
       ],
-      "show": "#g-connect"
+      "show": "#gw-provision"
     },
     {
       "id": "add",

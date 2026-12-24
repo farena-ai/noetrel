@@ -3,6 +3,13 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 8.1.0 (2026-12-24)
+
+- New: Google Gemini subscription & API support — connect personal Free, Google AI Pro or Google AI Ultra plans through Google's official unmodified `@google/gemini-cli` (`gemini-sub`, streaming JSON with built-in shell/filesystem tools isolated behind Noetrel's MCP bridge), add a built-in Google AI Studio API preset (`google-ai-studio`, 1M context), and configure an approved Google AI Ultra 3P partner OAuth client with inference-only PKCE scope (`cloudcode.agent.inference`).
+- New: Google Workspace MCP compliance for Google's February 1, 2027 Workspace AI Tools Addendum — provision official hosted remote MCP servers for Gmail (`gmailmcp.googleapis.com/mcp/v1`), Calendar (`calendarmcp.googleapis.com/mcp/v1`) and Drive (`drivemcp.googleapis.com/mcp/v1`) with optional `/mcp/v1self` endpoints, dedicated AI-powered agent OAuth client setup, MCP OAuth 2.1 + PKCE and HITL approvals.
+- New: Dual-mode Google transition & data governance — new Google setups default to official Workspace MCP while existing legacy REST connections keep working with a February 1, 2027 compliance badge and one-click upgrade; derived Google Technical Information is hard-capped at 30 days (enforced automatically on every hourly retention sweep and Inbox Helper prune), purged immediately on disconnect/revocation or on demand, and never used for model training.
+- New: Google Gemini & Workspace MCP visibility across Health/Doctor, Safety check-up, inline "How do I…?" help, and a new interactive Guided Setup walkthrough in the 8.0.0 Setup Hub.
+
 ## 8.0.1 (2026-12-23)
 
 - Fixed: Minor-safety false positives in Discord channels, group rooms and everyday adult chat — genuine underage sexual violations remain strictly hard-blocked everywhere.

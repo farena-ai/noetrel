@@ -12,7 +12,7 @@ import type { ProviderKind } from './providers/types.ts';
 import type { Permission, Tool } from './tools/types.ts';
 
 export type Ceiling = 'ask' | 'never';
-export const PROVIDER_KINDS: readonly ProviderKind[] = ['openai-compatible', 'anthropic', 'chatgpt', 'claude-code', 'grok-cli'];
+export const PROVIDER_KINDS: readonly ProviderKind[] = ['openai-compatible', 'anthropic', 'chatgpt', 'claude-code', 'grok-cli', 'gemini-cli'];
 export interface PolicyPins {
   /** Provider kinds that may be used (missing = any). */
   providers?: ProviderKind[];

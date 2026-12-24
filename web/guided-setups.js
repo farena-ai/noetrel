@@ -16,7 +16,7 @@ export const GUIDED_SETUPS = [
     summary: 'Verify a working model, connect local Ollama or cloud keys, and optionally add a backup failover model so chat never stalls.',
     pages: ['models-providers', 'models-default', 'models-routes', 'dh-usage', 'models-local'],
     steps: [
-      { id: 'provider', title: 'Add Ollama, a subscription, or an API key', desc: 'Pick free local Ollama (auto-detected on your PC), link Claude/Codex/Grok subscriptions, or paste an API key.', page: 'models-providers', target: '#models-providers, [data-page="models-providers"]' },
+      { id: 'provider', title: 'Add Ollama, a subscription, or an API key', desc: 'Pick free local Ollama (auto-detected on your PC), link Claude/ChatGPT/Grok/Google Gemini subscriptions, or paste an API key (including Google AI Studio).', page: 'models-providers', target: '#models-providers, [data-page="models-providers"]' },
       { id: 'default', title: 'Choose your default model & test it', desc: 'Pick the primary model for this companion and send a quick test ping until it shows Connected.', page: 'models-default', target: '#default-model' },
       { id: 'failover', title: 'Add a backup failover model (recommended)', desc: 'If your primary provider rate-limits or drops, Noetrel automatically switches to your backup and recovers cleanly.', page: 'models-routes', target: '#models-routes, [data-page="models-routes"]' },
       { id: 'cap', title: 'Set a daily spending guardrail', desc: 'Set a hard daily USD ceiling (or $0.00 for local-only) so you never get a surprise API bill.', page: 'dh-usage', target: '#spend-day' },
@@ -97,6 +97,21 @@ export const GUIDED_SETUPS = [
       { id: 'recovery', title: 'Save your 10 recovery codes', desc: 'Keep your one-time recovery codes in your password manager so you never lose access to your server.', page: 'dh-devices', target: '[data-page="dh-devices"]' },
     ],
   },
+  {
+    id: 'google-workspace',
+    title: 'Connect Google Gemini & Workspace MCP (Feb 2027 Ready)',
+    short: 'Google & MCP',
+    time: '6 min',
+    cost: 'Free tier or AI Pro/Ultra',
+    summary: 'Link your Google Gemini subscription or AI Studio key, enable official Google Workspace MCP (Gmail, Calendar, Drive) with an AI-powered agent OAuth client, and enforce the 30-day retention cap.',
+    pages: ['models-subs', 'ab-google'],
+    steps: [
+      { id: 'gemini', title: 'Connect Google Gemini subscription or AI Studio key', desc: 'Sign in with official Gemini CLI (Free, Google AI Pro or AI Ultra), plug in an approved AI Ultra partner OAuth client, or add a Google AI Studio API key.', page: 'models-subs', target: '#sub-gemini-card, [data-page="models-subs"]' },
+      { id: 'oauth', title: 'Enable Workspace MCP APIs & AI-powered agent OAuth flag', desc: 'In Google Cloud Console, enable gmailmcp, calendarmcp and drivemcp, check "Use this client for an AI-powered agent" on your Web OAuth client, and add both redirect URIs.', page: 'ab-google', target: '#g-setup, #gw-agent-flag' },
+      { id: 'provision', title: 'Enable Google Workspace MCP servers', desc: 'Confirm the AI-powered agent checkbox and press Enable Google Workspace MCP to register Gmail, Calendar and Drive MCP servers with HITL approvals.', page: 'ab-google', target: '#gw-provision' },
+      { id: 'signin', title: 'Sign in to Gmail, Calendar & Drive MCP', desc: 'Sign in to each enabled Workspace MCP server. Derived Google cache is capped at 30 days and automatically purged on disconnect.', page: 'ab-google', target: '#gw-servers' },
+    ],
+  },
 ];
 
 export const guideById = (id) => GUIDED_SETUPS.find((g) => g.id === id) ?? null;
@@ -105,13 +120,14 @@ export const guideForPage = (pageId) => GUIDED_SETUPS.find((g) => Array.isArray(
 /** Probes live server endpoints safely to compute verified setup readiness. */
 export async function probeReadiness(api) {
   const safe = (p) => api(p).catch(() => null);
-  const [providers, companions, settings, pulse, ambient, safety] = await Promise.all([
+  const [providers, companions, settings, pulse, ambient, safety, google] = await Promise.all([
     safe('/providers'),
     safe('/companions'),
     safe('/settings'),
     safe('/community/pulse'),
     safe('/ambient/state'),
     safe('/safety-check'),
+    safe('/google'),
   ]);
 
   const hasModel = Boolean(providers?.providers?.length || providers?.defaultModel || settings?.defaultModel);
@@ -122,6 +138,7 @@ export async function probeReadiness(api) {
   const discordOk = Boolean(settings?.discord?.enabled || settings?.telegram?.enabled);
   const remoteOk = Boolean(ambient?.tokens?.length || settings?.tailscale?.enabled);
   const safetyOk = Boolean(safety && typeof safety.fine === 'number' && safety.fine === safety.total);
+  const googleOk = Boolean(google?.workspaceCompliance?.compliant);
 
   return {
     aiBrain: hasModel,
@@ -131,6 +148,7 @@ export async function probeReadiness(api) {
     hasMultiCompanions: hasMulti,
     remote: remoteOk,
     privacy: safetyOk,
+    googleWorkspace: googleOk,
     safety,
     companions: compList,
     doneMap: {
@@ -140,9 +158,10 @@ export async function probeReadiness(api) {
       'living-house': hasMulti && commOn,
       'remote-triggers': remoteOk,
       'privacy-backup': safetyOk,
+      'google-workspace': googleOk,
     },
-    completedCount: [hasModel, voiceOk, discordOk, hasMulti && commOn, remoteOk, safetyOk].filter(Boolean).length,
-    totalCount: 6,
+    completedCount: [hasModel, voiceOk, discordOk, hasMulti && commOn, remoteOk, safetyOk, googleOk].filter(Boolean).length,
+    totalCount: 7,
   };
 }
 

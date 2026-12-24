@@ -22,6 +22,8 @@ import { browserVersion, findBrowser, type BrowserInfo } from './browser.ts';
 import { en } from './i18n.ts';
 import type { FitnessView } from './model-fitness.ts';
 import { DATA_KINDS, type DataSources } from './data-sources.ts';
+import { GOOGLE_TOKEN_VAULT } from './google.ts';
+import { cleanGoogleWorkspaceSettings, isGoogleWorkspaceMcpServer } from './google-workspace-mcp.ts';
 import { serversFound } from './lsp.ts';
 
 export interface DoctorCheck {
@@ -186,8 +188,22 @@ export async function runDoctor(d: DoctorDeps): Promise<DoctorCheck[]> {
     add('Voice (optional)', existsSync(voiceDir) ? 'ok' : 'warn', existsSync(voiceDir) ? voiceDir : localVoiceMissing(platform));
   } else add('Voice (optional)', 'ok', `${localVoiceMissing(platform)}.`);
   if (d.subscriptions) {
-    for (const kind of ['claude', 'grok'] as const) {
-      if (d.subscriptions.installed(kind)) add(`${kind === 'claude' ? 'Claude Code' : 'Grok'} (optional)`, 'ok', 'installed');
+    const subLabels = { claude: 'Claude Code', grok: 'Grok', gemini: 'Gemini CLI' } as const;
+    for (const kind of ['claude', 'grok', 'gemini'] as const) {
+      if (d.subscriptions.installed(kind)) add(`${subLabels[kind]} (optional)`, 'ok', 'installed');
+    }
+  }
+  // 8.1.0: Google Workspace AI Tools Addendum (February 1, 2027) compliance visibility.
+  const hasLegacyGoogle = d.vault.has(GOOGLE_TOKEN_VAULT);
+  const hasGoogleMcp = (s.mcpServers ?? []).some((m) => isGoogleWorkspaceMcpServer(m.name));
+  if (hasLegacyGoogle || hasGoogleMcp) {
+    const gw = cleanGoogleWorkspaceSettings(s.googleWorkspace, hasLegacyGoogle);
+    if (gw.mode === 'legacy') {
+      add('Google Workspace', 'warn', 'Legacy Google REST API — upgrade to Google Workspace MCP before Feb 1, 2027 (Settings → Connections → Google)');
+    } else if (!gw.agentClientConfirmed) {
+      add('Google Workspace', 'warn', 'Google Workspace MCP active — confirm "Use this client for an AI-powered agent" on your Google Cloud OAuth client (Settings → Connections → Google)');
+    } else {
+      add('Google Workspace', 'ok', `Google Workspace MCP ready (${gw.retentionDays}-day retention cap active)`);
     }
   }
   // E7: is the talking model right for this computer?

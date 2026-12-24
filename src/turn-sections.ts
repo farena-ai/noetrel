@@ -92,7 +92,7 @@ export async function turnToolsFor(app: AppContext, conv: Conversation, opts: Tu
   const { text, userMsg, provider, model, external } = x;
   let tools = x.tools;
   const leanSet = leanSettings(app).tools;
-  const leanPlace = tools.length > 0 && !opts.group && !opts.outside && !external && !opts.externalApp && !conv.partner && !opts.noTools && provider.config.kind !== 'claude-code' && provider.config.kind !== 'grok-cli';
+  const leanPlace = tools.length > 0 && !opts.group && !opts.outside && !external && !opts.externalApp && !conv.partner && !opts.noTools && provider.config.kind !== 'claude-code' && provider.config.kind !== 'grok-cli' && provider.config.kind !== 'gemini-cli';
   let turnTools: TurnTools;
   {
     let loads: ReturnType<typeof loadRows> = [];

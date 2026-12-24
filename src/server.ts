@@ -1,5 +1,6 @@
 // HTTP API + static web UI. No framework; node:http only.
 import { mcpOAuthCallback } from './routes/mcp-signin.ts';
+import { PROVIDER_PRESETS } from './providers/registry.ts';
 import { ViewTicketStore } from './view-ticket.ts';
 import { buildModelScorecard } from './model-scorecard.ts';
 import { listProviderHealth, resetProviderHealth } from './model-cascade.ts';
@@ -1878,6 +1879,30 @@ export function createSaraServer(opts: ServerOptions): Server {
       }
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...SECURITY_HEADERS });
       return void res.end(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/#google=${result}"><title>Google</title><p>Back to the app… <a href="/#google=${result}">continue</a></p>`);
+    }
+
+    // 8.1.0: Google AI Ultra 3P Partner OAuth callback (inference-only PKCE flow; one-time state).
+    if (a === 'subscriptions' && b === 'gemini' && parts[2] === 'ultra' && parts[3] === 'callback' && method === 'GET' && app.subscriptions) {
+      const url = new URL(req.url ?? '/', 'http://x');
+      let result = 'connected';
+      const error = url.searchParams.get('error');
+      if (error) result = error === 'access_denied' ? 'refused' : 'failed';
+      else {
+        try {
+          const state = url.searchParams.get('state') ?? '';
+          await app.subscriptions.finishGeminiUltraOAuth(url.searchParams.get('code') ?? '', state);
+          const s = app.settings.get();
+          if (!s.providers.some((p) => p.id === 'gemini-sub')) {
+            const preset = PROVIDER_PRESETS.find((p) => p.id === 'gemini-sub');
+            if (preset) app.settings.update({ providers: [...s.providers, { ...preset }] });
+          }
+        } catch (err) {
+          result = 'failed';
+          console.warn(`gemini ultra sign-in: ${(err as Error).message}`);
+        }
+      }
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...SECURITY_HEADERS });
+      return void res.end(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/#gemini-ultra=${result}"><title>Google Gemini</title><p>Back to the app… <a href="/#gemini-ultra=${result}">continue</a></p>`);
     }
 
     // M1: Microsoft sends the browser back here (the same one-time `state` proof as Google above).

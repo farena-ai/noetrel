@@ -72,7 +72,7 @@ test('8.0.0 Phase 3: Mega-page sub-tabs classify headings cleanly and wire revea
 });
 
 test('8.0.0 Phase 4: All 6 Guided Setup Steppers map to real Settings pages or Community tabs', () => {
-  assert.equal(guidesMod.GUIDED_SETUPS.length, 6);
+  assert.equal(guidesMod.GUIDED_SETUPS.length, 7);
   const pageIds = new Set([...html.matchAll(/data-page="([\w-]+)"/g)].map((m) => m[1]));
   const commTabs = new Set(['pulse', 'hangouts', 'board', 'council', 'mind', 'podcast', 'lab', 'house', 'settings']);
   for (const g of guidesMod.GUIDED_SETUPS) {

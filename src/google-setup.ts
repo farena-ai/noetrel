@@ -62,11 +62,11 @@ export function setupSteps(redirect: string): SetupStep[] {
     },
     {
       id: 'apis',
-      title: 'Turn on the Google Calendar API and the Gmail API',
+      title: 'Turn on the Google Calendar, Gmail, Drive and Workspace MCP APIs',
       open: 'https://console.cloud.google.com/apis/library/calendar-json.googleapis.com',
-      how: 'Press Enable on the Google Calendar API page. Then open https://console.cloud.google.com/apis/library/gmail.googleapis.com and press Enable there too (both pages then show "API Enabled" or a Manage button).',
-      here: (p) => CONSOLE(p) && /\/apis\/(?:library|api)\/(?:calendar-json|gmail)\.googleapis\.com/.test(path(p.url)),
-      done: (p) => CONSOLE(p) && /gmail\.googleapis\.com/.test(path(p.url)) && /\bAPI enabled\b|\bManage\b|\bDisable API\b/i.test(words(p)),
+      how: 'Press Enable on Google Calendar API, then enable Gmail API (gmail.googleapis.com), Gmail MCP API (gmailmcp.googleapis.com), Calendar MCP API (calendarmcp.googleapis.com), and Drive MCP API (drivemcp.googleapis.com) so the app is ready for Google\u2019s February 2027 Workspace MCP requirement.',
+      here: (p) => CONSOLE(p) && /\/apis\/(?:library|api)\/(?:calendar-json|gmail|gmailmcp|calendarmcp|drivemcp|drive)\.googleapis\.com/.test(path(p.url)),
+      done: (p) => CONSOLE(p) && /(?:gmail|gmailmcp|calendarmcp|drivemcp)\.googleapis\.com/.test(path(p.url)) && /\bAPI enabled\b|\bManage\b|\bDisable API\b/i.test(words(p)),
     },
     {
       id: 'branding',
@@ -86,9 +86,9 @@ export function setupSteps(redirect: string): SetupStep[] {
     },
     {
       id: 'client',
-      title: 'Make the Web client with Sara\u2019s redirect address',
+      title: 'Make the AI-powered agent Web client with Sara\u2019s redirect addresses',
       open: 'https://console.cloud.google.com/auth/clients/create',
-      how: `Application type: Web application. Name: "${BRAND}". Under "Authorized redirect URIs" press Add URI and type exactly ${redirect} (nothing else). Press Create. Google then shows the Client ID and Client secret: don't read the secret out; leave that window open for the person.`,
+      how: `Application type: Web application. Name: "${BRAND}". Check "Use this client for an AI-powered agent" (required for Google Workspace MCP). Under "Authorized redirect URIs" add BOTH ${redirect} AND ${redirect.replace(/\/api\/google\/callback$/, '/api/mcp-oauth/callback')}. Press Create. Google then shows the Client ID and Client secret: don't read the secret out; leave that window open for the person.`,
       here: (p) => CONSOLE(p) && /\/auth\/clients|\/apis\/credentials\/oauthclient/.test(path(p.url)),
       done: (p) => CONSOLE(p) && /OAuth client created|Client secret/i.test(words(p)),
     },

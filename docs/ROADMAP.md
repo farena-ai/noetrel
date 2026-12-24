@@ -1,5 +1,10 @@
 # Roadmap
 
+## 8.1.0 — Google Gemini Subscriptions & Google Workspace MCP Compliance (Feb 2027 Ready)
+
+- Add compliant Google Gemini subscription & API support via Google's official `@google/gemini-cli` (Free, AI Pro, AI Ultra), a built-in Google AI Studio preset, and a partner-ready Google AI Ultra 3P OAuth PKCE flow (`cloudcode.agent.inference`).
+- Add Google Workspace MCP compliance ahead of February 1, 2027: official Gmail, Calendar and Drive remote MCP servers with HITL approvals and optional `/mcp/v1self`, AI-powered agent OAuth client guidance, dual-mode upgrade from legacy REST, hard ≤ 30-day retention cap enforced automatically, purge-on-disconnect, and live compliance visibility across Health/Doctor, Safety check-up and the Guided Setup Hub.
+
 ## 8.0.1 — Minor-Safety False-Positive Relief for Discord, Group Rooms & Normal Adult Chat
 
 - Replace bare profanity triggers with explicit sexual-usage detection and broaden non-sexual exclusions (everyday idioms, tech terms, musical keys, inanimate ages and first-person past anecdotes) while keeping direct underage sexual violations strictly hard-blocked everywhere.

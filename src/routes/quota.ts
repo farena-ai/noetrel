@@ -34,6 +34,7 @@ export const USAGE_PAGES: Record<QuotaKind, string> = {
   chatgpt: USAGE_URL,
   claude: 'https://claude.ai/settings/usage',
   grok: 'https://accounts.x.ai/',
+  gemini: 'https://aistudio.google.com/usage',
   'ollama-cloud': 'https://ollama.com/settings',
 };
 
@@ -151,6 +152,9 @@ export function createQuotaRoutes(ctx: RouteCtx, opts: { fetch?: typeof fetch } 
       } else if (p.kind === 'grok-cli' && subsAllowed) {
         if (!subs?.grokStatus().signedIn) continue;
         await add(p, 'grok', p.id);
+      } else if (p.kind === 'gemini-cli' && subsAllowed) {
+        if (!subs?.geminiStatus().signedIn) continue;
+        await add(p, 'gemini', p.id);
       } else if (isOllamaCloud(p)) {
         const apiKey = app.vault.get(vaultKeyFor(p.id));
         if (!apiKey) continue;

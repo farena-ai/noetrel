@@ -1,7 +1,9 @@
 // Subscription models through the vendors' own command-line programs:
 //   Claude: Claude Code (`claude -p`), signed in with the owner's `claude setup-token` token.
 //   Grok:   Grok CLI (`grok -p`), signed in with `grok login --device-auth` (from Settings).
-// Both are run as plain model calls: their built-in tools are switched off and Sara's tools are
+//   Gemini: Google Gemini CLI (`gemini -p`), signed in with Google's official CLI OAuth (or an
+//           approved Google AI Ultra 3P partner OAuth client / Gemini API key).
+// All are run as plain model calls: their built-in tools are switched off and Sara's tools are
 // offered through an MCP bridge (src/agent-bridge.ts). A tool call pauses the CLI while Sara's
 // normal turn loop runs the tool (approvals, sandbox, receipts); the next stream() call with the
 // tool results resumes the same process.
@@ -9,7 +11,7 @@ import { agentInstallHint } from '../platform.ts';
 import { assertOnline } from '../net-guard.ts';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { closeSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
@@ -27,7 +29,11 @@ const IDLE_KILL_MS = 35 * 60_000;
 export const CALL_SETTLE_MS = 400;
 const TRANSCRIPT_CHARS = 60_000;
 
-export type AgentKind = 'claude' | 'grok';
+export type AgentKind = 'claude' | 'grok' | 'gemini';
+/** Official Google Gemini CLI models offered when signed in (free, Google AI Pro, Google AI Ultra). */
+export const GEMINI_FALLBACK = ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3-pro-preview', 'gemini-3-flash-preview'];
+/** Built-in Gemini CLI tools excluded so only Sara's sandboxed/approved MCP tools can run. */
+const GEMINI_EXCLUDED_TOOLS = ['run_shell_command', 'write_file', 'replace', 'read_file', 'list_directory', 'glob', 'search_file_content', 'web_fetch', 'google_web_search'];
 
 export interface AgentRuntime {
   kind: AgentKind;
@@ -320,6 +326,12 @@ export class CliAgentProvider implements Provider {
     // Phase 67: these programs talk to their vendor directly: never in private local mode.
     assertOnline(this.config.label);
     if (this.#rt.kind === 'claude') return claudeModels(this.#rt.bin);
+    if (this.#rt.kind === 'gemini') {
+      const env = this.#rt.env();
+      const hasCreds = existsSync(join(this.#rt.home, '.gemini', 'oauth_creds.json')) || Boolean(env.GEMINI_API_KEY || env.GOOGLE_GENAI_API_KEY || env.GOOGLE_OAUTH_ACCESS_TOKEN);
+      if (!hasCreds) throw new ProviderError(en('Google Gemini is not signed in. Settings → Subscriptions → Sign in to Google Gemini.'), 401);
+      return [...GEMINI_FALLBACK];
+    }
     const out = await this.#run(['models'], 30_000);
     if (/not authenticated/i.test(out)) throw new ProviderError(en('Grok is not signed in. Settings → Subscriptions → Sign in to Grok.'), 401);
     const models = [...out.matchAll(/^\s*[*-]\s+([\w.-]+)/gm)].map((m) => m[1]);
@@ -367,7 +379,8 @@ export class CliAgentProvider implements Provider {
       const t = setTimeout(() => p.kill(), timeoutMs);
       p.on('error', (e) => {
         clearTimeout(t);
-        rej(new ProviderError(`${this.config.label} isn't installed on this server (${e.message}). ${agentInstallHint()}`));
+        const hint = this.#rt.kind === 'gemini' ? 'Install @google/gemini-cli (npm i -g @google/gemini-cli) or set SARA_GEMINI_BIN.' : agentInstallHint();
+        rej(new ProviderError(`${this.config.label} isn't installed on this server (${e.message}). ${hint}`));
       });
       p.on('close', () => {
         clearTimeout(t);
@@ -433,6 +446,7 @@ export class CliAgentProvider implements Provider {
     const s = new Session();
     sessions.set(s.id, s);
     const grok = this.#rt.kind === 'grok';
+    const gemini = this.#rt.kind === 'gemini';
     const selfSearch = grok && req.selfSearch === true;
     const tools = this.#rt.tools ? (req.tools ?? []) : [];
     const cli = toCliPrompt(req.messages);
@@ -448,9 +462,9 @@ export class CliAgentProvider implements Provider {
     s.files.push(sysFile);
     let bridgeEnv: Record<string, string> = {};
     let mcpFile: string | undefined;
-    // Grok reads MCP servers from ./.grok/config.toml, so each Grok turn runs in its own folder.
+    // Grok and Gemini CLI turns each run in their own isolated folder.
     let cwd = this.#rt.tmpDir;
-    if (this.#rt.kind === 'grok') {
+    if (grok || gemini) {
       cwd = join(this.#rt.tmpDir, `agent-${s.id}`);
       mkdirSync(cwd, { recursive: true, mode: 0o700 });
       s.files.push(cwd);
@@ -459,16 +473,20 @@ export class CliAgentProvider implements Provider {
       const { port, token } = await this.#bridge(s, tools);
       bridgeEnv = { SARA_BRIDGE_URL: `http://127.0.0.1:${port}`, SARA_BRIDGE_TOKEN: token };
       const bridgeArgs = ['--disable-warning=ExperimentalWarning', BRIDGE];
-      if (this.#rt.kind === 'grok') {
+      if (grok) {
         // Grok only loads MCP servers from configs it trusts (its own home), so the "sara" server is
         // registered there once; this turn's address is in the turn folder (and the environment).
         ensureGrokBridge(this.#rt.home, process.execPath, bridgeArgs);
         writeFileSync(join(cwd, '.sara-bridge.json'), JSON.stringify({ url: bridgeEnv.SARA_BRIDGE_URL, token: bridgeEnv.SARA_BRIDGE_TOKEN }), { mode: 0o600 });
+      } else if (gemini) {
+        ensureGeminiBridge(this.#rt.home, process.execPath, bridgeArgs, bridgeEnv);
       } else {
         mcpFile = join(this.#rt.tmpDir, `agent-${s.id}-mcp.json`);
         writeFileSync(mcpFile, JSON.stringify({ mcpServers: { sara: { type: 'stdio', command: process.execPath, args: bridgeArgs, env: bridgeEnv } } }), { mode: 0o600 });
         s.files.push(mcpFile);
       }
+    } else if (gemini) {
+      ensureGeminiBridge(this.#rt.home);
     }
     // S2: how hard to think (ChatRequest.reasoning), where the CLI and the model take it. 'none' is
     // the least there is. The bare "haiku" name can still mean a model that has no effort setting.
@@ -478,7 +496,7 @@ export class CliAgentProvider implements Provider {
     // T133 (src/thinking-levels.ts): the word each model takes (Max = its top: max on Claude, xhigh on the
     // Grok models that have it); a level a model refused this session is not sent again.
     const wanted = wireEffort(this.config, req.model, req.reasoning === 'none' ? 'low' : req.reasoning);
-    const effort = wanted && (await this.#knows(this.#rt.kind === 'claude' ? '--effort' : '--reasoning-effort')) ? wanted : undefined;
+    const effort = !gemini && wanted && (await this.#knows(this.#rt.kind === 'claude' ? '--effort' : '--reasoning-effort')) ? wanted : undefined;
     // A3: an answer that must fit a JSON schema (the security review) is held to it by the CLI where
     // it knows --json-schema; the answer then comes whole in the result line (structured_output).
     // Otherwise nothing is sent and the caller reads JSON out of the words, as before.
@@ -496,34 +514,48 @@ export class CliAgentProvider implements Provider {
             ...(effort ? ['--effort', effort] : []),
             ...(schema ? ['--json-schema', schema] : []),
           ]
-        : [
-            '--prompt-file', join(this.#rt.tmpDir, `agent-${s.id}-prompt.txt`),
-            '--output-format', 'streaming-messages-json', '--include-partial-messages',
-            '--system-prompt-override', system,
-            // Built-in tools stay off for real (F12, src/grok-search.ts); Sara's own tools (MCP) are
-            // approved here because Sara's approval cards already ask the owner where her settings say so.
-            ...grokToolArgs({ selfSearch, knowsDisallowed: !this.#noDisallow && (await this.#knows('--disallowed-tools')), knowsDeny: await this.#knows('--deny') }),
-            ...(tools.length ? ['--always-approve'] : ['--permission-mode', 'dontAsk']),
-            '-m', req.model,
-            ...(effort ? ['--reasoning-effort', effort] : []),
-          ];
-    if (this.#rt.kind === 'grok') {
+        : gemini
+          ? [
+              '-p', prompt,
+              '--output-format', 'stream-json',
+              ...(req.model ? ['--model', req.model] : []),
+              ...(tools.length ? ['--yolo'] : []),
+            ]
+          : [
+              '--prompt-file', join(this.#rt.tmpDir, `agent-${s.id}-prompt.txt`),
+              '--output-format', 'streaming-messages-json', '--include-partial-messages',
+              '--system-prompt-override', system,
+              // Built-in tools stay off for real (F12, src/grok-search.ts); Sara's own tools (MCP) are
+              // approved here because Sara's approval cards already ask the owner where her settings say so.
+              ...grokToolArgs({ selfSearch, knowsDisallowed: !this.#noDisallow && (await this.#knows('--disallowed-tools')), knowsDeny: await this.#knows('--deny') }),
+              ...(tools.length ? ['--always-approve'] : ['--permission-mode', 'dontAsk']),
+              '-m', req.model,
+              ...(effort ? ['--reasoning-effort', effort] : []),
+            ];
+    if (grok) {
       writeFileSync(args[1], prompt, { mode: 0o600 });
       s.files.push(args[1]);
     }
-    const proc = spawn(this.#rt.bin, [...(this.#rt.binArgs ?? []), ...args], { env: this.#env({ ...bridgeEnv, ...(grok ? grokSearchEnv(selfSearch) : {}) }), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, cwd });
+    const proc = spawn(this.#rt.bin, [...(this.#rt.binArgs ?? []), ...args], {
+      env: this.#env({ ...bridgeEnv, ...(grok ? grokSearchEnv(selfSearch) : {}), ...(gemini ? { GEMINI_SYSTEM_MD: sysFile, NO_BROWSER: 'true' } : {}) }),
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+      cwd,
+    });
     s.proc = proc;
     if (this.#rt.kind === 'claude') proc.stdin.end(prompt);
     else proc.stdin.end();
     let stderr = '';
     proc.stderr.on('data', (d) => (stderr = (stderr + d).slice(-4000)));
     let sawResult = false;
+    let geminiError = '';
     // A3: with a schema the words are held back until the result: its structured_output is the answer
     // when there is one, the words are when there is not.
     let held = '';
     // T134: the usage fields this reply carried (names only), told to the server log at the result.
     const usageFields: string[] = [];
-    proc.on('error', (e) => s.push({ type: 'fail', message: `${this.config.label} isn't installed on this server (${e.message}). ${agentInstallHint()}` }));
+    const missingHint = this.#rt.kind === 'gemini' ? 'Install @google/gemini-cli (npm i -g @google/gemini-cli) or set SARA_GEMINI_BIN.' : agentInstallHint();
+    proc.on('error', (e) => s.push({ type: 'fail', message: `${this.config.label} isn't installed on this server (${e.message}). ${missingHint}` }));
     createInterface({ input: proc.stdout }).on('line', (line) => {
       let e: Record<string, unknown>;
       try {
@@ -532,6 +564,33 @@ export class CliAgentProvider implements Provider {
         return;
       }
       const type = e.type;
+      // 8.1.0: Official @google/gemini-cli `--output-format stream-json` JSONL events
+      if (gemini) {
+        if (type === 'message' && e.role === 'assistant' && typeof e.content === 'string' && e.content) {
+          s.push({ type: 'text', text: e.content });
+        } else if (type === 'tool_use') {
+          const name = String(e.tool_name ?? e.name ?? '');
+          if (name.startsWith('sara__') || name.startsWith('mcp__sara__')) s.expectCalls(1);
+        } else if (type === 'error') {
+          const msg = String(e.message ?? (e.error as { message?: unknown } | undefined)?.message ?? '');
+          if (msg) geminiError = msg;
+        } else if (type === 'result') {
+          sawResult = true;
+          const st = s.stats;
+          s.push({ type: 'agent_steps', steps: Number((e.stats as { tool_calls?: unknown } | undefined)?.tool_calls) || st.steps, searchTool: 0, useTool: 0, saraCalls: st.saraCalls, selfSearches: 0, builtins: [], ms: Number((e.stats as { duration_ms?: unknown } | undefined)?.duration_ms) || Date.now() - st.t0 });
+          const isErr = e.status === 'error' || e.is_error === true || Boolean(e.error);
+          if (isErr) {
+            const msg = String((e.error as { message?: unknown } | undefined)?.message ?? e.error ?? geminiError ?? stderr).trim();
+            s.push({ type: 'fail', message: friendly(this.config.label, msg) });
+          } else {
+            const stats = (e.stats ?? {}) as { total_tokens?: unknown; input_tokens?: unknown; output_tokens?: unknown };
+            const total = Number(stats.total_tokens) || (Number(stats.input_tokens) || 0) + (Number(stats.output_tokens) || 0);
+            reportReply(this.config.id, total);
+            s.push({ type: 'end' });
+          }
+        }
+        return;
+      }
       // Every whole line except the many text deltas (Grok: anything that might name its pool).
       if (type === 'rate_limit_event' || type === 'result' || (grok && type !== 'stream_event' && type !== 'content_block_delta')) usageFields.push(...usageKeyPaths(e));
       const inner = (type === 'stream_event' ? e.event : type === 'content_block_delta' ? e : undefined) as { type?: string; delta?: { type?: string; text?: string; thinking?: string } } | undefined;
@@ -665,6 +724,30 @@ export function ensureGrokBridge(home: string, command: string, args: string[]):
   if (`${rest ? `${rest}\n\n` : ''}${block}` === cur) return;
   mkdirSync(join(home, '.grok'), { recursive: true, mode: 0o700 });
   writeFileSync(file, `${rest ? `${rest}\n\n` : ''}${block}`, { mode: 0o600 });
+}
+
+/**
+ * 8.1.0: Writes the private `<home>/.gemini/settings.json` for official `@google/gemini-cli`:
+ * excludes all built-in shell/filesystem/web tools so only Sara's sandboxed/approved MCP bridge
+ * can run, and strips any third-party MCP servers.
+ */
+export function ensureGeminiBridge(home: string, command?: string, args: string[] = [], env: Record<string, string> = {}): void {
+  const dir = join(home, '.gemini');
+  const file = join(dir, 'settings.json');
+  let cur: Record<string, unknown> = {};
+  try {
+    const parsed = JSON.parse(readFileSync(file, 'utf8'));
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) cur = parsed as Record<string, unknown>;
+  } catch {
+    /* new settings file */
+  }
+  const next: Record<string, unknown> = {
+    ...cur,
+    tools: { exclude: [...GEMINI_EXCLUDED_TOOLS] },
+    mcpServers: command ? { sara: { command, args, env, trust: true } } : {},
+  };
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  writeFileSync(file, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 });
 }
 
 interface AgentBlock {

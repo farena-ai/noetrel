@@ -146,13 +146,13 @@ export type StreamEvent =
   | { type: 'agent_steps'; steps: number; searchTool: number; useTool: number; saraCalls: number; selfSearches: number; builtins: string[]; ms: number };
 
 /**
- * 'chatgpt' = ChatGPT plan via Sign in with ChatGPT; 'claude-code' / 'grok-cli' = subscription
+ * 'chatgpt' = ChatGPT plan via Sign in with ChatGPT; 'claude-code' / 'grok-cli' / 'gemini-cli' = subscription
  * models through the vendors' official command-line programs.
  */
-export type ProviderKind = 'openai-compatible' | 'anthropic' | 'chatgpt' | 'claude-code' | 'grok-cli';
-export const SUBSCRIPTION_KINDS: readonly ProviderKind[] = ['chatgpt', 'claude-code', 'grok-cli'];
+export type ProviderKind = 'openai-compatible' | 'anthropic' | 'chatgpt' | 'claude-code' | 'grok-cli' | 'gemini-cli';
+export const SUBSCRIPTION_KINDS: readonly ProviderKind[] = ['chatgpt', 'claude-code', 'grok-cli', 'gemini-cli'];
 /** Subscription command-line agents get text only: a photo never reaches them (2.52.1). */
-export const BLIND_KINDS: readonly ProviderKind[] = ['claude-code', 'grok-cli'];
+export const BLIND_KINDS: readonly ProviderKind[] = ['claude-code', 'grok-cli', 'gemini-cli'];
 export const seesPictures = (config: { kind: ProviderKind }): boolean => !BLIND_KINDS.includes(config.kind);
 
 /** Stored provider settings. API keys are never stored here; they live in the encrypted vault. */

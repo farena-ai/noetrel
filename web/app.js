@@ -5735,7 +5735,7 @@ function costFor(pid, model) {
   if (!p) return '';
   if (/(:|-)cloud\b/i.test(model ?? '')) return t('Ollama cloud: part of your Ollama plan');
   if (p.local) return t('Free: runs on your own hardware');
-  if (['chatgpt', 'claude-code', 'grok-cli'].includes(p.kind)) return t('Uses your subscription');
+  if (['chatgpt', 'claude-code', 'grok-cli', 'gemini-cli'].includes(p.kind)) return t('Uses your subscription');
   // T212 P1: the price per million tokens when it is known.
   const price = (jobsUi.prices ?? []).find((x) => x.model === model && (!x.providerId || x.providerId === pid));
   if (price) return t('Paid per use: about ${usd} per million tokens (your API key)', { usd: price.usdPerM.toFixed(2) });
@@ -5818,7 +5818,7 @@ function jobRow(job, cur, opts = {}) {
     if (line) line.textContent = state.defaultModel ? t('Everything uses {model} unless you change a row.', { model: state.defaultModel }) : '';
     const kind = state.providers.providers.find((x) => x.id === pick.sel.value)?.kind;
     // 2.52.1: subscription command-line agents get text only, so a photo never reaches them.
-    if ((job.id === 'vision' || job.id === 'screen') && ['claude-code', 'grok-cli'].includes(kind)) return jobHint(r, t("This one can't see pictures (subscription apps get text only), so photos go to the next model that can. Pick an API, ChatGPT or local model here."), true);
+    if ((job.id === 'vision' || job.id === 'screen') && ['claude-code', 'grok-cli', 'gemini-cli'].includes(kind)) return jobHint(r, t("This one can't see pictures (subscription apps get text only), so photos go to the next model that can. Pick an API, ChatGPT or local model here."), true);
     // Leftover 6: a model its provider's list says takes no pictures is skipped the same way.
     const blind = jobsUi.pictures?.[job.id];
     if (blind && pick.sel.value === blind.providerId && pick.chooser.value() === blind.model) return jobHint(r, blind.usedModel ? t("This model can't take pictures, so photos go to {model}, the next one that can.", { model: `${blind.usedProvider} · ${blind.usedModel}` }) : t("This model can't take pictures, and nothing else connected can. Pick a model that can see here."), true);
@@ -7723,6 +7723,23 @@ function renderSubs(v) {
   $('#sub-grok-out').hidden = !k.signedIn;
   // F12: Grok's own web search, only once it is signed in (the setting itself comes with /settings).
   $('#sub-grok-search-row').hidden = !k.signedIn;
+  // 8.1.0: Google Gemini subscription (official @google/gemini-cli + optional AI Ultra partner OAuth).
+  const gm = v.gemini;
+  if (gm && $('#sub-gemini-status')) {
+    const ultraNote = gm.ultraSignedIn ? (gm.ultraEmail ? t('signed in (AI Ultra OAuth: {email})', { email: gm.ultraEmail }) : t('signed in (AI Ultra OAuth)')) : '';
+    $('#sub-gemini-status').textContent = gm.ultraSignedIn
+      ? ultraNote
+      : gm.signedIn
+        ? t('signed in (Gemini CLI)')
+        : !gm.installed
+          ? t('(Gemini CLI not installed — run npm i -g @google/gemini-cli or use an approved AI Ultra partner client)')
+          : '';
+    $('#sub-gemini-go').hidden = gm.signedIn || !gm.installed;
+    $('#sub-gemini-out').hidden = !gm.signedIn;
+    if ($('#sub-gemini-ultra-id') && gm.ultraClientId && !$('#sub-gemini-ultra-id').value) $('#sub-gemini-ultra-id').value = gm.ultraClientId;
+    if ($('#sub-gemini-ultra-go')) $('#sub-gemini-ultra-go').hidden = !gm.ultraConfigured || gm.ultraSignedIn;
+    if ($('#sub-gemini-ultra-redirect')) $('#sub-gemini-ultra-redirect').textContent = `${location.origin}/api/subscriptions/gemini/ultra/callback`;
+  }
   // T134: one top-bar checkbox per signed-in subscription.
   void renderQuotaChoices($('#sub-quota-list'), api, subErr);
 }
@@ -7863,6 +7880,53 @@ $('#sub-quota').addEventListener('change', async (e) => {
   }
 });
 $('#sub-grok-out').addEventListener('click', async () => renderSubs(await api('/subscriptions/grok/logout', { method: 'POST', body: {} })));
+// 8.1.0: Google Gemini subscription handlers
+$('#sub-gemini-go')?.addEventListener('click', async () => {
+  $('#sub-error').textContent = '';
+  $('#sub-gemini-go').disabled = true;
+  try {
+    const v = await api('/subscriptions/gemini/login', { method: 'POST', body: {} });
+    $('#sub-gemini-link').href = v.login.url;
+    $('#sub-gemini-finish').hidden = false;
+    window.open(v.login.url, '_blank', 'noopener');
+    $('#sub-gemini-code').focus();
+  } catch (err) {
+    subErr(err);
+  } finally {
+    $('#sub-gemini-go').disabled = false;
+  }
+});
+$('#sub-gemini-done')?.addEventListener('click', async () => {
+  $('#sub-error').textContent = '';
+  try {
+    renderSubs(await busyButton($('#sub-gemini-done'), () => api('/subscriptions/gemini/code', { method: 'POST', body: { code: $('#sub-gemini-code').value } })));
+    $('#sub-gemini-code').value = '';
+    $('#sub-gemini-finish').hidden = true;
+    await loadProviders();
+  } catch (err) {
+    subErr(err);
+  }
+});
+$('#sub-gemini-out')?.addEventListener('click', async () => renderSubs(await api('/subscriptions/gemini/logout', { method: 'POST', body: {} })));
+$('#sub-gemini-ultra-save')?.addEventListener('click', async () => {
+  $('#sub-error').textContent = '';
+  try {
+    const v = await api('/subscriptions/gemini/ultra/client', { method: 'PUT', body: { clientId: $('#sub-gemini-ultra-id').value, clientSecret: $('#sub-gemini-ultra-secret').value } });
+    $('#sub-gemini-ultra-secret').value = '';
+    renderSubs(v);
+  } catch (err) {
+    subErr(err);
+  }
+});
+$('#sub-gemini-ultra-go')?.addEventListener('click', async () => {
+  $('#sub-error').textContent = '';
+  try {
+    const { url } = await api('/subscriptions/gemini/ultra/start', { method: 'POST', body: {} });
+    location.href = url;
+  } catch (err) {
+    subErr(err);
+  }
+});
 
 // ---------- health + backups ----------
 const fmtBytes = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
@@ -8523,6 +8587,59 @@ async function loadGoogle() {
   const g = await api('/google').catch(() => null);
   if (!g) return;
   $('#g-redirect').textContent = gRedirect();
+  if ($('#g-mcp-redirect')) $('#g-mcp-redirect').textContent = g.mcpRedirect || `${location.origin}/api/mcp-oauth/callback`;
+  // 8.1.0: Render Google Workspace MCP (February 2027 compliance) panel
+  const wc = g.workspaceCompliance;
+  if (wc && $('#g-workspace-card')) {
+    const badge = $('#gw-badge');
+    badge.textContent = wc.compliant ? t('Compliant — Workspace MCP') : wc.mode === 'mcp' ? t('Finish Workspace MCP setup') : t('Legacy REST — Upgrade before Feb 1, 2027');
+    badge.dataset.state = wc.compliant ? 'ok' : wc.mode === 'mcp' ? 'progress' : 'warn';
+    $('#gw-deadline').textContent = wc.pastDeadline
+      ? t('Feb 1, 2027 deadline active')
+      : t('{n} days until Feb 1, 2027 deadline', { n: wc.daysUntilDeadline });
+    $('#gw-summary').textContent = wc.compliant
+      ? t('Google Workspace MCP is active with an AI-powered agent OAuth client, HITL approvals and 30-day data retention.')
+      : (wc.nextSteps?.[0] ? t(wc.nextSteps[0]) : '');
+    $('#gw-mode').value = wc.mode;
+    $('#gw-agent-flag').checked = Boolean(wc.agentClientConfirmed);
+    if ($('#gw-self-mode')) $('#gw-self-mode').checked = Boolean(wc.selfMode);
+    $('#gw-svc-gmail').checked = wc.services.includes('gmail');
+    $('#gw-svc-calendar').checked = wc.services.includes('calendar');
+    $('#gw-svc-drive').checked = wc.services.includes('drive');
+    $('#gw-provision').textContent = wc.mode === 'legacy' ? t('Upgrade to Google Workspace MCP') : t('Enable Google Workspace MCP');
+    const host = $('#gw-servers');
+    host.replaceChildren();
+    for (const srv of wc.servers) {
+      const row = el('div', 'gw-server-row');
+      const left = el('div', 'gw-server-info');
+      left.append(el('strong', 'small', srv.label), el('span', 'muted small', ` · ${srv.signedIn ? t('signed in') : srv.configured ? t('ready to sign in') : t('not enabled')}`));
+      const right = el('div', 'gw-server-actions');
+      if (srv.configured) {
+        const btn = el('button', srv.signedIn ? 'ghost small' : 'small', srv.signedIn ? t('Sign out') : t('Sign in'));
+        btn.type = 'button';
+        btn.addEventListener('click', async () => {
+          try {
+            if (srv.signedIn) {
+              await api(`/mcp/${encodeURIComponent(srv.id)}/signin`, { method: 'DELETE' });
+              await loadGoogle();
+              await loadMcp();
+            } else {
+              const r = await api(`/mcp/${encodeURIComponent(srv.id)}/signin`, { method: 'POST', body: {} });
+              if (r.url) location.href = r.url;
+            }
+          } catch (err) {
+            $('#gw-summary').textContent = err.message;
+          }
+        });
+        right.append(btn);
+      }
+      row.append(left, right);
+      host.append(row);
+    }
+    const gwsNote = wc.gwsCli?.installed ? ` · ${t('gwscli detected')}` : '';
+    const purgeNote = wc.lastPurgedAt ? ` · ${t('Last purged {when}', { when: new Date(wc.lastPurgedAt).toLocaleDateString() })}` : '';
+    $('#gw-governance').textContent = `${t('Max {n}-day retention on derived Google data · Auto-purges on disconnect · Never used for model training', { n: wc.retentionDays })}${gwsNote}${purgeNote}`;
+  }
   // MAILMULTI: each account's row has Remove; the old one-account sign-out stays only without the list.
   $('#g-connected').hidden = !g.connected || Array.isArray(g.accounts);
   // Signed in before organizing existed: one more permission (gmail.modify) is needed.
@@ -8547,6 +8664,57 @@ async function loadGoogle() {
   }
 }
 $('#g-copy').addEventListener('click', () => navigator.clipboard?.writeText(gRedirect()));
+$('#g-mcp-copy')?.addEventListener('click', () => navigator.clipboard?.writeText($('#g-mcp-redirect')?.textContent || `${location.origin}/api/mcp-oauth/callback`));
+const gwSelectedServices = () => [
+  ...($('#gw-svc-gmail')?.checked ? ['gmail'] : []),
+  ...($('#gw-svc-calendar')?.checked ? ['calendar'] : []),
+  ...($('#gw-svc-drive')?.checked ? ['drive'] : []),
+];
+const saveGoogleWorkspacePrefs = async () => {
+  try {
+    await api('/google/workspace', {
+      method: 'PUT',
+      body: {
+        mode: $('#gw-mode')?.value || 'mcp',
+        agentClientConfirmed: Boolean($('#gw-agent-flag')?.checked),
+        selfMode: Boolean($('#gw-self-mode')?.checked),
+        services: gwSelectedServices(),
+      },
+    });
+    await loadGoogle();
+  } catch (err) {
+    if ($('#gw-summary')) $('#gw-summary').textContent = err.message;
+  }
+};
+$('#gw-mode')?.addEventListener('change', saveGoogleWorkspacePrefs);
+$('#gw-agent-flag')?.addEventListener('change', saveGoogleWorkspacePrefs);
+$('#gw-self-mode')?.addEventListener('change', saveGoogleWorkspacePrefs);
+$('#gw-provision')?.addEventListener('click', async () => {
+  try {
+    const services = gwSelectedServices();
+    await api('/google/workspace/provision', {
+      method: 'POST',
+      body: {
+        services: services.length ? services : ['gmail', 'calendar', 'drive'],
+        agentClientConfirmed: Boolean($('#gw-agent-flag')?.checked),
+        selfMode: Boolean($('#gw-self-mode')?.checked),
+      },
+    });
+    await Promise.all([loadGoogle(), loadMcp()]);
+  } catch (err) {
+    if ($('#gw-summary')) $('#gw-summary').textContent = err.message;
+  }
+});
+$('#gw-purge')?.addEventListener('click', async () => {
+  if (!confirm(t('Purge all cached Google email, calendar and Drive derived data from {brand} now?'))) return;
+  try {
+    const r = await api('/google/workspace/purge', { method: 'POST', body: {} });
+    await loadGoogle();
+    if ($('#gw-summary')) $('#gw-summary').textContent = t('Purged {n} cached Google records.', { n: r.purged?.total ?? 0 });
+  } catch (err) {
+    if ($('#gw-summary')) $('#gw-summary').textContent = err.message;
+  }
+});
 $('#g-save').addEventListener('click', async () => {
   const clientId = $('#g-client-id').value.trim();
   const clientSecret = $('#g-client-secret').value.trim();
@@ -8599,6 +8767,13 @@ globalThis.openSettingsPage = (page) => void openSettings(page);
     if (msg) setTimeout(() => alert(msg), 600);
     // MAILMULTI: an added account shows in the one list right away.
     if (m[1] === 'added') setTimeout(() => void openSettings('ab-mail'), 300);
+  }
+  const gmHash = /^#gemini-ultra=(\w+)/.exec(location.hash);
+  if (gmHash) {
+    history.replaceState(null, '', location.pathname);
+    const msg = { connected: t('Google AI Ultra partner OAuth is connected.'), refused: t('Google AI Ultra sign-in was cancelled.'), failed: t("Google AI Ultra sign-in didn't work. Check your partner OAuth Client ID and try again.") }[gmHash[1]];
+    if (msg) setTimeout(() => alert(msg), 600);
+    setTimeout(() => void openSettings('models-subs'), 300);
   }
 }
 
@@ -10514,6 +10689,7 @@ function providerWhere(p) {
   if (p.kind === 'chatgpt') return 'your ChatGPT plan';
   if (p.kind === 'claude-code') return 'your Claude subscription';
   if (p.kind === 'grok-cli') return 'your Grok subscription';
+  if (p.kind === 'gemini-cli') return 'your Google Gemini subscription';
   let host = '';
   try {
     host = new URL(p.baseUrl).host;
@@ -10525,7 +10701,7 @@ function providerWhere(p) {
   return `${where}${key}`;
 }
 
-const SUBSCRIPTION_KINDS = new Set(['chatgpt', 'claude-code', 'grok-cli']);
+const SUBSCRIPTION_KINDS = new Set(['chatgpt', 'claude-code', 'grok-cli', 'gemini-cli']);
 function fillProviderForm(p) {
   $('#add-provider').open = true;
   $('#p-id').value = p.id ?? '';

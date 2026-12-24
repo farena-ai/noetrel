@@ -141,7 +141,7 @@ export function recommend(cands: Candidate[], current: { providerId?: string; mo
 export function costHint(config: ProviderConfig, model: string): string {
   if (isCloudModelName(model)) return 'Ollama cloud: part of your Ollama plan';
   if (config.local) return 'Free: runs on your own hardware';
-  if (config.kind === 'chatgpt' || config.kind === 'claude-code' || config.kind === 'grok-cli') return 'Uses your subscription';
+  if (config.kind === 'chatgpt' || config.kind === 'claude-code' || config.kind === 'grok-cli' || config.kind === 'gemini-cli') return 'Uses your subscription';
   return 'Paid per use (your API key)';
 }
 
