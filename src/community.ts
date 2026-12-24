@@ -133,6 +133,8 @@ export interface CommunityHangout {
   memberIds: string[];
   dontSpoil: boolean;
   summary: string;
+  synopsis: string;
+  explicit: boolean;
   tokensUsed: number;
   usdUsed: number;
   createdAt: string;
@@ -187,6 +189,7 @@ export interface DigestEntry {
   title: string;
   summary: string;
   refId: string | null;
+  explicit: boolean;
   createdAt: string;
 }
 
@@ -223,7 +226,7 @@ export interface DailyBudgetUsage {
   updatedAt: string;
 }
 
-const COMMUNITY_SCHEMA = defineSchema('community', 2, (db) => {
+const COMMUNITY_SCHEMA = defineSchema('community', 3, (db) => {
   db.exec(`
     CREATE TABLE IF NOT EXISTS community_hangouts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -232,6 +235,8 @@ const COMMUNITY_SCHEMA = defineSchema('community', 2, (db) => {
       member_ids_json TEXT NOT NULL DEFAULT '[]',
       dont_spoil INTEGER NOT NULL DEFAULT 0,
       summary TEXT NOT NULL DEFAULT '',
+      synopsis TEXT NOT NULL DEFAULT '',
+      explicit INTEGER NOT NULL DEFAULT 0,
       tokens_used INTEGER NOT NULL DEFAULT 0,
       usd_used REAL NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
@@ -289,6 +294,7 @@ const COMMUNITY_SCHEMA = defineSchema('community', 2, (db) => {
       title TEXT NOT NULL,
       summary TEXT NOT NULL,
       ref_id TEXT,
+      explicit INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS community_studio_runs (
@@ -308,6 +314,12 @@ const COMMUNITY_SCHEMA = defineSchema('community', 2, (db) => {
       updated_at TEXT NOT NULL
     );
   `);
+  const cols = (table: string) => new Set((db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map((c) => String(c.name)));
+  const hCols = cols('community_hangouts');
+  if (!hCols.has('synopsis')) db.exec("ALTER TABLE community_hangouts ADD COLUMN synopsis TEXT NOT NULL DEFAULT ''");
+  if (!hCols.has('explicit')) db.exec('ALTER TABLE community_hangouts ADD COLUMN explicit INTEGER NOT NULL DEFAULT 0');
+  const dCols = cols('community_digest');
+  if (!dCols.has('explicit')) db.exec('ALTER TABLE community_digest ADD COLUMN explicit INTEGER NOT NULL DEFAULT 0');
 });
 
 type Row = Record<string, string | number | null>;
@@ -395,6 +407,8 @@ export class CommunityStore {
       memberIds: safeJson<string[]>(r.member_ids_json, []),
       dontSpoil: Number(r.dont_spoil) === 1,
       summary: String(r.summary ?? ''),
+      synopsis: String(r.synopsis ?? ''),
+      explicit: Number(r.explicit ?? 0) === 1,
       tokensUsed: Number(r.tokens_used ?? 0),
       usdUsed: Number(r.usd_used ?? 0),
       createdAt: String(r.created_at),
@@ -407,10 +421,18 @@ export class CommunityStore {
     return rows.map((r) => this.getHangout(Number(r.id))!);
   }
 
-  finishHangout(id: number, patch: { summary: string; tokensUsed: number; usdUsed: number; nowIso: string }): CommunityHangout | undefined {
+  finishHangout(
+    id: number,
+    patch: { title?: string; summary: string; synopsis?: string; explicit?: boolean; tokensUsed: number; usdUsed: number; nowIso: string },
+  ): CommunityHangout | undefined {
+    const cur = this.getHangout(id);
+    if (!cur) return undefined;
+    const nextTitle = patch.title && patch.title.trim() ? patch.title.trim().slice(0, 200) : cur.title;
+    const nextSynopsis = patch.synopsis !== undefined ? patch.synopsis.slice(0, 600) : cur.synopsis;
+    const nextExplicit = patch.explicit !== undefined ? (patch.explicit ? 1 : 0) : (cur.explicit ? 1 : 0);
     this.db
-      .prepare('UPDATE community_hangouts SET summary = ?, tokens_used = ?, usd_used = ?, updated_at = ? WHERE id = ?')
-      .run(patch.summary.slice(0, 1200), Math.max(0, Math.round(patch.tokensUsed)), Math.max(0, patch.usdUsed), patch.nowIso, id);
+      .prepare('UPDATE community_hangouts SET title = ?, summary = ?, synopsis = ?, explicit = ?, tokens_used = ?, usd_used = ?, updated_at = ? WHERE id = ?')
+      .run(nextTitle, patch.summary.slice(0, 1200), nextSynopsis, nextExplicit, Math.max(0, Math.round(patch.tokensUsed)), Math.max(0, patch.usdUsed), patch.nowIso, id);
     return this.getHangout(id);
   }
 
@@ -684,30 +706,31 @@ export class CommunityStore {
   }
 
   // ---- Digest ("While You Were Away") ----
-  addDigest(input: { kind: DigestEntry['kind']; title: string; summary: string; refId?: string | null; nowIso: string }): DigestEntry {
+  addDigest(input: { kind: DigestEntry['kind']; title: string; summary: string; refId?: string | null; explicit?: boolean; nowIso: string }): DigestEntry {
+    const exp = input.explicit ? 1 : 0;
     if (input.refId && (input.kind === 'hangout' || input.kind === 'arrival')) {
       const existing = this.db
         .prepare('SELECT id FROM community_digest WHERE kind = ? AND ref_id = ? ORDER BY id DESC LIMIT 1')
         .get(input.kind, input.refId) as Row | undefined;
       if (existing) {
         this.db
-          .prepare('UPDATE community_digest SET title = ?, summary = ?, created_at = ? WHERE id = ?')
-          .run(input.title.slice(0, 200), input.summary.slice(0, 800), input.nowIso, Number(existing.id));
+          .prepare('UPDATE community_digest SET title = ?, summary = ?, explicit = ?, created_at = ? WHERE id = ?')
+          .run(input.title.slice(0, 200), input.summary.slice(0, 800), exp, input.nowIso, Number(existing.id));
         const r = this.db.prepare('SELECT * FROM community_digest WHERE id = ?').get(Number(existing.id)) as Row;
-        return { id: Number(r.id), kind: String(r.kind) as DigestEntry['kind'], title: String(r.title), summary: String(r.summary), refId: r.ref_id ? String(r.ref_id) : null, createdAt: String(r.created_at) };
+        return { id: Number(r.id), kind: String(r.kind) as DigestEntry['kind'], title: String(r.title), summary: String(r.summary), refId: r.ref_id ? String(r.ref_id) : null, explicit: Number(r.explicit ?? 0) === 1, createdAt: String(r.created_at) };
       }
     }
     const res = this.db
-      .prepare('INSERT INTO community_digest (kind, title, summary, ref_id, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(input.kind, input.title.slice(0, 200), input.summary.slice(0, 800), input.refId ?? null, input.nowIso);
+      .prepare('INSERT INTO community_digest (kind, title, summary, ref_id, explicit, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(input.kind, input.title.slice(0, 200), input.summary.slice(0, 800), input.refId ?? null, exp, input.nowIso);
     this.db.prepare('DELETE FROM community_digest WHERE id NOT IN (SELECT id FROM community_digest ORDER BY id DESC LIMIT 120)').run();
     const r = this.db.prepare('SELECT * FROM community_digest WHERE id = ?').get(Number(res.lastInsertRowid)) as Row;
-    return { id: Number(r.id), kind: String(r.kind) as DigestEntry['kind'], title: String(r.title), summary: String(r.summary), refId: r.ref_id ? String(r.ref_id) : null, createdAt: String(r.created_at) };
+    return { id: Number(r.id), kind: String(r.kind) as DigestEntry['kind'], title: String(r.title), summary: String(r.summary), refId: r.ref_id ? String(r.ref_id) : null, explicit: Number(r.explicit ?? 0) === 1, createdAt: String(r.created_at) };
   }
 
   listDigest(limit = 25): DigestEntry[] {
     const rows = this.db.prepare('SELECT * FROM community_digest ORDER BY id DESC LIMIT ?').all(Math.max(1, Math.min(80, limit))) as Row[];
-    return rows.map((r) => ({ id: Number(r.id), kind: String(r.kind) as DigestEntry['kind'], title: String(r.title), summary: String(r.summary), refId: r.ref_id ? String(r.ref_id) : null, createdAt: String(r.created_at) }));
+    return rows.map((r) => ({ id: Number(r.id), kind: String(r.kind) as DigestEntry['kind'], title: String(r.title), summary: String(r.summary), refId: r.ref_id ? String(r.ref_id) : null, explicit: Number(r.explicit ?? 0) === 1, createdAt: String(r.created_at) }));
   }
 }
 
@@ -1288,6 +1311,144 @@ export interface HangoutOptions {
   /** Explicit turn count override (clamped 1..10). */
   turns?: number;
   runModel?: (companion: Companion, messages: ChatMessage[], maxTokens: number) => Promise<{ text: string; tokens: number; usd?: number }>;
+  /** Optional model hook for the 1-shot hangout title/synopsis/explicit recap (used in tests or custom runners). */
+  runRecap?: (messages: ChatMessage[], maxTokens: number) => Promise<{ text: string; tokens: number; usd?: number }>;
+}
+
+const EXPLICIT_DIRECT_RE = /\b(?:blowjob|handjob|cunnilingus|fellatio|oral\s+sex|anal\s+sex|orgasm(?:s|ed|ing)?|climax(?:ed|ing)?|masturbat(?:e|ed|es|ing|ion)|fingering|penetrat(?:e|ed|es|ing|ion)|cumshot|ejaculat(?:e|ed|ing|ion)|threesome|foursome|bdsm|bondage|vibrator|dildo|butt\s*plug|foreplay|dirty\s+talk|erection|hard-?on|clitoris|clit|pussy|vagina|penis|cumming|cummed|making\s+love|make\s+love|having\s+sex|have\s+sex|horny|dripping\s+wet|soaked\s+for|rock\s+hard|want\s+you\s+inside|deep\s+inside\s+(?:me|her|him)|straddl(?:e|ed|ing)\s+(?:me|him|her|my|his|her))\b/i;
+const EXPLICIT_COCK_RE = /\b(?:his|my|your|a|the|hard|thick|throbbing|suck(?:ing)?|lick(?:ing)?|rid(?:e|ing)|strok(?:e|ing)|grab(?:bing)?|touch(?:ing)?)\s+(?:cock|dick)\b|\b(?:cock|dick)\s+(?:inside|deep|hard|throbbing|against|between)\b/i;
+const EXPLICIT_FUCK_RE = /\b(?:fuck|fucking|fucked)\s+(?:me|you|her|him|them|us|each\s+other|hard|harder|slow|slowly|deep|deeply|right\s+here|right\s+now)\b|\b(?:want|need|let\s+me|going\s+to|gonna)\s+to?\s*fuck\b/i;
+const EXPLICIT_BODY_ACT_RE = /\b(?:suck|lick|kiss|bite|nibble|pinch|stroke|grope|spank|slap|squeeze|spread|rub|caress|grind)(?:s|ed|ing)?\s+(?:my|your|her|his|their|each\s+other's)?\s*(?:nipples?|breasts?|boobs?|tits?|ass|inner\s+thighs?|thighs?|crotch|groin|hips)\b/i;
+const EXPLICIT_NUDE_INTIMATE_RE = /\b(?:naked|nude|undress(?:ed|ing)?|clothes\s+off|strip(?:ped|ping)?\s+(?:down|off|naked))\b[\s\S]{0,120}\b(?:bed|skin|kiss(?:ed|ing)?|touch(?:ed|ing)?|press(?:ed|ing)?|sheets|body|bodies|moan(?:ed|ing|s)?|hands|lips)\b|\b(?:bed|skin|kiss(?:ed|ing)?|touch(?:ed|ing)?|press(?:ed|ing)?|sheets|moan(?:ed|ing|s)?)\b[\s\S]{0,120}\b(?:naked|nude|undress(?:ed|ing)?|clothes\s+off|strip(?:ped|ping)?\s+(?:down|off|naked))\b/i;
+const EXPLICIT_MOAN_RE = /\b(?:moan(?:ed|ing|s)?|whimper(?:ed|ing|s)?|arch(?:ed|ing)?\s+(?:my|her|his)\s+back)\b[\s\S]{0,80}\b(?:pleasure|touch|lips|mouth|hands|hips|bed|sheets|harder|deeper|against|under|skin)\b/i;
+
+/**
+ * Detects whether a hangout transcript went sexually explicit / adult NSFW.
+ * Calibrated to avoid false positives on casual profanity or wholesome romance.
+ */
+export function detectExplicitHangout(messages: Array<{ content: string; innerThought?: string | null }>): boolean {
+  for (const m of messages) {
+    const sample = `${m.content ?? ''}\n${m.innerThought ?? ''}`;
+    if (!sample.trim()) continue;
+    if (
+      EXPLICIT_DIRECT_RE.test(sample)
+      || EXPLICIT_COCK_RE.test(sample)
+      || EXPLICIT_FUCK_RE.test(sample)
+      || EXPLICIT_BODY_ACT_RE.test(sample)
+      || EXPLICIT_NUDE_INTIMATE_RE.test(sample)
+      || EXPLICIT_MOAN_RE.test(sample)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** True when a hangout title is still an auto-generated placeholder (e.g. "House Lounge" or "Sara & Stacy"). */
+export function isGenericHangoutTitle(title: string, memberNames: string[] = []): boolean {
+  const clean = title.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!clean || clean === 'house lounge' || clean === 'hangout' || clean === 'between-us hangout') return true;
+  if (memberNames.length >= 2) {
+    const tokens = clean.split(/\s*(?:&|,|\band\b|\+)\s*/i).map((x) => x.trim()).filter(Boolean);
+    const names = new Set(memberNames.map((n) => n.trim().toLowerCase()).filter(Boolean));
+    if (tokens.length >= 2 && tokens.every((tok) => names.has(tok))) return true;
+  }
+  return false;
+}
+
+function cleanLineForRecap(text: string): string {
+  return text
+    .replace(/\*[^*]{1,90}\*/g, ' ')
+    .replace(/[`#*_~]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stripLeadingFiller(text: string, memberNames: string[]): string {
+  let s = cleanLineForRecap(text);
+  // Strip repeated greetings / vocatives like "Hey Stacy, honestly..."
+  for (let i = 0; i < 3; i++) {
+    const before = s;
+    s = s.replace(/^(?:hey|hi|hello|oh|well|so|honestly|actually|wait|haha|heh|ugh|okay|ok|alright|look|listen|you know|man|girl|anyway)\b[\s,!.:—–-]*/i, '');
+    s = s.replace(VOCATIVE_RE, '');
+    for (const name of memberNames) {
+      const esc = name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (esc) s = s.replace(new RegExp(`^${esc}[\\s,!.:—–-]+`, 'i'), '');
+    }
+    if (s === before) break;
+  }
+  return s.trim();
+}
+
+function trimSentence(text: string, maxChars: number): string {
+  const s = text.replace(/\s+/g, ' ').trim();
+  if (s.length <= maxChars) return s;
+  const cut = s.slice(0, maxChars - 1);
+  const lastPunct = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  if (lastPunct >= Math.floor(maxChars * 0.55)) return cut.slice(0, lastPunct + 1).trim();
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > 20 ? cut.slice(0, lastSpace) : cut).trim()}…`;
+}
+
+/** Deterministic concise title derived from actual room content when a hangout has a generic placeholder title. */
+export function deriveFallbackHangoutTitle(msgs: CommunityMessage[], currentTitle: string, memberNames: string[]): string {
+  if (!isGenericHangoutTitle(currentTitle, memberNames) || !msgs.length) return currentTitle;
+  for (const m of msgs) {
+    const stripped = stripLeadingFiller(m.content, memberNames);
+    if (stripped.length < 10) continue;
+    const firstSentence = stripped.split(/(?<=[.!?])\s+/)[0] ?? stripped;
+    const clause = firstSentence.split(/\s*(?:—|--|;|\band then\b|\bbut honestly\b)\s*/i)[0] ?? firstSentence;
+    const words = clause.replace(/^["'“”]+|["'“”]+$/g, '').replace(/[.!?]+$/, '').trim().split(/\s+/).filter(Boolean);
+    if (words.length < 2) continue;
+    const picked = words.slice(0, 8).join(' ');
+    const titled = picked.charAt(0).toUpperCase() + picked.slice(1);
+    return titled.length > 64 ? `${titled.slice(0, 61).trimEnd()}…` : titled;
+  }
+  return currentTitle;
+}
+
+/** Deterministic crisp 1–2 sentence synopsis of what happened in the room. */
+export function buildQuickSynopsis(msgs: CommunityMessage[], memberNames: string[], maxChars = 240): string {
+  if (!msgs.length) return 'Quiet moment — no replies generated.';
+  const first = msgs[0]!;
+  const last = msgs.length > 1 ? msgs.at(-1)! : null;
+  const openText = trimSentence(stripLeadingFiller(first.content, memberNames) || cleanLineForRecap(first.content), 115);
+  if (!last) return trimSentence(`${first.speakerName}: ${openText}`, maxChars);
+  const closeText = trimSentence(stripLeadingFiller(last.content, memberNames) || cleanLineForRecap(last.content), 115);
+  if (!closeText || closeText.toLowerCase() === openText.toLowerCase()) {
+    return trimSentence(`${memberNames.join(' & ')} talked about ${openText}`, maxChars);
+  }
+  return trimSentence(`${first.speakerName} brought up ${openText.replace(/\.$/, '')}. ${last.speakerName} followed with ${closeText}`, maxChars);
+}
+
+function parseRecapJson(raw: string): { title?: string; synopsis?: string; explicit?: boolean } | null {
+  const cleaned = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^```(?:json)?\s*|\s*```$/gim, '').trim();
+  const match = /\{[\s\S]*\}/.exec(cleaned);
+  if (!match) return null;
+  try {
+    const parsed = JSON.parse(match[0]) as Record<string, unknown>;
+    const title = typeof parsed.title === 'string' ? parsed.title.replace(/\s+/g, ' ').trim().slice(0, 90) : undefined;
+    const synopsis = typeof parsed.synopsis === 'string' ? parsed.synopsis.replace(/\s+/g, ' ').trim().slice(0, 280) : undefined;
+    const explicit = typeof parsed.explicit === 'boolean' ? parsed.explicit : undefined;
+    return { title, synopsis, explicit };
+  } catch {
+    return null;
+  }
+}
+
+/** Enriches a stored hangout (including pre-v3 legacy rows) with derived title, quick synopsis, and explicit flag. */
+export function enrichHangoutRecord(store: CommunityStore, h: CommunityHangout, memberNames: string[]): CommunityHangout {
+  if (h.synopsis && (!isGenericHangoutTitle(h.title, memberNames) || h.dontSpoil || h.kind === 'arrival')) {
+    return h;
+  }
+  const msgs = store.messagesOf(h.id);
+  if (!msgs.length) return h;
+  const explicit = h.explicit || detectExplicitHangout(msgs);
+  const synopsis = h.synopsis || buildQuickSynopsis(msgs, memberNames);
+  const title = (!h.dontSpoil && h.kind !== 'arrival' && isGenericHangoutTitle(h.title, memberNames))
+    ? deriveFallbackHangoutTitle(msgs, h.title, memberNames)
+    : h.title;
+  return { ...h, title, synopsis, explicit };
 }
 
 /** Stores with a hangout running: one at a time (a slow model, a double click or the timer never overlap, and the caps hold). */
@@ -1529,12 +1690,62 @@ async function runHangout(opts: HangoutOptions): Promise<HangoutRunResult> {
     return { ran: false, messages: existingMsgs, reason: `Model call failed (${label}): ${lastModelError}` };
   }
 
+  const memberNames = picked.map((c) => c.app.persona.name);
   const firstBeat = msgs[0] ? `${msgs[0].speakerName} opened on "${msgs[0].content.replace(/\s+/g, ' ').slice(0, 150)}"` : '';
   const lastBeat = msgs.length > 1 ? `${msgs.at(-1)!.speakerName} wrapped with "${msgs.at(-1)!.content.replace(/\s+/g, ' ').slice(0, 180)}"` : '';
   const summary = msgs.length
-    ? `${picked.map((c) => c.app.persona.name).join(', ')} (${msgs.length} turns) — ${[firstBeat, lastBeat].filter(Boolean).join(' · ')}`
+    ? `${memberNames.join(', ')} (${msgs.length} turns) — ${[firstBeat, lastBeat].filter(Boolean).join(' · ')}`
     : 'Quiet moment — no replies generated.';
-  const updated = opts.store.finishHangout(hangout.id, { summary, tokensUsed: totalTokens, usdUsed: totalUsd, nowIso })!;
+
+  const detExplicit = detectExplicitHangout(msgs);
+  const canUpgradeTitle = !dontSpoil && kind !== 'arrival' && !opts.topic?.trim() && isGenericHangoutTitle(hangout.title, memberNames);
+  let finalTitle = canUpgradeTitle ? deriveFallbackHangoutTitle(msgs, hangout.title, memberNames) : hangout.title;
+  let synopsis = buildQuickSynopsis(msgs, memberNames);
+  let isExplicit = detExplicit;
+
+  // Optional 1-shot fast recap on the dedicated Community model (skipped for scripted `runModel` mocks unless `runRecap` is supplied)
+  const recapRunner = opts.runRecap ?? (!opts.runModel && modelCtx ? modelCtx.runner : null);
+  if (recapRunner && msgs.length >= 2 && !dontSpoil) {
+    const budgetOk = opts.bypassBudgetCheck || opts.store.budgetAllows(opts.cfg, day, nowIso).ok;
+    if (budgetOk) {
+      try {
+        const recapTranscript = msgs.slice(-10).map((m) => `${m.speakerName}: ${m.content.slice(0, 320)}`).join('\n');
+        const recapPrompt: ChatMessage[] = [
+          {
+            role: 'system',
+            content: 'Summarize this companion room conversation as a single JSON object with keys "title", "synopsis", and "explicit". "title": a punchy 4-8 word title describing what actually happened in the room (no quotes, no emojis). "synopsis": 1-2 crisp sentences (max 210 characters) explaining what happened in plain language. "explicit": true ONLY if the conversation became sexually explicit / adult NSFW (false for casual swearing or innocent banter). Return JSON only.',
+          },
+          { role: 'user', content: `Participants: ${memberNames.join(', ')}\n\n${recapTranscript}` },
+        ];
+        const recapRes = await recapRunner(recapPrompt, 220);
+        const rTok = recapRes.tokens || 0;
+        const rUsd = ('usd' in recapRes && typeof recapRes.usd === 'number' ? recapRes.usd : undefined) ?? estimateUsd(rTok);
+        totalTokens += rTok;
+        totalUsd += rUsd;
+        if (rTok > 0 || rUsd > 0) opts.store.recordBudget(day, { tokens: rTok, usd: rUsd }, nowIso);
+        const parsedRecap = parseRecapJson(recapRes.text);
+        if (parsedRecap) {
+          if (canUpgradeTitle && parsedRecap.title && parsedRecap.title.length >= 4 && !detectMinorSexualContent(parsedRecap.title)) {
+            finalTitle = parsedRecap.title;
+          }
+          if (parsedRecap.synopsis && parsedRecap.synopsis.length >= 10 && !detectMinorSexualContent(parsedRecap.synopsis)) {
+            synopsis = parsedRecap.synopsis;
+          }
+          if (parsedRecap.explicit === true) isExplicit = true;
+        }
+      } catch { /* fallback to deterministic recap */ }
+    }
+  }
+
+  const updated = opts.store.finishHangout(hangout.id, {
+    title: finalTitle,
+    summary,
+    synopsis,
+    explicit: isExplicit,
+    tokensUsed: totalTokens,
+    usdUsed: totalUsd,
+    nowIso,
+  })!;
 
   // Optional: post to House Noticeboard or Sandbox Side Projects ONLY on clear, intentional group plans/votes/builds (no casual chatter spam)
   let boardItem: HouseBoardItem | undefined;
@@ -1543,7 +1754,7 @@ async function runHangout(opts: HangoutOptions): Promise<HangoutRunResult> {
   if (evalMsgs.length >= 2) {
     const combined = evalMsgs.map((m) => m.content).join(' ');
     const explicitBoardIntent = /\b(?:let(?:['’]s| us)\s+(?:plan|build|vote|organize|schedule|draft|make a)|we should\s+(?:plan|build|vote|put (?:this|that|it) on the board)|put (?:this|that|it) on the (?:board|noticeboard)|call a vote|take a vote|vote on the|surprise project)\b/i.test(combined);
-    const boardTitle = title.slice(0, 80);
+    const boardTitle = finalTitle.slice(0, 80);
     const alreadyOnBoard = opts.store.listBoard(30).some((b) => b.status === 'open' && b.title.toLowerCase() === boardTitle.toLowerCase());
     if (explicitBoardIntent && !isOpenLounge && !alreadyOnBoard) {
       const lead = picked[openerIndex % picked.length]!;
@@ -1560,15 +1771,15 @@ async function runHangout(opts: HangoutOptions): Promise<HangoutRunResult> {
     const explicitProjectIntent = /\b(?:let(?:['’]s| us)\s+(?:build|write|draft|create|code|prototype)|start a (?:project|prototype|draft|story|sketch)|build a (?:tool|prototype|app|sketch|story)|surprise project|naming it:\s*\*\*)/i.test(combined);
     if (opts.cfg.allowSandboxProjects && explicitProjectIntent) {
       const md = [
-        `# ${title}`,
-        `_Created autonomously on ${day} by ${picked.map((c) => c.app.persona.name).join(', ')}_`,
+        `# ${finalTitle}`,
+        `_Created autonomously on ${day} by ${memberNames.join(', ')}_`,
         '',
         ...(dontSpoil ? ['A surprise is being planned. The talk is in Between-Us Hangouts, behind "Reveal".'] : msgs.map((m) => `**${m.speakerName}:** ${m.content}`)),
       ].join('\n');
       project = opts.store.upsertProject({
-        title,
-        description: dontSpoil ? 'Part of a surprise.' : summary.slice(0, 260),
-        authors: picked.map((c) => c.app.persona.name),
+        title: finalTitle,
+        description: dontSpoil ? 'Part of a surprise.' : synopsis.slice(0, 260),
+        authors: memberNames,
         status: 'active',
         file: { name: 'notes.md', content: md },
         nowIso,
@@ -1592,9 +1803,10 @@ async function runHangout(opts: HangoutOptions): Promise<HangoutRunResult> {
 
   opts.store.addDigest({
     kind: kind === 'arrival' ? 'arrival' : 'hangout',
-    title: dontSpoil ? `🤫 Surprise session (${picked.map((c) => c.app.persona.name).join(', ')})` : title,
-    summary: dontSpoil ? 'Your companions had a "Don’t spoil me" session. Open Between-Us Hangouts to peek if you want.' : summary,
+    title: dontSpoil ? `🤫 Surprise session (${memberNames.join(', ')})` : finalTitle,
+    summary: dontSpoil ? 'Your companions had a "Don’t spoil me" session. Open Between-Us Hangouts to peek if you want.' : synopsis,
     refId: String(updated.id),
+    explicit: isExplicit,
     nowIso,
   });
 
@@ -1749,6 +1961,42 @@ export function buildGlassHousePulse(cm: CompanionManager, store: CommunityStore
     }
   }
 
+  const hangoutList = store.listHangouts(50);
+  const hangoutById = new Map<number, CommunityHangout>();
+  const enrichedHangouts = hangoutList.map((h) => {
+    const names = h.memberIds.map((id) => cm.get(id)?.app.persona.name ?? id);
+    const enriched = enrichHangoutRecord(store, h, names);
+    hangoutById.set(enriched.id, enriched);
+    return enriched;
+  });
+
+  const digest = store.listDigest(20).map((d) => {
+    if ((d.kind === 'hangout' || d.kind === 'arrival') && d.refId) {
+      const h = hangoutById.get(Number(d.refId));
+      if (h) {
+        if (h.dontSpoil) return { ...d, explicit: d.explicit || h.explicit };
+        return {
+          ...d,
+          title: h.title || d.title,
+          summary: h.synopsis || d.summary,
+          explicit: d.explicit || h.explicit,
+        };
+      }
+    }
+    return d;
+  });
+
+  const recentHangouts = enrichedHangouts.slice(0, 6).map((h) => ({
+    id: h.id,
+    title: h.dontSpoil ? `🤫 Surprise session (${h.memberIds.map((id) => cm.get(id)?.app.persona.name ?? id).join(', ')})` : h.title,
+    synopsis: h.dontSpoil ? '' : (h.synopsis || h.summary),
+    explicit: h.explicit,
+    dontSpoil: h.dontSpoil,
+    messageCount: store.messageCount(h.id),
+    members: h.memberIds.map((id) => ({ id, name: cm.get(id)?.app.persona.name ?? id })),
+    createdAt: h.createdAt,
+  }));
+
   return {
     settings: cfg,
     strictAgents: strictAgents(),
@@ -1760,11 +2008,12 @@ export function buildGlassHousePulse(cm: CompanionManager, store: CommunityStore
     },
     nodes,
     edges,
-    digest: store.listDigest(20),
+    digest,
+    recentHangouts,
     counts: {
       companions: cm.all().length,
       optedIn: optedInCompanions(cm).length,
-      hangouts: store.listHangouts(50).length,
+      hangouts: hangoutList.length,
       boardOpen: store.listBoard(50).filter((b) => b.status === 'open').length,
       projects: store.listProjects(50).length,
       councils: store.listCouncils(30).length,

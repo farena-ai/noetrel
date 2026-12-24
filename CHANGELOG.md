@@ -3,6 +3,11 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 8.3.1 (2026-12-24)
+
+- New: Between-Us Hangouts & Pulse & Web room titles and quick synopses — autonomous hangouts now generate a descriptive title of what actually happened in the room plus a concise 1–2 sentence synopsis (replacing generic `"House Lounge"` / `"A & B"` placeholders and raw quote dumps), shown on Between-Us Hangout cards, the transcript reader header, the Pulse & Web digest, and a new clickable Latest Hangout strip beneath the Relationship Web.
+- New: Explicit room indicator (**E** badge) — hangouts that went sexually explicit are marked with a bold red **E** badge across Between-Us Hangouts and Pulse & Web (including enriched historical rooms already in your database) while keeping casual swearing and warm banter unmarked and respecting `"Don't spoil me"` surprise shields.
+
 ## 8.3.0 (2026-12-24)
 
 - New: 7 Flagship Native Power Plugins — ships seven original, local-first, MIT-licensed workflow plugins in Settings → Skills & tools → Plugins → Local workflow candidates (`deep-research-workbench`, `trace-observability`, `diagram-studio`, `workspace-hygiene`, `meeting-action-extractor`, `social-content-publisher` and `subscription-drift-radar`), each with full 5-language translations, zero unapproved network/filesystem/model access, explicit `Ask` tool approvals and bounded local storage.

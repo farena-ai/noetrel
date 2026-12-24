@@ -340,6 +340,13 @@ async function renderActiveTab() {
   }
 }
 
+function makeExplicitBadge() {
+  const b = makeEl('span', 'comm-explicit-badge', 'E');
+  b.title = t('Explicit content');
+  b.setAttribute('aria-label', t('Explicit content'));
+  return b;
+}
+
 function renderRelationshipSvg(nodes, edges) {
   const wrap = makeEl('div', 'comm-graph-wrap');
   const svg = svgEl('svg', { class: 'comm-graph-svg', viewBox: '0 0 640 290', role: 'img', 'aria-label': t('Companion relationship web') });
@@ -412,6 +419,31 @@ async function renderPulseTab(body, nextDeps) {
   }
   webCard.append(compRow);
 
+  const latestHangout = (pulse.recentHangouts ?? [])[0];
+  if (latestHangout) {
+    const latestBtn = makeEl('button', 'comm-web-latest');
+    latestBtn.type = 'button';
+    const latestHead = makeEl('div', 'comm-item-head');
+    const latestTitleWrap = makeEl('span', 'comm-title-with-badge');
+    latestTitleWrap.append(
+      makeEl('span', 'comm-pill', t('Latest hangout')),
+      makeEl('strong', 'small', latestHangout.title),
+      ...(latestHangout.explicit ? [makeExplicitBadge()] : []),
+    );
+    latestHead.append(latestTitleWrap, makeEl('span', 'muted small', formatShortTime(latestHangout.createdAt)));
+    const latestText = latestHangout.dontSpoil
+      ? t('Spoiler-shielded surprise session')
+      : (latestHangout.synopsis || '');
+    latestBtn.append(latestHead, ...(latestText ? [makeEl('span', 'comm-hangout-card-synopsis', latestText)] : []));
+    latestBtn.addEventListener('click', () => {
+      selectedHangoutId = Number(latestHangout.id);
+      activeTab = 'hangouts';
+      paintTabBar();
+      void renderActiveTab();
+    });
+    webCard.append(latestBtn);
+  }
+
   // Card 2: Status & Daily Budget Meter
   const budgetCard = makeEl('section', 'comm-card');
   const enabled = Boolean(pulse.settings?.enabled);
@@ -481,9 +513,11 @@ async function renderPulseTab(body, nextDeps) {
     for (const d of items) {
       const li = makeEl('li', 'comm-item');
       const hd = makeEl('div', 'comm-item-head');
+      const titleWrap = makeEl('span', 'comm-title-with-badge');
+      titleWrap.append(makeEl('strong', '', d.title), ...(d.explicit ? [makeExplicitBadge()] : []));
       const meta = makeEl('div', 'comm-row');
       meta.append(makeEl('span', 'comm-pill', d.kind), makeEl('span', 'muted small', formatShortTime(d.createdAt)));
-      hd.append(makeEl('strong', '', d.title), meta);
+      hd.append(titleWrap, meta);
       li.append(hd, makeEl('p', 'small comm-digest-summary', d.summary));
 
       const jumpRow = makeEl('div', 'comm-row');
@@ -601,8 +635,10 @@ async function renderHangoutsTab(body) {
 
     const head = makeEl('div', 'comm-reader-head');
     const titleRow = makeEl('div', 'comm-item-head');
+    const readerTitleWrap = makeEl('span', 'comm-title-with-badge');
+    readerTitleWrap.append(makeEl('h3', 'comm-reader-title', h.title), ...(h.explicit ? [makeExplicitBadge()] : []));
     titleRow.append(
-      makeEl('h3', 'comm-reader-title', h.title),
+      readerTitleWrap,
       makeEl('span', 'comm-pill comm-pill-strong', t('{n} turns · {tok} tok · ${usd}', { n: h.messageCount ?? msgs.length, tok: (h.tokensUsed ?? 0).toLocaleString(), usd: Number(h.usdUsed ?? 0).toFixed(3) })),
     );
     const metaRow = makeEl('div', 'comm-row');
@@ -610,6 +646,8 @@ async function renderHangoutsTab(body) {
       makeEl('span', 'comm-pill', who),
       makeEl('span', 'muted small', formatShortTime(h.createdAt)),
     );
+    const synopsisText = !det.spoilerShielded ? (h.synopsis || h.summary || '') : '';
+    const synopsisEl = synopsisText ? makeEl('p', 'comm-reader-synopsis small', synopsisText) : null;
 
     const actions = makeEl('div', 'comm-row');
     const xrayBtn = makeEl('button', 'ghost small', showAllXray ? t('Collapse Mind X-Ray') : t('Show all Mind X-Ray'));
@@ -624,7 +662,7 @@ async function renderHangoutsTab(body) {
     dirJoinBtn.type = 'button';
     const readerStatus = makeEl('span', 'muted small');
     actions.append(xrayBtn, copyBtn, contBtn, joinBtn, dirJoinBtn, readerStatus);
-    head.append(titleRow, metaRow, actions);
+    head.append(titleRow, metaRow, ...(synopsisEl ? [synopsisEl] : []), actions);
 
     const scroll = makeEl('div', 'comm-reader-scroll');
 
@@ -762,10 +800,18 @@ async function renderHangoutsTab(body) {
     cardBtn.dataset.hid = String(h.id);
     cardBtn.setAttribute('aria-current', h.id === selectedHangoutId ? 'true' : 'false');
     const who = (h.members ?? []).map((m) => m.name).join(', ');
-    cardBtn.append(
+    const cardHead = makeEl('span', 'comm-hangout-card-head');
+    cardHead.append(
       makeEl('span', 'comm-hangout-card-title', h.title),
-      makeEl('span', 'muted small', who),
-      makeEl('span', 'muted small', t('{n} turns · {time}', { n: h.messageCount ?? 0, time: formatShortTime(h.createdAt) })),
+      ...(h.explicit ? [makeExplicitBadge()] : []),
+    );
+    const cardSynopsisText = h.dontSpoil
+      ? t('Spoiler-shielded surprise session')
+      : (h.synopsis || h.summary || '');
+    cardBtn.append(
+      cardHead,
+      ...(cardSynopsisText ? [makeEl('span', 'comm-hangout-card-synopsis', cardSynopsisText)] : []),
+      makeEl('span', 'muted small', `${who} · ${t('{n} turns · {time}', { n: h.messageCount ?? 0, time: formatShortTime(h.createdAt) })}`),
     );
     cardBtn.addEventListener('click', () => {
       selectedHangoutId = h.id;

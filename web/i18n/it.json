@@ -30461,8 +30461,6 @@
 "Open a local group chat with Mind X-Ray enabled, address the second companion by name and send a playful line.": "Apri una chat di gruppo locale con Raggi X mentali attivi, rivolgiti per nome al secondo compagno e invia una battuta leggera.",
 "Reload the group chat and inspect each companion reply and Mind X-Ray thought.": "Ricarica la chat di gruppo e controlla la risposta e il pensiero Raggi X mentali di ciascun compagno.",
 "The addressed companion answers first with distinct voice, zero leaked inner_thought prefixes or false banter corrections, and every companion keeps her Mind X-Ray bubble after reload.": "Il compagno chiamato risponde per primo con voce distinta, senza prefissi inner_thought trapelati o false correzioni sulle battute, e ciascuno mantiene la propria bolla Raggi X mentali dopo il ricaricamento.",
-"Universal public link and media perception across Discord, Telegram and linked group rooms for shortened links, social/video oEmbed cards, GIFs, images, videos and PDFs.": "Percezione universale di link pubblici e media in Discord, Telegram e stanze collegate per link abbreviati, schede oEmbed social e video, GIF, immagini, video e PDF.",
-"Discord embeds now preserve full card text, wait reliably for link unfurls.": "Gli embed di Discord ora mantengono tutto il testo della scheda e attendono in modo affidabile l’anteprima dei link.",
 "Share a shortened link, LinkedIn post, YouTube video or Klipy GIF in a Discord channel where your companion answers.": "Condividi un link abbreviato, un post LinkedIn, un video YouTube o una GIF Klipy in un canale Discord in cui risponde la tua compagna.",
 "Reply to an earlier link message asking what she thinks of it.": "Rispondi a un messaggio precedente con un link chiedendole cosa ne pensa.",
 "Your companion reads the link content and preview image or GIF frames directly and reacts naturally without saying the link cannot be opened.": "La tua compagna legge direttamente il contenuto del link e l’immagine di anteprima o i fotogrammi della GIF e reagisce in modo naturale senza dire che il link non si può aprire.",
@@ -30943,5 +30941,10 @@
 "Subscription & Bill Drift Radar": "Radar abbonamenti e bollette",
 "Track recurring SaaS/bills, detect silent price hikes, flag duplicate categories and calculate annualized savings.": "Traccia SaaS e bollette ricorrenti, rileva rincari silenziosi, segnala categorie duplicate e calcola i risparmi annuali.",
 "Local recurring-charge radar: maintains a personal SaaS and bill ledger in plugin storage, detects price increases across billing cycles, flags duplicate category overlap, highlights upcoming renewals and calculates monthly/annual run-rate.": "Radar locale delle spese ricorrenti: mantiene un registro personale di SaaS e bollette nell’archivio del plugin, rileva aumenti di prezzo tra cicli, segnala sovrapposizioni di categoria, evidenzia i prossimi rinnovi e calcola la spesa mensile/annuale.",
-"Adds radar tool (Ask)": "Aggiunge lo strumento radar (Chiedi)"
+"Adds radar tool (Ask)": "Aggiunge lo strumento radar (Chiedi)",
+"Explicit content": "Contenuto esplicito",
+"Latest hangout": "Ultimo incontro",
+"Spoiler-shielded surprise session": "Sessione a sorpresa protetta dagli spoiler",
+"Between-Us Hangouts & Pulse & Web room titles and quick synopses — autonomous hangouts now generate a descriptive title of what actually happened in the room plus a…": "Titoli e sinossi rapide in Incontri tra loro e Pulse & Rete — gli incontri autonomi ora generano un titolo descrittivo di ciò che è accaduto nella stanza più una…",
+"Explicit room indicator (E badge) — hangouts that went sexually explicit are marked with a bold red E badge across Between-Us Hangouts and Pulse & Web.": "Indicatore stanza esplicita (badge E) — gli incontri diventati sessualmente espliciti mostrano una E rossa in grassetto in Incontri e Pulse & Rete."
 }

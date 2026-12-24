@@ -2,6 +2,23 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "8.3.1",
+   "date": "2026-12-24",
+   "title": "",
+   "items": [
+    {
+     "id": "8-3-1-between-us-hangouts-pulse-web-room",
+     "kind": "new",
+     "text": "Between-Us Hangouts & Pulse & Web room titles and quick synopses — autonomous hangouts now generate a descriptive title of what actually happened in the room plus a…"
+    },
+    {
+     "id": "8-3-1-explicit-room-indicator-e-badge",
+     "kind": "new",
+     "text": "Explicit room indicator (E badge) — hangouts that went sexually explicit are marked with a bold red E badge across Between-Us Hangouts and Pulse & Web."
+    }
+   ]
+  },
+  {
    "version": "8.3.0",
    "date": "2026-12-24",
    "title": "",
@@ -228,29 +245,6 @@
      "owner": true,
      "try": [
       "social-matrix-voice-and-inspector"
-     ]
-    }
-   ]
-  },
-  {
-   "version": "7.16.2",
-   "date": "2026-12-22",
-   "title": "",
-   "items": [
-    {
-     "id": "7-16-2-universal-public-link-and-media",
-     "kind": "new",
-     "text": "Universal public link and media perception across Discord, Telegram and linked group rooms for shortened links, social/video oEmbed cards, GIFs, images, videos and PDFs.",
-     "try": [
-      "discord-link-media-perception"
-     ]
-    },
-    {
-     "id": "7-16-2-discord-embeds-now-preserve-full",
-     "kind": "fixed",
-     "text": "Discord embeds now preserve full card text, wait reliably for link unfurls.",
-     "try": [
-      "discord-link-media-perception"
      ]
     }
    ]

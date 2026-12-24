@@ -12,6 +12,7 @@ import {
   cleanCommunitySettings,
   communitySettingsOf,
   communityStore,
+  enrichHangoutRecord,
   isNoisePersonName,
   makeCommunityModelRunner,
   runAutonomousHangout,
@@ -53,8 +54,8 @@ import { watchPartyHub } from '../watch-party.ts';
 import { formatWorkspaceGitNote, workspaceStatus } from '../workspace-git.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
 
-/** A "Don't spoil me" hangout as the app gets it until he asks to see it: its summary quotes what was said. */
-const shielded = <T extends CommunityHangout>(h: T): T => (h.dontSpoil ? { ...h, summary: '' } : h);
+/** A "Don't spoil me" hangout as the app gets it until he asks to see it: its summary/synopsis quote what was said. */
+const shielded = <T extends CommunityHangout>(h: T): T => (h.dontSpoil ? { ...h, summary: '', synopsis: '' } : h);
 
 export function createCommunityRoutes(ctx: RouteCtx): RouteHandler {
   const { app, opts } = ctx;
@@ -201,11 +202,15 @@ export function createCommunityRoutes(ctx: RouteCtx): RouteHandler {
     // 3. Autonomous Between-Us Hangouts
     if (sub === 'hangouts') {
       if (!p2 && method === 'GET') {
-        const list = store.listHangouts(50).map((h) => ({
-          ...shielded(h),
-          messageCount: store.messageCount(h.id),
-          members: h.memberIds.map((id) => ({ id, name: cm.get(id)?.app.persona.name ?? id })),
-        }));
+        const list = store.listHangouts(50).map((raw) => {
+          const members = raw.memberIds.map((id) => ({ id, name: cm.get(id)?.app.persona.name ?? id }));
+          const h = enrichHangoutRecord(store, raw, members.map((m) => m.name));
+          return {
+            ...shielded(h),
+            messageCount: store.messageCount(h.id),
+            members,
+          };
+        });
         return send(res, 200, { hangouts: list });
       }
       if (p2 === 'run' && !p3 && method === 'POST') {
@@ -296,8 +301,10 @@ export function createCommunityRoutes(ctx: RouteCtx): RouteHandler {
       if (p2 && !p3 && method === 'GET') {
         const id = Number(p2);
         if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Invalid hangout id.');
-        const hangout = store.getHangout(id);
-        if (!hangout) throw new HttpError(404, 'Hangout not found.');
+        const rawHangout = store.getHangout(id);
+        if (!rawHangout) throw new HttpError(404, 'Hangout not found.');
+        const members = rawHangout.memberIds.map((mid) => ({ id: mid, name: cm.get(mid)?.app.persona.name ?? mid }));
+        const hangout = enrichHangoutRecord(store, rawHangout, members.map((m) => m.name));
         const q = new URL(req.url ?? '/', 'http://x').searchParams;
         const reveal = q.get('reveal') === '1';
         const allMsgs = store.messagesOf(id);
@@ -309,7 +316,7 @@ export function createCommunityRoutes(ctx: RouteCtx): RouteHandler {
           hangout: {
             ...(reveal ? hangout : shielded(hangout)),
             messageCount: allMsgs.length,
-            members: hangout.memberIds.map((mid) => ({ id: mid, name: cm.get(mid)?.app.persona.name ?? mid })),
+            members,
           },
           messages,
           boardItems,

@@ -1,5 +1,10 @@
 # Roadmap
 
+## 8.3.1 — Between-Us Hangouts & Pulse & Web Titles, Quick Synopses & Explicit Badge
+
+- Give autonomous Between-Us Hangouts descriptive titles of what actually happened in the room plus concise 1–2 sentence synopses across Between-Us Hangout cards, the transcript reader, Pulse & Web's digest, and a clickable Latest Hangout bar under the Relationship Web.
+- Mark rooms that went explicit with a bold red **E** badge across Between-Us Hangouts and Pulse & Web (including existing rooms) while keeping casual swearing unmarked and preserving `"Don't spoil me"` shields.
+
 ## 8.3.0 — Seven Flagship Native Power Plugins (Local-First, Sandboxed, HITL-Safe)
 
 - Ship seven original MIT-licensed native workflow plugins discoverable in Settings → Skills & tools → Plugins → Local workflow candidates: Deep Research Workbench (`research`), Trace & Observability Inspector (`trace`), Diagram Studio (`diagram`), Workspace Hygiene Doctor (`hygiene`), Meeting Action Extractor (`actions`), Social & Content Publisher (`compose`) and Subscription & Bill Drift Radar (`radar`).
