@@ -56,7 +56,7 @@ import { decideAnyCompanion } from '../group-round.ts';
 import type { GroupRoom } from '../group.ts';
 import { alwaysRespondInChannel, alwaysRespondModelFor, channelAccess, forServer, inviteUrl, refusedReason, refusedWhere, REFUSED_QUIET_MS, serverOf, skipChannel, type DiscordServer, type Overwrite, type PermName } from './discord-servers.ts';
 import { placeExtra } from './place-setup.ts';
-import { discordSocialBroker, DiscordSocialBroker, parseDiscordSocialDirective, secondaryBrokerCue } from './discord-social-broker.ts';
+import { discordSocialBroker, DiscordSocialBroker, isPeerEcho, parseDiscordSocialDirective, secondaryBrokerCue } from './discord-social-broker.ts';
 import { DiscordVoiceSession, type VoiceServerPayload, type VoiceSessionStatus, type VoiceStatePayload, type VoiceUtterance } from './discord-voice.ts';
 import { discordVoiceBroker, DiscordVoiceBroker, secondaryVoiceCue } from './discord-voice-broker.ts';
 import { narrativeStoreOf } from '../narrative-memory.ts';
@@ -2436,7 +2436,8 @@ export class DiscordBridge {
           ...extra,
           socialBroker: {
             role: claim.role,
-            ...(claim.peerReplies.length ? { peers: claim.peerReplies.map((p) => p.name) } : {}),
+            addressed,
+            ...(claim.peerReplies.length ? { peers: claim.peerReplies.map((p) => p.name), peerTexts: claim.peerReplies.map((p) => p.text) } : {}),
           },
         };
         if (claim.role === 'secondary' && claim.peerReplies.length) {
@@ -2866,7 +2867,11 @@ export class DiscordBridge {
       }
       else if (ev.type === 'claim_check') ev.correcting ? (reply = '') : flush();
       else if (ev.type === 'notice') {
-        if (ev.kind !== 'disclosure') sends.push(this.send(channelId, `ℹ️ ${isOwner && ev.key ? this.#tr(ev.key, ev.params) : ev.text}`));
+        // 8.3.3: Keep internal technical notices (fallback, compact) out of shared Discord rooms so they
+        // never leak provider/model internals or break immersion; crisis notices always go everywhere.
+        if (ev.kind === 'crisis' || (ev.kind !== 'disclosure' && where?.place === 'owner-dm')) {
+          sends.push(this.send(channelId, `ℹ️ ${isOwner && ev.key ? this.#tr(ev.key, ev.params) : ev.text}`));
+        }
       }
       else if (ev.type === 'approval' && isOwner) {
         sends.push(
@@ -2921,7 +2926,8 @@ export class DiscordBridge {
         await runOnce(fallbackOpts);
       }
       if (outgoing.length === 1 && !errorLines.size && !roomCrisis && !isSafetyText(outgoing[0]) &&
-          !detectCrisis(content) && !detectMinorSexualContent(content, isOwner ? { owner: true } : { others: true }) && peers.some(p => duplicate(p, outgoing[0]))) {
+          !detectCrisis(content) && !detectMinorSexualContent(content, isOwner ? { owner: true } : { others: true }) &&
+          (peers.some(p => duplicate(p, outgoing[0])) || (extra.socialBroker?.role === 'secondary' && !extra.socialBroker.addressed && extra.socialBroker.peerTexts?.length && isPeerEcho(extra.socialBroker.peerTexts, outgoing[0])))) {
         outgoing.length = 0;
         recordAnalysis(app, 'participation', 'skipped', 'duplicate peer answer');
       }

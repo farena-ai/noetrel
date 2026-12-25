@@ -1,5 +1,10 @@
 # Roadmap
 
+## 8.3.3 — Human-Realism Discord Presence, Handle-Stem Addressing, Speaker Grounding & Anti-Echo
+
+- Let human-to-human Discord messages flow naturally without interruption (handle-stem & direct-imperative addressing), keep owner vs guest speakers cleanly separated in shared rooms, and keep internal fallback notices out of public Discord channels.
+- Make multi-companion Discord rooms feel like real people hanging out: shorter natural texting energy without memory-checklist recaps, recycled jokes or helpdesk offers, plus deterministic secondary-companion anti-echo suppression.
+
 ## 8.3.2 — Discord Continuity, Unified Model Routing & Local-GPU Multi-Companion Stability
 
 - Keep Discord and Telegram channels free of web-only restate stalls, unsolicited Project Brief chatter and mirrored error lines, and ensure Discord follows your modifiable app and companion models consistently across shared rooms.

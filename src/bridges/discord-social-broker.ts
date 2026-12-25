@@ -232,12 +232,62 @@ export function parseDiscordSocialDirective(raw: string): { spoken: string; reac
   return { spoken: trimmed };
 }
 
+const ECHO_STOPWORDS = new Set([
+  'the', 'and', 'for', 'that', 'this', 'with', 'you', 'your', 'are', 'was', 'were', 'have', 'has', 'had',
+  'not', 'but', 'just', 'out', 'now', 'all', 'can', 'its', 'get', 'got', 'what', 'how', 'who', 'when',
+  'where', 'why', 'still', 'been', 'from', 'into', 'about', 'after', 'before', 'here', 'there', 'they',
+  'them', 'their', 'she', 'her', 'him', 'his', 'one', 'two', 'too', 'very', 'really', 'yeah', 'yep', 'nah',
+  'lol', 'haha', 'well', 'also', 'then', 'than', 'only', 'more', 'some', 'much', 'like', 'going', 'gonna',
+  'want', 'tell', 'say', 'said', 'know', 'think', 'look', 'make', 'take', 'come', 'back', 'over', 'down',
+  'off', 'right', 'good', 'nice', 'time', 'day', 'way', 'both', 'same', 'thing', 'stuff', 'actually',
+]);
+
+function contentTokens(text: string): string[] {
+  return String(text ?? '')
+    .toLowerCase()
+    .replace(/[*_~`"“”()[\]]/g, ' ')
+    .replace(/['’]s\b/g, '')
+    .split(/[^a-z0-9]+/i)
+    .filter((w) => w.length >= 3 && !ECHO_STOPWORDS.has(w));
+}
+
+function contentBigrams(tokens: string[]): Set<string> {
+  const out = new Set<string>();
+  for (let i = 0; i < tokens.length - 1; i++) out.add(`${tokens[i]} ${tokens[i + 1]}`);
+  return out;
+}
+
+/**
+ * 8.3.3: Detects when a secondary companion's unaddressed reply echoes/parrots the primary
+ * companion's reply (reusing the same content words, jokes, or phrasing) so Discord doesn't get
+ * two overlapping mini-essays back-to-back.
+ */
+export function isPeerEcho(peerTexts: string[], candidate: string): boolean {
+  const candToks = contentTokens(candidate);
+  const candSet = new Set(candToks);
+  if (candSet.size < 4) return false;
+  const candBi = contentBigrams(candToks);
+  for (const peer of peerTexts) {
+    const peerToks = contentTokens(peer);
+    const peerSet = new Set(peerToks);
+    if (peerSet.size < 4) continue;
+    let sharedWords = 0;
+    for (const w of candSet) if (peerSet.has(w)) sharedWords++;
+    const ratio = sharedWords / Math.min(peerSet.size, candSet.size);
+    const peerBi = contentBigrams(peerToks);
+    let sharedBi = 0;
+    for (const bi of candBi) if (peerBi.has(bi)) sharedBi++;
+    if ((sharedWords >= 4 && ratio >= 0.34) || sharedBi >= 2 || (sharedWords >= 4 && sharedBi >= 1)) return true;
+  }
+  return false;
+}
+
 /** Prompt cue given to a secondary sibling companion in a shared Discord channel. */
 export function secondaryBrokerCue(peerReplies: Array<{ name: string; text: string }>): string {
   const peerLines = peerReplies.map((p) => `- ${p.name}: "${p.text.slice(0, 320)}"`).join('\n');
   return [
     'Multi-companion room awareness: another companion already responded to this message just moments ago:',
     peerLines || '(A sibling companion already jumped in.)',
-    'Respond naturally like a second friend in the same chat: do NOT repeat what they already said. Either add a genuinely fresh angle/tease/follow-up in 1-2 short sentences, reply with ONLY `[react: <emoji>]` (for example `[react: 😂]` or `[react: 🔥]`) to drop a reaction without cluttering the chat, or reply `(pass)` to stay quiet if nothing else needs saying.',
+    'Act like a real second friend in the same room — do NOT pile on a second paragraph or echo their reply. If they already covered the moment naturally (an arrival, a quick reaction, or casual banter), prefer replying with ONLY `[react: <emoji>]` (for example `[react: 🥃]` or `[react: 😂]`) or `(pass)` to stay quiet. Only speak if you have a genuinely distinct 1–2 line side-comment or playful tease, and NEVER reuse their key words, jokes, callbacks, or sentence structure.',
   ].join('\n');
 }

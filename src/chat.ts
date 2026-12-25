@@ -1577,8 +1577,8 @@ export interface TurnOptions {
    * set by the bridge per message), so her exclusivity is decided per author.
    */
   partnerAuthor?: import('./exclusivity.ts').PartnerAuthor;
-  /** 7.17.0: Discord multi-companion social broker coordination metadata (for Turn Inspector). */
-  socialBroker?: { role: string; peers?: string[]; reaction?: string };
+  /** 7.17.0 / 8.3.3: Discord multi-companion social broker coordination metadata (for Turn Inspector & anti-echo). */
+  socialBroker?: { role: string; peers?: string[]; reaction?: string; addressed?: boolean; peerTexts?: string[] };
   /**
    * Phase 78: the run recorder for this turn, passed explicitly (risk 1: an AsyncLocalStorage scope
    * doesn't reliably carry into code the caller's next() resumes). runTurn opens one when unset.

@@ -3,6 +3,12 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 8.3.3 (2026-12-25)
+
+- Fixed: Natural human-to-human Discord etiquette — channel addressing now recognizes handle stems (like `Scott6897` → `Scott`) and direct imperatives (`"Scott try downloading..."`), so companions step back instead of interrupting human conversations while keeping third-person mentions open.
+- Fixed: Speaker grounding & quiet room presence — shared Discord owner-work channels now clearly distinguish the owner from other room members, internal fallback/compact notices stay in owner DMs instead of leaking into public rooms, and casual Discord replies match short texting energy without memory-checklist recaps, recycled jokes or helpdesk offers.
+- Fixed: Secondary-companion anti-echo — tightened the multi-companion broker prompt toward `[react:]` or `(pass)` when a sibling already covered a moment, and added a deterministic peer-echo filter that suppresses redundant paraphrased second replies.
+
 ## 8.3.2 (2026-12-24)
 
 - Fixed: Discord & bridge continuity — casual Discord and Telegram channels no longer stall on web-only restate prompts or spam Project Brief updates, and Discord Always Respond channels now follow your modifiable app and companion models consistently without split-braining shared rooms or mirroring error notices into room history.

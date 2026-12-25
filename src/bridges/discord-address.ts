@@ -5,6 +5,24 @@ type Target = 'self' | 'other' | 'open';
 const normalize = (s: string) => s.normalize('NFKC').toLowerCase().trim();
 const generic = /^(?:i|i'm|i’m|we|it|this|that|they|he|she|my|you|your|one|can|could|did|do|would|will|does|are|is|what|who|where|when|how|why|anybody|anyone|somebody|someone|everybody|everyone|all|guys|folks|people|team|chat|y'all|y’all|here|there|hey|hello|hi|yo|morning|today|tomorrow|yes|no|yeah|yep|nope|well|so|ok|okay|please|thanks|thank|sorry|wait|wow|lol|haha|happy|any|awesome|fantastic|actually|also|anyway|look|listen|right|sure|nice|good|great|cool|fine|damn|shit|fuck|question|update|random|help)$/iu;
 const startsName = (s: string, name: string) => s === name || (s.startsWith(name) && /^[\s,.:!?;…—-]/u.test(s.slice(name.length)));
+// 8.3.3: Third-person reporting/descriptive forms after a person's name stay 'open' ("Scott went home",
+// "Scott is back", "Scott said...", "Scott's bourbon") while direct address/imperatives ("Scott try...",
+// "Scott check this out") yield to the human-to-human exchange as 'other'.
+const thirdPersonAfter = /^(?:['’](?:s|d|ll|ve)\b|\s+(?:is|isn't|isn’t|was|wasn't|wasn’t|were|weren't|weren’t|has|hasn't|hasn’t|had|hadn't|hadn’t|does|doesn't|doesn’t|didn't|didn’t|won't|won’t|can't|can’t|couldn't|couldn’t|wouldn't|wouldn’t|shouldn't|shouldn’t|said|says|told|tells|asked|asks|thinks|thought|wants|wanted|did|went|goes|got|gets|made|makes|left|leaves|came|comes|likes|liked|loves|loved|needs|needed|knows|knew|plays|played|called|sent|posted|found|bought|brought|took|gave|kept|just|still|also|already|never|always|really|actually|probably|definitely|might|may|should|and|&|or)\b)/iu;
+
+function nameVariants(raw: string): string[] {
+  const n = normalize(raw);
+  if (!n || n.length > 64) return [];
+  const out = new Set<string>();
+  if (!generic.test(n)) out.add(n);
+  // Handle stems: "Scott6897" -> "scott", "mike_99" -> "mike"
+  const stem = /^([\p{L}]{3,24})[_\-.]?\d{2,}$/u.exec(n)?.[1];
+  if (stem && !generic.test(stem)) out.add(stem);
+  // First name from multi-word display name: "Scott Jones" -> "scott"
+  const firstWord = /^([\p{L}]{3,24})\s+\p{L}/u.exec(n)?.[1];
+  if (firstWord && !generic.test(firstWord)) out.add(firstWord);
+  return [...out];
+}
 
 export class DiscordAddresses {
   readonly #channels = new Map<string, Map<string, number>>();
@@ -18,11 +36,11 @@ export class DiscordAddresses {
     if (this.#channels.size > 128) this.#channels.delete(this.#channels.keys().next().value!);
     for (const raw of [nickname, ...users.flatMap(u => [u.username, u.global_name])]) {
       if (!raw) continue;
-      const n = normalize(raw);
-      if (!n || generic.test(n) || n.length > 64) continue;
-      names.delete(n);
-      names.set(n, now);
-      if (names.size > 64) names.delete(names.keys().next().value!);
+      for (const n of nameVariants(raw)) {
+        names.delete(n);
+        names.set(n, now);
+        if (names.size > 96) names.delete(names.keys().next().value!);
+      }
     }
   }
 
@@ -47,9 +65,15 @@ export class DiscordAddresses {
     const suffix = /,\s*@?([^,?!.\n]{1,64})[?!.]*$/u.exec(first)?.[1];
     if (suffix && suffix === self) return 'self';
     if (suffix && recent(suffix)) return 'other';
-    for (const n of known?.keys() ?? []) {
-      if (!recent(n) || !startsName(first, n)) continue;
-      if (greeting || /^(?:$|[,!?;:]|\s+(?:can|could|will|would|do|did|are|have|you|please|what|where|why|how)\b)/u.test(first.slice(n.length))) return 'other';
+    const sortedKnown = [...(known?.keys() ?? [])].sort((a, b) => b.length - a.length);
+    for (const n of sortedKnown) {
+      if (!recent(n) || n === self || !startsName(first, n)) continue;
+      const tail = first.slice(n.length);
+      if (greeting || /^(?:$|[,!?;:]|\s+(?:can|could|will|would|do|did|are|have|you|please|what|where|why|how)\b)/u.test(tail)) return 'other';
+      // 8.3.3: Direct imperative address to a known channel member ("Scott try downloading Diablo 4 again")
+      // yields to the human-to-human exchange unless it's third-person reporting ("Scott went home").
+      if (thirdPersonAfter.test(tail)) break;
+      if (/^\s+[\p{L}]/u.test(tail)) return 'other';
     }
     // A previously unseen name needs a stronger cue than a capitalized word.
     const vocative = /^(\p{L}[\p{L}'’-]{1,31})(.*)$/u.exec(lead);

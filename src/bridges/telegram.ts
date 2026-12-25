@@ -100,8 +100,8 @@ export interface TurnExtra {
   alwaysRespondMemory?: boolean;
   /** 4.8.4: disable tools for casual conversational turns (e.g. Discord Always Respond chatter). */
   noTools?: boolean;
-  /** 7.17.0: Discord multi-companion social broker coordination metadata (for Turn Inspector). */
-  socialBroker?: { role: string; peers?: string[]; reaction?: string };
+  /** 7.17.0 / 8.3.3: Discord multi-companion social broker coordination metadata (for Turn Inspector & anti-echo). */
+  socialBroker?: { role: string; peers?: string[]; reaction?: string; addressed?: boolean; peerTexts?: string[] };
 }
 
 export const DEFAULT_TELEGRAM: TelegramSettings = { enabled: false, allowOthers: false, mirror: true, ownerUserIds: [], ownerWorkInGroups: false, nsfwChatIds: [], answerName: false, answerEveryone: false };
