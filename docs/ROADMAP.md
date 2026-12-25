@@ -1,5 +1,10 @@
 # Roadmap
 
+## 8.3.2 — Discord Continuity, Unified Model Routing & Local-GPU Multi-Companion Stability
+
+- Keep Discord and Telegram channels free of web-only restate stalls, unsolicited Project Brief chatter and mirrored error lines, and ensure Discord follows your modifiable app and companion models consistently across shared rooms.
+- Improve local-GPU multi-companion Discord coordination (35s sibling handoff window + shared-room owner banter coordination), stop casual first-person remarks from hijacking the Research route, and automatically rescue hard provider/model errors onto a proven healthy model when no fallback is set.
+
 ## 8.3.1 — Between-Us Hangouts & Pulse & Web Titles, Quick Synopses & Explicit Badge
 
 - Give autonomous Between-Us Hangouts descriptive titles of what actually happened in the room plus concise 1–2 sentence synopses across Between-Us Hangout cards, the transcript reader, Pulse & Web's digest, and a clickable Latest Hangout bar under the Relationship Web.

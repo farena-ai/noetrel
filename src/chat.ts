@@ -666,7 +666,9 @@ export const THINK_LEVEL: Record<'quick' | 'balanced' | 'thorough' | 'max', 'low
 export const RESEARCH_RE = new RegExp(
   [
     '(?:^|[.!?:;,]\\s*|\\b(?:please|pls|can you|could you|would you|will you|you to|to|go|and|then|now)\\s+)research\\b(?!\\s+(?:is|was|shows|says|suggests|paper|papers|lab|team|grant|job)\\b)',
-    '\\b(?:look (?:it |this |that )?up|find out|search (?:the web|online|for)|dig into|compare (?:prices|reviews)|what are people saying)\\b',
+    // 8.3.2: Do not hijack casual first-person remarks ("I have to look up my bookmarks", "I'll find out later") onto the research route.
+    '(?<!\\b(?:i(?:\'ll|\'m| will| would| should| might| may| gotta| got to| have to| need to| want to| plan to| going to| gonna| am going to| was going to| had to| tried to| used to)|(?:have|need|got|had|going|want|plan|trying|supposed|meant|about)\\s+to|gonna|myself\\s+to)\\s+)\\b(?:look (?:it |this |that )?up|find out|search (?:the web|online|for)|dig into)\\b',
+    '\\b(?:compare (?:prices|reviews)|what are people saying)\\b',
     // es, fr, de, pt, it: the same asks (accents optional).
     '(?:^|[.!?:;,¿¡]\\s*|\\s)(?:investiga|investigue|averigua|busca en (?:la web|internet|linea)|(?<!\\b(?:la|une|de|ma|sa|ta|cette|leur)\\s)recherche[sz]?(?=\\s+(?:les|le|la|des|un|une|sur|quels?|quelles?|combien|comment|ce|ces)\\b)|renseigne[- ]toi|cherche (?:sur|en ligne)|recherchiere|recherchier|finde heraus|such(?:e)? im (?:internet|netz|web)|pesquise|pesquisa(?=\\s+(?:sobre|os|as|o|a|quais|qual|como|quanto)\\b)|descubra|procure na (?:web|internet)|ricerca(?=\\s+(?:su|i|le|il|la|quali|quanto|come)\\b)|fai una ricerca|scopri|cerca (?:sul web|online|su internet))(?=\\s|$)',
   ].join('|'),
@@ -3684,7 +3686,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       recordProviderSuccess(provider.config.id, undefined, app.now().getTime(), app.rootDir ?? app.dataDir);
     } catch (err) {
       // C1: what happens after a failed call is src/turn-failure.ts; this loop only does what it says.
-      const f = yield* afterFailedCall({ app, store, conv, signal, cut, provider, model, chain, ci, step, reply, calls, hadTools: tools.length > 0, answered, pendingAttachments: Boolean(pendingImages.length || pendingProof.length || pendingFiles.length), overflowRetries, messages, addAssistantMessage, takeImages, releaseSessionStep }, err);
+      const f = yield* afterFailedCall({ app, store, conv, signal, cut, provider, model, chain, ci, step, reply, calls, hadTools: tools.length > 0, answered, pendingAttachments: Boolean(pendingImages.length || pendingProof.length || pendingFiles.length), overflowRetries, messages, addAssistantMessage, takeImages, releaseSessionStep, rec, empty }, err);
       if (f.kind === 'interrupted') {
         cutReply = true;
         continue;

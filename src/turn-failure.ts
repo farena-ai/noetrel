@@ -63,6 +63,8 @@ export interface FailureEnv {
   addAssistantMessage: (content: string, meta: Record<string, unknown>) => StoredMessage;
   takeImages: () => Record<string, unknown>;
   releaseSessionStep: () => void;
+  rec?: RunRecorder;
+  empty?: EmptyState;
 }
 
 /** The call threw (or was cut): keep what she wrote, try the next model, or say what went wrong. */
@@ -127,16 +129,28 @@ export async function* afterFailedCall(env: FailureEnv, err: unknown): AsyncGene
       }
     }
   }
+  // 8.3.2: if the chain has no configured fallback left on a hard provider error (e.g., renamed/missing
+  // model or temporarily unreachable host), try a proven healthy model once — same R1 rescue as empty replies.
+  const hasPhotosNow = env.messages.some((m) => m.role === 'user' && m.images?.length);
+  const rawErrMsg = (err as Error)?.message ?? '';
+  const isVisionMismatch = hasPhotosNow && /image|vision|multimodal|modalit/i.test(rawErrMsg);
+  let activeChain = chain;
+  if (!reply && !calls.length && !signal.aborted && !isVisionMismatch && ci >= activeChain.length - 1 && env.empty && !env.empty.rescued) {
+    env.empty.rescued = true;
+    const r = rescueChoice(app, conv, activeChain.map((c) => ({ providerId: c.provider.config.id, model: c.model })));
+    if (r) activeChain = [...activeChain, env.rec?.on ? { ...r, provider: env.rec.wrap(r.provider) } : r];
+    debugLine(app.log, () => `turn ${conv.id.slice(0, 8)}: hard error with no fallback left; rescue ${r ? `${r.provider.config.label} (${r.model})` : 'none found'}`);
+  }
   // Phase 38: the model failed or was slow before saying anything: the next one takes over,
   // and the owner is told plainly.
-  if (!reply && !calls.length && !signal.aborted && ci < chain.length - 1) {
+  if (!reply && !calls.length && !signal.aborted && ci < activeChain.length - 1) {
     env.releaseSessionStep();
     const was = `${provider.config.label} (${model})`;
-    const next = chain[ci + 1]!;
+    const next = activeChain[ci + 1]!;
     if (app.modelContext) await app.modelContext.prime(next.provider, next.model, 1000);
     // Phase 61: a template and its values, so the owner reads it in the app's language.
     const slow = err instanceof SlowModelError;
-    debugLine(app.log, () => `turn ${conv.id.slice(0, 8)}: fallback at step ${env.step + 1}: ${was} ${slow ? 'was slow' : `failed (${errorClassOf(err)})`}; now ${next.provider.config.label} (${next.model}), ${ci + 2} of ${chain.length} in the chain`);
+    debugLine(app.log, () => `turn ${conv.id.slice(0, 8)}: fallback at step ${env.step + 1}: ${was} ${slow ? 'was slow' : `failed (${errorClassOf(err)})`}; now ${next.provider.config.label} (${next.model}), ${ci + 2} of ${activeChain.length} in the chain`);
     const key = slow ? en('{was} gave no answer within {seconds} seconds, so {now} took over.') : en('{was} failed: {error}, so {now} took over.');
     const params = { was, now: `${next.provider.config.label} (${next.model})`, ...(slow ? { seconds: (err as SlowModelError).seconds } : { error: (err as Error).message.replace(/\s+/g, ' ').slice(0, 120) }) };
     const note = fill(key, params);
@@ -144,7 +158,7 @@ export async function* afterFailedCall(env: FailureEnv, err: unknown): AsyncGene
     store.addMessage(conv.id, 'notice', `fallback:${note}`, { key, params });
     forgetStats(store.db);
     yield { type: 'notice', kind: 'fallback', text: note, key, params };
-    return { kind: 'retry', ci: ci + 1 };
+    return { kind: 'retry', ci: ci + 1, ...(activeChain !== chain ? { chain: activeChain } : {}) };
   }
   // M8: a later step (after her tools) failing quietly when she already answered: her reply
   // stands, and a red error under it would only confuse. The log keeps it.

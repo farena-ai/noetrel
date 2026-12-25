@@ -3,6 +3,12 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 8.3.2 (2026-12-24)
+
+- Fixed: Discord & bridge continuity — casual Discord and Telegram channels no longer stall on web-only restate prompts or spam Project Brief updates, and Discord Always Respond channels now follow your modifiable app and companion models consistently without split-braining shared rooms or mirroring error notices into room history.
+- Fixed: Multi-companion Discord pacing — raised the sibling broker wait window to 35 seconds so local GPU/GB10 replies finish before secondary companions respond (eliminating duplicate back-to-back essays), deduplicated finish hooks, and extended broker coordination to shared-room owner banter.
+- Fixed: Smart routing & fallback resilience — casual first-person remarks ("have to look up my bookmarks") no longer hijack chats onto the Research model, and hard provider errors (such as a renamed or missing model) without an explicit per-route fallback now rescue cleanly onto a proven healthy model.
+
 ## 8.3.1 (2026-12-24)
 
 - New: Between-Us Hangouts & Pulse & Web room titles and quick synopses — autonomous hangouts now generate a descriptive title of what actually happened in the room plus a concise 1–2 sentence synopsis (replacing generic `"House Lounge"` / `"A & B"` placeholders and raw quote dumps), shown on Between-Us Hangout cards, the transcript reader header, the Pulse & Web digest, and a new clickable Latest Hangout strip beneath the Relationship Web.

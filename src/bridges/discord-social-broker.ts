@@ -56,7 +56,9 @@ export class DiscordSocialBroker {
   constructor(opts: { claimWindowMs?: number; staggerMs?: number; peerWaitMaxMs?: number } = {}) {
     this.#claimWindowMs = opts.claimWindowMs ?? 300;
     this.#staggerMs = opts.staggerMs ?? 2200;
-    this.#peerWaitMaxMs = opts.peerWaitMaxMs ?? 12_000;
+    // 8.3.2: Local GPU / GB10 models routinely take 15-25s per reply; wait up to 35s so secondary
+    // companions receive the primary's actual reply instead of timing out blind and duplicating it.
+    this.#peerWaitMaxMs = opts.peerWaitMaxMs ?? 35_000;
   }
 
   /** Record that a companion's bot has seen/is active in this Discord channel. */
@@ -155,7 +157,9 @@ export class DiscordSocialBroker {
     const entry = this.#claims.get(`${channelId}:${messageId}`);
     if (!entry) return;
     const clean = (replyText ?? '').replace(/\s+/g, ' ').trim().slice(0, 600);
-    if (clean) entry.peerReplies.push({ companionId, name: companionName, text: clean });
+    if (clean && !entry.peerReplies.some((p) => p.companionId === companionId)) {
+      entry.peerReplies.push({ companionId, name: companionName, text: clean });
+    }
     if (entry.primaryId === companionId && !entry.primaryDone) {
       entry.primaryDone = true;
       for (const wake of entry.doneWaiters.splice(0)) wake();

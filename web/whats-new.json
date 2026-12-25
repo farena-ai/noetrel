@@ -2,6 +2,28 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "8.3.2",
+   "date": "2026-12-24",
+   "title": "",
+   "items": [
+    {
+     "id": "8-3-2-discord-bridge-continuity-casual-discord",
+     "kind": "fixed",
+     "text": "Discord & bridge continuity — casual Discord and Telegram channels no longer stall on web-only restate prompts or spam Project Brief updates."
+    },
+    {
+     "id": "8-3-2-multi-companion-discord-pacing-raised-th",
+     "kind": "fixed",
+     "text": "Multi-companion Discord pacing — raised the sibling broker wait window to 35 seconds so local GPU/GB10 replies finish before secondary companions respond."
+    },
+    {
+     "id": "8-3-2-smart-routing-fallback-resilience-casual",
+     "kind": "fixed",
+     "text": "Smart routing & fallback resilience — casual first-person remarks (\"have to look up my bookmarks\") no longer hijack chats onto the Research model."
+    }
+   ]
+  },
+  {
    "version": "8.3.1",
    "date": "2026-12-24",
    "title": "",
@@ -199,52 +221,6 @@
      "owner": true,
      "try": [
       "living-world-podcast-lab-warroom"
-     ]
-    }
-   ]
-  },
-  {
-   "version": "7.17.0",
-   "date": "2026-12-23",
-   "title": "",
-   "items": [
-    {
-     "id": "7-17-0-persistent-per-person-discord-and-telegr",
-     "kind": "new",
-     "text": "Persistent per-person Discord and Telegram social memory with a strict one-way owner privacy wall, paired with a per-person social and intimacy boundary matrix.",
-     "try": [
-      "social-matrix-voice-and-inspector"
-     ]
-    },
-    {
-     "id": "7-17-0-next-level-video-perception-with-public",
-     "kind": "new",
-     "text": "Next-level video perception with public YouTube transcript and chapter extraction plus FFmpeg chronological storyboard contact sheets for uploaded videos and animated…"
-    },
-    {
-     "id": "7-17-0-in-process-multi-companion-discord-socia",
-     "kind": "new",
-     "text": "In-process multi-companion Discord social broker with natural primary/secondary turn handoffs, emoji reactions ([react:...]) and quiet (pass) coordination.",
-     "link": "#view=meetings"
-    },
-    {
-     "id": "7-17-0-one-way-cross-life-social-carryover-into",
-     "kind": "new",
-     "text": "One-way cross-life social carryover into owner one-on-one chats and Living Community hangouts, natural time-aware follow-through check-ins.",
-     "link": "#view=msgs",
-     "owner": true,
-     "try": [
-      "social-matrix-voice-and-inspector"
-     ]
-    },
-    {
-     "id": "7-17-0-harness-wide-scroll-position-preservatio",
-     "kind": "fixed",
-     "text": "Harness-wide scroll position preservation across Today (\"From my inbox\" Dismiss, Accept, Always and Undo), People.",
-     "link": "#view=msgs",
-     "owner": true,
-     "try": [
-      "social-matrix-voice-and-inspector"
      ]
     }
    ]

@@ -24,6 +24,7 @@ import { chatProject, clip, intentDb, intentSettings, postIntentNotice, type Int
 import { markAsked, questionsAddedSince } from './questions.ts';
 import { shapeNote, shapeView } from './shape.ts';
 import { detectTurnIntents } from '../proactive-engine.ts';
+import { channelProjectFor } from '../bridges/rooms.ts';
 
 /** The turn options the helpers look at (a subset of src/chat.ts TurnOptions). */
 export interface IntentTurnOpts {
@@ -43,6 +44,9 @@ export interface IntentTurnOpts {
 export function intentTurnProject(app: AppContext, conv: Conversation, opts: IntentTurnOpts): Project | undefined {
   if (opts.replay || opts.resume || opts.group || opts.externalApp || opts.outside || opts.persist || opts.recorder || conv.private) return undefined;
   if (['api', 'mcp', 'home-assistant', 'alexa'].includes(conv.channel)) return undefined;
+  // 8.3.2: Chat bridges (Discord, Telegram, plugin rooms) are conversational channels, not web
+  // project brief workspaces — unless explicitly in coding mode, never inject brief habits or restate walls.
+  if (channelProjectFor(conv.channel) && conv.mode !== 'coding') return undefined;
   return chatProject(app, conv);
 }
 
@@ -66,6 +70,8 @@ export function queueIntentCard(conversationId: string, card: IntentCard): boole
 /** Restate before work: does this request need it? (shape it running, Go, empty brief, standalone visual design, or a short message: no) */
 function needsRestate(app: AppContext, conv: Conversation, opts: IntentTurnOpts, text: string, projectId: number, brief?: ProjectBrief): boolean {
   if (opts.planGo || opts.noTools) return false;
+  // 8.3.2: Interactive OK/Change restate cards only render in the web/app UI — never stall a bridge chat.
+  if (conv.channel && conv.channel !== 'web') return false;
   const shape = shapeView(app, projectId);
   if (shape?.status === 'active' && shape.conversationId === conv.id) return false;
   const b = brief ?? getBrief(app, projectId);

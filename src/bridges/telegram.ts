@@ -1296,7 +1296,7 @@ export class TelegramBridge {
         }
       }
       flush();
-      copyOwnerTurnToRoom(app, room, content, outgoing.join('\n\n'));
+      copyOwnerTurnToRoom(app, room, content, outgoing.filter((l) => !errorLines.has(l)).join('\n\n'));
     } finally {
       clearInterval(typing);
       timer.modelDone();

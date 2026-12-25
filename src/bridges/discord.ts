@@ -2184,7 +2184,12 @@ export class DiscordBridge {
     }
     if (!isDm && !ownerWork) {
       const explicitMention = Boolean(msg.mentions?.some((u) => u.id === this.#me?.id) || msg.referenced_message?.author?.id === this.#me?.id);
-      const arModel = alwaysPersonality ? alwaysRespondModelFor(cfg, msg.guild_id) : undefined;
+      const rawArModel = alwaysPersonality && !explicitMention && !pictures.length ? alwaysRespondModelFor(cfg, msg.guild_id) : undefined;
+      // 8.3.2: Ignore stale Always Respond overrides whose provider no longer exists, and never
+      // split-brain an owner-work channel onto a different model than the owner uses — Discord
+      // follows the modifiable app/companion models cleanly.
+      const validArProvider = Boolean(rawArModel && this.#app.settings.get().providers.some((p) => p.id === rawArModel.providerId));
+      const arModel = validArProvider && cfg.ownerWorkInServers !== true ? rawArModel : undefined;
       extra = {
         ...extra,
         ...(arModel ? { modelOverride: arModel } : {}),
@@ -2403,8 +2408,9 @@ export class DiscordBridge {
       recordAnalysis(this.#app, 'participation', 'ready', socialRoom ? reason : 'channel rules');
     }
     if (!isDm) extra = await this.#serverExtra(msg, cfg, extra, { isOwner, isBot, asked: heard || text });
-    // 7.17.0: In-process multi-companion Discord social broker (coordinates sibling companions sharing a channel).
-    if (!isDm && !isOwner && !isBot && !detectCrisis(heard || text) && !detectMinorSexualContent(heard || text) && this.#broker.peersInChannel(msg.channel_id) >= 2) {
+    // 7.17.0 / 8.3.2: In-process multi-companion Discord social broker (coordinates sibling companions
+    // sharing a channel on both guest and casual owner banter so they don't post duplicate essays).
+    if (!isDm && !isBot && conv.mode !== 'coding' && !detectCrisis(heard || text) && !detectMinorSexualContent(heard || text) && this.#broker.peersInChannel(msg.channel_id) >= 2) {
       const myId = this.#app.companionId ?? 'main';
       const addressed = Boolean(
         (this.#me?.id && (msg.mentions?.some((u) => u.id === this.#me!.id) || msg.referenced_message?.author?.id === this.#me.id)) ||
@@ -2919,9 +2925,9 @@ export class DiscordBridge {
         outgoing.length = 0;
         recordAnalysis(app, 'participation', 'skipped', 'duplicate peer answer');
       }
-      // 7.17.0: Parse `[react: 😂]`, `[react: 🔥] Nice!`, or `(pass)` directives for human-like Discord presence.
+      // 7.17.0 / 8.3.2: Parse `[react: 😂]`, `[react: 🔥] Nice!`, or `(pass)` directives for human-like Discord presence.
       let reactedEmoji: string | undefined;
-      if (outgoing.length === 1 && !errorLines.size && !roomCrisis && !isSafetyText(outgoing[0]) && conv.partner) {
+      if (outgoing.length === 1 && !errorLines.size && !roomCrisis && !isSafetyText(outgoing[0]) && (conv.partner || extra.socialBroker?.role === 'secondary')) {
         const dir = parseDiscordSocialDirective(outgoing[0]);
         if (dir.reaction && where?.msgId) {
           const ok = await this.#rest('PUT', `/channels/${channelId}/messages/${where.msgId}/reactions/${encodeURIComponent(dir.reaction)}/@me`).then(() => true, () => false);
@@ -2933,20 +2939,25 @@ export class DiscordBridge {
           outgoing[0] = dir.spoken;
         }
       }
+      // 8.3.2: Never mirror internal error notices into shared room history or sibling broker context.
+      const roomReply = outgoing.filter((l) => !errorLines.has(l)).join('\n\n');
       const answer = outgoing.join('\n\n');
+      let brokerFinished = false;
       if (where?.msgId && extra.socialBroker) {
-        this.#broker.finish(channelId, where.msgId, app.companionId ?? 'main', app.persona.name, answer || (reactedEmoji ? `[reacted ${reactedEmoji}]` : ''));
+        brokerFinished = true;
+        this.#broker.finish(channelId, where.msgId, app.companionId ?? 'main', app.persona.name, roomReply || (reactedEmoji ? `[reacted ${reactedEmoji}]` : ''));
       }
-      if (extra.discordTurn?.social && answer && where) this.#floor.sent(channelId, answer, app.now().getTime(), where.userId);
+      if (extra.discordTurn?.social && roomReply && where) this.#floor.sent(channelId, roomReply, app.now().getTime(), where.userId);
       if (conv.channel.startsWith('discord-work')) {
         const last = app.store.messagesPage(conv.id, { limit: 12 }).messages.findLast(m => m.role === 'user');
         const receipt = last?.content === content && !errorLines.size ? last.meta?.discordReceipt : undefined;
         const partner = app.store.currentChannelConversation(conv.channel.replace('-work', ''), channelId, 'partner');
-        copyOwnerTurnToRoom(app, partner ?? (receipt ? this.#newConversation(conv.channel.replace('-work', ''), channelId, false, false) : undefined), content, answer, receipt);
+        copyOwnerTurnToRoom(app, partner ?? (receipt ? this.#newConversation(conv.channel.replace('-work', ''), channelId, false, false) : undefined), content, roomReply, receipt);
       }
+      if (brokerFinished) extra.socialBroker = undefined;
     } finally {
       if (where?.msgId && extra.socialBroker) {
-        this.#broker.finish(channelId, where.msgId, app.companionId ?? 'main', app.persona.name, outgoing.join('\n\n'));
+        this.#broker.finish(channelId, where.msgId, app.companionId ?? 'main', app.persona.name, outgoing.filter((l) => !errorLines.has(l)).join('\n\n'));
       }
       const waiting = this.#pendingPeers.get(channelId);
       waiting?.delete(peers);

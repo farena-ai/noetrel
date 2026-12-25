@@ -30499,11 +30499,6 @@
 "Rhythm cues": "Señales de ritmo",
 "Recalled memories": "Recuerdos recuperados",
 "Inspect why she answered this way": "Inspeccionar por qué respondió así",
-"Persistent per-person Discord and Telegram social memory with a strict one-way owner privacy wall, paired with a per-person social and intimacy boundary matrix.": "Memoria social persistente por persona en Discord y Telegram con muro unidireccional de privacidad del propietario y matriz de límites sociales y de intimidad por persona.",
-"Next-level video perception with public YouTube transcript and chapter extraction plus FFmpeg chronological storyboard contact sheets for uploaded videos and animated…": "Percepción de vídeo avanzada con extracción de transcripciones y capítulos públicos de YouTube más hojas de contacto cronológicas con FFmpeg para vídeos y clips animados…",
-"In-process multi-companion Discord social broker with natural primary/secondary turn handoffs, emoji reactions ([react:...]) and quiet (pass) coordination.": "Coordinador social multi-compañero en Discord con relevos naturales principal/secundario, reacciones emoji ([react:...]) y coordinación silenciosa (pass).",
-"One-way cross-life social carryover into owner one-on-one chats and Living Community hangouts, natural time-aware follow-through check-ins.": "Continuidad social unidireccional hacia chats 1 a 1 del propietario y encuentros de Comunidad Viva, más seguimientos naturales según la hora.",
-"Harness-wide scroll position preservation across Today (\"From my inbox\" Dismiss, Accept, Always and Undo), People.": "Conservación de la posición de desplazamiento en Hoy (Descartar, Aceptar, Siempre y Deshacer en «De mi bandeja») y Personas.",
 "Hop into a voice channel first and I will join you there.": "Entra primero a un canal de voz y me uniré contigo allí.",
 "Joining your voice channel now.": "Uniéndome ahora a tu canal de voz.",
 "Left the voice channel.": "Salí del canal de voz.",
@@ -30946,5 +30941,8 @@
 "Latest hangout": "Último encuentro",
 "Spoiler-shielded surprise session": "Sesión sorpresa protegida contra spoilers",
 "Between-Us Hangouts & Pulse & Web room titles and quick synopses — autonomous hangouts now generate a descriptive title of what actually happened in the room plus a…": "Títulos y sinopsis rápidas en Encuentros entre ellas y Pulso y Red — los encuentros autónomos ahora generan un título descriptivo de lo que ocurrió en la sala más una…",
-"Explicit room indicator (E badge) — hangouts that went sexually explicit are marked with a bold red E badge across Between-Us Hangouts and Pulse & Web.": "Indicador de sala explícita (insignia E) — los encuentros que se volvieron sexualmente explícitos se marcan con una E roja en negrita en Encuentros y Pulso y Red."
+"Explicit room indicator (E badge) — hangouts that went sexually explicit are marked with a bold red E badge across Between-Us Hangouts and Pulse & Web.": "Indicador de sala explícita (insignia E) — los encuentros que se volvieron sexualmente explícitos se marcan con una E roja en negrita en Encuentros y Pulso y Red.",
+"Discord & bridge continuity — casual Discord and Telegram channels no longer stall on web-only restate prompts or spam Project Brief updates.": "Continuidad en Discord y puentes — los canales casuales de Discord y Telegram ya no se bloquean con confirmaciones solo-web ni envían spam de actualizaciones del resumen del proyecto.",
+"Multi-companion Discord pacing — raised the sibling broker wait window to 35 seconds so local GPU/GB10 replies finish before secondary companions respond.": "Ritmo multi-compañera en Discord — se amplió a 35 segundos la espera del coordinador para que las respuestas en GPU/GB10 locales terminen antes de que respondan las demás.",
+"Smart routing & fallback resilience — casual first-person remarks (\"have to look up my bookmarks\") no longer hijack chats onto the Research model.": "Enrutado inteligente y respaldo resiliente — comentarios casuales en primera persona («tengo que revisar mis marcadores») ya no desvían los chats al modelo de Investigación."
 }

@@ -30499,11 +30499,6 @@
 "Rhythm cues": "Sinais de ritmo",
 "Recalled memories": "Memórias lembradas",
 "Inspect why she answered this way": "Ver por que respondeu assim",
-"Persistent per-person Discord and Telegram social memory with a strict one-way owner privacy wall, paired with a per-person social and intimacy boundary matrix.": "Memória social persistente por pessoa no Discord e Telegram com isolamento unidirecional da privacidade do dono e matriz de limites sociais e de intimidade por pessoa.",
-"Next-level video perception with public YouTube transcript and chapter extraction plus FFmpeg chronological storyboard contact sheets for uploaded videos and animated…": "Percepção de vídeo avançada com extração de transcrições e capítulos públicos do YouTube mais folhas storyboard cronológicas via FFmpeg para vídeos e clipes animados…",
-"In-process multi-companion Discord social broker with natural primary/secondary turn handoffs, emoji reactions ([react:...]) and quiet (pass) coordination.": "Coordenador social multi-companheiros no Discord com revezamento natural principal/secundário, reações emoji ([react:...]) e coordenação silenciosa (pass).",
-"One-way cross-life social carryover into owner one-on-one chats and Living Community hangouts, natural time-aware follow-through check-ins.": "Continuidade social unidirecional para conversas 1 a 1 com o dono e encontros da Comunidade Viva, além de check-ins naturais conforme o horário.",
-"Harness-wide scroll position preservation across Today (\"From my inbox\" Dismiss, Accept, Always and Undo), People.": "Preservação da rolagem em Hoje (Dispensar, Aceitar, Sempre e Desfazer em \"Da minha caixa\") e Pessoas.",
 "Hop into a voice channel first and I will join you there.": "Entre primeiro em um canal de voz e eu entro com você lá.",
 "Joining your voice channel now.": "Entrando no seu canal de voz agora.",
 "Left the voice channel.": "Saí do canal de voz.",
@@ -30946,5 +30941,8 @@
 "Latest hangout": "Último encontro",
 "Spoiler-shielded surprise session": "Sessão surpresa protegida contra spoilers",
 "Between-Us Hangouts & Pulse & Web room titles and quick synopses — autonomous hangouts now generate a descriptive title of what actually happened in the room plus a…": "Títulos e sinopses rápidas em Encontros entre elas e Pulso e Rede — encontros autônomos agora geram um título descritivo do que aconteceu na sala além de uma…",
-"Explicit room indicator (E badge) — hangouts that went sexually explicit are marked with a bold red E badge across Between-Us Hangouts and Pulse & Web.": "Indicador de sala explícita (selo E) — encontros que ficaram sexualmente explícitos recebem um E vermelho em negrito em Encontros e Pulso e Rede."
+"Explicit room indicator (E badge) — hangouts that went sexually explicit are marked with a bold red E badge across Between-Us Hangouts and Pulse & Web.": "Indicador de sala explícita (selo E) — encontros que ficaram sexualmente explícitos recebem um E vermelho em negrito em Encontros e Pulso e Rede.",
+"Discord & bridge continuity — casual Discord and Telegram channels no longer stall on web-only restate prompts or spam Project Brief updates.": "Continuidade no Discord e pontes — canais casuais do Discord e Telegram não travam mais em confirmações exclusivas da web nem enviam spam de atualizações no resumo do projeto.",
+"Multi-companion Discord pacing — raised the sibling broker wait window to 35 seconds so local GPU/GB10 replies finish before secondary companions respond.": "Ritmo multicompanheira no Discord — a janela de espera do coordenador subiu para 35 segundos para que respostas em GPU/GB10 locais terminem antes das companheiras secundárias.",
+"Smart routing & fallback resilience — casual first-person remarks (\"have to look up my bookmarks\") no longer hijack chats onto the Research model.": "Roteamento inteligente e resiliência de fallback — comentários casuais em primeira pessoa (“preciso olhar meus favoritos”) não desviam mais os chats para o modelo de Pesquisa."
 }

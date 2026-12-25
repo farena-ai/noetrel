@@ -30499,11 +30499,6 @@
 "Rhythm cues": "Repères de rythme",
 "Recalled memories": "Souvenirs rappelés",
 "Inspect why she answered this way": "Voir pourquoi cette réponse a été donnée",
-"Persistent per-person Discord and Telegram social memory with a strict one-way owner privacy wall, paired with a per-person social and intimacy boundary matrix.": "Mémoire sociale persistante par personne sur Discord et Telegram avec cloisonnement unidirectionnel de la vie privée du propriétaire et matrice des limites sociales et d’intimité.",
-"Next-level video perception with public YouTube transcript and chapter extraction plus FFmpeg chronological storyboard contact sheets for uploaded videos and animated…": "Perception vidéo avancée avec extraction des transcriptions et chapitres YouTube publics et planches-contacts chronologiques FFmpeg pour vidéos et clips animés…",
-"In-process multi-companion Discord social broker with natural primary/secondary turn handoffs, emoji reactions ([react:...]) and quiet (pass) coordination.": "Coordinateur social multi-compagnons Discord intégré avec relais principal/secondaire naturels, réactions emoji ([react:...]) et coordination discrète (pass).",
-"One-way cross-life social carryover into owner one-on-one chats and Living Community hangouts, natural time-aware follow-through check-ins.": "Continuité sociale unidirectionnelle vers les discussions privées du propriétaire et les rencontres de la Communauté vivante, plus suivis naturels selon l’heure.",
-"Harness-wide scroll position preservation across Today (\"From my inbox\" Dismiss, Accept, Always and Undo), People.": "Préservation de la position de défilement dans Aujourd’hui (Ignorer, Accepter, Toujours et Annuler dans « Depuis ma boîte ») et Personnes.",
 "Hop into a voice channel first and I will join you there.": "Rejoignez d’abord un salon vocal et je vous y retrouve.",
 "Joining your voice channel now.": "Je rejoins votre salon vocal.",
 "Left the voice channel.": "J’ai quitté le salon vocal.",
@@ -30946,5 +30941,8 @@
 "Latest hangout": "Dernier moment entre elles",
 "Spoiler-shielded surprise session": "Session surprise protégée contre les spoilers",
 "Between-Us Hangouts & Pulse & Web room titles and quick synopses — autonomous hangouts now generate a descriptive title of what actually happened in the room plus a…": "Titres et synopsis rapides dans Moments entre elles et Pouls & Toile — les salons autonomes génèrent désormais un titre descriptif de ce qui s’est passé ainsi qu’un…",
-"Explicit room indicator (E badge) — hangouts that went sexually explicit are marked with a bold red E badge across Between-Us Hangouts and Pulse & Web.": "Indicateur de salon explicite (badge E) — les rencontres devenues sexuellement explicites affichent un E rouge gras dans Moments entre elles et Pouls & Toile."
+"Explicit room indicator (E badge) — hangouts that went sexually explicit are marked with a bold red E badge across Between-Us Hangouts and Pulse & Web.": "Indicateur de salon explicite (badge E) — les rencontres devenues sexuellement explicites affichent un E rouge gras dans Moments entre elles et Pouls & Toile.",
+"Discord & bridge continuity — casual Discord and Telegram channels no longer stall on web-only restate prompts or spam Project Brief updates.": "Continuité Discord et ponts — les salons Discord et Telegram ordinaires ne bloquent plus sur les confirmations réservées au web et n’envoient plus de mises à jour non sollicitées du brief projet.",
+"Multi-companion Discord pacing — raised the sibling broker wait window to 35 seconds so local GPU/GB10 replies finish before secondary companions respond.": "Rythme multi-compagnons sur Discord — le délai d’attente du coordinateur passe à 35 secondes afin que les réponses GPU/GB10 locales se terminent avant l’intervention des compagnes secondaires.",
+"Smart routing & fallback resilience — casual first-person remarks (\"have to look up my bookmarks\") no longer hijack chats onto the Research model.": "Routage intelligent et secours fiable — les remarques anodines à la première personne (« je dois regarder mes favoris ») ne détournent plus les chats vers le modèle Recherche."
 }
