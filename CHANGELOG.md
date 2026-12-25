@@ -3,6 +3,12 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 9.0.0 (2026-12-25)
+
+- New: Always-On Subconscious Loop & Live Glass Brain — continuous local-first cognitive attention stream in Living Community → Living OS with salience-gated "Knock on the Door" respecting Ambient Focus/Gaming holds and anti-spam cooldowns, visualized in a real-time Glass Brain neural and Compute Mesh map plus a pop-out Desk Presence Window.
+- New: Genesis Self-Forging Live Personal Apps — forge persistent, interactive personal micro-apps from natural language, verified by a static security scanner and locked inside zero-network CSP iframes (`sandbox="allow-scripts"`) with a `window.NoetrelApp` local KV storage bridge and live in-place mutation.
+- New: Spatial Memory Palace & Zero-Trust Ed25519 Federated Houses — explore companions, hangouts, Life Timeline milestones and thoughts in an interactive Memory Palace constellation with 1-click Counterfactual Time Machine forking, and pair independent Noetrel servers over Ed25519-signed invites and replay-guarded envelopes with a hard Private Local kill-switch.
+
 ## 8.5.0 (2026-12-25)
 
 - New: Portable Soul Identity Genome & Per-Model Auto-Calibration — keeps every companion unmistakably herself across model swaps and provider nerfs with an automated 3-probe Voice Fidelity scorer, compact per-model Voice Adapters injected automatically on every turn, and SHA-256 checksummed Portable Soul Bundle export/import in Living Community → Soul & Presence.

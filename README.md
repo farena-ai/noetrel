@@ -45,7 +45,7 @@
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 8.5.0 — **Portable Soul Auto-Calibration, Live Desk Co-Presence 2.0 & Autonomous House 2.0** · Keeps every companion's voice unmistakable across model swaps with automated 3-probe Voice Fidelity calibration and per-model Voice Adapters, adds zero-token static-frame Live Desk / Gaming Co-Presence 2.0 profiles plus hands-free Car/Voice Call mode, and brings Circadian Energy Momentum and anti-consensus Shared Activities to Living Community → Soul & Presence. [See what changed](#whats-new)
+> **Status:** 9.0.0 — **The Living Personal AI OS** · Unites an Always-On Subconscious loop and Live Glass Brain neural/GPU map, Genesis self-forging sandboxed personal micro-apps with live mutation, a pop-out Desk Presence Window, an interactive Spatial Memory Palace with 1-click Counterfactual Time Machine forking, and Zero-Trust Ed25519 Federated Houses in Living Community → Living OS. [See what changed](#whats-new)
 >
 > See the [latest release](https://github.com/farena-ai/noetrel/releases/latest) for available installers and signing details. [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -266,9 +266,9 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ## What's New
 
+- **9.0.0** · The Living Personal AI OS: Live Glass Brain & Always-On Subconscious stream (salience-gated knocking honoring Focus/Gaming holds), Genesis self-forging zero-network sandboxed live personal apps with in-place mutation, pop-out Desk Presence Window, Spatial Memory Palace with 1-click Counterfactual Time Machine forking, and Zero-Trust Ed25519 Federated Houses.
 - **8.5.0** · Portable Soul Auto-Calibration, Live Desk Co-Presence 2.0 & Autonomous House 2.0: 3-probe per-model Voice Fidelity calibration with automatic Voice Adapters & checksummed Soul Bundle export, activity-aware Gaming/Coding/Trading/Media screen delta co-pilot (0 tokens on static frames) + Car/Voice Call launcher, and circadian energy momentum with divergent Shared Activities.
 - **8.4.0** · Multi-Node Compute Mesh, Two-Tier Frontier → Local Factory & Overnight Realism Coach: live GPU node probing with warm VRAM models and 7-day local savings ledger, Frontier-Architect → Local-Swarm mission pipeline with conditional Oracle escalation, offline 0–100 human-realism audit with 1-click fixes, and distilled Life Timeline.
-- **8.3.3** · Human-realism Discord presence: handle-stem & imperative addressing so companions don't interrupt people talking to each other, clear owner/guest speaker grounding, internal fallback notices kept out of public rooms, natural short texting energy (no recap checklists or recycled jokes), and deterministic secondary-companion anti-echo.
 
 <!-- sara:recent-releases:start -->
 
@@ -276,6 +276,7 @@ Recent releases · 24 December 2026. [Full changelog](CHANGELOG.md) · [All down
 
 | Release | What changed for you |
 |---|---|
+| **[9.0.0](https://github.com/farena-ai/noetrel/releases/tag/v9.0.0)** | The Living Personal AI OS: Always-On Subconscious attention stream & Live Glass Brain neural/Compute Mesh map (honoring Focus/Gaming holds), Genesis self-forging sandboxed personal micro-apps with persistent local KV storage and live mutation, pop-out Desk Presence Window, Spatial Memory Palace with 1-click Counterfactual Time Machine forking, and Zero-Trust Ed25519 Federated Houses. |
 | **[8.5.0](https://github.com/farena-ai/noetrel/releases/tag/v8.5.0)** | Portable Soul Auto-Calibration, Live Desk Co-Presence 2.0 & Autonomous House 2.0: automated 3-probe Voice Fidelity calibration that synthesizes compact per-model Voice Adapters (plus SHA-256 Soul Bundle export/import), activity-aware Gaming/Coding/Trading/Media screen delta co-presence (zero tokens on static frames) with hands-free Car/Voice Call mode, and circadian companion energy rhythms with divergent Shared Activities. |
 | **[8.4.0](https://github.com/farena-ai/noetrel/releases/tag/v8.4.0)** | Multi-Node Compute Mesh, Two-Tier Factory & Overnight Realism Coach: live GPU node probing (`5090`, `GB10`, Ollama, Mac) showing warm VRAM models, concurrency, latency, tokens/sec and 7-day USD saved; Two-Tier missions pairing Frontier Architect specs with local GPU worker execution and QA; plus an offline 0–100 Realism Coach with 1-click tuning fixes and a privacy-walled autobiographical Life Timeline. |
 | **[8.3.3](https://github.com/farena-ai/noetrel/releases/tag/v8.3.3)** | Human-realism Discord presence: handle-stem & imperative addressing (`Scott6897` → `Scott`) lets human-to-human exchanges flow naturally without interruption, owner vs guest speaker grounding stops shared-room mix-ups, internal fallback notices stay in owner DMs instead of public rooms, casual replies match short texting energy (no memory checklists, recycled jokes or helpdesk offers), and deterministic peer-echo suppression eliminates parroted double replies. |

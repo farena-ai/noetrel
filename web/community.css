@@ -865,3 +865,108 @@ dialog#community-dialog > .dialog-top { display: none; }
 .comm-vote-tallies {
   margin: 2px 0;
 }
+
+/* 9.0.0 Living Personal AI OS (Glass Brain, Genesis Sandbox, Desk Presence Window, Memory Palace) */
+.os-aura-ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-opacity: 0.22;
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.os-aura-ring-inner {
+  fill: none;
+  stroke: var(--accent);
+  stroke-opacity: 0.38;
+  stroke-width: 1.5;
+}
+
+.os-node-warm {
+  fill: var(--panel);
+  stroke: var(--accent);
+  stroke-width: 1.8;
+}
+
+.os-node-idle {
+  fill: var(--panel);
+  stroke: var(--border);
+  stroke-width: 1.2;
+}
+
+.os-node-knock {
+  fill: var(--accent-soft, var(--panel));
+  stroke: var(--danger, var(--accent));
+  stroke-width: 2;
+}
+
+.os-svg-label {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.os-svg-core {
+  fill: var(--bg);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.os-palace-node {
+  cursor: pointer;
+}
+
+.os-genesis-frame {
+  width: 100%;
+  min-height: 300px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+dialog.os-presence-dialog {
+  width: min(440px, 94vw);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--text);
+  padding: 18px;
+}
+
+.os-presence-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: stretch;
+}
+
+.os-presence-orb-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 20px 0;
+}
+
+.os-presence-orb {
+  width: 112px;
+  height: 112px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, var(--accent), var(--bg));
+  box-shadow: 0 0 32px var(--accent-soft, var(--border));
+  animation: os-orb-breathe 4s ease-in-out infinite;
+}
+
+.os-presence-whisper {
+  text-align: center;
+  min-height: 2.5em;
+}
+
+@keyframes os-orb-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.92; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .os-presence-orb {
+    animation: none;
+  }
+}

@@ -265,6 +265,7 @@ import { createCommunityRoutes } from './routes/community.ts';
 import { createAmbientRoutes } from './routes/ambient.ts';
 import { createMeshRoutes } from './routes/mesh.ts';
 import { createSoulRoutes } from './routes/soul.ts';
+import { createLivingOsRoutes, handleFederationPeer } from './routes/living-os.ts';
 import { createVoiceRoutes } from './routes/voice.ts';
 import { createLiveUpgrade } from './routes/live.ts';
 import { refuseUpgrade } from './ws.ts';
@@ -1553,6 +1554,7 @@ export function createSaraServer(opts: ServerOptions): Server {
   const ambientRoutes = createAmbientRoutes(ctx);
   const meshRoutes = createMeshRoutes(ctx);
   const soulRoutes = createSoulRoutes(ctx);
+  const livingOsRoutes = createLivingOsRoutes(ctx);
   const voiceRoutes = createVoiceRoutes(ctx);
   const homeAssistantApi = createHomeAssistantApi(ctx);
   // U4.25: the browser extension (src/routes/extension.ts; docs/EXTENSION.md).
@@ -2972,6 +2974,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     if ((await ambientRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await meshRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await soulRoutes(req, res, method, parts)) !== NEXT) return;
+    if ((await livingOsRoutes(req, res, method, parts)) !== NEXT) return;
 
     // Voice: voice settings and notes, calls (ringing), video frames, push notifications, live-call status: src/routes/voice.ts.
     // Phase 126: Hey Sara: phrases, devices, the claim and the wake turn: src/routes/wake.ts.
@@ -4351,6 +4354,9 @@ export function createSaraServer(opts: ServerOptions): Server {
       }
       if (url.pathname.startsWith('/msg/v1/carry/')) {
         if (app.messages && !opts.member && !opts.demo) return await handleCarryPeer(ctx, req, res, url.pathname);
+      }
+      if (url.pathname.startsWith('/msg/v1/federation/')) {
+        if (!opts.member && !opts.demo) return await handleFederationPeer(ctx, req, res, url.pathname);
       }
       if (url.pathname.startsWith('/msg/v1/ftime/')) {
         if (app.messages && !opts.member && !opts.demo) return await handleFriendTimePeer(ctx, req, res, url.pathname);

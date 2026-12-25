@@ -24,7 +24,7 @@
 
 **Actualizar:** en un servidor Linux, `sudo noetrel update` (antes hace una copia de seguridad y vuelve atrás si el servidor no responde) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows y Mac: Ajustes → Datos y salud → Actualizaciones · Android: Google Play. [Cómo actualizar](docs/INSTALL.md#upgrading).
 
-> **Estado:** 8.5.0 — **Alma Portátil, Copresencia de Escritorio 2.0 y Casa Autónoma 2.0** · Mantiene inconfundible la voz de cada compañera al cambiar de modelo (calibración en 3 pruebas, adaptadores automáticos y exportación de Alma), añade Copresencia Escritorio/Gaming 2.0 con 0 tokens en pantallas quietas y modo voz manos libres, además de ritmo circadiano y actividades compartidas divergentes en Comunidad → Alma y Presencia. [Ver qué cambió](#novedades)
+> **Estado:** 9.0.0 — **El Sistema Operativo de IA Personal Vivo** · Une un bucle subconsciente continuo y Cerebro de Cristal en vivo, micro-apps personales Genesis aisladas con mutación en vivo, ventana emergente de Presencia de Escritorio, Palacio de Memoria Espacial con bifurcaciones y Casas Federadas Ed25519 Confianza Cero en Comunidad → SO Vivo. [Ver qué cambió](#novedades)
 >
 > Consulta los instaladores y sus firmas en la [última versión](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guías de un minuto, grabadas en un servidor de prueba con un modelo local (en i
 
 ## Novedades
 
+- **9.0.0** · El SO de IA Personal Vivo: Cerebro de Cristal y subconsciente continuo (avisos por relevancia respetando Enfoque/Gaming), micro-apps Genesis sin red con almacenamiento local y mutación en vivo, Presencia de Escritorio, Palacio de Memoria con bifurcaciones y Casas Federadas Ed25519.
 - **8.5.0** · Alma Portátil, Copresencia de Escritorio 2.0 y Casa Autónoma 2.0: calibración de fidelidad de voz en 3 pruebas con adaptadores por modelo y exportación SHA-256, copiloto de pantalla por actividad (0 tokens en imágenes quietas) + llamada de voz manos libres, y ritmo circadiano con actividades compartidas divergentes.
 - **8.4.0** · Malla de Cómputo Multinodo, Fábrica de Dos Niveles y Entrenador de Realismo: sondeo en vivo de nodos GPU con modelos calientes en VRAM y ahorro en 7 días, misiones Arquitecto Frontier → Worker Local + QA y auditoría offline de realismo (0–100) con correcciones en 1 clic y Línea de Vida.
-- **8.3.3** · Realismo humano en Discord: reconocimiento de raíces de usuario e imperativos para no interrumpir a personas hablando entre sí, separación clara de hablantes, avisos de respaldo solo en MD del dueño, tono breve natural (sin listas de recuerdos ni chistes repetidos) y filtro antieco entre compañeras.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versiones recientes · 24 de diciembre de 2026. [Historial completo](CHANGELOG.m
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[9.0.0](https://github.com/farena-ai/noetrel/releases/tag/v9.0.0)** | El SO de IA Personal Vivo: flujo subconsciente y Cerebro de Cristal en vivo (respeta pausas de Enfoque/Gaming), micro-apps Genesis en sandbox sin red con mutación en vivo, ventana de Presencia de Escritorio, Palacio de Memoria Espacial con bifurcación en 1 clic y Casas Federadas Ed25519. |
 | **[8.5.0](https://github.com/farena-ai/noetrel/releases/tag/v8.5.0)** | Alma Portátil, Copresencia de Escritorio 2.0 y Casa Autónoma 2.0: calibración de fidelidad de voz en 3 pruebas con adaptadores compactos por modelo y paquete SHA-256, copresencia de pantalla por actividad (0 tokens en pantallas quietas) con llamada manos libres, y ritmo circadiano con actividades compartidas divergentes. |
 | **[8.4.0](https://github.com/farena-ai/noetrel/releases/tag/v8.4.0)** | Malla de Cómputo Multinodo, Fábrica de Dos Niveles y Entrenador de Realismo: telemetría en vivo de GPUs locales (`5090`, `GB10`, Ollama, Mac) con modelos en VRAM, latencia, tokens/s y ahorro semanal; misiones que combinan especificación Frontier con ejecución y QA locales; más auditoría offline de realismo (0–100) con ajustes en 1 clic y Línea de Vida privada. |
 | **[8.3.3](https://github.com/farena-ai/noetrel/releases/tag/v8.3.3)** | Realismo humano en Discord: reconoce raíces de alias e imperativos (`Scott6897` → `Scott`) para no interrumpir charlas entre personas, distingue al dueño de los invitados en salas compartidas, guarda los avisos internos de respaldo solo en MD del dueño, iguala el ritmo breve del chat sin recaps de memoria, chistes reciclados ni ofertas de soporte, y suprime respuestas secundarias repetidas. |

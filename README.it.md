@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 8.5.0 — **Anima Portatile, Co-Presenza Scrivania 2.0 & Casa Autonoma 2.0** · Mantiene inconfondibile la voce di ogni compagna nei cambi modello (calibrazione in 3 prove, adattatori automatici ed export Anima), aggiunge Co-Presenza Scrivania/Gaming 2.0 (0 token su schermate ferme) con chiamata vocale vivavoce, più ritmo circadiano e attività condivise divergenti in Comunità → Anima & Presenza. [Vedi cosa è cambiato](#novità)
+> **Stato:** 9.0.0 — **Il Sistema Operativo IA Personale Vivo** · Unisce un ciclo subconscio continuo e Cervello di Vetro live, micro-app personali Genesis isolate con mutazione dal vivo, finestra Presenza Scrivania, Palazzo della Memoria Spaziale con biforcazioni e Case Federate Ed25519 Zero-Trust in Comunità → OS Vivo. [Vedi cosa è cambiato](#novità)
 >
 > Consulta i programmi di installazione disponibili e le firme nella [versione più recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guide di un minuto, registrate su un server di prova con un modello locale (in i
 
 ## Novità
 
+- **9.0.0** · Il Sistema Operativo IA Personale Vivo: Cervello di Vetro & subconscio continuo (avvisi filtrati che rispettano Focus/Gaming), micro-app Genesis senza rete con archivio locale e mutazione live, finestra Presenza Scrivania, Palazzo della Memoria con biforcazioni e Case Federate Ed25519.
 - **8.5.0** · Anima Portatile, Co-Presenza Scrivania 2.0 & Casa Autonoma 2.0: calibrazione vocale in 3 prove con adattatori per modello ed export SHA-256, co-pilota schermo per attività (0 token su fotogrammi fermi) + chiamata vocale vivavoce, e ritmo circadiano con attività condivise divergenti.
 - **8.4.0** · Compute Mesh Multi-Nodo, Fabbrica a Due Livelli & Coach di Realismo: probe live dei nodi GPU con modelli caldi in VRAM e risparmi su 7 giorni, missioni Architetto Frontier → Worker Locale + QA, audit offline di realismo (0–100) con fix in 1 clic e Linea della Vita.
-- **8.3.3** · Presenza Discord realistica: riconoscimento di radici di username e imperativi per non interrompere le persone, chiara separazione proprietario/ospiti, avvisi di fallback solo nei DM del proprietario, tono breve naturale (senza liste di ricordi né battute riciclate) e filtro anti-eco deterministico.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versioni recenti · 24 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutt
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[9.0.0](https://github.com/farena-ai/noetrel/releases/tag/v9.0.0)** | Il Sistema Operativo IA Personale Vivo: flusso subconscio & Cervello di Vetro live (rispetta pause Focus/Gaming), micro-app Genesis in sandbox senza rete con mutazione live, finestra Presenza Scrivania, Palazzo della Memoria Spaziale con biforcazione in 1 clic e Case Federate Ed25519. |
 | **[8.5.0](https://github.com/farena-ai/noetrel/releases/tag/v8.5.0)** | Anima Portatile, Co-Presenza Scrivania 2.0 & Casa Autonoma 2.0: calibrazione automatica della fedeltà vocale in 3 prove con adattatori compatti ed export SHA-256, co-presenza schermo per attività (0 token su schermate ferme) con vivavoce, e ritmo circadiano con attività condivise divergenti. |
 | **[8.4.0](https://github.com/farena-ai/noetrel/releases/tag/v8.4.0)** | Compute Mesh Multi-Nodo, Fabbrica a Due Livelli & Coach di Realismo: telemetria live delle GPU locali (`5090`, `GB10`, Ollama, Mac) con modelli in VRAM, latenza, token/s e risparmi settimanali; missioni che uniscono specifiche Frontier con esecuzione e QA locali; più audit offline di realismo (0–100) con fix in 1 clic e Linea della Vita privata. |
 | **[8.3.3](https://github.com/farena-ai/noetrel/releases/tag/v8.3.3)** | Presenza Discord realistica: riconosce radici di username e imperativi diretti (`Scott6897` → `Scott`) per lasciare scorrere gli scambi tra persone, distingue proprietario e ospiti nelle stanze condivise, limita gli avvisi interni di fallback ai DM del proprietario, adatta le risposte casuali a uno stile breve senza riepiloghi di memoria, battute riciclate o offerte da helpdesk, e sopprime gli echi ripetuti tra compagne. |

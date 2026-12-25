@@ -304,7 +304,9 @@ const OWNER_ONLY = [
   // T208 D: platforms and foundations (toolchain, builds, design system, data and API, secrets, app stores, import).
   'platform',
   // 7.18.0 Pillar 8: Ambient presence and Stream Deck / Shortcuts hardware triggers are the owner's.
-  'ambient'];
+  'ambient',
+  // 9.0.0: Living Personal AI OS (Glass Brain, Genesis Apps, Desk Presence, Memory Palace, Ed25519 Federation).
+  'living-os'];
 /**
  * Owner-only paths inside a member family (Phase 83: time-travel in `runs`; a member's run view
  * stays read-only). Each must answer a member 403 ownerOnly.

@@ -2,6 +2,33 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "9.0.0",
+   "date": "2026-12-25",
+   "title": "",
+   "items": [
+    {
+     "id": "9-0-0-always-on-subconscious-loop-live-glass",
+     "kind": "new",
+     "text": "Always-On Subconscious Loop & Live Glass Brain — continuous local-first cognitive attention stream in Living Community → Living OS with salience-gated.",
+     "link": "#view=msgs",
+     "owner": true,
+     "try": [
+      "living-personal-ai-os-900"
+     ]
+    },
+    {
+     "id": "9-0-0-genesis-self-forging-live-personal-apps",
+     "kind": "new",
+     "text": "Genesis Self-Forging Live Personal Apps — forge persistent, interactive personal micro-apps from natural language."
+    },
+    {
+     "id": "9-0-0-spatial-memory-palace-zero-trust-ed25519",
+     "kind": "new",
+     "text": "Spatial Memory Palace & Zero-Trust Ed25519 Federated Houses — explore companions, hangouts."
+    }
+   ]
+  },
+  {
    "version": "8.5.0",
    "date": "2026-12-25",
    "title": "",
@@ -181,34 +208,6 @@
      "text": "Safe External SKILL.md Importer — paste a direct HTTPS or GitHub blob/.../SKILL.md URL.",
      "link": "#view=msgs",
      "owner": true
-    }
-   ]
-  },
-  {
-   "version": "8.1.0",
-   "date": "2026-12-24",
-   "title": "",
-   "items": [
-    {
-     "id": "8-1-0-google-gemini-subscription-api-support",
-     "kind": "new",
-     "text": "Google Gemini subscription & API support — connect personal Free, Google AI Pro or Google AI Ultra plans through Google's official unmodified @google/gemini-cli."
-    },
-    {
-     "id": "8-1-0-google-workspace-mcp-compliance-for",
-     "kind": "new",
-     "text": "Google Workspace MCP compliance for Google's February 1, 2027 Workspace AI Tools Addendum — provision official hosted remote MCP servers for Gmail."
-    },
-    {
-     "id": "8-1-0-dual-mode-google-transition-data-governa",
-     "kind": "new",
-     "text": "Dual-mode Google transition & data governance — new Google setups default to official Workspace MCP while existing legacy REST connections keep working with a…"
-    },
-    {
-     "id": "8-1-0-google-gemini-workspace-mcp-visibility",
-     "kind": "new",
-     "text": "Google Gemini & Workspace MCP visibility across Health/Doctor, Safety check-up, inline \"How do I…?\" help.",
-     "link": "#view=health"
     }
    ]
   }

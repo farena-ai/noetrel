@@ -1,5 +1,10 @@
 # Roadmap
 
+## 9.0.0 — The Living Personal AI OS
+
+- Add the Live Glass Brain & Always-On Subconscious stream (salience-gated check-ins that respect Focus and Gaming holds) paired with a distraction-free pop-out Desk Presence Window in Living Community → Living OS.
+- Add Genesis Self-Forging Live Personal Apps (static security scanned, zero-network sandboxed micro-apps with persistent local storage and live mutation), the interactive Spatial Memory Palace with 1-click Counterfactual Time Machine forking, and Zero-Trust Ed25519 Federated Houses for private server-to-server companion bridges.
+
 ## 8.5.0 — Portable Soul Auto-Calibration, Live Desk Co-Presence 2.0 & Autonomous House 2.0
 
 - Keep every companion's voice unmistakable across model swaps and updates with automated 3-probe Voice Fidelity calibration, automatic per-model Voice Adapters, and checksummed Portable Soul Bundle export/import in Living Community → Soul & Presence.

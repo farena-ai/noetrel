@@ -154,11 +154,17 @@
   "family-plan": {
     "1": "c6d8e7b485a5d54d"
   },
+  "federation_mesh": {
+    "1": "63fa9b7deebb1b0d"
+  },
   "fix-recipes": {
     "1": "725ced007fdbe3ce"
   },
   "friend-time": {
     "1": "c525aaa0f4de3c15"
+  },
+  "genesis_os": {
+    "1": "02f26a987cd000bb"
   },
   "gifts": {
     "1": "95cec999137676dc"
@@ -500,6 +506,9 @@
   },
   "study": {
     "1": "b49364cbcd2d4156"
+  },
+  "subconscious_os": {
+    "1": "36481e6b11e2be9a"
   },
   "support": {
     "1": "3b39207282e0897f"
