@@ -3,6 +3,12 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 8.4.0 (2026-12-25)
+
+- New: Multi-Node Compute Mesh & Local Savings Ledger — live telemetry across your local GPUs (5090, GB10, Ollama, Mac) and frontier subscriptions in Living Community → Mesh & Coach, discovering warm VRAM models, tracking real-time concurrency and tokens/sec, and calculating exact local share and dollars saved.
+- New: Two-Tier Frontier → Local Factory — codifies Frontier-Architect specification paired with local GPU worker execution and Ruthless QA verification, escalating back to the Frontier Oracle only on unresolved findings while tracking exact local vs frontier token savings.
+- New: Overnight Realism Coach & Life Timeline — offline 0–100 human-realism audit across recent Discord, Telegram and web replies (scoring peer echoes, casual length bloat, recycled phrasing, helpdesk offers and timeout flips) with 1-click tuning fixes and a privacy-walled autobiographical Life Timeline.
+
 ## 8.3.3 (2026-12-25)
 
 - Fixed: Natural human-to-human Discord etiquette — channel addressing now recognizes handle stems (like `Scott6897` → `Scott`) and direct imperatives (`"Scott try downloading..."`), so companions step back instead of interrupting human conversations while keeping third-person mentions open.

@@ -1,5 +1,10 @@
 # Roadmap
 
+## 8.4.0 — Multi-Node Compute Mesh, Two-Tier Frontier→Local Factory & Overnight Realism Coach
+
+- Monitor your local GPUs (5090, GB10, Ollama, Mac) alongside frontier subscriptions in Living Community → Mesh & Coach with warm VRAM residency, live concurrency, latency, tokens/sec, and a 7-day local USD savings ledger.
+- Run Two-Tier missions where a Frontier Architect specs the contract and local GPU workers execute and QA it for $0.00 (escalating to Frontier only on unresolved QA findings), plus an offline Overnight Realism Coach (0–100 score + 1-click fixes) and privacy-walled Life Timeline.
+
 ## 8.3.3 — Human-Realism Discord Presence, Handle-Stem Addressing, Speaker Grounding & Anti-Echo
 
 - Let human-to-human Discord messages flow naturally without interruption (handle-stem & direct-imperative addressing), keep owner vs guest speakers cleanly separated in shared rooms, and keep internal fallback notices out of public Discord channels.

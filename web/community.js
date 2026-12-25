@@ -5,6 +5,7 @@
  */
 import { t } from './naming.js';
 import { renderHouseWarRoomTab, renderPodcastWatchTab, renderPulseExtras, renderScenarioLabTab } from './community-next.js';
+import { renderMeshCoachTab } from './mesh-factory.js';
 
 const $ = (s) => document.querySelector(s);
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -329,6 +330,7 @@ async function renderActiveTab() {
     else if (activeTab === 'podcast') await renderPodcastWatchTab(body, nextDeps);
     else if (activeTab === 'lab') await renderScenarioLabTab(body, nextDeps);
     else if (activeTab === 'house') await renderHouseWarRoomTab(body, nextDeps);
+    else if (activeTab === 'mesh') await renderMeshCoachTab(body, nextDeps);
     else if (activeTab === 'settings') await renderSettingsTab(body);
   } catch (err) {
     body.replaceChildren(makeEl('p', 'error', err.message));

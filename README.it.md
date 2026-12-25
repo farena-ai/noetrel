@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 8.3.3 — **Presenza Discord realistica, distinzione parlanti e anti-eco** · Riconosce radici di username e imperativi diretti tra umani per non interrompere le conversazioni, separa chiaramente proprietario e ospiti nelle stanze condivise, tiene gli avvisi interni di fallback fuori dai canali pubblici, adegua le risposte al ritmo breve della chat senza riepiloghi o battute riciclate ed elimina gli echi della seconda compagna. [Vedi cosa è cambiato](#novità)
+> **Stato:** 8.4.0 — **Compute Mesh Multi-Nodo, Fabbrica a Due Livelli & Coach di Realismo** · Telemetria live delle GPU locali (5090, GB10, Ollama, Mac) con modelli caldi in VRAM e registro risparmi locali, fabbrica Architetto Frontier → Sciame Locale e Coach di Realismo offline (punteggio 0–100 + fix in 1 clic) con Linea della Vita in Community → Mesh & Coach. [Vedi cosa è cambiato](#novità)
 >
 > Consulta i programmi di installazione disponibili e le firme nella [versione più recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guide di un minuto, registrate su un server di prova con un modello locale (in i
 
 ## Novità
 
+- **8.4.0** · Compute Mesh Multi-Nodo, Fabbrica a Due Livelli & Coach di Realismo: probe live dei nodi GPU con modelli caldi in VRAM e risparmi su 7 giorni, missioni Architetto Frontier → Worker Locale + QA, audit offline di realismo (0–100) con fix in 1 clic e Linea della Vita.
 - **8.3.3** · Presenza Discord realistica: riconoscimento di radici di username e imperativi per non interrompere le persone, chiara separazione proprietario/ospiti, avvisi di fallback solo nei DM del proprietario, tono breve naturale (senza liste di ricordi né battute riciclate) e filtro anti-eco deterministico.
 - **8.3.2** · Continuità Discord e affidabilità multimodello: niente blocchi restate solo-web né spam del brief nei bridge, Discord segue i modelli modificabili di app/compagna senza cervelli divisi nella stanza, coordinamento di 35 s per GPU locali, routing Ricerca più pulito e salvataggio automatico sugli errori duri.
-- **8.3.1** · Rifinitura per Incontri tra loro e Pulse & Rete: titoli reali di ciò che è accaduto nelle stanze autonome, sinossi rapide in 1–2 frasi su schede, lettore, riepilogo e Rete relazionale, più una **E** rossa in grassetto se l’incontro è diventato esplicito.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versioni recenti · 24 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutt
 
 | Versione | Cosa cambia per te |
 |---|---|
+| **[8.4.0](https://github.com/farena-ai/noetrel/releases/tag/v8.4.0)** | Compute Mesh Multi-Nodo, Fabbrica a Due Livelli & Coach di Realismo: telemetria live delle GPU locali (`5090`, `GB10`, Ollama, Mac) con modelli in VRAM, latenza, token/s e risparmi settimanali; missioni che uniscono specifiche Frontier con esecuzione e QA locali; più audit offline di realismo (0–100) con fix in 1 clic e Linea della Vita privata. |
 | **[8.3.3](https://github.com/farena-ai/noetrel/releases/tag/v8.3.3)** | Presenza Discord realistica: riconosce radici di username e imperativi diretti (`Scott6897` → `Scott`) per lasciare scorrere gli scambi tra persone, distingue proprietario e ospiti nelle stanze condivise, limita gli avvisi interni di fallback ai DM del proprietario, adatta le risposte casuali a uno stile breve senza riepiloghi di memoria, battute riciclate o offerte da helpdesk, e sopprime gli echi ripetuti tra compagne. |
 | **[8.3.2](https://github.com/farena-ai/noetrel/releases/tag/v8.3.2)** | Continuità Discord e solidità multimodello: elimina i blocchi restate solo-web e lo spam del brief di progetto nei canali casuali Discord/Telegram, mantiene Discord allineato ai tuoi modelli modificabili di app e compagna senza copiare errori nella cronologia della stanza, porta a 35 s la finestra di passaggio multi-compagni per GPU/GB10 locali, impedisce a frasi casuali in prima persona di deviare su Ricerca e recupera gli errori duri di provider/modello su un modello sano collaudato. |
 | **[8.3.1](https://github.com/farena-ai/noetrel/releases/tag/v8.3.1)** | Rifiniture per Incontri tra loro e Pulse & Rete: gli incontri autonomi ottengono ora titoli descrittivi di ciò che è davvero successo e sinossi rapide di 1–2 frasi nelle schede degli Incontri, nell’intestazione del lettore, nel riepilogo Pulse e nella barra cliccabile Ultimo incontro sotto la Rete relazionale; le stanze diventate sessualmente esplicite mostrano un badge **E** rosso in grassetto (anche per le stanze già salvate), senza falsi avvisi sulle parolacce quotidiane e nel rispetto dello scudo anti-spoiler. |

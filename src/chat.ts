@@ -20,6 +20,7 @@ import { compactToolHistory } from './long-run-guard.ts';
 import { lookupSpaceProfile, resolveSpace } from './spaces.ts';
 import { DELETE_REFUSAL_NOTICE } from './safe-archive.ts';
 import { afterEmptyReply, afterFailedCall, type EmptyState } from './turn-failure.ts';
+import { beginMeshTurn, classifyComputeTier, recordMeshTelemetry } from './compute-mesh.ts';
 import { lateNotes, stepContext, stepSystem, type StepSystemInput, type TurnContextState } from './turn-context.ts';
 import { fitSmallPrompt, smallPromptChars } from './small-prompt.ts';
 import { turnHooks } from './turn-hooks.ts';
@@ -3668,12 +3669,16 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       const callCtx = overrideNumCtx ?? baseCtx;
       if (steerable) app.pending?.setPhase(conv.id, { kind: 'model' });
       const stepOut: ModelStepOut = { reply, reasoningChars, calls, thinking: stepThinking, stopReason, slowSaid };
+      const meshScope = app.rootDir ?? app.dataDir;
+      const stepStartMs = Date.now();
+      const endMesh = beginMeshTurn(p.config.id, meshScope);
       try {
         if (video && (p.config.id !== route.provider.config.id || m !== route.model || p.config.baseUrl !== route.provider.config.baseUrl)) {
           throw new Error(en('Select a local OpenAI-compatible video model in this chat first.'));
         }
         yield* streamModelStep({ observeQuality, app, p, m, messages, video, keptThinking, offered, outMax, selfSearch, webTurn, conversationId: conv.id, callThink: callThink ?? homeChatThink(p.config, m, store.getConversation(conv.id) ?? conv), callCtx, lastInChain: ci >= chain.length - 1, auto: chain[ci]?.from === 'auto', signal: AbortSignal.any([signal, cut.signal]), building, fresh: () => refreshAttempt(sees(p, m)) }, stepOut);
       } finally {
+        endMesh();
         // Also when the call failed part way: what she had written is kept by the catch below.
         ({ reply, reasoningChars, stopReason, slowSaid } = stepOut);
         stepThinking = stepOut.thinking;
@@ -3683,7 +3688,20 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
       yield* building.flush();
       if (stepThinking && calls.length) keptThinking.set(calls[0]!.id, stepThinking);
       noteCall(app, provider.config);
-      recordProviderSuccess(provider.config.id, undefined, app.now().getTime(), app.rootDir ?? app.dataDir);
+      const stepLatencyMs = Math.max(1, Date.now() - stepStartMs);
+      recordProviderSuccess(provider.config.id, stepLatencyMs, app.now().getTime(), meshScope);
+      if (!opts.replay) {
+        recordMeshTelemetry(store.db, {
+          providerId: p.config.id,
+          model: m,
+          tier: classifyComputeTier(p.config, m),
+          tokensIn: stepOut.promptTokens ?? Math.ceil(messages.reduce((acc, x) => acc + String(x.content ?? '').length, 0) / 4),
+          tokensOut: Math.max(1, Math.ceil((reply.length + reasoningChars) / 4)),
+          latencyMs: stepLatencyMs,
+          now: app.now(),
+          scope: meshScope,
+        });
+      }
     } catch (err) {
       // C1: what happens after a failed call is src/turn-failure.ts; this loop only does what it says.
       const f = yield* afterFailedCall({ app, store, conv, signal, cut, provider, model, chain, ci, step, reply, calls, hadTools: tools.length > 0, answered, pendingAttachments: Boolean(pendingImages.length || pendingProof.length || pendingFiles.length), overflowRetries, messages, addAssistantMessage, takeImages, releaseSessionStep, rec, empty }, err);
