@@ -1,5 +1,10 @@
 # Roadmap
 
+## 8.5.0 — Portable Soul Auto-Calibration, Live Desk Co-Presence 2.0 & Autonomous House 2.0
+
+- Keep every companion's voice unmistakable across model swaps and updates with automated 3-probe Voice Fidelity calibration, automatic per-model Voice Adapters, and checksummed Portable Soul Bundle export/import in Living Community → Soul & Presence.
+- Add activity-aware Live Desk / Gaming Co-Presence 2.0 profiles (zero tokens on static frames, 1-line reactions to real action), a hands-free Car/Voice Call launcher, and Autonomous House 2.0 Circadian Energy Momentum with anti-consensus Shared Activities.
+
 ## 8.4.0 — Multi-Node Compute Mesh, Two-Tier Frontier→Local Factory & Overnight Realism Coach
 
 - Monitor your local GPUs (5090, GB10, Ollama, Mac) alongside frontier subscriptions in Living Community → Mesh & Coach with warm VRAM residency, live concurrency, latency, tokens/sec, and a 7-day local USD savings ledger.

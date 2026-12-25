@@ -18,6 +18,7 @@ import { type Settings } from './settings.ts';
 import { checkpointSection } from './project-checkpoints.ts';
 import { currentFold, foldFor } from './compact.ts';
 import { ambiguousQuestion, discordSpeakerRule, personalRecall, speakerCallback, speakerHistory } from './discord-speaker.ts';
+import { soulAdapterLine } from './portable-soul.ts';
 import { evidenceFor } from './speaker-evidence.ts';
 import { intelligence } from './intelligence.ts';
 import { sharedOwnerFacts } from './recall.ts';
@@ -298,7 +299,7 @@ export async function* stepContext(cx: TurnContextState, e: StepContextEnv): Asy
   // instructions before it stay the same from step to step and the model's cache can be reused.
   // Y3: which model writes this step (owner report: asked to test one model, she named it while another
   // answered). A fact for when she is asked; it changes only when the model does, so it sits before the clock.
-  const modelNow = opts.replay ? '' : `\n\n${modelLine(model, provider.config.label)}`;
+  const modelNow = opts.replay ? '' : `\n\n${modelLine(model, provider.config.label)}${soulAdapterLine(store.db, provider.config.id, model)}`;
   const timeNow = opts.replay ? '' : `\n\n${nowLine(e.clock, s.timeZone, userMsg ? pauseBefore(store.messages(conv.id), userMsg.id) : null, dayNote(s, e.clock, userMsg?.id))}`;
   const speaker = conv.partner && userMsg.meta?.discordSpeaker;
   const personal = hist.ambiguous || (speaker && personalRecall(userMsg.content));

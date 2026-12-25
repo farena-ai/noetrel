@@ -264,6 +264,7 @@ import { createRealismRoutes } from './routes/realism.ts';
 import { createCommunityRoutes } from './routes/community.ts';
 import { createAmbientRoutes } from './routes/ambient.ts';
 import { createMeshRoutes } from './routes/mesh.ts';
+import { createSoulRoutes } from './routes/soul.ts';
 import { createVoiceRoutes } from './routes/voice.ts';
 import { createLiveUpgrade } from './routes/live.ts';
 import { refuseUpgrade } from './ws.ts';
@@ -1551,6 +1552,7 @@ export function createSaraServer(opts: ServerOptions): Server {
   const communityRoutes = createCommunityRoutes(ctx);
   const ambientRoutes = createAmbientRoutes(ctx);
   const meshRoutes = createMeshRoutes(ctx);
+  const soulRoutes = createSoulRoutes(ctx);
   const voiceRoutes = createVoiceRoutes(ctx);
   const homeAssistantApi = createHomeAssistantApi(ctx);
   // U4.25: the browser extension (src/routes/extension.ts; docs/EXTENSION.md).
@@ -2969,6 +2971,7 @@ export function createSaraServer(opts: ServerOptions): Server {
     if ((await communityRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await ambientRoutes(req, res, method, parts)) !== NEXT) return;
     if ((await meshRoutes(req, res, method, parts)) !== NEXT) return;
+    if ((await soulRoutes(req, res, method, parts)) !== NEXT) return;
 
     // Voice: voice settings and notes, calls (ringing), video frames, push notifications, live-call status: src/routes/voice.ts.
     // Phase 126: Hey Sara: phrases, devices, the claim and the wake turn: src/routes/wake.ts.

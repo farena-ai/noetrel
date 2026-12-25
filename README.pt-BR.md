@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 8.4.0 — **Malha de Computação Multinó, Fábrica em Dois Níveis e Coach de Realismo** · Telemetria ao vivo das suas GPUs locais (5090, GB10, Ollama, Mac) com modelos quentes em VRAM e registro de economia local, fábrica Arquiteto Frontier → Enxame Local e Coach de Realismo offline (nota 0–100 + correções em 1 clique) com Linha da Vida em Comunidade → Mesh & Coach. [Veja o que mudou](#novidades)
+> **Status:** 8.5.0 — **Alma Portátil, Copresença de Mesa 2.0 e Casa Autônoma 2.0** · Mantém a voz de cada companheira inconfundível entre trocas de modelo (calibração em 3 testes, adaptadores automáticos e exportação de Alma), traz Copresença de Mesa/Jogos 2.0 (0 tokens em telas paradas) com chamada de voz viva-voz, além de ritmo circadiano e atividades compartilhadas divergentes em Comunidade → Alma e Presença. [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
+- **8.5.0** · Alma Portátil, Copresença de Mesa 2.0 e Casa Autônoma 2.0: calibração de fidelidade de voz em 3 testes com adaptadores por modelo e exportação SHA-256, copiloto de tela por atividade (0 tokens em telas paradas) + chamada viva-voz, e ritmo circadiano com atividades compartilhadas divergentes.
 - **8.4.0** · Malha de Computação Multinó, Fábrica em Dois Níveis e Coach de Realismo: sonda ao vivo de nós GPU com modelos quentes em VRAM e economia em 7 dias, missões Arquiteto Frontier → Worker Local + QA e auditoria offline de realismo (0–100) com ajustes em 1 clique e Linha da Vida.
 - **8.3.3** · Presença humana no Discord: reconhecimento de raízes de usuário e imperativos para não interromper pessoas conversando entre si, separação clara entre dono e convidados, avisos de fallback só em DM do dono, respostas curtas naturais (sem listas de memórias nem piadas repetidas) e filtro antieco entre companheiras.
-- **8.3.2** · Continuidade no Discord e solidez multimodelo: sem travas de restate só-web nem spam de brief em pontes, Discord segue os modelos modificáveis de app/companheira sem divisão de cérebro na sala, coordenação de 35 s para GPUs locais, roteamento de Pesquisa mais limpo e resgate automático em falhas duras.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versões recentes · 24 de dezembro de 2026. [Histórico completo](CHANGELOG.md)
 
 | Versão | O que muda para você |
 |---|---|
+| **[8.5.0](https://github.com/farena-ai/noetrel/releases/tag/v8.5.0)** | Alma Portátil, Copresença de Mesa 2.0 e Casa Autônoma 2.0: calibração automática de fidelidade de voz em 3 testes com adaptadores compactos e pacote SHA-256, copresença de tela por atividade (0 tokens em telas paradas) com chamada viva-voz, e ritmo circadiano com atividades compartilhadas divergentes. |
 | **[8.4.0](https://github.com/farena-ai/noetrel/releases/tag/v8.4.0)** | Malha de Computação Multinó, Fábrica em Dois Níveis e Coach de Realismo: telemetria ao vivo de GPUs locais (`5090`, `GB10`, Ollama, Mac) com modelos em VRAM, latência, tokens/s e economia semanal; missões unindo especificação Frontier com execução e QA locais; mais auditoria offline de realismo (0–100) com ajustes em 1 clique e Linha da Vida privada. |
 | **[8.3.3](https://github.com/farena-ai/noetrel/releases/tag/v8.3.3)** | Presença humana no Discord: reconhece raízes de usuário e imperativos diretos (`Scott6897` → `Scott`) para não interromper conversas entre pessoas, separa claramente dono e convidados em salas compartilhadas, mantém avisos internos de fallback só na DM do dono, acompanha o ritmo curto do chat sem recaps de memória, piadas recicladas ou ofertas de suporte, e suprime respostas repetidas da segunda companheira. |
 | **[8.3.2](https://github.com/farena-ai/noetrel/releases/tag/v8.3.2)** | Continuidade no Discord e estabilidade multimodelo: elimina travas de restate só-web e spam de resumo de projeto em canais casuais do Discord/Telegram, mantém o Discord alinhado aos seus modelos modificáveis de app e companheira sem espelhar avisos de erro no histórico da sala, amplia a janela de revezamento entre companheiras para 35 s em GPUs/GB10 locais, impede comentários casuais em primeira pessoa de desviar o chat para Pesquisa e resgata erros duros de provedor/modelo em um modelo saudável comprovado. |

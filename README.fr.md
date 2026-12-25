@@ -24,7 +24,7 @@
 
 **Mettre à jour :** sur un serveur Linux, `sudo noetrel update` (sauvegarde d’abord, revient en arrière s’il ne répond pas) · Docker : `sudo git pull && sudo docker compose up -d --build` · apps Windows et Mac : Réglages → Données et santé → Mises à jour · Android : Google Play. [Mettre à niveau](docs/INSTALL.md#upgrading).
 
-> **État :** 8.4.0 — **Maillage de Calcul Multi-Nœuds, Usine Deux Niveaux & Coach de Réalisme** · Télémétrie en direct de vos GPU locaux (5090, GB10, Ollama, Mac) avec modèles chauds en VRAM et registre d’économies locales, usine Architecte Frontier → Essaim Local et Coach de Réalisme hors ligne (score 0–100 + correctifs en 1 clic) avec Ligne de Vie dans Communauté → Mesh & Coach. [Voir ce qui a changé](#quoi-de-neuf)
+> **État :** 8.5.0 — **Âme Portable, Co-Présence Bureau 2.0 & Maison Autonome 2.0** · Préserve la voix unique de chaque compagne lors des changements de modèle (calibration vocale en 3 tests, adaptateurs automatiques et export d’Âme), ajoute la Co-Présence Bureau/Jeu 2.0 (0 jeton sur image fixe) avec appel vocal mains libres, ainsi que le rythme circadien et les activités partagées divergentes dans Communauté → Âme & Présence. [Voir ce qui a changé](#quoi-de-neuf)
 >
 > Consultez les programmes d’installation et leurs signatures dans la [dernière version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Des tutoriels d'une minute, enregistrés sur un serveur de test avec un modèle 
 
 ## Quoi de neuf
 
+- **8.5.0** · Âme Portable, Co-Présence Bureau 2.0 & Maison Autonome 2.0 : calibration de fidélité vocale en 3 tests avec adaptateurs par modèle et export SHA-256, co-pilote d’écran par activité (0 jeton sur image fixe) + appel mains libres, et rythme circadien avec activités partagées divergentes.
 - **8.4.0** · Maillage de Calcul Multi-Nœuds, Usine Deux Niveaux & Coach de Réalisme : sonde GPU en direct avec modèles chauds en VRAM et économies sur 7 jours, missions Architecte Frontier → Travailleur Local + QA, et audit hors ligne de réalisme (0–100) avec correctifs en 1 clic et Ligne de Vie.
 - **8.3.3** · Présence Discord réaliste : détection des racines de pseudos et impératifs pour laisser les humains discuter, séparation nette propriétaire/invités, avis internes de secours réservés aux MP du propriétaire, messages courts naturels (sans récaps ni blagues recyclées) et filtre anti-écho déterministe.
-- **8.3.2** · Continuité Discord et fiabilité multimodèle : plus de blocages restate web ni de spam de brief sur les ponts, Discord suit vos modèles modifiables sans cerveau divisé en salon, coordination 35 s pour GPU locaux, routage Recherche plus propre et secours automatique sur erreur fournisseur.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versions récentes · 24 décembre 2026. [Journal complet](CHANGELOG.md) · [Tou
 
 | Version | Ce qui change pour vous |
 |---|---|
+| **[8.5.0](https://github.com/farena-ai/noetrel/releases/tag/v8.5.0)** | Âme Portable, Co-Présence Bureau 2.0 & Maison Autonome 2.0 : calibration vocale automatique en 3 tests avec adaptateurs compacts et export SHA-256, co-présence d’écran par activité (0 jeton sur image fixe) avec appel vocal mains libres, et énergie circadienne avec activités partagées divergentes. |
 | **[8.4.0](https://github.com/farena-ai/noetrel/releases/tag/v8.4.0)** | Maillage de Calcul Multi-Nœuds, Usine Deux Niveaux & Coach de Réalisme : sonde en direct de vos GPU locaux (`5090`, `GB10`, Ollama, Mac) avec modèles en VRAM, latence, tokens/s et économies sur 7 jours ; missions combinant spécification Frontier et exécution/QA locales ; plus audit de réalisme hors ligne (0–100) avec correctifs en 1 clic et Ligne de Vie privée. |
 | **[8.3.3](https://github.com/farena-ai/noetrel/releases/tag/v8.3.3)** | Présence Discord réaliste : reconnaît les racines de pseudos et impératifs directs (`Scott6897` → `Scott`) pour ne pas interrompre les échanges humains, distingue clairement le propriétaire des invités en salon partagé, garde les avis de secours internes en MP propriétaire uniquement, adopte un rythme de chat bref sans listes de souvenirs, blagues recyclées ni offres d’assistance, et supprime les doublons en écho entre compagnes. |
 | **[8.3.2](https://github.com/farena-ai/noetrel/releases/tag/v8.3.2)** | Continuité Discord et solidité multimodèle : élimine les blocages restate web et le spam de brief projet dans les salons Discord/Telegram ordinaires, garde Discord aligné sur vos modèles modifiables d’application et de compagne sans copier d’erreurs dans l’historique de salon, porte la fenêtre de relais multi-compagnons à 35 s pour les GPU/GB10 locaux, empêche les remarques à la première personne de basculer sur la route Recherche et secourt les erreurs fournisseur/modèle sur un modèle fiable éprouvé. |

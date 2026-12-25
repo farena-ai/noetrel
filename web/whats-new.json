@@ -2,6 +2,38 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "8.5.0",
+   "date": "2026-12-25",
+   "title": "",
+   "items": [
+    {
+     "id": "8-5-0-portable-soul-identity-genome-per-model",
+     "kind": "new",
+     "text": "Portable Soul Identity Genome & Per-Model Auto-Calibration — keeps every companion unmistakably herself across model swaps and provider nerfs with an automated…",
+     "try": [
+      "portable-soul-presence-850"
+     ]
+    },
+    {
+     "id": "8-5-0-live-desk-gaming-co-presence-20",
+     "kind": "new",
+     "text": "Live Desk / Gaming Co-Presence 2.0 & Hands-Free Car Voice Mode — activity-aware screen delta profiles.",
+     "link": "#view=settings:her-voice",
+     "try": [
+      "portable-soul-presence-850"
+     ]
+    },
+    {
+     "id": "8-5-0-autonomous-house-20-circadian-momentum",
+     "kind": "new",
+     "text": "Autonomous House 2.0 Circadian Momentum & Shared Divergent Activities — live morning/afternoon/evening/late-night energy rhythms per companion plus Shared Activities…",
+     "try": [
+      "portable-soul-presence-850"
+     ]
+    }
+   ]
+  },
+  {
    "version": "8.4.0",
    "date": "2026-12-25",
    "title": "",
@@ -177,29 +209,6 @@
      "kind": "new",
      "text": "Google Gemini & Workspace MCP visibility across Health/Doctor, Safety check-up, inline \"How do I…?\" help.",
      "link": "#view=health"
-    }
-   ]
-  },
-  {
-   "version": "8.0.1",
-   "date": "2026-12-23",
-   "title": "",
-   "items": [
-    {
-     "id": "8-0-1-minor-safety-false-positives-in-discord",
-     "kind": "fixed",
-     "text": "Minor-safety false positives in Discord channels, group rooms and everyday adult chat — genuine underage sexual violations remain strictly hard-blocked everywhere."
-    },
-    {
-     "id": "8-0-1-casual-profanity-everyday-idioms-tech",
-     "kind": "fixed",
-     "text": "Casual profanity, everyday idioms, tech terms, musical keys, inanimate ages and past childhood anecdotes no longer trip the minors check.",
-     "link": "#view=trips"
-    },
-    {
-     "id": "8-0-1-quoting-the-refusal-message-complaining",
-     "kind": "fixed",
-     "text": "Quoting the refusal message, complaining about false warnings, channel rules and companion boundary replies in Discord no longer trigger cascading block loops."
     }
    ]
   }

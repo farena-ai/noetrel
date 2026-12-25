@@ -178,12 +178,13 @@ self.addEventListener('install', (event) => {
   // v89 (8.3.0): 7 flagship native Power Plugins (Deep Research Workbench, Trace & Observability, Diagram Studio, Workspace Hygiene, Meeting Action Extractor, Social & Content Publisher, Subscription Drift Radar). 8.2.0 had caches.open('sara-shell-v88').
   // v90 (8.3.1): Between-Us Hangouts & Pulse & Web room titles, quick synopses & bold red E explicit badge. 8.3.0 had caches.open('sara-shell-v89').
   // v91 (8.4.0): Compute Mesh, Two-Tier Frontier -> Local Factory & Overnight Realism Coach (mesh-factory.js). 8.3.1-8.3.3 had caches.open('sara-shell-v90').
-  event.waitUntil(caches.open('sara-shell-v91').then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // v92 (8.5.0): Portable Soul Auto-Calibration, Desk Co-Presence 2.0 & Autonomous House 2.0 (soul-presence.js). 8.4.0 had caches.open('sara-shell-v91').
+  event.waitUntil(caches.open('sara-shell-v92').then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
   // Every older cache goes (sara-shell-v89 from 8.3.0, sara-shell-v88 from 8.2.0, sara-shell-v87 from 8.1.0, sara-shell-v86 from 8.0.x, sara-shell-v85 from V5.6, sara-shell-v84 from the R5-R9 merge, sara-shell-v83 from R9, sara-shell-v82 from R4, sara-shell-v81 from feature 4, sara-shell-v80 from C14, sara-shell-v79 from EC7, sara-shell-v78 from EC1, sara-shell-v77 before EC1, sara-shell-v71 from 2.61.2, sara-shell-v70 from 2.61.1, sara-shell-v69 from 2.61.0, sara-shell-v68 from 2.60.0, sara-shell-v67 from 2.59.0, sara-shell-v66 from 2.58.0, sara-shell-v65 from 2.57.0, sara-shell-v64 from 2.56.0, sara-shell-v63 from 2.55.2, sara-shell-v62 from 2.55.1, sara-shell-v61 and sara-shell-v60 from Phase 122, sara-shell-v59 from Phase 121, sara-shell-v58 from Phase 120, sara-shell-v57 from 2.52.1, sara-shell-v56 from Phase 119, sara-shell-v55 from Phase 118, sara-shell-v54 from Phase 117 part B, sara-shell-v53 from Phase 117 part A, sara-shell-v52 from Phase 116, sara-shell-v51 from Phase 115, sara-shell-v50 from PL1c, sara-shell-v49 from PL1b, sara-shell-v48 from PL1a, sara-shell-v47 from Phase 113, sara-shell-v46 from Phase 112, sara-shell-v45 from Phase 111, sara-shell-v44 from Phase 110, sara-shell-v43 from Phase 109, sara-shell-v42 from Phase 108, sara-shell-v41 from Phase 107, sara-shell-v40 from Phase 106, sara-shell-v39 from Phase 105, sara-shell-v38 from Phase 104, sara-shell-v37 from Phase 103, sara-shell-v36 from Phase 102, sara-shell-v35 from Phase 101, sara-shell-v34 from Phase 100, sara-shell-v33 from Phase 99, sara-shell-v32 from Phase 98, sara-shell-v31 from Phase 97, sara-shell-v30 from Phase 96, sara-shell-v29 from Phase 95, sara-shell-v28 from Phase 94, sara-shell-v27 from Phase 93, sara-shell-v26 from Phase 92, sara-shell-v25 from Phase 91, sara-shell-v24 from Phase 90, sara-shell-v23 from Phase 89, sara-shell-v22 from Phase 88, sara-shell-v21 from Phase 87, sara-shell-v20 from Phase 86, sara-shell-v19 from 2.18, sara-shell-v18 from Phase 85, sara-shell-v17 from Phase 84, sara-shell-v16 from Phase 83, sara-shell-v15 from Phase 82, sara-shell-v14 from Phase 81, sara-shell-v13 from Phase 80, sara-shell-v12 from Phase 79, sara-shell-v11 from Phase 78, sara-shell-v10 from Phase 77 and before).
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== 'sara-shell-v91').map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== 'sara-shell-v92').map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (event) => {
@@ -201,7 +202,7 @@ self.addEventListener('fetch', (event) => {
       .then((res) => {
         if (res.ok && event.request.method === 'GET') {
           const copy = res.clone();
-          event.waitUntil(caches.open('sara-shell-v91').then((c) => c.put(path, copy)).catch(() => {}));
+          event.waitUntil(caches.open('sara-shell-v92').then((c) => c.put(path, copy)).catch(() => {}));
         }
         return res;
       })

@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 8.4.0 — **Multi-Node-Compute-Mesh, Zwei-Stufen-Factory & Realism-Coach** · Live-GPU-Telemetrie (5090, GB10, Ollama, Mac) mit warmen VRAM-Modellen und lokalem Spar-Ledger, Zwei-Stufen-Factory (Frontier-Architekt → lokaler GPU-Schwarm) sowie Offline-Realism-Coach (0–100-Score + Ein-Klick-Fixes) und biografische Lebens-Timeline unter Community → Mesh & Coach. [Was sich geändert hat](#was-ist-neu)
+> **Status:** 8.5.0 — **Portable Seele, Live-Desk-Kopräsenz 2.0 & Autonomes Haus 2.0** · Hält die Stimme jeder Begleiterin über Modellwechsel hinweg stabil (3-Proben-Stimmtreue, automatische Stimm-Adapter & Seelen-Paket-Export), bietet aktivitätsbezogene Desk-/Gaming-Kopräsenz 2.0 (0 Token bei Stillbild) samt Freisprech-Sprachmodus sowie Tagesrhythmus-Energie und eigenständige gemeinsame Aktivitäten unter Community → Seele & Präsenz. [Was sich geändert hat](#was-ist-neu)
 >
 > Verfügbare Installationsprogramme und Angaben zur Signatur findest du in der [aktuellen Version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Einminütige Anleitungen, aufgenommen auf einem Testserver mit einem lokalen Mod
 
 ## Was ist neu
 
+- **8.5.0** · Portable Seele, Desk-Kopräsenz 2.0 & Autonomes Haus 2.0: 3-Proben-Stimmtreue-Kalibrierung mit automatischen Modell-Adaptern und Seelen-Paket-Export, Gaming/Coding/Trading/Medien-Bildschirm-Kopräsenz (0 Token auf Stillbild) + Auto-Freisprechmodus sowie Tagesrhythmus und divergente gemeinsame Aktivitäten.
 - **8.4.0** · Multi-Node-Compute-Mesh, Zwei-Stufen-Factory & Realism-Coach: Live-GPU-Abfrage mit warmen VRAM-Modellen und 7-Tage-Spar-Ledger, Frontier-Architekt → lokaler Worker + QA-Pipeline sowie Offline-Realism-Audit (0–100) mit Ein-Klick-Korrekturen und Lebens-Timeline.
 - **8.3.3** · Menschliche Discord-Präsenz: Handle-Stamm- & Imperativ-Erkennung gegen Unterbrechungen, klare Sprecher-Trennung zwischen Besitzer und Gästen, interne Fallback-Hinweise nur in Besitzer-DMs, natürlicher Kurz-Chat ohne Recap-Checklisten oder recycelte Witze sowie deterministischer Anti-Echo-Filter.
-- **8.3.2** · Discord-Kontinuität & Multi-Modell-Stabilität: keine Web-Restate-Stopps oder Brief-Spam in Bridges, Discord folgt änderbaren App-/Begleiter-Modellen ohne Raum-Split-Brain, 35-s-Koordination für lokale GPUs, saubereres Research-Routing und Notfall-Fallback bei harten Modellfehlern.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Aktuelle Releases · 24. Dezember 2026. [Vollständiges Änderungsprotokoll](CHA
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[8.5.0](https://github.com/farena-ai/noetrel/releases/tag/v8.5.0)** | Portable Seele, Desk-Kopräsenz 2.0 & Autonomes Haus 2.0: automatische 3-Proben-Stimmtreue-Kalibrierung mit kompakten Stimm-Adaptern und SHA-256-Seelen-Paket-Export, aktivitätsbezogene Bildschirm-Kopräsenz (0 Token auf Stillbild) mit Freisprech-Sprachanruf sowie Tagesrhythmus-Energie und divergente gemeinsame Aktivitäten. |
 | **[8.4.0](https://github.com/farena-ai/noetrel/releases/tag/v8.4.0)** | Multi-Node-Compute-Mesh, Zwei-Stufen-Factory & Realism-Coach: Live-Telemetrie deiner lokalen GPUs (`5090`, `GB10`, Ollama, Mac) mit warmen VRAM-Modellen, Latenz, Tokens/s und 7-Tage-Ersparnis; Zwei-Stufen-Missionen mit Frontier-Architektur und lokaler Ausführung/QA; plus Offline-Realism-Coach (0–100) mit Ein-Klick-Fixes und privater Lebens-Timeline. |
 | **[8.3.3](https://github.com/farena-ai/noetrel/releases/tag/v8.3.3)** | Menschliche Discord-Präsenz: Handle-Stamm- & Imperativ-Erkennung (`Scott6897` → `Scott`) lässt Gespräche zwischen Menschen ungestört laufen, klare Sprecher-Zuordnung trennt Besitzer und Gäste im selben Raum, interne Fallback-Hinweise bleiben in Besitzer-DMs statt im Kanal, lockere Antworten bleiben kurz ohne Erinnerungs-Checklisten, recycelte Witze oder Helpdesk-Floskeln, und der Anti-Echo-Filter stoppt nachgeplapperte Zweitantworten. |
 | **[8.3.2](https://github.com/farena-ai/noetrel/releases/tag/v8.3.2)** | Discord-Kontinuität & Multi-Modell-Stabilität: beseitigt reine Web-Restate-Stopps und ungefragten Projektbrief-Spam in lockeren Discord-/Telegram-Kanälen, hält Discord konsistent an deinen änderbaren App- und Begleiter-Modellen ohne gespiegelte Fehlerzeilen, erweitert das Multi-Begleiter-Fenster auf 35 s für lokale GPU/GB10-Antworten, verhindert falsche Research-Umleitungen bei lockeren Ich-Bemerkungen und rettet harte Modellfehler ohne expliziten Fallback auf ein bewährtes Ersatzmodell. |

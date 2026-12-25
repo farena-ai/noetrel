@@ -3,6 +3,12 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 8.5.0 (2026-12-25)
+
+- New: Portable Soul Identity Genome & Per-Model Auto-Calibration — keeps every companion unmistakably herself across model swaps and provider nerfs with an automated 3-probe Voice Fidelity scorer, compact per-model Voice Adapters injected automatically on every turn, and SHA-256 checksummed Portable Soul Bundle export/import in Living Community → Soul & Presence.
+- New: Live Desk / Gaming Co-Presence 2.0 & Hands-Free Car Voice Mode — activity-aware screen delta profiles (Gaming Co-Pilot, Desk Coding Pair, Charts & Market Watch, Couch Watch Party) that spend zero tokens on static frames and react in 1 punchy line when real action happens, paired with a quick hands-free barge-in Voice Call launcher.
+- New: Autonomous House 2.0 Circadian Momentum & Shared Divergent Activities — live morning/afternoon/evening/late-night energy rhythms per companion plus Shared Activities where companions take genuinely different stances (with a live Divergence score) instead of polite consensus.
+
 ## 8.4.0 (2026-12-25)
 
 - New: Multi-Node Compute Mesh & Local Savings Ledger — live telemetry across your local GPUs (5090, GB10, Ollama, Mac) and frontier subscriptions in Living Community → Mesh & Coach, discovering warm VRAM models, tracking real-time concurrency and tokens/sec, and calculating exact local share and dollars saved.
