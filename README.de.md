@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 9.0.0 — **Das Lebendige Persönliche KI-OS** · Vereint dauerhaftes Unterbewusstsein samt Live-Glasgehirn, selbstgeschmiedete Genesis-Sandbox-Apps mit Live-Umbau, ein schwebendes Desk-Präsenzfenster, einen räumlichen Gedächtnispalast mit Zeitmaschinen-Abzweigung sowie Zero-Trust-Ed25519-Häuserverbund unter Community → Lebendiges OS. [Was sich geändert hat](#was-ist-neu)
+> **Status:** 9.0.1 — **Das Lebendige Persönliche KI-OS + Discord-Sprecher-Trennung** · Behebt Sprecher-Verwechslungen zwischen Besitzer und Mitgliedern in geteilten Discord-Räumen (eigenes Konto für gespiegelte Besitzer-Zeilen, Adressaten-Markierung, Sprecherwechsel-Hinweis und exakte Namen in Raum-Zusammenfassungen) auf Basis von Noetrel 9.0. [Was sich geändert hat](#was-ist-neu)
 >
 > Verfügbare Installationsprogramme und Angaben zur Signatur findest du in der [aktuellen Version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Einminütige Anleitungen, aufgenommen auf einem Testserver mit einem lokalen Mod
 
 ## Was ist neu
 
+- **9.0.1** · Discord-Sprecher-Trennung in geteilten Räumen: gespiegelte Besitzer-Nachrichten als eigenes Konto, Adressaten-Markierung früherer Antworten, Sprecherwechsel-Hinweis mit Echo-Bereinigung, benanntes Partner-Speaker-Grounding und exakte Namen in Raum-Zusammenfassungen.
 - **9.0.0** · Das Lebendige Persönliche KI-OS: Live-Glasgehirn & dauerhaftes Unterbewusstsein (relevanzgesteuertes Anklopfen mit Fokus-/Gaming-Pausen), Genesis-Sandbox-Apps mit lokalem Speicher und Live-Mutation, Desk-Präsenzfenster, räumlicher Gedächtnispalast mit Abzweigungen und Zero-Trust-Ed25519-Häuserverbund.
 - **8.5.0** · Portable Seele, Desk-Kopräsenz 2.0 & Autonomes Haus 2.0: 3-Proben-Stimmtreue-Kalibrierung mit automatischen Modell-Adaptern und Seelen-Paket-Export, Gaming/Coding/Trading/Medien-Bildschirm-Kopräsenz (0 Token auf Stillbild) + Auto-Freisprechmodus sowie Tagesrhythmus und divergente gemeinsame Aktivitäten.
-- **8.4.0** · Multi-Node-Compute-Mesh, Zwei-Stufen-Factory & Realism-Coach: Live-GPU-Abfrage mit warmen VRAM-Modellen und 7-Tage-Spar-Ledger, Frontier-Architekt → lokaler Worker + QA-Pipeline sowie Offline-Realism-Audit (0–100) mit Ein-Klick-Korrekturen und Lebens-Timeline.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Aktuelle Releases · 24. Dezember 2026. [Vollständiges Änderungsprotokoll](CHA
 
 | Version | Was sich für dich ändert |
 |---|---|
+| **[9.0.1](https://github.com/farena-ai/noetrel/releases/tag/v9.0.1)** | Discord-Sprecher-Trennung in geteilten Räumen: gespiegelte Besitzer-Zeilen als eigenes Konto statt unbestätigt, Adressaten-Tag an früheren Antworten, Sprecherwechsel-Hinweis mit Echo-Filter, benanntes Partner-Speaker-Grounding und exakte Namen statt „the user“ in Raum-Zusammenfassungen. |
 | **[9.0.0](https://github.com/farena-ai/noetrel/releases/tag/v9.0.0)** | Das Lebendige Persönliche KI-OS: dauerhaftes Unterbewusstsein & Live-Glasgehirn (achtet Fokus-/Gaming-Pausen), Genesis-Mikro-Apps in Offline-Sandboxen mit Live-Mutation, Desk-Präsenzfenster, räumlicher Gedächtnispalast mit Ein-Klick-Abzweigung und Zero-Trust-Ed25519-Häuserverbund. |
 | **[8.5.0](https://github.com/farena-ai/noetrel/releases/tag/v8.5.0)** | Portable Seele, Desk-Kopräsenz 2.0 & Autonomes Haus 2.0: automatische 3-Proben-Stimmtreue-Kalibrierung mit kompakten Stimm-Adaptern und SHA-256-Seelen-Paket-Export, aktivitätsbezogene Bildschirm-Kopräsenz (0 Token auf Stillbild) mit Freisprech-Sprachanruf sowie Tagesrhythmus-Energie und divergente gemeinsame Aktivitäten. |
 | **[8.4.0](https://github.com/farena-ai/noetrel/releases/tag/v8.4.0)** | Multi-Node-Compute-Mesh, Zwei-Stufen-Factory & Realism-Coach: Live-Telemetrie deiner lokalen GPUs (`5090`, `GB10`, Ollama, Mac) mit warmen VRAM-Modellen, Latenz, Tokens/s und 7-Tage-Ersparnis; Zwei-Stufen-Missionen mit Frontier-Architektur und lokaler Ausführung/QA; plus Offline-Realism-Coach (0–100) mit Ein-Klick-Fixes und privater Lebens-Timeline. |

@@ -57,6 +57,7 @@ import type { GroupRoom } from '../group.ts';
 import { alwaysRespondInChannel, alwaysRespondModelFor, channelAccess, forServer, inviteUrl, refusedReason, refusedWhere, REFUSED_QUIET_MS, serverOf, skipChannel, type DiscordServer, type Overwrite, type PermName } from './discord-servers.ts';
 import { placeExtra } from './place-setup.ts';
 import { discordSocialBroker, DiscordSocialBroker, isPeerEcho, parseDiscordSocialDirective, secondaryBrokerCue } from './discord-social-broker.ts';
+import { stripSpeakerMarkerEcho } from '../discord-speaker.ts';
 import { DiscordVoiceSession, type VoiceServerPayload, type VoiceSessionStatus, type VoiceStatePayload, type VoiceUtterance } from './discord-voice.ts';
 import { discordVoiceBroker, DiscordVoiceBroker, secondaryVoiceCue } from './discord-voice-broker.ts';
 import { narrativeStoreOf } from '../narrative-memory.ts';
@@ -2930,6 +2931,9 @@ export class DiscordBridge {
           (peers.some(p => duplicate(p, outgoing[0])) || (extra.socialBroker?.role === 'secondary' && !extra.socialBroker.addressed && extra.socialBroker.peerTexts?.length && isPeerEcho(extra.socialBroker.peerTexts, outgoing[0])))) {
         outgoing.length = 0;
         recordAnalysis(app, 'participation', 'skipped', 'duplicate peer answer');
+      }
+      for (let i = 0; i < outgoing.length; i++) {
+        if (!errorLines.has(outgoing[i])) outgoing[i] = stripSpeakerMarkerEcho(outgoing[i]);
       }
       // 7.17.0 / 8.3.2: Parse `[react: 😂]`, `[react: 🔥] Nice!`, or `(pass)` directives for human-like Discord presence.
       let reactedEmoji: string | undefined;

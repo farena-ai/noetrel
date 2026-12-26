@@ -2,6 +2,22 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "9.0.1",
+   "date": "2026-12-26",
+   "title": "",
+   "items": [
+    {
+     "id": "9-0-1-shared-discord-room-speaker-mix-ups",
+     "kind": "fixed",
+     "text": "Shared Discord room speaker mix-ups between owner and other members — mirrored owner turns are labeled as a distinct account.",
+     "link": "#view=meetings",
+     "try": [
+      "discord-speaker-grounding-901"
+     ]
+    }
+   ]
+  },
+  {
    "version": "9.0.0",
    "date": "2026-12-25",
    "title": "",
@@ -182,32 +198,6 @@
      "kind": "new",
      "text": "Daily Ops & Creator Power Plugins — run dry-run workspace cache/bloat and near-duplicate skill/note audits (hygiene), extract decisions, owners.",
      "link": "#view=meetings"
-    }
-   ]
-  },
-  {
-   "version": "8.2.0",
-   "date": "2026-12-24",
-   "title": "",
-   "items": [
-    {
-     "id": "8-2-0-noetrel-skill-superpowers-pack-expanded",
-     "kind": "new",
-     "text": "Noetrel Skill Superpowers Pack — expanded built-in AgentSkills from 6 to 30 MIT-licensed native skills across 5 curated packs."
-    },
-    {
-     "id": "8-2-0-expanded-1-click-mcp-catalog-27",
-     "kind": "new",
-     "text": "Expanded 1-Click MCP Catalog (27 pinned servers) — added 15 high-demand official and community MCP servers including Context7 live library docs, Chrome DevTools.",
-     "link": "#view=msgs",
-     "owner": true
-    },
-    {
-     "id": "8-2-0-safe-external-skillmd-importer-paste",
-     "kind": "new",
-     "text": "Safe External SKILL.md Importer — paste a direct HTTPS or GitHub blob/.../SKILL.md URL.",
-     "link": "#view=msgs",
-     "owner": true
     }
    ]
   }

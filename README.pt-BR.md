@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 9.0.0 — **O Sistema Operacional de IA Pessoal Vivo** · Reúne ciclo subconsciente contínuo e Cérebro de Vidro ao vivo, micro-apps pessoais Genesis isolados com mutação ao vivo, janela Presença na Mesa, Palácio da Memória Espacial com ramificações e Casas Federadas Ed25519 Zero-Trust em Comunidade → SO Vivo. [Veja o que mudou](#novidades)
+> **Status:** 9.0.1 — **SO de IA Pessoal Vivo + Separação de Falantes no Discord** · Elimina trocas entre dono e outros membros em salas compartilhadas do Discord (conta distinta para turnos espelhados do dono, destinatário em respostas anteriores, aviso de troca de falante e nomes exatos nos resumos) sobre o Noetrel 9.0. [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
+- **9.0.1** · Separação de falantes no Discord: turnos espelhados do dono como conta distinta, destinatário em respostas anteriores, marcador de troca de falante com limpeza de eco, Speaker Grounding com nomes e nomes exatos nos resumos da sala.
 - **9.0.0** · O SO de IA Pessoal Vivo: Cérebro de Vidro e subconsciente contínuo (avisos por relevância respeitando Foco/Jogos), micro-apps Genesis sem rede com armazenamento local e mutação ao vivo, Presença na Mesa, Palácio da Memória com ramificações e Casas Federadas Ed25519.
 - **8.5.0** · Alma Portátil, Copresença de Mesa 2.0 e Casa Autônoma 2.0: calibração de fidelidade de voz em 3 testes com adaptadores por modelo e exportação SHA-256, copiloto de tela por atividade (0 tokens em telas paradas) + chamada viva-voz, e ritmo circadiano com atividades compartilhadas divergentes.
-- **8.4.0** · Malha de Computação Multinó, Fábrica em Dois Níveis e Coach de Realismo: sonda ao vivo de nós GPU com modelos quentes em VRAM e economia em 7 dias, missões Arquiteto Frontier → Worker Local + QA e auditoria offline de realismo (0–100) com ajustes em 1 clique e Linha da Vida.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versões recentes · 24 de dezembro de 2026. [Histórico completo](CHANGELOG.md)
 
 | Versão | O que muda para você |
 |---|---|
+| **[9.0.1](https://github.com/farena-ai/noetrel/releases/tag/v9.0.1)** | Separação de falantes em salas compartilhadas do Discord: turnos espelhados do dono como conta distinta, respostas anteriores indicando o destinatário, marcador de troca de falante com filtro de eco, Speaker Grounding nomeado e nomes exatos nos resumos. |
 | **[9.0.0](https://github.com/farena-ai/noetrel/releases/tag/v9.0.0)** | O SO de IA Pessoal Vivo: fluxo subconsciente e Cérebro de Vidro ao vivo (respeita pausas de Foco/Jogos), micro-apps Genesis em sandbox sem rede com mutação ao vivo, janela Presença na Mesa, Palácio da Memória Espacial com ramificação em 1 clique e Casas Federadas Ed25519. |
 | **[8.5.0](https://github.com/farena-ai/noetrel/releases/tag/v8.5.0)** | Alma Portátil, Copresença de Mesa 2.0 e Casa Autônoma 2.0: calibração automática de fidelidade de voz em 3 testes com adaptadores compactos e pacote SHA-256, copresença de tela por atividade (0 tokens em telas paradas) com chamada viva-voz, e ritmo circadiano com atividades compartilhadas divergentes. |
 | **[8.4.0](https://github.com/farena-ai/noetrel/releases/tag/v8.4.0)** | Malha de Computação Multinó, Fábrica em Dois Níveis e Coach de Realismo: telemetria ao vivo de GPUs locais (`5090`, `GB10`, Ollama, Mac) com modelos em VRAM, latência, tokens/s e economia semanal; missões unindo especificação Frontier com execução e QA locais; mais auditoria offline de realismo (0–100) com ajustes em 1 clique e Linha da Vida privada. |

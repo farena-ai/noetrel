@@ -3,6 +3,10 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 9.0.1 (2026-12-26)
+
+- Fixed: Shared Discord room speaker mix-ups between owner and other members — mirrored owner turns are labeled as a distinct account, prior assistant replies tag who they addressed, speaker switches carry an explicit handoff marker, partner Discord turns get named Speaker Grounding, and rolling room summaries use exact speaker names.
+
 ## 9.0.0 (2026-12-25)
 
 - New: Always-On Subconscious Loop & Live Glass Brain — continuous local-first cognitive attention stream in Living Community → Living OS with salience-gated "Knock on the Door" respecting Ambient Focus/Gaming holds and anti-spam cooldowns, visualized in a real-time Glass Brain neural and Compute Mesh map plus a pop-out Desk Presence Window.

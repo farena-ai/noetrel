@@ -24,7 +24,7 @@
 
 **Actualizar:** en un servidor Linux, `sudo noetrel update` (antes hace una copia de seguridad y vuelve atrás si el servidor no responde) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows y Mac: Ajustes → Datos y salud → Actualizaciones · Android: Google Play. [Cómo actualizar](docs/INSTALL.md#upgrading).
 
-> **Estado:** 9.0.0 — **El Sistema Operativo de IA Personal Vivo** · Une un bucle subconsciente continuo y Cerebro de Cristal en vivo, micro-apps personales Genesis aisladas con mutación en vivo, ventana emergente de Presencia de Escritorio, Palacio de Memoria Espacial con bifurcaciones y Casas Federadas Ed25519 Confianza Cero en Comunidad → SO Vivo. [Ver qué cambió](#novedades)
+> **Estado:** 9.0.1 — **SO de IA Personal Vivo + Separación de Hablantes en Discord** · Elimina confusiones entre dueño y miembros en salas compartidas de Discord (cuenta distinta para turnos reflejados del dueño, destinatario en respuestas previas, aviso de cambio de hablante y nombres exactos en resúmenes) sobre Noetrel 9.0. [Ver qué cambió](#novedades)
 >
 > Consulta los instaladores y sus firmas en la [última versión](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Guías de un minuto, grabadas en un servidor de prueba con un modelo local (en i
 
 ## Novedades
 
+- **9.0.1** · Separación de hablantes en salas compartidas de Discord: turnos reflejados del dueño como cuenta distinta, destinatario en respuestas previas, marcador de cambio de hablante con limpieza de eco, Speaker Grounding con nombres para invitados y nombres exactos en resúmenes.
 - **9.0.0** · El SO de IA Personal Vivo: Cerebro de Cristal y subconsciente continuo (avisos por relevancia respetando Enfoque/Gaming), micro-apps Genesis sin red con almacenamiento local y mutación en vivo, Presencia de Escritorio, Palacio de Memoria con bifurcaciones y Casas Federadas Ed25519.
 - **8.5.0** · Alma Portátil, Copresencia de Escritorio 2.0 y Casa Autónoma 2.0: calibración de fidelidad de voz en 3 pruebas con adaptadores por modelo y exportación SHA-256, copiloto de pantalla por actividad (0 tokens en imágenes quietas) + llamada de voz manos libres, y ritmo circadiano con actividades compartidas divergentes.
-- **8.4.0** · Malla de Cómputo Multinodo, Fábrica de Dos Niveles y Entrenador de Realismo: sondeo en vivo de nodos GPU con modelos calientes en VRAM y ahorro en 7 días, misiones Arquitecto Frontier → Worker Local + QA y auditoría offline de realismo (0–100) con correcciones en 1 clic y Línea de Vida.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versiones recientes · 24 de diciembre de 2026. [Historial completo](CHANGELOG.m
 
 | Versión | Qué cambia para ti |
 |---|---|
+| **[9.0.1](https://github.com/farena-ai/noetrel/releases/tag/v9.0.1)** | Separación de hablantes en Discord: turnos reflejados del dueño marcados como cuenta distinta, respuestas previas con destinatario, aviso de cambio de hablante con filtro de eco, Speaker Grounding con nombres en salas compartidas y nombres exactos en lugar de "the user" en resúmenes. |
 | **[9.0.0](https://github.com/farena-ai/noetrel/releases/tag/v9.0.0)** | El SO de IA Personal Vivo: flujo subconsciente y Cerebro de Cristal en vivo (respeta pausas de Enfoque/Gaming), micro-apps Genesis en sandbox sin red con mutación en vivo, ventana de Presencia de Escritorio, Palacio de Memoria Espacial con bifurcación en 1 clic y Casas Federadas Ed25519. |
 | **[8.5.0](https://github.com/farena-ai/noetrel/releases/tag/v8.5.0)** | Alma Portátil, Copresencia de Escritorio 2.0 y Casa Autónoma 2.0: calibración de fidelidad de voz en 3 pruebas con adaptadores compactos por modelo y paquete SHA-256, copresencia de pantalla por actividad (0 tokens en pantallas quietas) con llamada manos libres, y ritmo circadiano con actividades compartidas divergentes. |
 | **[8.4.0](https://github.com/farena-ai/noetrel/releases/tag/v8.4.0)** | Malla de Cómputo Multinodo, Fábrica de Dos Niveles y Entrenador de Realismo: telemetría en vivo de GPUs locales (`5090`, `GB10`, Ollama, Mac) con modelos en VRAM, latencia, tokens/s y ahorro semanal; misiones que combinan especificación Frontier con ejecución y QA locales; más auditoría offline de realismo (0–100) con ajustes en 1 clic y Línea de Vida privada. |

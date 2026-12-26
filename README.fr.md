@@ -24,7 +24,7 @@
 
 **Mettre à jour :** sur un serveur Linux, `sudo noetrel update` (sauvegarde d’abord, revient en arrière s’il ne répond pas) · Docker : `sudo git pull && sudo docker compose up -d --build` · apps Windows et Mac : Réglages → Données et santé → Mises à jour · Android : Google Play. [Mettre à niveau](docs/INSTALL.md#upgrading).
 
-> **État :** 9.0.0 — **L’OS d’IA Personnel Vivant** · Réunit une boucle subconsciente continue et un Cerveau de Verre en direct, des micro-apps personnelles Genesis isolées avec mutation live, une fenêtre flottante Présence Bureau, un Palais de Mémoire Spatial avec bifurcations et des Maisons Fédérées Ed25519 Zéro Confiance dans Communauté → OS Vivant. [Voir ce qui a changé](#quoi-de-neuf)
+> **État :** 9.0.1 — **L’OS d’IA Personnel Vivant + Séparation des Locuteurs Discord** · Élimine les confusions entre propriétaire et membres dans les salons Discord partagés (compte distinct pour les messages reflétés du propriétaire, destinataire sur les réponses précédentes, marqueur de changement de locuteur et noms exacts dans les résumés) sur Noetrel 9.0. [Voir ce qui a changé](#quoi-de-neuf)
 >
 > Consultez les programmes d’installation et leurs signatures dans la [dernière version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,9 +161,9 @@ Des tutoriels d'une minute, enregistrés sur un serveur de test avec un modèle 
 
 ## Quoi de neuf
 
+- **9.0.1** · Séparation des locuteurs Discord : messages reflétés du propriétaire en compte distinct, destinataire sur les réponses précédentes, indicateur de changement de locuteur avec nettoyage d’écho, Speaker Grounding nommé et noms exacts dans les résumés de salon.
 - **9.0.0** · L’OS d’IA Personnel Vivant : Cerveau de Verre & subconscient continu (sollicitations filtrées respectant Focus/Jeu), micro-apps Genesis sans réseau avec stockage local et mutation live, fenêtre Présence Bureau, Palais de Mémoire Spatial avec bifurcations et Maisons Fédérées Ed25519.
 - **8.5.0** · Âme Portable, Co-Présence Bureau 2.0 & Maison Autonome 2.0 : calibration de fidélité vocale en 3 tests avec adaptateurs par modèle et export SHA-256, co-pilote d’écran par activité (0 jeton sur image fixe) + appel mains libres, et rythme circadien avec activités partagées divergentes.
-- **8.4.0** · Maillage de Calcul Multi-Nœuds, Usine Deux Niveaux & Coach de Réalisme : sonde GPU en direct avec modèles chauds en VRAM et économies sur 7 jours, missions Architecte Frontier → Travailleur Local + QA, et audit hors ligne de réalisme (0–100) avec correctifs en 1 clic et Ligne de Vie.
 
 <!-- sara:recent-releases:start -->
 
@@ -171,6 +171,7 @@ Versions récentes · 24 décembre 2026. [Journal complet](CHANGELOG.md) · [Tou
 
 | Version | Ce qui change pour vous |
 |---|---|
+| **[9.0.1](https://github.com/farena-ai/noetrel/releases/tag/v9.0.1)** | Séparation des locuteurs Discord : messages reflétés du propriétaire marqués comme compte distinct, réponses précédentes indiquant leur destinataire, repère de changement de locuteur avec filtre d’écho, Speaker Grounding nommé et noms exacts dans les résumés de salon. |
 | **[9.0.0](https://github.com/farena-ai/noetrel/releases/tag/v9.0.0)** | L’OS d’IA Personnel Vivant : flux subconscient & Cerveau de Verre en direct (respecte les pauses Focus/Jeu), micro-apps Genesis en bac à sable sans réseau avec mutation live, fenêtre Présence Bureau, Palais de Mémoire Spatial avec bifurcation en 1 clic et Maisons Fédérées Ed25519. |
 | **[8.5.0](https://github.com/farena-ai/noetrel/releases/tag/v8.5.0)** | Âme Portable, Co-Présence Bureau 2.0 & Maison Autonome 2.0 : calibration vocale automatique en 3 tests avec adaptateurs compacts et export SHA-256, co-présence d’écran par activité (0 jeton sur image fixe) avec appel vocal mains libres, et énergie circadienne avec activités partagées divergentes. |
 | **[8.4.0](https://github.com/farena-ai/noetrel/releases/tag/v8.4.0)** | Maillage de Calcul Multi-Nœuds, Usine Deux Niveaux & Coach de Réalisme : sonde en direct de vos GPU locaux (`5090`, `GB10`, Ollama, Mac) avec modèles en VRAM, latence, tokens/s et économies sur 7 jours ; missions combinant spécification Frontier et exécution/QA locales ; plus audit de réalisme hors ligne (0–100) avec correctifs en 1 clic et Ligne de Vie privée. |

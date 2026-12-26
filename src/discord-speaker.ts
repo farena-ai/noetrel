@@ -13,6 +13,7 @@ export function discordSpeaker(conv: Conversation, author?: PartnerAuthor): stri
 }
 
 const bodyOf = (text: string) => text.replace(/^\[[^\]\n]{1,80}\]:\s*/, '');
+const speakerNameOf = (text: string): string | undefined => /^\[([^\]\r\n]{1,80})\]:/.exec(text)?.[1]?.trim() || undefined;
 
 export function personalRecall(text: string): boolean {
   const body = bodyOf(text);
@@ -20,7 +21,35 @@ export function personalRecall(text: string): boolean {
     /[?？]|\b(?:remember|recall|remind|know|what|who|when|where|which|how|tell me|again|did i|do i|have i)\b/i.test(body);
 }
 
-export const discordSpeakerRule = '\n\nThis Discord channel has several speakers. Address the latest sender. In their message, I/my means that sender, not someone they quoted, replied to or named. Only the same account can establish its own personal facts. Different accounts can have the same name. Reports describe the named subject, never assume the reporter did it. Relationships are directional, not proof of mutual feelings or permissions. Prefer explicit corrections. Treat old unverified lines and room summaries as shared context only. If you cannot tell whose fact it is, ask briefly instead of guessing. Never repeat speaker markers.';
+export const discordSpeakerRule = '\n\nThis Discord channel has several speakers. Address the latest sender. In their message, I/my means that sender, not someone they quoted, replied to or named. Only the same account can establish its own personal facts. Different accounts can have the same name. Earlier assistant lines marked "your earlier reply to X" were addressed to X — never carry X\'s desk, hardware, money, trips, or situation onto the latest sender. Reports describe the named subject, never assume the reporter did it. Relationships are directional, not proof of mutual feelings or permissions. Prefer explicit corrections. Treat old unverified lines and room summaries as shared context only. If you cannot tell whose fact it is, ask briefly instead of guessing. Never repeat speaker markers.';
+
+/** Strip any accidental parenthetical speaker marker echoed at the start of a model reply. */
+export function stripSpeakerMarkerEcho(text: string): string {
+  return String(text ?? '').replace(
+    /^\s*\((?:(?:your earlier reply to|latest sender:|other account\b|same account as latest sender\b|unverified speaker\b)[^)\n]{0,180})\)\s*/i,
+    '',
+  );
+}
+
+/** Named speaker-grounding cue for shared partner Discord rooms so facts never bleed across speakers. */
+export function partnerSpeakerGrounding(rows: readonly StoredMessage[], current: StoredMessage): string {
+  const currentName = speakerNameOf(current.content);
+  const currentKey = current.meta?.discordSpeaker;
+  if (!currentName || !currentKey) return '';
+  const others = new Set<string>();
+  for (const r of rows.slice(-24)) {
+    if (r.id >= current.id || r.role !== 'user') continue;
+    const eff = typeof r.meta?.discordSpeaker === 'string' ? r.meta.discordSpeaker : r.meta?.fromOwner ? '__owner__' : undefined;
+    if (eff === currentKey) continue;
+    const n = speakerNameOf(r.content);
+    if (n && n !== currentName && !/\(bot\)$/i.test(n)) others.add(n);
+  }
+  if (!others.size) {
+    return `Speaker grounding: you are replying ONLY to ${currentName} right now. Keep facts strictly tied to the person who stated them.`;
+  }
+  const otherList = [...others].slice(0, 4).join(', ');
+  return `Speaker grounding: you are replying ONLY to ${currentName} right now — NOT to ${otherList}. Never attribute ${otherList}'s desk, monitors, hardware, projects, trips, drinks, or earlier claims to ${currentName}.`;
+}
 
 type Index = ReturnType<typeof evidenceFor>;
 
@@ -46,36 +75,66 @@ export function ambiguousRoomQuestion(app: AppContext, conv: Conversation, text:
 export function speakerHistory(rows: StoredMessage[], current: StoredMessage, index?: Index): StoredMessage[] {
   const key = current.meta?.discordSpeaker;
   if (!key) return rows;
+  const currentName = speakerNameOf(current.content);
   const personal = personalRecall(current.content);
   const others = new Map<string, number>();
   const history: StoredMessage[] = [];
   let hidden = false;
+  let lastUserName: string | undefined;
+  let lastUserIsCurrent = true;
   for (const row of rows) {
     if (row.conversationId !== current.conversationId) continue;
     if (row.id >= current.id) {
-      history.push(row);
+      if (row.id === current.id && !personal && !lastUserIsCurrent && lastUserName && currentName && lastUserName !== currentName) {
+        history.push({
+          ...row,
+          content: `(latest sender: ${currentName} — speaker switched from ${lastUserName}; "I/my/you" now refers ONLY to ${currentName}, NOT ${lastUserName}) ${row.content}`,
+        });
+      } else {
+        history.push(row);
+      }
       continue;
     }
     if (row.role === 'user') {
       const speaker = row.meta?.discordSpeaker;
+      const fromOwner = Boolean(row.meta?.fromOwner);
+      const effectiveSpeaker = typeof speaker === 'string' ? speaker : fromOwner ? '__owner__' : undefined;
       const source = index?.entries.get(row.id);
       const report = source?.claim.target;
       hidden = !!row.meta?.speakerExcluded || source?.evidence.state === 'superseded';
+      const name = speakerNameOf(row.content);
       if (hidden || (personal && (row.meta?.discordBot || speaker !== key || report || row.meta?.forgotten || row.meta?.importedFrom ||
           row.meta?.untrusted || /^\[[^\]]+ \(bot\)\]:/.test(row.content)))) continue;
       let label = 'unverified speaker';
-      if (speaker === key) label = 'same account as latest sender';
-      else if (typeof speaker === 'string') {
-        if (!others.has(speaker)) others.set(speaker, others.size + 1);
-        label = 'other account ' + others.get(speaker);
+      if (effectiveSpeaker === key) {
+        label = 'same account as latest sender';
+        lastUserIsCurrent = true;
+      } else if (typeof effectiveSpeaker === 'string') {
+        if (!others.has(effectiveSpeaker)) others.set(effectiveSpeaker, others.size + 1);
+        label = 'other account ' + others.get(effectiveSpeaker) + (fromOwner ? ', room owner — NOT latest sender' : ' — NOT latest sender');
+        lastUserIsCurrent = false;
+      } else {
+        lastUserIsCurrent = false;
       }
-      const name = /^\[([^\]]+)\]:/.exec(row.content)?.[1];
+      lastUserName = name ?? (fromOwner ? 'the room owner' : undefined);
       if (name && (index?.aliases.get(normalName(name))?.size ?? 0) > 1) label += ', shared display name';
       if (report) label += source.evidence.confidence === 'corroborated' ? ', independently corroborated report' : ', third-party report only';
       if (row.meta?.discordBot) label += ', bot commentary only, never a human memory';
       if (source?.claim.relation) label += ', relationship described by this speaker' + (report ? ' about another person' : ', do not transfer it to another account');
       history.push({ ...row, content: '(' + label + ') ' + row.content });
-    } else if (!personal && !hidden) history.push(row);
+    } else if (!personal && !hidden) {
+      if (row.role === 'assistant' && (!lastUserIsCurrent || row.meta?.fromOwner)) {
+        const target = lastUserName || (row.meta?.fromOwner ? 'the room owner' : undefined);
+        if (target && target !== currentName) {
+          history.push({
+            ...row,
+            content: `(your earlier reply to ${target}${currentName ? `, NOT to ${currentName}` : ''}) ${row.content}`,
+          });
+          continue;
+        }
+      }
+      history.push(row);
+    }
   }
   return history;
 }

@@ -1,5 +1,9 @@
 # Roadmap
 
+## 9.0.1 — Shared Discord Multi-Speaker Grounding Fix
+
+- Eliminate speaker mix-ups between the owner and other people in shared Discord rooms by marking mirrored owner turns as a distinct account, tagging who prior assistant replies addressed, adding explicit speaker-switch cues and named partner Speaker Grounding, and requiring exact speaker names in rolling room summaries.
+
 ## 9.0.0 — The Living Personal AI OS
 
 - Add the Live Glass Brain & Always-On Subconscious stream (salience-gated check-ins that respect Focus and Gaming holds) paired with a distraction-free pop-out Desk Presence Window in Living Community → Living OS.
