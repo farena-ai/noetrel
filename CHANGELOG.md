@@ -3,6 +3,10 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 9.0.2 (2026-12-26)
+
+- Fixed: Shared Discord addressing, zero-echo speaker grounding, photo context and receipt reliability — trailing human vocatives followed by casual words or emojis now step back cleanly, owner handle grounding prevents confusing the owner with people they address, cross-speaker handoffs stay strictly in system instructions so local models never echo parenthetical tags, casual "I dropped it" no longer triggers phantom attachment retries, room photo descriptions propagate into owner context, and local room summaries keep updating all day.
+
 ## 9.0.1 (2026-12-26)
 
 - Fixed: Shared Discord room speaker mix-ups between owner and other members — mirrored owner turns are labeled as a distinct account, prior assistant replies tag who they addressed, speaker switches carry an explicit handoff marker, partner Discord turns get named Speaker Grounding, and rolling room summaries use exact speaker names.

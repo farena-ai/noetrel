@@ -84,15 +84,18 @@ export class DiscordAddresses {
           (/^[,:]/u.test(tail) && (/^\p{Lu}/u.test(lead) || greeting || /^[,:]\s*(?:can|could|will|would|do|did|are|have|what|why|how|you|please)\b/iu.test(tail))) ||
           (greeting && (!tail || /^[!?.]/u.test(tail) || /^\p{Lu}/u.test(lead)))) return 'other';
     }
-    const end = /,\s*@?([\p{L}][\p{L}'’-]{1,31})[?!.]*$/u.exec(raw)?.[1];
+    const trimmedTail = raw
+      .replace(/(?:[\s,!.?]+(?:lol+|lmao+|lmfao+|haha+|rofl|bruh|bro|man|dude|tho|though|tbh|fr)|[\s\p{Extended_Pictographic}\uFE0F])+$/iu, '')
+      .trim();
+    const end = /,\s*@?([\p{L}][\p{L}'’-]{1,31})[?!.]*$/u.exec(trimmedTail)?.[1];
     if (end && !generic.test(end)) {
       if (normalize(end) === self) return 'self';
       if (recent(normalize(end)) || /^\p{Lu}/u.test(end)) return 'other';
     }
-    const last = /\s+([\p{L}][\p{L}'’-]{1,31})[?!]*$/u.exec(raw)?.[1];
-    if (last && /\byou\b/iu.test(raw) && !generic.test(last)) {
+    const last = /\s+([\p{L}][\p{L}'’-]{1,31})[?!.]*$/u.exec(trimmedTail)?.[1];
+    if (last && /\byou\b/iu.test(trimmedTail) && !generic.test(last)) {
       if (normalize(last) === self) return 'self';
-      if (recent(normalize(last)) || (/\?$/u.test(raw) && /^\p{Lu}/u.test(last))) return 'other';
+      if (recent(normalize(last)) || (/\?$/u.test(trimmedTail) && /^\p{Lu}/u.test(last))) return 'other';
     }
     return 'open';
   }

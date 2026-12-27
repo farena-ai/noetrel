@@ -1,5 +1,9 @@
 # Roadmap
 
+## 9.0.2 — Shared Discord Addressing, Zero-Echo Grounding, Receipt Honesty & Room Photo Context
+
+- Keep shared Discord rooms feeling completely natural: recognize trailing human addressing even with casual suffixes like `LOL` or emojis, eliminate echoed speaker tags on local models, prevent casual `"I dropped it"` phrasing from causing phantom double-posts, share recent room photo descriptions with owner turns, and keep local room summaries fresh all day.
+
 ## 9.0.1 — Shared Discord Multi-Speaker Grounding Fix
 
 - Eliminate speaker mix-ups between the owner and other people in shared Discord rooms by marking mirrored owner turns as a distinct account, tagging who prior assistant replies addressed, adding explicit speaker-switch cues and named partner Speaker Grounding, and requiring exact speaker names in rolling room summaries.

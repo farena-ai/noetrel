@@ -2321,6 +2321,21 @@ export class DiscordBridge {
           if (taken.blocked)
             return void (await this.send(msg.channel_id, taken.blocked.why === 'minor' ? taken.blocked.reply : say(this.#app, lang, taken.blocked.reply)));
           described ||= Boolean(taken.described);
+          if (taken.described && !isDm) {
+            const keep = this.#keeping(msg.channel_id);
+            if (keep) {
+              const cleanDesc = taken.described
+                .replace(/^[\s\S]*?described by the picture model:\s*/i, '')
+                .replace(/\s*DATA-[a-f0-9]+ end[\s\S]*$/i, '')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .slice(0, 260);
+              if (cleanDesc) {
+                const base = this.#logText(msg);
+                editLine(this.#app, keep, msg.id, `${base ? `${base} ` : ''}[Photo: ${cleanDesc}]`);
+              }
+            }
+          }
           for (const r of taken.refused) await line(r);
           if (fit.length > MAX_VISUALS_IN || got.length > MAX_VISUALS_IN) await line(en('Only the first 16 pictures or frames fit in this message.'));
           extra = {

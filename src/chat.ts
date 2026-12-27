@@ -22,6 +22,7 @@ import { DELETE_REFUSAL_NOTICE } from './safe-archive.ts';
 import { afterEmptyReply, afterFailedCall, type EmptyState } from './turn-failure.ts';
 import { beginMeshTurn, classifyComputeTier, recordMeshTelemetry } from './compute-mesh.ts';
 import { lateNotes, stepContext, stepSystem, type StepSystemInput, type TurnContextState } from './turn-context.ts';
+import { stripSpeakerMarkerEcho } from './discord-speaker.ts';
 import { fitSmallPrompt, smallPromptChars } from './small-prompt.ts';
 import { turnHooks } from './turn-hooks.ts';
 import { smallTalk } from './expression.ts';
@@ -2647,7 +2648,7 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   let sceneTag: { id: number; revision: number } | undefined;
   // Bind audit identity at insertion; finalization must not edit dialogue or overwrite later edits.
   const addAssistantMessage = (content: string, meta: Record<string, unknown>) =>
-    store.addMessage(conv.id, 'assistant', content, { ...meta, ...(sceneTag ? { scene: sceneTag } : {}), ...(rec.on ? { runId: rec.id } : {}) });
+    store.addMessage(conv.id, 'assistant', conv.channel.startsWith('discord') ? stripSpeakerMarkerEcho(content) : content, { ...meta, ...(sceneTag ? { scene: sceneTag } : {}), ...(rec.on ? { runId: rec.id } : {}) });
   const admissionScope = captureToolScope(conv, conv.workspace, privateLocalOn());
   // Bind before hooks or approvals: a replacement app/store must never acquire fresh authority.
   const sessionContinuity = continuityForTurn(app, conv.id, opts);

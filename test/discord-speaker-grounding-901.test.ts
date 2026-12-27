@@ -1,7 +1,8 @@
 /**
- * Noetrel 9.0.1 regression tests — Discord multi-speaker grounding across mirrored owner turns:
+ * Noetrel 9.0.1 / 9.0.2 regression tests — Discord multi-speaker grounding across mirrored owner turns:
  * Reproduces the real #private handoff where HaterOfGnomes (owner, mirrored via `fromOwner: true`)
- * describes his 7-monitor desk, Sara replies to him, and Scott6897 speaks next ("im broke").
+ * describes his 7-monitor desk, Sara replies to him, and Scott6897 speaks next ("im broke"),
+ * while ensuring assistant rows are NEVER prefixed with mimicable parenthetical tags.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -33,11 +34,11 @@ function mkMsg(
   };
 }
 
-test('9.0.1: mirrored owner turns get distinct account label, cross-speaker assistant replies name addressee, and incoming speaker switch is flagged', () => {
+test('9.0.1/9.0.2: mirrored owner turns get distinct account label, assistant rows stay clean (no mimicable prefix), and system partnerSpeakerGrounding flags the switch', () => {
   const scottKey = '02e3a75246e188ad38b0a59ea76a9f33';
   const rows: StoredMessage[] = [
     mkMsg(1, 'user', '[HaterOfGnomes]: 7 monitors, 1 TV which is an 8th monitor, and windows, mac, and linux all on one desk.', { fromOwner: true }),
-    mkMsg(2, 'assistant', "seven monitors plus a TV and three OSes is not a desk — you've got all three platforms live on it.", { fromOwner: true }),
+    mkMsg(2, 'assistant', "(your earlier reply to HaterOfGnomes, NOT to Scott6897) seven monitors plus a TV and three OSes is not a desk — you've got all three platforms live on it.", { fromOwner: true }),
     mkMsg(3, 'user', '[Scott6897]: about to see if that 2tb ssd you gave works, waiting on 4tb cause im broke', { discordSpeaker: scottKey }),
   ];
 
@@ -48,15 +49,17 @@ test('9.0.1: mirrored owner turns get distinct account label, cross-speaker assi
   assert.doesNotMatch(marked[0]!.content, /unverified speaker/i);
   assert.match(marked[0]!.content, /other account 1, room owner — NOT latest sender/);
 
-  // 2. Sara's earlier reply to HaterOfGnomes explicitly tags who she was replying to (NOT Scott6897)
-  assert.match(marked[1]!.content, /\(your earlier reply to HaterOfGnomes, NOT to Scott6897\)/);
+  // 2. Assistant rows NEVER carry parenthetical prefixes (and any legacy echoed tag is stripped cleanly)
+  assert.doesNotMatch(marked[1]!.content, /^\(your earlier reply to/i);
+  assert.match(marked[1]!.content, /^seven monitors plus a TV/);
 
-  // 3. Incoming Scott6897 turn explicitly flags the speaker switch from HaterOfGnomes
-  assert.match(marked[2]!.content, /\(latest sender: Scott6897 — speaker switched from HaterOfGnomes;/);
+  // 3. Incoming user row stays clean without mimicable parenthetical prefix
+  assert.equal(marked[2]!.content, rows[2]!.content);
 
-  // 4. Partner speaker grounding explicitly names Scott6897 vs HaterOfGnomes
+  // 4. System-level Partner Speaker Grounding explicitly names Scott6897 vs HaterOfGnomes AND flags the switch
   const grounding = partnerSpeakerGrounding(rows, rows[2]!);
   assert.match(grounding, /replying ONLY to Scott6897 right now — NOT to HaterOfGnomes/);
+  assert.match(grounding, /immediately preceding exchange above was with HaterOfGnomes \(NOT Scott6897\)/);
   assert.match(grounding, /Never attribute HaterOfGnomes's desk, monitors, hardware/);
 
   // 5. Personal recall questions by Scott still exclude owner lines completely
@@ -65,7 +68,7 @@ test('9.0.1: mirrored owner turns get distinct account label, cross-speaker assi
   assert.ok(!recallHist.some((m) => m.content.includes('7 monitors')), 'personal recall must exclude mirrored owner lines');
 });
 
-test('9.0.1: stripSpeakerMarkerEcho cleans leaked parenthetical markers and keepup SUMMARY_SYSTEM forbids "the user"', () => {
+test('9.0.1/9.0.2: stripSpeakerMarkerEcho cleans leaked parenthetical markers and keepup SUMMARY_SYSTEM forbids "the user"', () => {
   assert.equal(
     stripSpeakerMarkerEcho('(your earlier reply to HaterOfGnomes, NOT to Scott6897) yeah storage prices are brutal right now'),
     'yeah storage prices are brutal right now',
@@ -76,7 +79,7 @@ test('9.0.1: stripSpeakerMarkerEcho cleans leaked parenthetical markers and keep
   );
   assert.equal(stripSpeakerMarkerEcho('normal reply (with parenthetical)'), 'normal reply (with parenthetical)');
 
-  assert.match(discordSpeakerRule, /your earlier reply to X/);
+  assert.match(discordSpeakerRule, /Earlier replies in the room/);
   const keepup = readFileSync(join(ROOT, 'src/bridges/keepup.ts'), 'utf8');
   assert.match(keepup, /Never write "the user"/);
   const discordBridge = readFileSync(join(ROOT, 'src/bridges/discord.ts'), 'utf8');

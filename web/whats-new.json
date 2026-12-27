@@ -2,6 +2,22 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "9.0.2",
+   "date": "2026-12-26",
+   "title": "",
+   "items": [
+    {
+     "id": "9-0-2-shared-discord-addressing-zero-echo-spea",
+     "kind": "fixed",
+     "text": "Shared Discord addressing, zero-echo speaker grounding.",
+     "link": "#view=meetings",
+     "try": [
+      "discord-polish-902"
+     ]
+    }
+   ]
+  },
+  {
    "version": "9.0.1",
    "date": "2026-12-26",
    "title": "",
@@ -174,30 +190,6 @@
      "id": "8-3-1-explicit-room-indicator-e-badge",
      "kind": "new",
      "text": "Explicit room indicator (E badge) — hangouts that went sexually explicit are marked with a bold red E badge across Between-Us Hangouts and Pulse & Web."
-    }
-   ]
-  },
-  {
-   "version": "8.3.0",
-   "date": "2026-12-24",
-   "title": "",
-   "items": [
-    {
-     "id": "8-3-0-7-flagship-native-power-plugins",
-     "kind": "new",
-     "text": "7 Flagship Native Power Plugins — ships seven original, local-first, MIT-licensed workflow plugins in Settings → Skills & tools → Plugins → Local workflow candidates.",
-     "link": "#view=meetings"
-    },
-    {
-     "id": "8-3-0-local-agent-observability-research-tools",
-     "kind": "new",
-     "text": "Local Agent Observability & Research Tools — inspect LLM/tool spans with p50/p95 latencies, token costs, bottlenecks and OpenTelemetry OTLP JSON export (trace)."
-    },
-    {
-     "id": "8-3-0-daily-ops-creator-power-plugins",
-     "kind": "new",
-     "text": "Daily Ops & Creator Power Plugins — run dry-run workspace cache/bloat and near-duplicate skill/note audits (hygiene), extract decisions, owners.",
-     "link": "#view=meetings"
     }
    ]
   }
