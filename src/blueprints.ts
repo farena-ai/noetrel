@@ -2,7 +2,7 @@
 // Lets anyone transform Noetrel into a specialized vertical agent in 1 click (or 1 English sentence):
 // scaffolds Space profile (autonomy, isolated memory scope, model matrix, SOP PLAYBOOK.md),
 // Company Brand Kit, Noetrel Business Tables, Live Hosted Forms, Watched Folder Triggers, and TaskFlows.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { AppContext } from './chat.ts';
@@ -240,6 +240,47 @@ export function getSpaceProfile(app: AppContext, spaceId: string): SpaceProfile 
   ensureSpaceProfilesTable(db);
   const row = db.prepare('SELECT * FROM space_profiles WHERE space_id = ?').get(slugOf(spaceId)) as Record<string, unknown> | undefined;
   return row ? mapProfile(row) : undefined;
+}
+
+/**
+ * 9.0.3: Full teardown of a Space Blueprint — removes space_profiles, ops_tables/ops_rows,
+ * associated brand kit, playbook markdown file, and resets activeSpace if it pointed here.
+ */
+export function deleteSpaceProfile(app: AppContext, spaceId: string): { deleted: boolean; spaceId: string; removedTables: number; removedBrandKit: boolean; removedPlaybook: boolean; resetActiveSpace: boolean } {
+  const db = app.store.db;
+  ensureSpaceProfilesTable(db);
+  const sid = slugOf(spaceId);
+  const cur = getSpaceProfile(app, sid);
+  let removedTables = 0;
+  try {
+    const tbls = db.prepare('SELECT id FROM ops_tables WHERE space_id = ?').all(sid) as { id: number }[];
+    for (const t of tbls) {
+      try { db.prepare('DELETE FROM ops_rows WHERE table_id = ?').run(t.id); } catch { /* table may not exist */ }
+    }
+    removedTables = Number(db.prepare('DELETE FROM ops_tables WHERE space_id = ?').run(sid).changes ?? 0);
+  } catch { /* ops_tables may not exist */ }
+  let removedBrandKit = false;
+  if (cur?.brandKitSlug) {
+    try {
+      removedBrandKit = Number(db.prepare('DELETE FROM company_brand_kits WHERE slug = ?').run(cur.brandKitSlug).changes ?? 0) > 0;
+    } catch { /* company_brand_kits may not exist */ }
+  }
+  const deleted = Number(db.prepare('DELETE FROM space_profiles WHERE space_id = ?').run(sid).changes ?? 0) > 0;
+  let removedPlaybook = false;
+  try {
+    const pb = join(app.dataDir ?? process.cwd(), 'playbooks', `${sid}.md`);
+    if (existsSync(pb)) {
+      unlinkSync(pb);
+      removedPlaybook = true;
+    }
+  } catch { /* ignore fs errors */ }
+  let resetActiveSpace = false;
+  const curActive = (app.settings.get() as { activeSpace?: string }).activeSpace;
+  if (curActive === sid) {
+    app.settings.update({ activeSpace: 'personal' } as never);
+    resetActiveSpace = true;
+  }
+  return { deleted, spaceId: sid, removedTables, removedBrandKit, removedPlaybook, resetActiveSpace };
 }
 
 export function saveSpaceProfile(app: AppContext, profile: Partial<SpaceProfile> & { spaceId: string }): SpaceProfile {
@@ -544,19 +585,21 @@ export function exportBlueprintPack(app: AppContext, spaceId: string): Record<st
   };
 }
 
-/** Agent tool to list/install vertical Blueprint Packs, architect custom workspaces from English, or tune Space isolation. */
+/** Agent tool to list/install vertical Blueprint Packs, architect custom workspaces from English, or tune/delete Space isolation. */
 export function createBlueprintTool(getApp: () => AppContext): Tool {
   return {
-    changes: (args) => ['install', 'architect', 'set_space_policy'].includes(String(args.action)),
-    defaultPermission: 'auto',
+    changes: (args) => ['install', 'architect', 'set_space_policy', 'delete'].includes(String(args.action)),
+    // 9.0.3: Always require owner approval before creating, modifying, or deleting a Space Blueprint
+    // so casual Discord/chat remarks never silently hijack activeSpace or scaffold an unwanted agent.
+    defaultPermission: 'ask',
     spec: {
       name: 'blueprint',
       description:
-        'Transform Noetrel into any specialized vertical use case in 1 click or 1 sentence. List built-in Blueprint Packs ("list"), install a pack ("install"), scaffold a complete custom workspace/tables/Brand Kit/form from a plain-English business description ("architect"), update per-Space isolation/autonomy ("set_space_policy"), or export a portable pack ("export").',
+        'Transform Noetrel into any specialized vertical use case in 1 click or 1 sentence. List built-in Blueprint Packs ("list"), install a pack ("install"), scaffold a complete custom workspace/tables/Brand Kit/form from a plain-English business description ("architect"), update per-Space isolation/autonomy ("set_space_policy"), cleanly tear down a Space Blueprint and all its tables/Brand Kit/playbook ("delete"), or export a portable pack ("export").',
       parameters: {
         type: 'object',
         properties: {
-          action: { type: 'string', enum: ['list', 'install', 'architect', 'set_space_policy', 'export'] },
+          action: { type: 'string', enum: ['list', 'install', 'architect', 'set_space_policy', 'delete', 'export'] },
           blueprintId: { type: 'string', description: 'Built-in Blueprint ID (e.g. "consulting-ops", "software-agency", "real-estate", "homelab-sre").' },
           description: { type: 'string', description: 'Plain-English business/workflow description for action="architect".' },
           name: { type: 'string' },
@@ -570,7 +613,7 @@ export function createBlueprintTool(getApp: () => AppContext): Tool {
         additionalProperties: false,
       },
     },
-    summarize: (a) => `blueprint ${String(a.action ?? '')}${a.blueprintId || a.name ? ` (${String(a.blueprintId ?? a.name)})` : ''}`,
+    summarize: (a) => `blueprint ${String(a.action ?? '')}${a.blueprintId || a.name || a.spaceId ? ` (${String(a.blueprintId ?? a.name ?? a.spaceId)})` : ''}`,
     run: async (args) => {
       const app = getApp();
       const action = String(args.action ?? '');
@@ -604,6 +647,15 @@ export function createBlueprintTool(getApp: () => AppContext): Tool {
           ...(args.playbook !== undefined ? { playbook: String(args.playbook) } : {}),
         });
         return `Updated Space "${p.name}" (${p.spaceId}): autonomy=${p.autonomy}, memoryScope=${p.memoryScope}.`;
+      }
+      if (action === 'delete') {
+        const sid = String(args.spaceId ?? args.name ?? '').trim();
+        if (!sid) throw new ToolError('Provide `spaceId` to delete.');
+        const res = deleteSpaceProfile(app, sid);
+        if (!res.deleted && !res.removedTables && !res.removedPlaybook && !res.resetActiveSpace) {
+          return `No Space Blueprint found for "${res.spaceId}".`;
+        }
+        return `Deleted Space Blueprint "${res.spaceId}" (tables removed: ${res.removedTables}, brand kit removed: ${res.removedBrandKit}, playbook removed: ${res.removedPlaybook}, activeSpace reset: ${res.resetActiveSpace}).`;
       }
       if (action === 'export') {
         return JSON.stringify(exportBlueprintPack(app, String(args.spaceId ?? '')), null, 2);

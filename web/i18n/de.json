@@ -30917,8 +30917,6 @@
 "Explicit content": "Expliziter Inhalt",
 "Latest hangout": "Letztes Treffen",
 "Spoiler-shielded surprise session": "Vor Spoilern geschützte Überraschungssitzung",
-"Between-Us Hangouts & Pulse & Web room titles and quick synopses — autonomous hangouts now generate a descriptive title of what actually happened in the room plus a…": "Raumtitel & Kurz-Synopsen in Unter-uns-Treffen und Puls & Netz — autonome Treffen erzeugen jetzt einen beschreibenden Titel dessen, was passiert ist, plus eine…",
-"Explicit room indicator (E badge) — hangouts that went sexually explicit are marked with a bold red E badge across Between-Us Hangouts and Pulse & Web.": "Explizit-Hinweis (E-Badge) — sexuell explizit gewordene Treffen werden in Unter-uns-Treffen sowie Puls & Netz mit einem fetten roten E markiert.",
 "Discord & bridge continuity — casual Discord and Telegram channels no longer stall on web-only restate prompts or spam Project Brief updates.": "Discord- & Bridge-Kontinuität — lockere Discord- und Telegram-Kanäle blockieren nicht mehr bei reinen Web-Restate-Abfragen und spammen keine Projektbrief-Updates mehr.",
 "Multi-companion Discord pacing — raised the sibling broker wait window to 35 seconds so local GPU/GB10 replies finish before secondary companions respond.": "Multi-Begleiter-Taktung in Discord — das Wartefenster des Brokers wurde auf 35 Sekunden erhöht, damit lokale GPU/GB10-Antworten fertig sind, bevor weitere Begleiter antworten.",
 "Smart routing & fallback resilience — casual first-person remarks (\"have to look up my bookmarks\") no longer hijack chats onto the Research model.": "Cleveres Routing & Fallback-Stabilität — lockere Ich-Bemerkungen („muss in meinen Lesezeichen nachschauen“) lenken Chats nicht mehr fälschlich auf das Research-Modell um.",
@@ -31076,5 +31074,12 @@
 "Verify trailing Discord addressing and room photo context": "Discord-Ansprache am Satzende und Raumfoto-Kontext prüfen",
 "Address another room member at the end of a casual sentence (such as \"...if you want some Scott LOL\") and confirm companions step back.": "Sprich ein anderes Mitglied am Ende eines lockeren Satzes an (z. B. „…if you want some Scott LOL“) und prüfe, ob Begleiter sich zurückhalten.",
 "React briefly to a room member screenshot and confirm replies stay natural without echoed tags or phantom double-posts.": "Reagiere kurz auf einen Screenshot im Raum und prüfe, dass Antworten natürlich bleiben ohne wiederholte Tags oder Doppelposts.",
-"Trailing human vocatives yield cleanly, local models never echo speaker tags, casual \"I dropped it\" never triggers retry double-posts and room photos appear in owner context.": "Nachgestellte Ansprachen weichen sauber zurück, lokale Modelle wiederholen keine Tags, lockeres „I dropped it“ löst keine Doppelposts aus und Raumfotos erscheinen im Kontext."
+"Trailing human vocatives yield cleanly, local models never echo speaker tags, casual \"I dropped it\" never triggers retry double-posts and room photos appear in owner context.": "Nachgestellte Ansprachen weichen sauber zurück, lokale Modelle wiederholen keine Tags, lockeres „I dropped it“ löst keine Doppelposts aus und Raumfotos erscheinen im Kontext.",
+"LM Studio on my computer": "LM Studio auf meinem Computer",
+"Local model server": "Lokaler Modellserver",
+"Discord emoji reactions, live room-flow continuity, Blueprint approval safeguards and local LM Studio routing (SARA-1001).": "Discord-Emoji-Reaktionen, Live-Kontinuität in geteilten Räumen, Blueprint-Freigaben und lokales LM-Studio-Routing (SARA-1001).",
+"Verify Discord reactions, room flow and local setup": "Discord-Reaktionen, Raumverlauf und lokales Modell prüfen",
+"Post a short follow-up after another room member in Discord and confirm replies stay on topic without raw [react:] tags.": "Schreib kurz nach einer anderen Person auf Discord und prüfe, ob die Antworten beim Thema bleiben und keine [react:]-Tags ausgeben.",
+"Check that Blueprint changes ask for approval and that a local server on port 1234 labels LM Studio and keeps your chosen model first.": "Prüfe, ob Blueprint-Änderungen eine Freigabe verlangen und Port 1234 als LM Studio mit dem gewählten Modell an erster Stelle erscheint.",
+"Shortcode reactions become real Unicode emoji, owner turns follow live room lines, Blueprints ask first and local servers keep the chosen model.": "Shortcode-Reaktionen werden zu echten Unicode-Emojis, eigene Nachrichten folgen dem Raumverlauf, Blueprints fragen vorher nach und lokale Server behalten das gewählte Modell."
 }

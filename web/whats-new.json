@@ -2,6 +2,21 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "9.0.3",
+   "date": "2026-12-27",
+   "title": "",
+   "items": [
+    {
+     "id": "9-0-3-discord-emoji-reactions-live-room-flow",
+     "kind": "fixed",
+     "text": "Discord emoji reactions, live room-flow continuity, Blueprint approval safeguards and local LM Studio routing (SARA-1001).",
+     "try": [
+      "discord-blueprint-sara1001-903"
+     ]
+    }
+   ]
+  },
+  {
    "version": "9.0.2",
    "date": "2026-12-26",
    "title": "",
@@ -173,23 +188,6 @@
      "id": "8-3-2-smart-routing-fallback-resilience-casual",
      "kind": "fixed",
      "text": "Smart routing & fallback resilience — casual first-person remarks (\"have to look up my bookmarks\") no longer hijack chats onto the Research model."
-    }
-   ]
-  },
-  {
-   "version": "8.3.1",
-   "date": "2026-12-24",
-   "title": "",
-   "items": [
-    {
-     "id": "8-3-1-between-us-hangouts-pulse-web-room",
-     "kind": "new",
-     "text": "Between-Us Hangouts & Pulse & Web room titles and quick synopses — autonomous hangouts now generate a descriptive title of what actually happened in the room plus a…"
-    },
-    {
-     "id": "8-3-1-explicit-room-indicator-e-badge",
-     "kind": "new",
-     "text": "Explicit room indicator (E badge) — hangouts that went sexually explicit are marked with a bold red E badge across Between-Us Hangouts and Pulse & Web."
     }
    ]
   }

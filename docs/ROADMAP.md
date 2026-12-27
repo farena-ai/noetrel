@@ -1,5 +1,10 @@
 # Roadmap
 
+## 9.0.3 — Discord Reactions, Live Room-Flow Continuity, Blueprint Safeguards & Local Model Setup Fix
+
+- Turn `[react: :candle:]` shortcodes into real Discord emoji reactions across every server channel reply without leaking raw `[react: ...]` tags, keep companions locked onto the live conversation flow when you jump into a busy shared channel, and recognize mid-message addressing before dashes and sentence breaks.
+- Require owner approval before creating or changing Space Blueprints (with full clean teardown when deleting one), and fix local single-server setups (such as LM Studio) so your chosen local model is labeled accurately, stays first in Auto routing, and is always tried on fresh installs.
+
 ## 9.0.2 — Shared Discord Addressing, Zero-Echo Grounding, Receipt Honesty & Room Photo Context
 
 - Keep shared Discord rooms feeling completely natural: recognize trailing human addressing even with casual suffixes like `LOL` or emojis, eliminate echoed speaker tags on local models, prevent casual `"I dropped it"` phrasing from causing phantom double-posts, share recent room photo descriptions with owner turns, and keep local room summaries fresh all day.

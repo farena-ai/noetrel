@@ -573,8 +573,19 @@ export function initSetupWizard(c) {
     let h = $('#su-host').value.trim().replace(/\/+$/, '');
     if (!h) return ($('#su-error').textContent = t("Type that computer's address."));
     if (!/^https?:\/\//.test(h)) h = `http://${h}`;
-    if (!/:\d+$/.test(new URL(h).host)) h = `${h}:11434`;
-    suConnect({ id: 'ollama-pc', label: t('Ollama on my computer'), kind: 'openai-compatible', baseUrl: `${h}/v1`, local: true, needsKey: false });
+    const u = new URL(h);
+    if (!/:\d+$/.test(u.host)) h = `${h}:11434`;
+    const port = new URL(h).port;
+    const baseUrl = /\/v1$/i.test(h) ? h : `${h}/v1`;
+    // 9.0.3 (SARA-1001): Label LM Studio (:1234) and other custom local OpenAI-compatible servers accurately
+    // instead of stamping every local server as "Ollama on my computer".
+    const meta =
+      port === '1234'
+        ? { id: 'lm-studio', label: t('LM Studio on my computer') }
+        : port === '11434'
+          ? { id: 'ollama-pc', label: t('Ollama on my computer') }
+          : { id: 'local-server', label: t('Local model server') };
+    suConnect({ ...meta, kind: 'openai-compatible', baseUrl, local: true, needsKey: false });
   });
   $('#su-back').addEventListener('click', async () => {
     // M2: back to step 2 undoes the character picked there (Next picks it again), so Keep means the original.

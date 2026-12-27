@@ -3,6 +3,10 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 9.0.3 (2026-12-27)
+
+- Fixed: Discord emoji reactions, live room-flow continuity, Blueprint approval safeguards and local LM Studio routing (SARA-1001). Colon emoji shortcodes inside reaction tags now resolve to native Unicode emoji reactions across all non-DM Discord replies (including owner-work primary turns and multi-beat messages) without leaking raw tags, owner turns in shared Discord channels see chronological intervening room messages right above their reply and ignore stale summaries so companions stay on the live topic, first-sentence and pre-dash vocatives yield cleanly, Blueprint mutations require owner approval with full delete teardown, and single-server local setups (LM Studio on port 1234 and custom local servers) label accurately, honor the chosen default model ahead of unloaded on-disk models, and rescue onto the chosen default model on fresh installs.
+
 ## 9.0.2 (2026-12-26)
 
 - Fixed: Shared Discord addressing, zero-echo speaker grounding, photo context and receipt reliability — trailing human vocatives followed by casual words or emojis now step back cleanly, owner handle grounding prevents confusing the owner with people they address, cross-speaker handoffs stay strictly in system instructions so local models never echo parenthetical tags, casual "I dropped it" no longer triggers phantom attachment retries, room photo descriptions propagate into owner context, and local room summaries keep updating all day.

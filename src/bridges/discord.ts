@@ -47,7 +47,7 @@ import { choiceButton } from '../choices.ts';
 import { afterTurnExtras, askerLanguage, BUSY_COMMANDS, chatButton, chatsSettings, OWNER_ONLY_COMMANDS, commandAllowed, DESCRIPTIONS, DISCORD_LOCALES, DISCORD_NAMES, isCommandName, MENU_COMMANDS, menuHash, modelChoices, nearlyFullOffer, nextSession, OTHER_LANGS, ownerLanguage, parseCommand, planGoTarget, runCommand, say, setSessionModel, type Asker, type BridgeAdapter, type CommandReply, type ModelPick, type ParsedCommand, type Place } from './commands.ts';
 import { channelProjectId, discordRoomName, noteRoom, roomOf, roomStale } from './rooms.ts';
 import { deleteLine, editLine, keepRoomByKey, leftRoom, logLine, maybeSummarize, noteHerLine, reading, setSeesAll, type KeepRoom, type Who } from './keepup.ts';
-import { roomTurn } from './now.ts';
+import { interveningRoomLines, roomTurn } from './now.ts';
 import { answerLinkedRoom, linkedChatGone, linkedElsewhere, linkedPersonChanged, linkedRoom, roomCalled, serverRooms, speakerLine } from './group-room.ts';
 import { botVaultKey, botVaultOf, TOKEN_TAKEN_START, tokenTakenBefore } from './own-bots.ts';
 import { firstDelivery } from './inbound-once.ts';
@@ -2914,10 +2914,15 @@ export class DiscordBridge {
       const room = conv.channel.startsWith('discord-work') ? roomConversation(app, 'discord', channelId) : undefined;
       // Phase 110 (CH4, §7.5): with keep-up on, "the room right now" (fed from the room log) instead of the raw lines.
       const now = where && where.place !== 'owner-dm' ? await roomTurn(app, 'discord', channelId, { replyTo: where.replyTo ?? null, callerId: where.msgId ?? null, conversationId: conv.id }).catch(() => ({}) as Awaited<ReturnType<typeof roomTurn>>) : {};
+      // 9.0.3: On shared-channel owner turns (`discord-work*`), collect chronological intervening room lines
+      // posted since the previous message in the owner's work conversation so the live room flow stays right above the turn.
+      const roomIntervening = conv.channel.startsWith('discord-work') && where && where.place !== 'owner-dm'
+        ? interveningRoomLines(app, 'discord', channelId, conv.id, { callerId: where.msgId ?? null, fallbackConv: room })
+        : undefined;
       const note = now.roomNow ? undefined : roomNote(app, room);
       timer.roomReady();
       roomCrisis = !!now.roomCrisis;
-      const opts = { ...extra, verifiedAudience:isOwner&&where?.place==='owner-dm'&&isDiscordOwner(discordSettings(app),where.userId)?verifiedEndpoint('discord',where.userId):where?.place==='room'&&!isOwner?verifiedEndpoint('discord',where.userId,channelId):undefined, ...(docs.length ? { docs } : {}), ...(note ? { roomNote: note } : {}), ...(now.roomNow ? { roomNow: now.roomNow } : {}), ...(now.roomId !== undefined ? { roomId: now.roomId } : {}), ...(now.roomCrisis ? { roomCrisis: true } : {}) };
+      const opts = { ...extra, verifiedAudience:isOwner&&where?.place==='owner-dm'&&isDiscordOwner(discordSettings(app),where.userId)?verifiedEndpoint('discord',where.userId):where?.place==='room'&&!isOwner?verifiedEndpoint('discord',where.userId,channelId):undefined, ...(docs.length ? { docs } : {}), ...(note ? { roomNote: note } : {}), ...(now.roomNow ? { roomNow: now.roomNow } : {}), ...(roomIntervening ? { roomIntervening } : {}), ...(now.roomId !== undefined ? { roomId: now.roomId } : {}), ...(now.roomCrisis ? { roomCrisis: true } : {}) };
       const runOnce = async (turnOpts: typeof opts) => {
         if (app.runTracked) await app.runTracked(conv.id, content, onEvent, turnOpts);
         else {
@@ -2950,18 +2955,25 @@ export class DiscordBridge {
       for (let i = 0; i < outgoing.length; i++) {
         if (!errorLines.has(outgoing[i])) outgoing[i] = stripSpeakerMarkerEcho(outgoing[i]);
       }
-      // 7.17.0 / 8.3.2: Parse `[react: 😂]`, `[react: 🔥] Nice!`, or `(pass)` directives for human-like Discord presence.
+      // 7.17.0 / 8.3.2 / 9.0.3: Parse `[react: 😂]`, `[react: :candle:]`, `[react: 🔥] Nice!`, or `(pass)`
+      // across ALL non-DM Discord channel replies (including owner-work primary turns & multi-beat outputs)
+      // so `:shortcode:` names become native Unicode reactions and raw `[react: ...]` tags never leak as text.
       let reactedEmoji: string | undefined;
-      if (outgoing.length === 1 && !errorLines.size && !roomCrisis && !isSafetyText(outgoing[0]) && (conv.partner || extra.socialBroker?.role === 'secondary')) {
-        const dir = parseDiscordSocialDirective(outgoing[0]);
-        if (dir.reaction && where?.msgId) {
-          const ok = await this.#rest('PUT', `/channels/${channelId}/messages/${where.msgId}/reactions/${encodeURIComponent(dir.reaction)}/@me`).then(() => true, () => false);
-          if (ok) reactedEmoji = dir.reaction;
-        }
-        if (dir.pass || (dir.reaction && !dir.spoken)) {
-          outgoing.length = 0;
-        } else if (dir.reaction && dir.spoken) {
-          outgoing[0] = dir.spoken;
+      if (outgoing.length >= 1 && !errorLines.size && !roomCrisis && !isSafetyText(outgoing[0]) && where?.place !== 'owner-dm') {
+        const hadDirective = /^(?:\(pass\)\.?$|\[react:\s*[^\]]{1,40}\])/i.test(outgoing[0].trim());
+        if (hadDirective) {
+          const dir = parseDiscordSocialDirective(outgoing[0]);
+          if (dir.reaction && where?.msgId) {
+            const ok = await this.#rest('PUT', `/channels/${channelId}/messages/${where.msgId}/reactions/${encodeURIComponent(dir.reaction)}/@me`).then(() => true, () => false);
+            if (ok) reactedEmoji = dir.reaction;
+          }
+          if (dir.pass) {
+            outgoing.length = 0;
+          } else if (dir.spoken) {
+            outgoing[0] = dir.spoken;
+          } else {
+            outgoing.shift();
+          }
         }
       }
       // 8.3.2: Never mirror internal error notices into shared room history or sibling broker context.

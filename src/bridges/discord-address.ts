@@ -84,19 +84,35 @@ export class DiscordAddresses {
           (/^[,:]/u.test(tail) && (/^\p{Lu}/u.test(lead) || greeting || /^[,:]\s*(?:can|could|will|would|do|did|are|have|what|why|how|you|please)\b/iu.test(tail))) ||
           (greeting && (!tail || /^[!?.]/u.test(tail) || /^\p{Lu}/u.test(lead)))) return 'other';
     }
-    const trimmedTail = raw
+    const stripCasualTail = (s: string) => s
       .replace(/(?:[\s,!.?]+(?:lol+|lmao+|lmfao+|haha+|rofl|bruh|bro|man|dude|tho|though|tbh|fr)|[\s\p{Extended_Pictographic}\uFE0F])+$/iu, '')
       .trim();
-    const end = /,\s*@?([\p{L}][\p{L}'’-]{1,31})[?!.]*$/u.exec(trimmedTail)?.[1];
-    if (end && !generic.test(end)) {
-      if (normalize(end) === self) return 'self';
-      if (recent(normalize(end)) || /^\p{Lu}/u.test(end)) return 'other';
+    const checkTrailingVocative = (chunk: string, requireKnownOrQuestion = false): 'self' | 'other' | undefined => {
+      const cleaned = stripCasualTail(chunk);
+      if (!cleaned) return undefined;
+      const end = /,\s*@?([\p{L}][\p{L}'’-]{1,31})[?!.]*$/u.exec(cleaned)?.[1];
+      if (end && !generic.test(end)) {
+        if (normalize(end) === self) return 'self';
+        if (recent(normalize(end)) || (!requireKnownOrQuestion && /^\p{Lu}/u.test(end))) return 'other';
+      }
+      const last = /\s+([\p{L}][\p{L}'’-]{1,31})[?!.]*$/u.exec(cleaned)?.[1];
+      if (last && !generic.test(last) && !/\b(?:about|with|for|from|of|to|at|by|like|than)\s+[\p{L}][\p{L}'’-]{1,31}[?!.]*$/iu.test(cleaned)) {
+        const isKnown = recent(normalize(last));
+        const hasDirectCue = /\b(?:you|your|yours|you're|you’re|not worried|hey|thanks|thank)\b/iu.test(cleaned);
+        if (normalize(last) === self && hasDirectCue) return 'self';
+        if (isKnown && hasDirectCue) return 'other';
+        if (!requireKnownOrQuestion && /\byou\b/iu.test(cleaned) && /\?$/u.test(cleaned) && /^\p{Lu}/u.test(last)) return 'other';
+      }
+      return undefined;
+    };
+    // 9.0.3: Check first sentence / pre-dash clause too (e.g. "Not worried about that on this system Sara - ..." or "approve your access once you get logged in Scott. It takes...")
+    const firstClause = /^(.{4,240}?)(?:\s+[-—–]\s+|[.!?]\s+\S)/u.exec(raw)?.[1];
+    if (firstClause) {
+      const clauseHit = checkTrailingVocative(firstClause, true);
+      if (clauseHit) return clauseHit;
     }
-    const last = /\s+([\p{L}][\p{L}'’-]{1,31})[?!.]*$/u.exec(trimmedTail)?.[1];
-    if (last && /\byou\b/iu.test(trimmedTail) && !generic.test(last)) {
-      if (normalize(last) === self) return 'self';
-      if (recent(normalize(last)) || (/\?$/u.test(trimmedTail) && /^\p{Lu}/u.test(last))) return 'other';
-    }
+    const wholeHit = checkTrailingVocative(raw, false);
+    if (wholeHit) return wholeHit;
     return 'open';
   }
 }

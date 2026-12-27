@@ -102,7 +102,8 @@ export function nowBlock(app: AppContext, room: KeepRoom, opts: NowOptions = {})
   const identity = (l: RoomLine) => !caller?.authorId || !l.authorId || l.who === 'her' ? ''
     : l.authorId === caller.authorId ? 'same account as sender' : 'different account';
   const sinceSummary = summary ? lines.filter((l) => l.id > summary.throughLine).length : lines.length;
-  const fromSummary = Boolean(summary && sinceSummary < SUMMARY_MIN_LINES);
+  const summaryFresh = Boolean(summary && now.getTime() - Date.parse(summary.at) < 2 * 3600_000);
+  const fromSummary = Boolean(summaryFresh && sinceSummary < SUMMARY_MIN_LINES);
   const topic = (fromSummary ? summary!.topic : codeTopic(lines)) || 'nothing in particular yet';
   // Who's active: authors in the last 15 minutes (her excluded), newest first.
   const recent = new Map<string, number>();
@@ -226,4 +227,55 @@ export async function roomTurn(app: AppContext, bridge: string, key: string, opt
   const history = opts.conversationId ? app.store.messages(opts.conversationId).slice(-30).map((m) => m.content) : [];
   const block = nowBlock(app, keepRoomByKey(app, bridge, key)!, { ...opts, history });
   return { roomNow: block.text, roomId: room.id, roomCrisis: takeCrisis(app, room.id), block };
+}
+
+/**
+ * 9.0.3: Chronological non-owner room lines posted AFTER the last message in the owner's
+ * `discord-work*` conversation so owner turns in shared Discord channels stay locked onto the
+ * live conversation flow instead of jumping back to the owner's much older prior message.
+ * Never stored in the owner's conversation; caller fences as untrusted room dialogue.
+ */
+export function interveningRoomLines(
+  app: AppContext,
+  bridge: string,
+  key: string,
+  ownerConvId: string,
+  opts: { callerId?: string | null; fallbackConv?: { id: string } | undefined } = {},
+): string | undefined {
+  const tz = app.settings.get().timeZone;
+  const nowMs = app.now().getTime();
+  const prevMsgs = app.store.messagesPage(ownerConvId, { limit: 6 }).messages;
+  const prevOwnerMs = prevMsgs.length ? Date.parse(prevMsgs.at(-1)!.createdAt) : 0;
+  // Look back to the previous message in the owner's work thread (capped to 2 hours so ancient chatter doesn't flood).
+  const cutoffMs = prevOwnerMs ? Math.max(prevOwnerMs, nowMs - 2 * 3600_000) : nowMs - 45 * 60_000;
+  const room = keepRoomByKey(app, bridge, key);
+  const lines: string[] = [];
+  let chars = 0;
+  if (room && reading(room)) {
+    const raw = recentLines(app, room.id, 40).filter((l) => !l.flags.removed && !l.flags.crisis && l.who !== 'owner');
+    const fresh = raw.filter((l) => {
+      if (opts.callerId && l.platformId === opts.callerId) return false;
+      return Date.parse(l.at) > cutoffMs;
+    });
+    for (const l of [...fresh].reverse()) {
+      if (lines.length >= 10) break;
+      const t = lineText(l, tz);
+      if (chars + t.length > 1400 && lines.length) break;
+      lines.unshift(t);
+      chars += t.length;
+    }
+  } else if (opts.fallbackConv) {
+    const raw = app.store.messagesPage(opts.fallbackConv.id, { limit: 24 }).messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.meta?.fromOwner && Date.parse(m.createdAt) > cutoffMs);
+    for (const m of [...raw].reverse()) {
+      if (lines.length >= 10) break;
+      const who = m.role === 'assistant' ? `${app.persona.name} (you)` : 'room';
+      const body = m.content.replace(/\s+/g, ' ').trim().slice(0, 260);
+      if (!body) continue;
+      const t = m.role === 'assistant' ? `[${hhmm(m.createdAt, tz)}] ${who}: ${body}` : `[${hhmm(m.createdAt, tz)}] ${body}`;
+      if (chars + t.length > 1400 && lines.length) break;
+      lines.unshift(t);
+      chars += t.length;
+    }
+  }
+  return lines.length ? lines.join('\n') : undefined;
 }

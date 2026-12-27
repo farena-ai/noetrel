@@ -427,9 +427,31 @@ function preferTested(app: AppContext, job: AutoJob, cands: AutoCand[], opts: Au
 /** Auto's chain for a job here and now (empty when nothing connected fits). */
 export function autoChain(app: AppContext, job: AutoJob, o: { private?: boolean } = {}): AutoPick[] {
   const localOnly = Boolean(o.private) || privateLocalOn();
+  const s = app.settings.get();
   const cands = autoCandidates(app);
-  const opts = { localOnly, spendHit: spendLimitHit(app), subsFirst: subsFirstOn(app.settings.get()) };
-  const picks = preferTested(app, job, cands, opts, autoChoose(cands, job, opts));
+  const opts = { localOnly, spendHit: spendLimitHit(app), subsFirst: subsFirstOn(s) };
+  let picks = preferTested(app, job, cands, opts, autoChoose(cands, job, opts));
+  // 9.0.3 (SARA-1001): When a single local server (e.g. LM Studio / Ollama on this computer) is
+  // connected and the owner explicitly picked a default model, honor that chosen local model first
+  // (unless model tests or Cost Autopilot explicitly picked another, or the chosen model is failing)
+  // so Auto never bypasses the user's chosen model for unloaded on-disk `/v1/models` entries.
+  const hasTests = Boolean(app.modelTests?.bestFor(job)?.length);
+  if (!hasTests && s.providers.length === 1 && s.providers[0]!.local && s.defaultProviderId === s.providers[0]!.id && s.defaultModel) {
+    const chosen = cands.find((x) => x.providerId === s.defaultProviderId && x.model === s.defaultModel);
+    const chosenScore = chosen && scoreCandidate(chosen, job, opts);
+    const failing = Boolean(chosen?.calls && chosen.calls >= 3 && (chosen.errors ?? 0) / chosen.calls > 0.3);
+    if (chosen && chosenScore && !failing && !picks.some((p) => p.providerId === chosen.providerId && p.model === chosen.model)) {
+      const first: AutoPick = {
+        providerId: chosen.providerId,
+        provider: chosen.provider,
+        model: chosen.model,
+        score: chosenScore.score,
+        why: `Auto for ${JOB_WORD[job]}: your chosen local model.`,
+        cost: pickCost(chosen),
+      };
+      picks = [first, ...picks].slice(0, AUTO_CHAIN);
+    }
+  }
   // V1.5 (src/cost-autopilot.ts): a job moved down to a cheaper model that passed its trial gets
   // that model first and Auto's own pick as its backup, when it may be used here (private chats
   // and the spend limit filter it like any other model).

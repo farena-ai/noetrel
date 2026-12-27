@@ -23,6 +23,7 @@ import { afterEmptyReply, afterFailedCall, type EmptyState } from './turn-failur
 import { beginMeshTurn, classifyComputeTier, recordMeshTelemetry } from './compute-mesh.ts';
 import { lateNotes, stepContext, stepSystem, type StepSystemInput, type TurnContextState } from './turn-context.ts';
 import { stripSpeakerMarkerEcho } from './discord-speaker.ts';
+import { parseDiscordSocialDirective } from './bridges/discord-social-broker.ts';
 import { fitSmallPrompt, smallPromptChars } from './small-prompt.ts';
 import { turnHooks } from './turn-hooks.ts';
 import { smallTalk } from './expression.ts';
@@ -1551,6 +1552,8 @@ export interface TurnOptions {
    * through roomNowSection after the partner note. Context only, never stored.
    */
   roomNow?: string;
+  /** 9.0.3: Chronological non-owner room lines posted since the previous owner-work message (transient, never stored). */
+  roomIntervening?: string;
   /** Phase 110: the room this turn happens in (its room-people facts may be used here). */
   roomId?: number;
   /** Phase 110 (§7.11): a crisis line was read in this room in the last 2 hours: the care note and the resources. */
@@ -2647,8 +2650,17 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
   // R1B: set only when this step's request carried the shared-scene block (memory labels it fiction).
   let sceneTag: { id: number; revision: number } | undefined;
   // Bind audit identity at insertion; finalization must not edit dialogue or overwrite later edits.
+  const cleanDiscordAssistant = (content: string) => {
+    const stripped = stripSpeakerMarkerEcho(content);
+    if (/^\[react:\s*[^\]]{1,40}\]/i.test(stripped.trim())) {
+      const dir = parseDiscordSocialDirective(stripped);
+      if (dir.spoken) return dir.spoken;
+      if (dir.reaction) return `[react: ${dir.reaction}]`;
+    }
+    return stripped;
+  };
   const addAssistantMessage = (content: string, meta: Record<string, unknown>) =>
-    store.addMessage(conv.id, 'assistant', conv.channel.startsWith('discord') ? stripSpeakerMarkerEcho(content) : content, { ...meta, ...(sceneTag ? { scene: sceneTag } : {}), ...(rec.on ? { runId: rec.id } : {}) });
+    store.addMessage(conv.id, 'assistant', conv.channel.startsWith('discord') ? cleanDiscordAssistant(content) : content, { ...meta, ...(sceneTag ? { scene: sceneTag } : {}), ...(rec.on ? { runId: rec.id } : {}) });
   const admissionScope = captureToolScope(conv, conv.workspace, privateLocalOn());
   // Bind before hooks or approvals: a replacement app/store must never acquire fresh authority.
   const sessionContinuity = continuityForTurn(app, conv.id, opts);

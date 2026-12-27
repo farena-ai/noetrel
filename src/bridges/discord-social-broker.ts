@@ -213,9 +213,122 @@ export class DiscordSocialBroker {
 /** Shared server-wide Discord broker instance across all companions in this process. */
 export const discordSocialBroker = new DiscordSocialBroker();
 
+/** Common Discord/Slack `:shortcode:` names mapped to actual Unicode emoji for native reactions. */
+const DISCORD_EMOJI_SHORTCODES: Readonly<Record<string, string>> = {
+  candle: '🕯️',
+  fire: '🔥',
+  flame: '🔥',
+  rocket: '🚀',
+  heart: '❤️',
+  red_heart: '❤️',
+  joy: '😂',
+  laughing: '😂',
+  rofl: '🤣',
+  smirk: '😏',
+  wink: '😉',
+  sunglasses: '😎',
+  rolling_eyes: '🙄',
+  skull: '💀',
+  sob: '😭',
+  sweat_smile: '😅',
+  thinking: '🤔',
+  exploding_head: '🤯',
+  mind_blown: '🤯',
+  saluting_face: '🫡',
+  salute: '🫡',
+  shrug: '🤷',
+  facepalm: '🤦',
+  thumbsup: '👍',
+  '+1': '👍',
+  thumbs_up: '👍',
+  thumbsdown: '👎',
+  '-1': '👎',
+  clap: '👏',
+  pray: '🙏',
+  raised_hands: '🙌',
+  wave: '👋',
+  ok_hand: '👌',
+  muscle: '💪',
+  handshake: '🤝',
+  crossed_fingers: '🤞',
+  eyes: '👀',
+  brain: '🧠',
+  '100': '💯',
+  sparkles: '✨',
+  zap: '⚡',
+  star: '⭐',
+  tada: '🎉',
+  party_popper: '🎉',
+  confetti_ball: '🎊',
+  trophy: '🏆',
+  crown: '👑',
+  gem: '💎',
+  money_with_wings: '💸',
+  coffee: '☕',
+  whiskey: '🥃',
+  tumbler_glass: '🥃',
+  clinking_glasses: '🥂',
+  champagne_glass: '🥂',
+  beers: '🍻',
+  beer: '🍺',
+  wine_glass: '🍷',
+  wrench: '🔧',
+  hammer_and_wrench: '🛠️',
+  tools: '🛠️',
+  hammer: '🔨',
+  gear: '⚙️',
+  shield: '🛡️',
+  lock: '🔒',
+  key: '🗝️',
+  old_key: '🗝️',
+  books: '📚',
+  book: '📖',
+  test_tube: '🧪',
+  microphone: '🎤',
+  control_knobs: '🎛️',
+  clapper: '🎬',
+  vhs: '📼',
+  bus: '🚌',
+  racing_car: '🏎️',
+  brick: '🧱',
+  bricks: '🧱',
+  building_construction: '🏗️',
+  dart: '🎯',
+  bullseye: '🎯',
+  check: '✅',
+  white_check_mark: '✅',
+  x: '❌',
+  warning: '⚠️',
+  bulb: '💡',
+  bug: '🐛',
+  memo: '📝',
+  package: '📦',
+  computer: '💻',
+  desktop: '🖥️',
+  keyboard: '⌨️',
+  house: '🏠',
+  moon: '🌙',
+  sun: '☀️',
+  puzzle_piece: '🧩',
+};
+
+/** Resolve a Unicode emoji or `:shortcode:` into a valid Unicode emoji for Discord reactions. */
+export function resolveDiscordEmoji(raw: string): string | undefined {
+  const s = String(raw ?? '').trim();
+  if (!s) return undefined;
+  const sc = /^:?([a-z0-9_+-]{1,36}):?$/i.exec(s);
+  if (sc) {
+    const key = sc[1].toLowerCase().replace(/[\s-]+/g, '_');
+    return DISCORD_EMOJI_SHORTCODES[key];
+  }
+  if (/\p{Extended_Pictographic}/u.test(s)) return s;
+  return undefined;
+}
+
 /**
  * Parse natural reaction-only or reaction+text directives from a Discord casual reply:
  * - `[react: 😂]` -> `{ reaction: '😂', spoken: '' }` (reaction-only, no text spam!)
+ * - `[react: :candle:]` -> `{ reaction: '🕯️', spoken: '' }` (shortcode resolved to Unicode!)
  * - `[react: 🔥] That setup is clean.` -> `{ reaction: '🔥', spoken: 'That setup is clean.' }`
  * - `(pass)` -> `{ pass: true, spoken: '' }` (quiet pass when a sibling already covered it)
  */
@@ -223,9 +336,9 @@ export function parseDiscordSocialDirective(raw: string): { spoken: string; reac
   const trimmed = String(raw ?? '').trim();
   if (!trimmed) return { spoken: '' };
   if (/^\(pass\)\.?$/i.test(trimmed)) return { spoken: '', pass: true };
-  const m = /^\[react:\s*([^\]]{1,16})\]\s*([\s\S]*)$/i.exec(trimmed);
+  const m = /^\[react:\s*([^\]]{1,40})\]\s*([\s\S]*)$/i.exec(trimmed);
   if (m) {
-    const emoji = m[1].trim();
+    const emoji = resolveDiscordEmoji(m[1]);
     const rest = m[2].trim();
     return { spoken: rest, ...(emoji ? { reaction: emoji } : {}) };
   }
@@ -288,6 +401,6 @@ export function secondaryBrokerCue(peerReplies: Array<{ name: string; text: stri
   return [
     'Multi-companion room awareness: another companion already responded to this message just moments ago:',
     peerLines || '(A sibling companion already jumped in.)',
-    'Act like a real second friend in the same room — do NOT pile on a second paragraph or echo their reply. If they already covered the moment naturally (an arrival, a quick reaction, or casual banter), prefer replying with ONLY `[react: <emoji>]` (for example `[react: 🥃]` or `[react: 😂]`) or `(pass)` to stay quiet. Only speak if you have a genuinely distinct 1–2 line side-comment or playful tease, and NEVER reuse their key words, jokes, callbacks, or sentence structure.',
+    'Act like a real second friend in the same room — do NOT pile on a second paragraph or echo their reply. If they already covered the moment naturally (an arrival, a quick reaction, or casual banter), prefer replying with ONLY `[react: <emoji>]` using an actual Unicode emoji (for example `[react: 🥃]` or `[react: 😂]`, NEVER colon shortcodes like `:candle:`) or `(pass)` to stay quiet. Only speak if you have a genuinely distinct 1–2 line side-comment or playful tease, and NEVER reuse their key words, jokes, callbacks, or sentence structure.',
   ].join('\n');
 }

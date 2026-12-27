@@ -137,7 +137,22 @@ export async function* afterFailedCall(env: FailureEnv, err: unknown): AsyncGene
   let activeChain = chain;
   if (!reply && !calls.length && !signal.aborted && !isVisionMismatch && ci >= activeChain.length - 1 && env.empty && !env.empty.rescued) {
     env.empty.rescued = true;
-    const r = rescueChoice(app, conv, activeChain.map((c) => ({ providerId: c.provider.config.id, model: c.model })));
+    const tried = activeChain.map((c) => ({ providerId: c.provider.config.id, model: c.model }));
+    let r = rescueChoice(app, conv, tried);
+    // 9.0.3 (SARA-1001): On a local model-load error (e.g., LM Studio HTTP 400 Failed to load model),
+    // if no proven rescue exists yet (fresh install with <3 calls), try the owner's explicitly chosen
+    // defaultModel once when it was not already tried.
+    if (!r && provider.config.local === true && /failed to load model|model.*not found/i.test(rawErrMsg)) {
+      const s = app.settings.get();
+      if (s.defaultProviderId && s.defaultModel && !tried.some((t) => t.providerId === s.defaultProviderId && t.model === s.defaultModel) && s.providers.some((p) => p.id === s.defaultProviderId)) {
+        try {
+          const def = resolveProvider(app, s.defaultProviderId, s.defaultModel, { purpose: conv.mode === 'coding' ? 'coding' : 'chat', ...(conv.id ? { conversationId: conv.id } : {}) });
+          if (!conv.private || (def.provider.config.local && !isCloudModelName(def.model))) r = { ...def, from: 'default' };
+        } catch {
+          /* default not usable now */
+        }
+      }
+    }
     if (r) activeChain = [...activeChain, env.rec?.on ? { ...r, provider: env.rec.wrap(r.provider) } : r];
     debugLine(app.log, () => `turn ${conv.id.slice(0, 8)}: hard error with no fallback left; rescue ${r ? `${r.provider.config.label} (${r.model})` : 'none found'}`);
   }
