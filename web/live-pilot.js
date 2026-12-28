@@ -3,6 +3,7 @@
 // quick Doc/Code/Image/Screen workflow chips, live voice/text mid-task steering,
 // and click-through desktop overlay controls. DOM textContent only (never innerHTML).
 import { t } from './naming.js';
+import { setDeliverReady } from './deliver-pc.js';
 
 let ctx = null;
 const lp = { conv: '', view: null, listening: false, rec: null, talkMode: false, talkRec: null, paintSig: '' };
@@ -24,8 +25,9 @@ function setPressed(id, on) {
 
 function paint() {
   const bar = $('#pilot-bar');
-  if (!bar) return;
   const v = lp.view;
+  setDeliverReady(Boolean(v?.supportsFileWrite));
+  if (!bar) return;
   const show = Boolean(v && (v.connectedDesktops > 0 || v.connectedFiles > 0 || v.annotationsActive || (v.steps && v.steps.length > 0)));
   const lastSteer = v?.recentSteers?.length ? v.recentSteers[v.recentSteers.length - 1].text.slice(0, 48) : '';
   const sig = show ? `${v.mode}|${v.speed}|${v.allowAll ? 1 : 0}|${lp.talkMode ? 1 : 0}|${v.annotationsActive ? v.annotations.length : 0}|${lastSteer}` : 'hidden';
@@ -207,17 +209,33 @@ function toggleVoiceSteer() {
   try { rec.start(); } catch { lp.listening = false; btn?.classList.remove('is-active'); }
 }
 
-function launchWorkflow(kind) {
+function launchWorkflow(kind, extra = '') {
   const starter = WORKFLOW_STARTERS[kind];
   const inp = $('#input');
   const form = $('#composer');
   if (!starter || !inp) return;
-  inp.value = starter;
+  const extraClean = String(extra ?? '').trim();
+  inp.value = extraClean ? `${starter}${extraClean}` : starter;
   inp.dispatchEvent(new Event('input', { bubbles: true }));
   inp.focus();
-  if (kind === 'screen' && form) {
+  inp.setSelectionRange(inp.value.length, inp.value.length);
+  if ((kind === 'screen' || extraClean) && form) {
     form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   }
+}
+
+export const getPilotState = () => ({ mode: lp.view?.mode || 'execute', speed: lp.view?.speed || 'default', talkMode: lp.talkMode, connectedDesktops: Number(lp.view?.connectedDesktops || 0), supportsFileWrite: Boolean(lp.view?.supportsFileWrite), annotationsActive: Boolean(lp.view?.annotationsActive) });
+export const setPilotMode = (mode) => updateConfig({ mode });
+export const setPilotSpeed = (speed) => updateConfig({ speed });
+export const togglePilotTalk = () => toggleTalkThrough();
+export const launchPilotWorkflow = (kind, extra = '') => launchWorkflow(kind, extra);
+export async function clearPilotOverlays() {
+  if (!ctx || !lp.conv) return;
+  try {
+    const v = await ctx.api(`/computer/pilot/${encodeURIComponent(lp.conv)}/annotations`, { method: 'DELETE' });
+    lp.view = { ...(lp.view ?? {}), ...v };
+    paint();
+  } catch { /* ignore */ }
 }
 
 export function initLivePilot(c) {

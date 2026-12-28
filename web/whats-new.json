@@ -2,6 +2,25 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "9.3.0",
+   "date": "2026-12-28",
+   "title": "",
+   "items": [
+    {
+     "id": "9-3-0-one-click-send-to-pc-on",
+     "kind": "new",
+     "text": "One-Click \"Send to PC\" on Document, Image & File Cards (POST /api/hands/deliver, web/deliver-pc.js) — save and immediately open any document made with make_document.",
+     "link": "#view=library"
+    },
+    {
+     "id": "9-3-0-supercharged-command-bar-ctrlk-slash",
+     "kind": "new",
+     "text": "Supercharged Command Bar (Ctrl+K) & Slash Shortcuts (/pilot, /talk, /doc, /code, /image, /screen) — switch Live Pilot between Guide Me and Execute modes.",
+     "link": "#view=library"
+    }
+   ]
+  },
+  {
    "version": "9.2.0",
    "date": "2026-12-28",
    "title": "",
@@ -132,38 +151,6 @@
      "id": "9-0-0-spatial-memory-palace-zero-trust-ed25519",
      "kind": "new",
      "text": "Spatial Memory Palace & Zero-Trust Ed25519 Federated Houses — explore companions, hangouts."
-    }
-   ]
-  },
-  {
-   "version": "8.5.0",
-   "date": "2026-12-25",
-   "title": "",
-   "items": [
-    {
-     "id": "8-5-0-portable-soul-identity-genome-per-model",
-     "kind": "new",
-     "text": "Portable Soul Identity Genome & Per-Model Auto-Calibration — keeps every companion unmistakably herself across model swaps and provider nerfs with an automated…",
-     "try": [
-      "portable-soul-presence-850"
-     ]
-    },
-    {
-     "id": "8-5-0-live-desk-gaming-co-presence-20",
-     "kind": "new",
-     "text": "Live Desk / Gaming Co-Presence 2.0 & Hands-Free Car Voice Mode — activity-aware screen delta profiles.",
-     "link": "#view=settings:her-voice",
-     "try": [
-      "portable-soul-presence-850"
-     ]
-    },
-    {
-     "id": "8-5-0-autonomous-house-20-circadian-momentum",
-     "kind": "new",
-     "text": "Autonomous House 2.0 Circadian Momentum & Shared Divergent Activities — live morning/afternoon/evening/late-night energy rhythms per companion plus Shared Activities…",
-     "try": [
-      "portable-soul-presence-850"
-     ]
     }
    ]
   }

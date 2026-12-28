@@ -18,9 +18,13 @@
 //   GET    /api/computer                    the server-wide choices; PUT changes them (owner only)
 //   GET    /api/computer/frame/<id>?after=n the live view: the newest frame after n (long-poll, memory only)
 //   GET    /api/computer/thumb/<sha>        a step thumbnail from the run record
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { basename } from 'node:path';
+import { sharedFile } from '../bridges/media.ts';
+import { madeDocs, madeFile } from '../documents/make.ts';
 import { HANDS_FREE_FOR, handsFreeFor } from '../handsfree.ts';
 import { livePilotHub, PILOT_MODES, PILOT_SPEEDS, type PilotMode, type PilotSpeed } from '../live-pilot.ts';
-import { ALWAYS_FOR, AlwaysAllowError, alwaysAllowOn, alwaysAllowView, mayAlwaysAllow, setAlwaysAllow } from '../always-allow.ts';
+import { ALWAYS_FOR, alwaysAllowArgs, AlwaysAllowError, alwaysAllowOn, alwaysAllowView, mayAlwaysAllow, setAlwaysAllow } from '../always-allow.ts';
 import { policy } from '../policy-profile.ts';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
@@ -225,6 +229,66 @@ export function createHandsRoutes(ctx: RouteCtx): RouteHandler {
     // ---- /api/hands ----
     if (!b && method === 'GET') return send(res, 200, { devices: hub.devices(), tunnels: hub.tunnels.list(), ...settingsView(), allowed: hub.allowed(), role: opts.member ? 'member' : 'owner', downloadUrl: APPS_PAGE });
     if (b === 'pair' || b === 'renew') return NEXT; // src/server.ts (needs the confirmation helpers)
+    // 9.3.0 Studio Pro: 1-click remote deliver & open on a paired computer (Documents + Shared Files/Images).
+    if (b === 'deliver' && !c && method === 'POST') {
+      if (opts.member) throw new HttpError(403, 'Only the owner of this server can use this.', OWNER_ONLY);
+      const body = await readJson(req, 32 * 1024);
+      const folderRaw = String(body.folder ?? 'desktop').toLowerCase();
+      const folder = folderRaw === 'documents' || folderRaw === 'downloads' ? folderRaw : 'desktop';
+      const shouldOpen = body.open !== false;
+      const wantedDev = typeof body.deviceId === 'string' && body.deviceId.trim() ? body.deviceId.trim() : '';
+
+      let bytes: Buffer | null = null;
+      let rawName = '';
+      if (body.madeId !== undefined && body.madeId !== null && String(body.madeId).trim() !== '') {
+        const m = madeDocs(app).get(Number(body.madeId));
+        if (!m) throw new HttpError(404, 'That document is not here.');
+        bytes = madeFile(app, m);
+        rawName = m.name || `${m.title || 'document'}.${m.format}`;
+      } else if (typeof body.fileId === 'string' && body.fileId.trim()) {
+        const row = sharedFile(app, body.fileId.trim());
+        if (!row || !app.store.getConversation(row.conversationId)) throw new HttpError(404, 'That file is not here.');
+        if (row.status !== 'ok' || !row.path || !existsSync(row.path)) throw new HttpError(410, 'That file is no longer kept.');
+        const st = statSync(row.path);
+        if (st.size > 10 * 1024 * 1024) return send(res, 200, { ok: false, error: { code: 'too_large', message: en('Files over 10 MB must be downloaded directly.') } });
+        bytes = readFileSync(row.path);
+        rawName = row.name || basename(row.path) || 'file';
+      } else {
+        throw new HttpError(400, en('madeId or fileId is required.'));
+      }
+
+      if (!bytes || bytes.length === 0) return send(res, 200, { ok: false, error: { code: 'empty', message: en('That file is empty.') } });
+      if (bytes.length > 10 * 1024 * 1024) return send(res, 200, { ok: false, error: { code: 'too_large', message: en('Files over 10 MB must be downloaded directly.') } });
+
+      const safeName = basename(rawName).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim() || 'file';
+      if (/\.(exe|msi|bat|cmd|ps1|vbs|scr|com|sh|app|dmg|pkg|dll|sys|jar|hta|lnk)$/i.test(safeName)) {
+        return send(res, 200, { ok: false, error: { code: 'blocked_ext', message: en('Executable files cannot be sent directly to a computer.') } });
+      }
+
+      const candidates = hub.devices().filter((dev) => dev.connected && dev.optIn?.files && (dev.ops ?? []).includes('f.write'));
+      const target = wantedDev ? candidates.find((dev) => dev.id === wantedDev) : candidates[0];
+      if (!target) {
+        return send(res, 200, { ok: false, error: { code: 'offline', message: en('No connected computer with Files enabled is online right now.') } });
+      }
+      try {
+        const aa = alwaysAllowArgs(app as never);
+        const wr = await hub.request(target.id, 'f.write', { folder, path: safeName, base64: bytes.toString('base64'), overwrite: true, task: 'deliver:owner', ...aa }, { deadlineMs: 30_000 });
+        const writtenPath = typeof wr.result?.fullPath === 'string' ? wr.result.fullPath : typeof wr.result?.path === 'string' ? wr.result.path : '';
+        let opened = false;
+        if (shouldOpen && writtenPath && target.optIn?.run && (target.ops ?? []).includes('c.open')) {
+          try {
+            const oRes = await hub.request(target.id, 'c.open', { target: writtenPath, task: 'deliver:owner', ...aa }, { deadlineMs: 15_000 });
+            opened = Boolean(oRes.result?.opened ?? true);
+          } catch {
+            opened = false;
+          }
+        }
+        return send(res, 200, { ok: true, device: target.label, folder, name: safeName, path: writtenPath, opened });
+      } catch (err) {
+        if (err instanceof HandsError) return send(res, 200, { ok: false, error: { code: err.code, message: err.message } });
+        throw err;
+      }
+    }
     if (!b) throw new HttpError(404, 'Not found');
     const known = hub.devices().find((x) => x.id === b);
     if (!known) throw new HttpError(404, 'No such computer.');

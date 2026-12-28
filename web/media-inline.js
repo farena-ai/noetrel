@@ -6,6 +6,12 @@
 // first frame and duration when it comes near the screen, and nothing plays by itself.
 import { t } from './naming.js';
 
+let mediaDeliverer = null;
+/** 9.3.0 Studio Pro: registers the 1-click "Send to PC" button builder (wired by web/app.js). */
+export function setMediaDeliverer(fn) {
+  mediaDeliverer = typeof fn === 'function' ? fn : null;
+}
+
 const PICTURE = /^image\/(png|jpe?g|gif|webp)$/i;
 const VIDEO = /^video\/(mp4|webm|quicktime|x-m4v)$/i;
 const AUDIO = /^audio\/(mpeg|mp4|ogg|wav|x-wav|webm)$/i;
@@ -109,6 +115,11 @@ export function mediaItem(item) {
     fig.append(a);
   }
   fig.append(downloadLink(item));
+  if (item.fileId && mediaDeliverer) {
+    const actRow = el('div', 'chat-media-acts');
+    mediaDeliverer(actRow, { fileId: item.fileId, name: item.name || '' });
+    fig.append(actRow);
+  }
   if (item.name && item.kind !== 'image') fig.append(el('figcaption', 'chat-media-name muted small', item.name));
   return fig;
 }
@@ -129,12 +140,17 @@ export function openLightbox(item) {
     dlg.setAttribute('aria-label', t('Picture or video'));
     const bar = el('div', 'media-lightbox-bar');
     // The window's own ✕, Esc and a click outside close it (web/dialogs.js).
-    bar.append(el('span', 'media-lightbox-name'), el('a', 'button small media-lightbox-dl', t('Download')));
+    bar.append(el('span', 'media-lightbox-name'), el('span', 'media-lightbox-deliver'), el('a', 'button small media-lightbox-dl', t('Download')));
     dlg.append(bar, el('div', 'media-lightbox-stage'));
     dlg.addEventListener('close', () => dlg.querySelector('.media-lightbox-stage').replaceChildren());
     document.body.append(dlg);
   }
   dlg.querySelector('.media-lightbox-name').textContent = item.name || '';
+  const delSlot = dlg.querySelector('.media-lightbox-deliver');
+  if (delSlot) {
+    delSlot.replaceChildren();
+    if (item.fileId && mediaDeliverer) mediaDeliverer(delSlot, { fileId: item.fileId, name: item.name || '' });
+  }
   const dl = dlg.querySelector('.media-lightbox-dl');
   dl.href = item.download ?? item.src;
   dl.setAttribute('download', item.name || 'picture');

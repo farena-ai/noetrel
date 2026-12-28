@@ -101,7 +101,9 @@ import { initWorkApps, loadWorkApps } from './workapps.js';
 import { alwaysAllowButton, serverPolicyRows } from './tool-policy.js';
 import { onPcRunEvent } from './pc-run-card.js';
 import { initHandsFree, onHandsFreeEvent, refreshHandsFree } from './handsfree.js';
-import { initLivePilot, onLivePilotEvent, refreshLivePilot } from './live-pilot.js';
+import { clearPilotOverlays, getPilotState, initLivePilot, launchPilotWorkflow, onLivePilotEvent, refreshLivePilot, setPilotMode, setPilotSpeed, togglePilotTalk } from './live-pilot.js';
+import { addDeliverButton } from './deliver-pc.js';
+setMediaDeliverer(addDeliverButton);
 import { initAlwaysAllow, refreshAlwaysAllow } from './always-allow.js';
 import { initPcRunSettings, renderPcRunPrefs } from './pc-run-settings.js';
 import { initPcFilesSettings, renderPcFilesPrefs } from './pc-files-settings.js';
@@ -122,7 +124,7 @@ import { initBring } from './bring.js';
 import { initCards } from './cards.js';
 import { docCard, madeItem } from './doc-card.js';
 // T90: pictures and videos in the message itself; documents in the viewer beside the chat.
-import { downloadUrl, inlineUrl, mediaKind, mediaRow } from './media-inline.js';
+import { downloadUrl, inlineUrl, mediaKind, mediaRow, setMediaDeliverer } from './media-inline.js';
 import { autoOpenOn, canView, canViewWs, initDocViewer, openViewer, viewerSwitched } from './doc-viewer.js';
 import { initAuthedTabLinks } from './open-tab.js';
 import { initCoderTools } from './coder-tools.js';
@@ -2156,6 +2158,19 @@ initCommandBar({
         $('#reach-phone')?.scrollIntoView({ block: 'start' });
       }, '', t('phone app android app get the app install on my phone connect my phone put her on my phone'));
     }
+    if (!isMember() && !document.body.classList.contains('demo')) {
+      const ps = getPilotState();
+      const toGuide = ps.mode !== 'guide';
+      add('pilot-mode', 'compass', toGuide ? t('Live Pilot: Switch to Guide Me') : t('Live Pilot: Switch to Execute'), () => void setPilotMode(toGuide ? 'guide' : 'execute'), '', t('live pilot skydive computer use guide execute overlay click'), () => ({ change: { from: ps.mode === 'guide' ? t('Guide Me') : t('Execute'), to: toGuide ? t('Guide Me') : t('Execute') }, lines: [t('Guide Me highlights and points on screen without clicking; Execute acts directly on your computer.')] }));
+      add('pilot-talk', 'mic', ps.talkMode ? t('Live Pilot: Stop Talk-Through') : t('Live Pilot: Start Talk-Through'), () => togglePilotTalk(), '', t('live pilot talk through voice hands free co-pilot speak'), () => ({ change: { from: ps.talkMode ? t('On') : t('Off'), to: ps.talkMode ? t('Off') : t('On') }, lines: [t('Continuous voice co-pilot for documents, coding, images, or live screen help.')] }));
+      add('pilot-doc', 'edit', t('Create a document on PC'), () => launchPilotWorkflow('doc'), '', t('create document docx pdf spreadsheet presentation save open desktop'), () => ({ lines: [t('Drafts a polished document and opens it directly on your computer.')] }));
+      add('pilot-code', 'tool', t('Build and run code on PC'), () => launchPilotWorkflow('code'), '', t('build code script debug test run workspace computer'), () => ({ lines: [t('Writes, tests, and verifies code in your workspace or computer.')] }));
+      add('pilot-image', 'image', t('Create an image on PC'), () => launchPilotWorkflow('image'), '', t('generate image art picture render save open desktop'), () => ({ lines: [t('Generates an image and opens it directly on your computer.')] }));
+      add('pilot-screen', 'eye', t('Look at my screen'), () => launchPilotWorkflow('screen'), '', t('look at screen screenshot desktop live pilot help'), () => ({ lines: [t('Captures your live desktop screen and helps right away.')] }));
+      if (ps.annotationsActive) add('pilot-clear', 'undo', t('Clear screen overlays'), () => void clearPilotOverlays(), '', t('clear live pilot overlays annotations highlights'));
+      add('guided-setup', 'compass', t('Guided Setup Hub'), () => void openGuidedHub({ api, t, openSettings: (p) => void openSettings(p), openCommunity: (tab) => void openCommunity(tab) }), '', t('setup checklist walkthrough guide connect computer discord google'));
+      add('community-open', 'group', t('Open Living Community'), () => void openCommunity('pulse'), '', t('community glass house hangouts council pulse relationships'));
+    }
     // V3 §2: the Settings home, Appearance and Find a setting, wherever you are.
     add('settings-home', 'settings', t('All settings'), () => openSettings('home'), 'Ctrl+,', t('settings home index every page'));
     add('appearance', 'sliders', t('Appearance'), () => openSettings('you-appearance'), '', t('theme palette color dark light look'));
@@ -3290,10 +3305,11 @@ async function send(text, extra = {}) {
     autosize();
     return persistCmd[1].toLowerCase() === 'goal' ? openGoalCard((persistCmd[2] ?? '').trim()) : openLoopCard((persistCmd[2] ?? '').trim());
   }
-  // 7.16.0: Quick workspace & Living Community slash shortcuts.
-  const uiCmd = state.editing ? null : /^\/(persona|community|hangout|council|canvas|diff|copilot)(?:\s+([\s\S]*))?$/i.exec(text.trim());
+  // 7.16.0 / 9.3.0: Quick workspace, Living Community & Live Pilot slash shortcuts.
+  const uiCmd = state.editing ? null : /^\/(persona|community|hangout|council|canvas|diff|copilot|pilot|talk|doc|code|image|screen)(?:\s+([\s\S]*))?$/i.exec(text.trim());
   if (uiCmd && !isMember() && !document.body.classList.contains('demo')) {
     const cmd = uiCmd[1].toLowerCase();
+    const arg = (uiCmd[2] ?? '').trim();
     $('#input').value = '';
     autosize();
     if (cmd === 'persona') return void openSoloPersonaDialog(state.conv);
@@ -3303,6 +3319,26 @@ async function send(text, extra = {}) {
     if (cmd === 'canvas') return void window.__noetrelDock?.openCanvas?.();
     if (cmd === 'diff') return void window.__noetrelDock?.openSplitDiff?.();
     if (cmd === 'copilot') return void window.__noetrelDock?.startCoPilot?.();
+    if (cmd === 'talk') return void togglePilotTalk();
+    if (cmd === 'doc' || cmd === 'code' || cmd === 'image' || cmd === 'screen') return void launchPilotWorkflow(cmd, arg);
+    if (cmd === 'pilot') {
+      const a = arg.toLowerCase();
+      if (a === 'guide' || a === 'execute') {
+        void setPilotMode(a);
+        return append(bubble('notice', a === 'guide' ? t('Live Pilot switched to Guide Me mode.') : t('Live Pilot switched to Execute mode.'), 'command-reply'));
+      }
+      if (a === 'careful' || a === 'default' || a === 'fast' || a === 'turbo') {
+        void setPilotSpeed(a);
+        return append(bubble('notice', t('Live Pilot speed set to {speed}.', { speed: a }), 'command-reply'));
+      }
+      if (a === 'clear') {
+        void clearPilotOverlays();
+        return append(bubble('notice', t('Cleared Live Pilot screen overlays.'), 'command-reply'));
+      }
+      const nextMode = getPilotState().mode === 'guide' ? 'execute' : 'guide';
+      void setPilotMode(nextMode);
+      return append(bubble('notice', nextMode === 'guide' ? t('Live Pilot switched to Guide Me mode.') : t('Live Pilot switched to Execute mode.'), 'command-reply'));
+    }
   }
   // G3: /plan <what to do> in a coding chat: Plan first (she reads and plans; Go runs it).
   const planCmd = state.editing ? null : planCommand(text);
@@ -4180,7 +4216,7 @@ function fileChips(files) {
     // T90: a picture, video or sound she shared plays in the message; a page, PDF or text opens beside the chat.
     const media = mediaKind(f.mime, f.name);
     if (media) {
-      box.append(mediaRow([{ kind: media, src: inlineUrl(f.id), download: downloadUrl(f.id), name: f.name ?? '' }], 'file-media'));
+      box.append(mediaRow([{ kind: media, src: inlineUrl(f.id), download: downloadUrl(f.id), name: f.name ?? '', fileId: f.id }], 'file-media'));
       continue;
     }
     if (canView(f.name)) {
@@ -4197,6 +4233,7 @@ function fileChips(files) {
     a.title = t('Download {name}', { name: f.name ?? '' });
     box.append(a);
     addSaveButtons(box, { url: `/api/files/${encodeURIComponent(f.id)}`, name: f.name ?? 'file' });
+    addDeliverButton(box, { fileId: f.id, name: f.name ?? 'file' });
   }
   return box;
 }
@@ -13364,6 +13401,12 @@ initSlash({
         { name: 'canvas', line: t('Open Live Canvas'), args: false, own: false },
         { name: 'diff', line: t('Open Side-by-Side Diff'), args: false, own: false },
         { name: 'copilot', line: t('Capture screen for Vision Co-Pilot'), args: false, own: false },
+        { name: 'pilot', line: t('Switch Live Pilot mode or speed (guide, execute, fast, turbo, clear)'), args: true, own: true },
+        { name: 'talk', line: t('Toggle Live Pilot Talk-Through voice co-pilot'), args: false, own: true },
+        { name: 'doc', line: t('Create and open a document on your computer'), args: true, own: true },
+        { name: 'code', line: t('Build, test, and run code on your computer'), args: true, own: true },
+        { name: 'image', line: t('Create and open an image on your computer'), args: true, own: true },
+        { name: 'screen', line: t('Look at your live screen and help right away'), args: false, own: true },
       );
     }
     return out;

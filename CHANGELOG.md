@@ -3,6 +3,12 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 9.3.0 (2026-12-28)
+
+- New: One-Click "Send to PC" on Document, Image & File Cards (`POST /api/hands/deliver`, `web/deliver-pc.js`) — save and immediately open any document made with `make_document` (Word, PDF, Excel, PowerPoint, HTML, Markdown), any generated image, or any shared file directly onto your connected computer from any browser, tablet, phone, or desktop window with live inline status feedback.
+- New: Supercharged Command Bar (`Ctrl+K`) & Slash Shortcuts (`/pilot`, `/talk`, `/doc`, `/code`, `/image`, `/screen`) — switch Live Pilot between Guide Me and Execute modes, change speed profiles, toggle continuous Talk-Through voice co-pilot, clear screen overlays, launch document/code/image/screen workflows, or open the Guided Setup Hub and Living Community in two keystrokes.
+- Improved: Studio Pro UI & Visual Design Polish (`web/theme.css`, `web/noetrel-50.css`, `web/doc-card.css`) — cohesive executive glass Live Pilot HUD bar with crisp emerald Allowed badge and live Talk-Through indicator, unified editorial column alignment across all chat banners and composer dock, elevated document and media cards with framed icon tiles, and refined markdown tables and blockquotes across both Night and Day themes.
+
 ## 9.2.0 (2026-12-28)
 
 - New: Live Pilot 2.0 ("Skydive 2.0") — super-accurate, expansive Computer Use & Talk-Through Co-Pilot for any model: aim by visible control text (`target: "Export PDF"`) or element `ref` with automatic stale-view self-healing, run up to 16 batched steps with inline post-action verification (cutting round-trips in half), use full pro shortcuts (`Ctrl/Cmd+Shift+*`, `F1`–`F12`, `Alt+Tab/Left/Right`, `Ctrl+Enter`, `Shift+Enter`), and talk hands-free with the new continuous Talk-Through toggle and one-click `Doc`, `Code`, `Image`, and `Screen` workflow chips.

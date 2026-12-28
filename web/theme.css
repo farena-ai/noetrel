@@ -896,6 +896,53 @@ html.ios-short-view { --safe-b: 0px; }
   --p4-code-fill: var(--surface-1);
   --p4-code-head: var(--surface-2);
 }
+/* ---------- 9.3.0 Studio Pro: semantic surface, elevation & action tokens ---------- */
+:root {
+  --ok: var(--success);
+  --studio-bar-bg: color-mix(in srgb, var(--surface-1) 84%, transparent);
+  --studio-bar-border: color-mix(in srgb, var(--line) 78%, var(--accent-solid) 12%);
+  --studio-bar-shadow: 0 1px 0 inset rgb(255 255 255 / .05), 0 8px 24px -14px rgb(0 0 0 / .48);
+  --studio-card-bg: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 94%, var(--surface-3) 6%), var(--surface-1));
+  --studio-card-hover: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 86%, var(--surface-3) 14%), color-mix(in srgb, var(--surface-1) 92%, var(--surface-2) 8%));
+  --studio-card-shadow: 0 1px 2px rgb(0 0 0 / .18), 0 10px 26px -16px rgb(0 0 0 / .45);
+  --studio-card-shadow-hover: 0 2px 6px rgb(0 0 0 / .22), 0 16px 32px -16px rgb(0 0 0 / .54);
+  --studio-icon-tile-bg: color-mix(in srgb, var(--accent-solid) 12%, var(--surface-1));
+  --studio-pill-bg: color-mix(in srgb, var(--surface-1) 88%, var(--surface-2) 12%);
+  --studio-pill-active-bg: color-mix(in srgb, var(--accent-solid) 18%, var(--surface-1));
+  --studio-pill-active-border: color-mix(in srgb, var(--accent-solid) 48%, var(--line));
+  --studio-composer-bg: color-mix(in srgb, var(--surface-1) 88%, var(--surface-2) 12%);
+  --studio-composer-shadow: 0 1px 0 inset rgb(255 255 255 / .06), 0 10px 30px -14px rgb(0 0 0 / .52);
+  --studio-composer-focus: 0 0 0 3px color-mix(in srgb, var(--accent-solid) 20%, transparent), 0 14px 36px -14px rgb(0 0 0 / .58);
+  --studio-badge-ok-bg: color-mix(in srgb, var(--success) 16%, transparent);
+  --studio-badge-ok-border: color-mix(in srgb, var(--success) 42%, transparent);
+  --studio-badge-ok-fg: var(--success);
+  --studio-table-head: color-mix(in srgb, var(--surface-2) 88%, var(--surface-1));
+  --studio-table-stripe: color-mix(in srgb, var(--surface-2) 42%, transparent);
+}
+:root[data-theme="light"] {
+  --studio-bar-bg: color-mix(in srgb, var(--surface-1) 90%, transparent);
+  --studio-bar-border: color-mix(in srgb, var(--line) 82%, var(--accent-solid) 14%);
+  --studio-bar-shadow: 0 1px 0 inset rgb(255 255 255 / .8), 0 6px 20px -14px rgb(20 18 34 / .16);
+  --studio-card-bg: linear-gradient(180deg, var(--surface-1), color-mix(in srgb, var(--surface-2) 72%, var(--surface-1)));
+  --studio-card-hover: linear-gradient(180deg, var(--surface-1), color-mix(in srgb, var(--surface-2) 92%, var(--accent-soft) 8%));
+  --studio-card-shadow: 0 1px 2px rgb(20 18 34 / .06), 0 8px 20px -14px rgb(20 18 34 / .14);
+  --studio-card-shadow-hover: 0 2px 6px rgb(20 18 34 / .08), 0 14px 28px -16px rgb(20 18 34 / .2);
+  --studio-icon-tile-bg: color-mix(in srgb, var(--accent-solid) 10%, var(--surface-2));
+  --studio-composer-bg: color-mix(in srgb, var(--surface-1) 95%, transparent);
+  --studio-composer-shadow: 0 1px 0 inset rgb(255 255 255 / .9), 0 8px 24px -14px rgb(20 18 34 / .16);
+  --studio-composer-focus: 0 0 0 3px color-mix(in srgb, var(--accent-solid) 18%, transparent), 0 14px 32px -16px rgb(20 18 34 / .2);
+}
+:root[data-palette="contrast"] {
+  --studio-bar-bg: var(--surface-1);
+  --studio-bar-border: var(--line);
+  --studio-bar-shadow: none;
+  --studio-card-bg: var(--surface-1);
+  --studio-card-hover: var(--surface-2);
+  --studio-card-shadow: none;
+  --studio-card-shadow-hover: none;
+  --studio-composer-bg: var(--surface-1);
+  --studio-composer-shadow: none;
+}
 @media (prefers-reduced-motion: reduce) {
   :root { --p4-dur: 0ms; --p4-dur-slow: 0ms; }
 }

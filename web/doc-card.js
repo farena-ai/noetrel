@@ -6,6 +6,7 @@
 // picture of it and Open in a new tab. A web page she wrote runs there in the sandbox.
 import { t } from './naming.js';
 import { addSaveButtons, dragOut } from './save-to-pc.js';
+import { addDeliverButton } from './deliver-pc.js';
 import { humanizeButton } from './humanize.js';
 import { docThumb, openViewer, viewerConv, viewTarget } from './doc-viewer.js';
 import { openAuthedTab } from './open-tab.js';
@@ -126,6 +127,8 @@ export function docCard(f) {
   if (!made.kept && !made.live && ['docx', 'pdf', 'md', 'html'].includes(made.format)) acts.append(humanizeButton({ madeId: made.id }, f.name ?? made.title));
   // The desktop app: Save to… / Save to Downloads, and dragging the card out to a folder.
   addSaveButtons(acts, { url: `${base(made.id)}/file`, name: f.name ?? made.title });
+  // 9.3.0 Studio Pro: 1-click deliver & open on any paired computer over Live Pilot / Hands.
+  addDeliverButton(acts, { madeId: made.id, name: f.name ?? made.title });
   dragOut(card, { url: `${base(made.id)}/file`, name: f.name ?? made.title, format: made.format });
   const versions = el('div', 'doc-card-versions');
   if (made.version > 1) {

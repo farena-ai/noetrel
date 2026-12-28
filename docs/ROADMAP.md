@@ -1,5 +1,11 @@
 # Roadmap
 
+## 9.3.0 — Studio Pro UI & Universal Action Polish
+
+- Add one-click **Send to PC** delivery directly on document cards, generated images, lightboxes, and shared files so anything created in chat saves to your connected computer and opens immediately from any browser, phone, or desktop.
+- Expand the Command Bar (`Ctrl+K`) and `/` slash commands (`/pilot`, `/talk`, `/doc`, `/code`, `/image`, `/screen`) so Live Pilot modes, speed profiles, Talk-Through voice co-pilot, workflows, Guided Setup Hub, and Living Community are always two keystrokes away.
+- Refine the Studio Pro visual design across Night and Day themes: frosted-glass Live Pilot HUD with emerald Allowed status badge, aligned top banner stack and composer dock, framed document artifact cards, and cleaner markdown tables and blockquotes.
+
 ## 9.2.0 — Desktop Anti-Flash & Zero-Flicker Live UI Fix
 
 - Eliminate desktop UI flashing and refresh flicker across Today and the live dashboard: keep already-ordered Today cards attached in place during live partial updates so entrance animations never replay, and diff the top status strip, At-a-Glance cards, subscription quota rings, mini memory map, right-panel inspector and Live Pilot bar before touching the DOM.
