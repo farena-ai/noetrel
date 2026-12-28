@@ -12,6 +12,8 @@ import { importedName, isImportChannel, NOT_IMPORTED, type Store } from './store
 import type { Tool } from './tools/types.ts';
 import { ToolError } from './tools/types.ts';
 import { spaceOf, spaceView, type Space } from './work-profile.ts';
+import { communityStore } from './community.ts';
+import { adultModeOn } from './settings.ts';
 
 /** EC26: only conversations of this space (SQL on a conversation row `c`), when spaces are used. */
 export type SpaceSql = { where: string; args: string[] } | undefined;
@@ -428,6 +430,29 @@ export function createRecallTool(app: () => AppContext): Tool {
       // Phase 38: your notes close in meaning (when the embeddings job is set), for other wording.
       const near = (query && a.vectors ? await a.vectors.related(query, 5).catch(() => []) : []).filter((r) => !allow || allow(r.memory));
       if (near.length) out.push(`Your notes that are close in meaning:\n${near.map((r) => `- (${r.memory.happenedOn}) ${r.memory.content}`).join('\n')}`);
+      // 9.4.0: Also check Between-Us Hangouts so companions recall things that happened in house hangouts too.
+      const root = a.rootDir ?? a.dataDir;
+      if (root && !a.member && !a.demo && (query || span)) {
+        try {
+          const adultOk = adultModeOn(a.settings.get());
+          const qWords = query ? query.toLowerCase().split(/\W+/).filter((w) => w.length >= 3 && !COMMON.has(w)) : [];
+          const cStore = communityStore(root);
+          const hangouts = cStore.listHangouts(40).filter((h) => {
+            if (h.dontSpoil) return false;
+            if (!adultOk && h.explicit) return false;
+            const ts = h.updatedAt || h.createdAt;
+            if (span && (ts < span.from || ts >= span.to)) return false;
+            if (!qWords.length) return true;
+            const hay = `${h.title} ${h.synopsis} ${h.summary}`.toLowerCase();
+            return qWords.some((w) => hay.includes(w));
+          }).slice(0, 4);
+          if (hangouts.length) {
+            out.push(`From Between-Us hangouts:\n${hangouts.map((h) => `• "${h.title}" (${localStamp(h.updatedAt || h.createdAt, tz, a.now())}): ${clip(h.synopsis || h.summary || 'Hangout', 320)}`).join('\n')}`);
+          }
+        } catch {
+          /* community store optional */
+        }
+      }
       if (!out.length) return `Nothing found${query ? ` for “${query}”` : ''}${span ? ` ${span.label}` : ''} in your past conversations. It may have been said somewhere you can't see (a call before transcripts, another app), or put differently: try other words. If ${owner} says it happened, believe them and ask about it.`;
       return out.join('\n\n');
     },

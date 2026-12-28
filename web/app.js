@@ -101,7 +101,8 @@ import { initWorkApps, loadWorkApps } from './workapps.js';
 import { alwaysAllowButton, serverPolicyRows } from './tool-policy.js';
 import { onPcRunEvent } from './pc-run-card.js';
 import { initHandsFree, onHandsFreeEvent, refreshHandsFree } from './handsfree.js';
-import { clearPilotOverlays, getPilotState, initLivePilot, launchPilotWorkflow, onLivePilotEvent, refreshLivePilot, setPilotMode, setPilotSpeed, togglePilotTalk } from './live-pilot.js';
+import { initLivePilot, onLivePilotEvent, refreshLivePilot, clearPilotOverlays, getPilotState, launchPilotWorkflow, setPilotMode, setPilotSpeed, togglePilotTalk } from './live-pilot.js';
+import { initConferenceCall, matchCompanionNames, openConferenceCallDialog, startConferenceCallWith } from './conference-call.js';
 import { addDeliverButton } from './deliver-pc.js';
 setMediaDeliverer(addDeliverButton);
 import { initAlwaysAllow, refreshAlwaysAllow } from './always-allow.js';
@@ -2113,6 +2114,7 @@ initCommandBar({
     if (usable($('#new-group'))) add('group', 'group', t('New group chat'), () => $('#new-group').click());
     if (usable($('#call'))) add('call', 'phone', t('Start a call'), () => $('#call').click(), '', t('voice talk'));
     if (usable($('#video-call-btn'))) add('video', 'video', t('Start a video call'), () => $('#video-call-btn').click());
+    if (canConferenceCall()) add('conference', 'group', t('Start a conference call'), () => openConferenceCallDialog(), '', t('conference call group voice multi companion talk together'), () => ({ lines: [t('Talk with two or more companions together, each using their own model, memories, and voice.')] }));
     for (const c of state.companions?.companions ?? []) if (!c.current) add(`companion:${c.id}`, 'switch', t('Switch to {name}', { name: c.name }), () => switchCompanion(c.id), '', t('switch companion'));
     // T209 D: Simple or Expert for the whole app.
     const expertNow = uiLevelNow() === 'expert';
@@ -3305,8 +3307,8 @@ async function send(text, extra = {}) {
     autosize();
     return persistCmd[1].toLowerCase() === 'goal' ? openGoalCard((persistCmd[2] ?? '').trim()) : openLoopCard((persistCmd[2] ?? '').trim());
   }
-  // 7.16.0 / 9.3.0: Quick workspace, Living Community & Live Pilot slash shortcuts.
-  const uiCmd = state.editing ? null : /^\/(persona|community|hangout|council|canvas|diff|copilot|pilot|talk|doc|code|image|screen)(?:\s+([\s\S]*))?$/i.exec(text.trim());
+  // 7.16.0 / 9.3.0 / 9.4.0: Quick workspace, Living Community, Live Pilot & Conference Call slash shortcuts.
+  const uiCmd = state.editing ? null : /^\/(persona|community|hangout|council|canvas|diff|copilot|pilot|talk|doc|code|image|screen|conference)(?:\s+([\s\S]*))?$/i.exec(text.trim());
   if (uiCmd && !isMember() && !document.body.classList.contains('demo')) {
     const cmd = uiCmd[1].toLowerCase();
     const arg = (uiCmd[2] ?? '').trim();
@@ -3321,6 +3323,20 @@ async function send(text, extra = {}) {
     if (cmd === 'copilot') return void window.__noetrelDock?.startCoPilot?.();
     if (cmd === 'talk') return void togglePilotTalk();
     if (cmd === 'doc' || cmd === 'code' || cmd === 'image' || cmd === 'screen') return void launchPilotWorkflow(cmd, arg);
+    if (cmd === 'conference') {
+      const comps = state.companions?.companions ?? [];
+      if (comps.length < 2) return append(bubble('notice', t('Add a second companion first to start a conference call.'), 'command-reply'));
+      if (arg) {
+        const picked = matchCompanionNames(arg, comps);
+        if (picked.length >= 2) {
+          void startConferenceCallWith(picked).then((r) => {
+            if (!r.ok && r.error) append(bubble('error', r.error));
+          });
+          return;
+        }
+      }
+      return void openConferenceCallDialog();
+    }
     if (cmd === 'pilot') {
       const a = arg.toLowerCase();
       if (a === 'guide' || a === 'execute') {
@@ -5178,6 +5194,9 @@ async function saveTools() {
 
 // ---------- conversation settings ----------
 /** Security review: live calls go through a cloud voice service, so private conversations show no call button. */
+function canConferenceCall() {
+  return !isMember() && !document.body.classList.contains('demo') && Boolean(voice.roomOk) && (state.companions?.companions?.length ?? 0) >= 2;
+}
 function syncCallButton() {
   // C19 (T186): a voice room ends when its group chat is no longer the one open.
   if (voice.room && voice.room.convId !== state.currentId) endRoomCall();
@@ -5192,6 +5211,10 @@ function syncCallButton() {
   }
   // Phase 69: a video call is the same call with her picture full size (not in group chats: CSS).
   $('#video-call-btn').hidden = $('#call').hidden || voice.webMic === false;
+  const confOk = canConferenceCall();
+  if ($('#conference-call-open')) $('#conference-call-open').hidden = !confOk;
+  if ($('#call-add-companion')) $('#call-add-companion').hidden = !confOk;
+  if ($('#vc-add-companion')) $('#vc-add-companion').hidden = !confOk;
 }
 function renderConvSummary() {
   paintChat($('#messages'), state.currentId);
@@ -6407,6 +6430,15 @@ function showCallPanel(on, video = false) {
   $('#call-panel').hidden = !on || video;
   // A call the phone app runs natively can't move its voice into the page: no video switch there.
   $('#call-to-video').hidden = Boolean(voice.liveCall?.native);
+  const confOk = canConferenceCall();
+  if ($('#call-add-companion')) $('#call-add-companion').hidden = !on || !confOk;
+  if ($('#vc-add-companion')) $('#vc-add-companion').hidden = !on || !confOk;
+  // 9.4.0: Always allow 1-click switch to Classic call (full chat model + voice) during a browser live call.
+  const canSwitchClassic = Boolean(on && voice.liveCall && !voice.liveCall.native);
+  if (canSwitchClassic) {
+    $('#call-classic').hidden = false;
+    $('#vc-classic').hidden = false;
+  }
   if (on) {
     callPresence.attach(speaker.audio);
     callPresence.start();
@@ -6419,6 +6451,47 @@ function showCallPanel(on, video = false) {
 }
 $('#call-to-video').addEventListener('click', () => openVideo());
 $('#call-end').addEventListener('click', () => $('#call').click());
+initConferenceCall({
+  api,
+  companions: () => state.companions?.companions ?? [],
+  current: () => state.companions?.current ?? null,
+  conversations: () => state.conversations ?? [],
+  loadConversations,
+  openConversation,
+  startRoomCall,
+  notice: (msg) => append(bubble('notice', msg, 'command-reply')),
+  endSoloCalls: async () => {
+    if (voice.liveCall) {
+      callApprovals.ended();
+      toolsFallback(false);
+      voice.liveCall.hangUp();
+      voice.liveCall = null;
+      callPresence.listen(null);
+      $('#call').classList.remove('active');
+      showCallPanel(false);
+      setActivity(null);
+    }
+    if (voice.call?.active) {
+      callApprovals.ended();
+      voice.call.stop();
+      voice.call = null;
+      speaker.stop();
+      $('#call').classList.remove('active');
+      showCallPanel(false);
+      setActivity(null);
+    }
+  },
+});
+const onAddCompanionToCall = () => {
+  if (voice.room && isGroup(state.conv)) return openGroupDialog(state.conv);
+  openConferenceCallDialog({ video: videoView.open });
+};
+$('#call-add-companion')?.addEventListener('click', onAddCompanionToCall);
+$('#vc-add-companion')?.addEventListener('click', onAddCompanionToCall);
+$('#conference-call-open')?.addEventListener('click', () => {
+  $('#composer-menu').hidden = true;
+  openConferenceCallDialog();
+});
 
 // Hands-free call.
 const CALL_LABEL = { listening: 'Call: listening', hearing: 'Call: hearing you', thinking: 'Call: thinking', off: '' };
@@ -6564,8 +6637,9 @@ async function startLiveCall(ringId, { video = false } = {}) {
 /** R2c: on a voice service without tool calling, the call screen says so and offers a classic call. */
 function toolsFallback(on) {
   $('#call-tools-note').hidden = !on;
-  $('#call-classic').hidden = !on;
-  $('#vc-classic').hidden = !on;
+  const keepClassic = Boolean(voice.liveCall && !voice.liveCall.native);
+  $('#call-classic').hidden = !on && !keepClassic;
+  $('#vc-classic').hidden = !on && !keepClassic;
   if (on && videoView.active) videoView.notice('tools', t('On this voice, ask me in the chat to use tools.'));
 }
 async function switchToClassic() {
@@ -9466,6 +9540,7 @@ async function loadCompanions() {
   const many = d.companions.length > 1;
   $('#companion-switch').hidden = !many;
   showGroupButton(d.companions.length);
+  syncCallButton();
   const menu = $('#companion-menu');
   // T61: the bottom-left face opens the same list (with her page first among the extras).
   const side = $('#open-sara');
@@ -13407,6 +13482,7 @@ initSlash({
         { name: 'code', line: t('Build, test, and run code on your computer'), args: true, own: true },
         { name: 'image', line: t('Create and open an image on your computer'), args: true, own: true },
         { name: 'screen', line: t('Look at your live screen and help right away'), args: false, own: true },
+        { name: 'conference', line: t('Start a conference call with multiple companions'), args: true, own: false },
       );
     }
     return out;

@@ -1,5 +1,10 @@
 # Roadmap
 
+## 9.4.0 — True-Self Voice Calls & Instant Multi-Companion Conference Calling
+
+- Bring full chat-parity personality, memories, past-chat search, and current-events awareness to live voice calls: companions always keep past-chat recall, memory, people, and web search tools ready, carry a 7-day digest of recent conversations, group chats, Between-Us hangouts, and active channels, and speak with their true character and relationship context.
+- Add instant multi-companion **Conference Calling** so you can talk with two to four companions at the same time (each using their own model, memories, and distinct voice) from the `+` menu, `Ctrl+K`, `/conference`, or mid-call **Add companion** buttons, plus one-click switching to classic calls to use your companion's exact chat model on any 1-on-1 call.
+
 ## 9.3.0 — Studio Pro UI & Universal Action Polish
 
 - Add one-click **Send to PC** delivery directly on document cards, generated images, lightboxes, and shared files so anything created in chat saves to your connected computer and opens immediately from any browser, phone, or desktop.

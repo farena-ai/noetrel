@@ -2,6 +2,24 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "9.4.0",
+   "date": "2026-12-28",
+   "title": "",
+   "items": [
+    {
+     "id": "9-4-0-instant-multi-companion-conference-calli",
+     "kind": "new",
+     "text": "Instant Multi-Companion Conference Calling (web/conference-call.js, web/app.js, web/index.html) — talk with two to four companions at the same time.",
+     "link": "#view=settings:her-voice"
+    },
+    {
+     "id": "9-4-0-voice-call-persona-past-chat-access",
+     "kind": "fixed",
+     "text": "Voice call persona, past-chat access, and current-events memory parity (src/live.ts, src/recall.ts) — live voice calls now prioritize recall, ask_everything, facts_list."
+    }
+   ]
+  },
+  {
    "version": "9.3.0",
    "date": "2026-12-28",
    "title": "",
@@ -124,33 +142,6 @@
      "try": [
       "discord-speaker-grounding-901"
      ]
-    }
-   ]
-  },
-  {
-   "version": "9.0.0",
-   "date": "2026-12-25",
-   "title": "",
-   "items": [
-    {
-     "id": "9-0-0-always-on-subconscious-loop-live-glass",
-     "kind": "new",
-     "text": "Always-On Subconscious Loop & Live Glass Brain — continuous local-first cognitive attention stream in Living Community → Living OS with salience-gated.",
-     "link": "#view=msgs",
-     "owner": true,
-     "try": [
-      "living-personal-ai-os-900"
-     ]
-    },
-    {
-     "id": "9-0-0-genesis-self-forging-live-personal-apps",
-     "kind": "new",
-     "text": "Genesis Self-Forging Live Personal Apps — forge persistent, interactive personal micro-apps from natural language."
-    },
-    {
-     "id": "9-0-0-spatial-memory-palace-zero-trust-ed25519",
-     "kind": "new",
-     "text": "Spatial Memory Palace & Zero-Trust Ed25519 Federated Houses — explore companions, hangouts."
     }
    ]
   }

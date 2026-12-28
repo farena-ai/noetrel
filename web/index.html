@@ -551,7 +551,8 @@
         <p id="call-status" class="call-status">Listening…</p>
         <div class="call-actions">
           <button id="call-to-video" type="button" class="ghost small" title="See her full size while you talk"><i class="ic" data-icon="video"></i>Video</button>
-          <button id="call-classic" type="button" class="ghost small" title="End this live call and call the classic way: her tools work there" hidden>Switch to classic</button>
+          <button id="call-add-companion" type="button" class="ghost small" title="Bring another companion onto this call for a conference call" hidden><i class="ic" data-icon="group"></i>Add companion</button>
+          <button id="call-classic" type="button" class="ghost small" title="Switch to classic call: uses the companion's full chat model, memories, and tools" hidden>Switch to classic</button>
           <button id="call-end" type="button" class="ghost small">End call</button>
         </div>
         <p id="call-tools-note" class="call-tools-note small muted" hidden>On this voice, ask me in the chat to use tools.</p>
@@ -580,7 +581,8 @@
           <button id="vc-look" type="button" class="vc-btn" title="Send her a picture from your camera now and ask what she thinks" hidden><span aria-hidden="true"><i class="ic" data-icon="eye"></i></span><small>Look at this</small></button>
           <button id="vc-sound" type="button" class="vc-btn" aria-pressed="false" title="Her voice on or off"><span aria-hidden="true"><i class="ic" data-icon="speaker-on"></i></span><small>Sound</small></button>
           <button id="vc-cc" type="button" class="vc-btn" aria-pressed="true" title="Show what you both say as text"><span aria-hidden="true"><i class="ic" data-icon="captions"></i></span><small>Captions</small></button>
-          <button id="vc-classic" type="button" class="vc-btn" title="End this live call and call the classic way: her tools work there" hidden><span aria-hidden="true"><i class="ic" data-icon="tool"></i></span><small>Switch to classic</small></button>
+          <button id="vc-add-companion" type="button" class="vc-btn" title="Bring another companion onto this call for a conference call" hidden><span aria-hidden="true"><i class="ic" data-icon="group"></i></span><small>Add</small></button>
+          <button id="vc-classic" type="button" class="vc-btn" title="Switch to classic call: uses the companion's full chat model, memories, and tools" hidden><span aria-hidden="true"><i class="ic" data-icon="tool"></i></span><small>Switch to classic</small></button>
           <button id="vc-end" type="button" class="vc-btn end" title="Hang up"><span aria-hidden="true"><i class="ic" data-icon="phone-end"></i></span><small>End</small></button>
         </div>
       </div>
@@ -703,6 +705,7 @@
             <button id="together" class="pop-item" type="button" role="menuitem" title="Do something together: games, journaling, watching along, your shared lists"><i class="ic" data-icon="dice"></i> Something together</button>
             <button id="solo-persona-open" class="pop-item" type="button" role="menuitem" title="Start a 1-on-1 conversation speaking as someone else (a People card or custom visitor) instead of the owner" hidden><i class="ic" data-icon="group"></i> Speak as someone else…</button>
             <button id="car-mode-open" class="pop-item" type="button" role="menuitem" title="Hands-free while driving: one big Talk button, short spoken answers, no screens of text. Say “car mode off” to leave."><i class="ic" data-icon="mic"></i> Car mode</button>
+            <button id="conference-call-open" class="pop-item" type="button" role="menuitem" title="Start a voice or video conference call with two or more companions at the same time" hidden><i class="ic" data-icon="group"></i> Conference call…</button>
             <button id="persist-goal" class="pop-item" type="button" role="menuitem" title="She works in rounds until a check you pick passes" hidden><i class="ic" data-icon="target"></i> Keep going until it’s done…</button>
             <button id="persist-loop" class="pop-item" type="button" role="menuitem" title="She checks again on a timer and tells you when something changes" hidden><i class="ic" data-icon="update"></i> Repeat this…</button>
             <!-- T110 (G3, web/work-plan.js): Plan first in coding chats (the same as /plan). -->

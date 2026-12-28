@@ -1561,3 +1561,46 @@ body.n50-ready .gs-hub-card:hover {
   .pilot-chips { padding-left: 0; border-left: 0; }
   body.n50-ready #pilot-bar { width: calc(100% - 16px); margin: 4px auto 2px; }
 }
+
+/* 9.4.0: Multi-companion Conference Call launcher dialog */
+dialog.conf-call-dialog {
+  width: min(500px, calc(100vw - 24px));
+  padding: 0;
+  border: 1px solid var(--p4-border-strong, var(--line));
+  border-radius: 16px;
+  background: var(--surface-1);
+  color: var(--text-1);
+  box-shadow: var(--elev-3, var(--shadow-2));
+}
+dialog.conf-call-dialog::backdrop { background: var(--scrim); }
+.conf-call-shell { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
+.conf-call-head h3 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
+.conf-call-head p { margin: 0; }
+.conf-call-members { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; }
+.conf-call-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--p4-border, var(--line));
+  background: var(--studio-card-bg, var(--surface-2));
+  color: var(--text-1);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.conf-call-chip:hover { border-color: color-mix(in srgb, var(--accent-solid) 48%, var(--line)); }
+.conf-call-chip.is-picked {
+  border-color: var(--accent-solid);
+  background: var(--studio-pill-active-bg, var(--accent-soft));
+}
+.conf-call-chip-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.conf-call-chip-txt strong { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conf-call-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.conf-call-field { display: flex; flex-direction: column; gap: 4px; }
+.conf-call-field select { width: 100%; }
+.conf-call-err { margin: 0; color: var(--danger); }
+.conf-call-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 6px; border-top: 1px solid var(--p4-border, var(--line)); }
+.conf-call-count { margin-right: auto; font-variant-numeric: tabular-nums; }
+@media (max-width: 540px) { .conf-call-opts { grid-template-columns: 1fr; } }

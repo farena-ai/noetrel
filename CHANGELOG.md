@@ -3,6 +3,11 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 9.4.0 (2026-12-28)
+
+- Fixed: Voice call persona, past-chat access, and current-events memory parity (`src/live.ts`, `src/recall.ts`) — live voice calls now prioritize `recall`, `ask_everything`, `facts_list`, `people_list`, `day_recall`, `web_search`, and `library` ahead of smaller tools so companions never get blocked from searching past chats; include full chat-parity character voice (`personalCharacter`, `conversationVoice`), People, Narrative Memory arcs, Shared Lore, cross-channel Top-of-Mind + Discord social carryover, Inner Mind, Per-Entity Relationship Graph, a 7-day Recent Life briefing (web chats, group chats, non-spoiler Between-Us hangouts, and active Discord room topics), and hangout recall while strictly preserving forgotten-message and surprise-room boundaries.
+- New: Instant Multi-Companion Conference Calling (`web/conference-call.js`, `web/app.js`, `web/index.html`) — talk with two to four companions at the same time (each using their own model, full memories, persona, and distinct voice via Voice Rooms) from the composer `+` menu (**Conference call…**), `Ctrl+K`, `/conference [names]`, or mid-call **Add companion** buttons inside the voice and video call screens, plus an always-available **Switch to classic** button on live calls to switch any 1-on-1 call onto the companion's exact chat model.
+
 ## 9.3.0 (2026-12-28)
 
 - New: One-Click "Send to PC" on Document, Image & File Cards (`POST /api/hands/deliver`, `web/deliver-pc.js`) — save and immediately open any document made with `make_document` (Word, PDF, Excel, PowerPoint, HTML, Markdown), any generated image, or any shared file directly onto your connected computer from any browser, tablet, phone, or desktop window with live inline status feedback.

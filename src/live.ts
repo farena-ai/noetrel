@@ -16,7 +16,7 @@
 import { openWebSocket } from './net-guard.ts';
 import type { AppContext } from './chat.ts';
 import { appLanguage, languageLine, speechLanguage, talkLanguage } from './i18n.ts';
-import { bondContext, classify, daysKnown, innerEnabled, OFFSERVER_TOOL, turnScope } from './chat.ts';
+import { birthdaysNote, bondContext, classify, daysKnown, innerEnabled, OFFSERVER_TOOL, turnScope } from './chat.ts';
 import { privateLocalOn } from './net-guard.ts';
 import { clip, type Tool } from './tools/types.ts';
 import { workspaceDir, workspacesBase } from './tools/workspace.ts';
@@ -29,7 +29,7 @@ import { isForgotten, localDate, memorySettings } from './memory-worker.ts';
 import { describeInner } from './inner.ts';
 import { dayNote, dayShiftMin } from './my-day.ts';
 import { legacyInnerConversation, ownerEvidenceConversation } from './owner-evidence.ts';
-import { ADULT_OFF_NOTE, crisisSystemNote, detectCrisis, detectMinorSexualContent, disclosureDue, disclosureText, MINOR_BLOCK_REPLY } from './safety.ts';
+import { ADULT_OFF_NOTE, crisisSystemNote, detectCrisis, detectMinorSexualContent, disclosureDue, disclosureText, isWorkChannel, MINOR_BLOCK_REPLY } from './safety.ts';
 import { crisisLines } from './crisis-lines.ts';
 import { CONFLICT } from './bond.ts';
 import { stripTags } from './expressive.ts';
@@ -38,6 +38,18 @@ import { personalize } from './identity.ts';
 import type { WsConnection } from './ws.ts';
 import { describedFrameNote, frameNote, videoCallNote } from './video.ts';
 import { DESCRIBE_PER_CALL, sigChanged, validSig, type FrameDescriber } from './live-frames.ts';
+import { conversationVoice } from './conversation-voice.ts';
+import { autoRecall, lastTimeNote } from './recall.ts';
+import { buildTurnFlowBrief, realismSettings } from './conversation-flow.ts';
+import { innerMindOf } from './inner-mind.ts';
+import { narrativeStoreOf } from './narrative-memory.ts';
+import { relationshipGraphOf, type EntityKind } from './relationship-graph.ts';
+import { communityStore } from './community.ts';
+import { latestSummary, listRooms, roomName } from './bridges/keepup.ts';
+import { groupRooms, guestOf, isGroupChannel } from './group.ts';
+import { personaStoreOf } from './persona-session.ts';
+import { adultModeOn } from './settings.ts';
+import { spaceOf, spaceView } from './work-profile.ts';
 
 export const LIVE_URL = 'wss://api.x.ai/v1/realtime';
 export const LIVE_MODEL = 'grok-voice-latest';
@@ -73,11 +85,25 @@ export const LIVE_MAX_MS = 60 * 60_000;
 const HISTORY_ITEMS = 30;
 const HISTORY_LINE_CHARS = 600;
 const HISTORY_CHARS = 9000;
-/** R2: a live call's instructions stay within this many characters. */
-export const LIVE_INSTRUCTIONS_CHARS = 24_000;
-/** R2c: tools declared to the voice service (count and JSON size), the result she hears, the wait for a tap. */
+/** R2 / 9.4.0: a live call's instructions stay within this many characters (room for full persona, living mind & 7-day continuity). */
+export const LIVE_INSTRUCTIONS_CHARS = 36_000;
+/** R2c / 9.4.0: tools declared to the voice service (count and JSON size), prioritizing recall, memory, people, current events & library. */
 export const LIVE_TOOLS_MAX = 24;
-export const LIVE_TOOLS_CHARS = 8000;
+export const LIVE_TOOLS_CHARS = 16_000;
+export const LIVE_PRIORITY_TOOLS: readonly string[] = [
+  'recall',
+  'ask_everything',
+  'facts_list',
+  'people_list',
+  'day_recall',
+  'web_search',
+  'library',
+  'calendar_list',
+  'remind',
+  'todo',
+  'weather',
+  'get_time',
+];
 const LIVE_TOOL_OUTPUT = 4000;
 export const LIVE_APPROVAL_MS = 120_000;
 /** R2c: how long a tool call waits for the owner's final words before it is refused. */
@@ -659,9 +685,117 @@ export class LiveCall {
   }
 
   /**
-   * Her instructions: the same character, memories, day and feelings as in the chat. R2a: the
-   * permission scope, adult rule, memories, R1 session note and checkpoint come from the text
-   * turn's own turnScope (re-read on every update, so a forgotten source or a revoked note drops out).
+   * 9.4.0 True-Self Call Continuity: a 7-day digest of recent conversations (web, group chats,
+   * Discord work threads), non-spoiler Between-Us hangouts, and active Discord room topics so
+   * companions immediately know current events across the house when a call connects.
+   * Strictly skips any conversation with a forgotten message, sandbox sessions, private chats,
+   * surprise rooms, and member/demo sessions.
+   */
+  #recentLife(conv: NonNullable<ReturnType<AppContext['store']['getConversation']>>, now: Date, owner: string): string {
+    const app = this.#app;
+    if (conv.partner || conv.private || app.member || app.demo) return '';
+    const s = app.settings.get();
+    const adultOk = adultModeOn(s) && !isWorkChannel(conv.channel);
+    const spaces = spaceView(app);
+    const here = spaces.active ? spaceOf(app, conv) : undefined;
+    const personas = personaStoreOf(app.store.db);
+    const root = app.rootDir ?? app.dataDir;
+    const gRooms = root ? groupRooms(root) : undefined;
+    const maxAgeMs = 7 * 24 * 3600_000;
+    const parts: string[] = [];
+    let total = 0;
+    const BUDGET = 3000;
+
+    // 1. Recent conversations over the last 7 days (including group chats & Discord work threads).
+    const others = app.store
+      .listConversations()
+      .filter((c) => c.id !== conv.id && !c.archivedAt && !c.private && !c.partner && c.channel !== 'a2a' && c.channel !== 'automation')
+      .filter((c) => !here || spaces.ofConversation(c.id) === here)
+      .filter((c) => now.getTime() - Date.parse(c.updatedAt) < maxAgeMs)
+      .filter((c) => !personas.isSandbox(c.id))
+      .filter((c) => !(isGroupChannel(c.channel) && gRooms?.get(c.channelKey)?.dontSpoilOwner))
+      .filter((c) => adultOk || !c.channel.endsWith('-nsfw'))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .slice(0, 8);
+
+    const chatBlocks: string[] = [];
+    for (const c of others) {
+      if (app.store.messages(c.id).some((m) => isForgotten(m))) continue;
+      const lines = app.store
+        .messagesPage(c.id, { limit: 16 })
+        .messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && !isForgotten(m) && m.content.trim())
+        .slice(-3)
+        .map((m) => {
+          const text = m.content.replace(/\s+/g, ' ').trim();
+          const clipped = text.length > 150 ? `${text.slice(0, 150)}…` : text;
+          const from = m.role === 'assistant' && m.meta?.groupFrom && typeof m.meta.groupFrom === 'object' ? String((m.meta.groupFrom as { name?: unknown }).name ?? '') : '';
+          const guest = m.role === 'user' ? guestOf(m.meta) : undefined;
+          const who = from ? from : guest ? guest.name : m.role === 'assistant' ? 'You' : owner;
+          return `  ${who}: ${clipped}`;
+        });
+      if (!lines.length) continue;
+      const mins = Math.max(1, Math.round((now.getTime() - Date.parse(c.updatedAt)) / 60_000));
+      const when = mins < 60 ? `${mins}m ago` : mins < 1440 ? `${Math.round(mins / 60)}h ago` : `${Math.round(mins / 1440)}d ago`;
+      const kind = c.channel === 'group' ? 'Group chat' : c.channel.startsWith('discord') ? 'Discord' : c.channel.startsWith('telegram') ? 'Telegram' : 'Chat';
+      const blk = `- ${kind} "${c.title}" (${when}):\n${lines.join('\n')}`;
+      if (total + blk.length > 2000) break;
+      chatBlocks.push(blk);
+      total += blk.length;
+    }
+    if (chatBlocks.length) parts.push(`Recent conversations (last 7 days):\n${chatBlocks.join('\n')}`);
+
+    // 2. Recent Between-Us Hangouts (non-spoiler, last 7 days).
+    if (root && total < BUDGET - 250) {
+      try {
+        const cStore = communityStore(root);
+        const hangouts = cStore
+          .listHangouts(6)
+          .filter((h) => {
+            if (h.dontSpoil) return false;
+            const ts = Date.parse(h.updatedAt || h.createdAt);
+            return Number.isFinite(ts) && now.getTime() - ts < maxAgeMs && (adultOk || !h.explicit) && (h.synopsis || h.summary);
+          })
+          .slice(0, 4);
+        const hLines: string[] = [];
+        for (const h of hangouts) {
+          const desc = (h.synopsis || h.summary || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+          const line = `- "${h.title}": ${desc}`;
+          if (total + line.length > BUDGET - 200) break;
+          hLines.push(line);
+          total += line.length;
+        }
+        if (hLines.length) parts.push(`Recent Between-Us hangouts:\n${hLines.join('\n')}`);
+      } catch {
+        /* community store optional */
+      }
+    }
+
+    // 3. Active Discord/Telegram room summaries (last 48h).
+    if (total < BUDGET - 150) {
+      try {
+        const rLines: string[] = [];
+        for (const r of listRooms(app)) {
+          const sum = latestSummary(app, r.id);
+          if (!sum || now.getTime() - Date.parse(sum.at) > 48 * 3600_000) continue;
+          const line = `- ${roomName(r)}: ${sum.topic.replace(/\s+/g, ' ').trim().slice(0, 140)}`;
+          if (total + line.length > BUDGET) break;
+          rLines.push(line);
+          total += line.length;
+        }
+        if (rLines.length) parts.push(`Active shared channels right now:\n${rLines.join('\n')}`);
+      } catch {
+        /* keepup optional */
+      }
+    }
+
+    return parts.length ? `## Recent life, chats & current events\nYou remember all of these recent conversations, hangouts, and channel events naturally as the same person:\n${parts.join('\n\n')}` : '';
+  }
+
+  /**
+   * Her instructions: the same character, memories, day, narrative mind, relationships, and
+   * recent cross-chat continuity as in the chat. R2a: the permission scope, adult rule, memories,
+   * R1 session note and checkpoint come from the text turn's own turnScope (re-read on every update,
+   * so a forgotten source or a revoked note drops out).
    */
   instructions(userText = ''): string {
     const app = this.#app;
@@ -671,56 +805,129 @@ export class LiveCall {
     const owner = s.ownerName?.trim() || 'the owner';
     const memCfg = memorySettings(app);
     const heard = userText || (conv ? app.store.messages(conv.id).filter((m) => !isForgotten(m) && m.role === 'user').at(-1)?.content : '') || '';
-    const scope = conv ? turnScope(app, conv, { call: 'live', text: heard }) : undefined;
+    const ownerFull = Boolean(conv && !conv.partner && !app.member && !app.demo && !conv.private);
+    const recentLife = conv && ownerFull ? this.#recentLife(conv, now, owner) : '';
+    const latestOther = conv && ownerFull
+      ? app.store.listConversations().filter((c) => c.id !== conv.id && !c.partner && !c.private && !c.archivedAt).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+      : undefined;
+    const latestHasForgotten = latestOther ? app.store.messages(latestOther.id).some((m) => isForgotten(m)) : false;
+    const lastTime = conv && ownerFull && !latestHasForgotten ? lastTimeNote(app, conv.id, owner) : undefined;
+    const recalled = conv && ownerFull && heard ? autoRecall(app, heard, { conversationId: conv.id, fromId: 0 }, owner) : undefined;
+    // On a fresh call ("Hello?"), seed memory retrieval with recent-life/last-time topics so relevant memories are hot immediately.
+    const memSeed = heard.trim().length >= 16 ? heard : [heard, lastTime?.slice(0, 260), recentLife.slice(0, 320)].filter(Boolean).join(' ');
+    const scope = conv ? turnScope(app, conv, { call: 'live', text: memSeed }) : undefined;
     const inner = conv && legacyInnerConversation(app, conv.id) && app.inner && innerEnabled(app) ? app.inner.get() : undefined;
+    const today = localDate(now.toISOString(), s.timeZone);
+    let peopleText: string | undefined;
+    if (ownerFull && app.people) {
+      try {
+        const sec = app.people.section(memSeed || owner, { conversationId: conv!.id, work: isWorkChannel(conv!.channel), owner, private: false, maxChars: Math.floor(memCfg.injectBudgetChars * 0.4), today });
+        if (sec.text) peopleText = sec.text;
+      } catch {
+        /* ignore */
+      }
+    }
+    const chatVoice = conv && ownerFull ? conversationVoice(app, conv, {}, heard, Boolean(this.#before || lastTime || recalled || recentLife)) : undefined;
+    const datesCombined = app.memory && memCfg.enabled
+      ? [datesNote(app.memory, today), ownerFull ? birthdaysNote(app.people, today) : undefined].filter(Boolean).join('\n') || undefined
+      : undefined;
     const system = buildSystemPrompt(app.persona, {
+      conversationVoice: chatVoice,
+      personalCharacter: Boolean(chatVoice && ownerFull),
       now,
       timeZone: s.timeZone,
       ownerName: s.ownerName,
       theirDay: dayNote(s, now),
       safetyNotes: [...(this.#crisis ? [crisisSystemNote(crisisLines(s))] : []), ...(scope ? scope.sections.safetyNotes : [ADULT_OFF_NOTE])],
-      tools: [],
+      tools: [...this.#declared],
       // Spoken: the same pick as a typed turn, without the bracket notes.
       memories: scope?.memoryInput && app.memory ? selectMemories(app.memory, { ...scope.memoryInput, notes: false }).text : undefined,
-      day: inner ? app.life?.get(localDate(now.toISOString(), s.timeZone)) : undefined,
+      people: peopleText,
+      memory: Boolean(ownerFull && memCfg.enabled && app.memory),
+      lastTime,
+      recalled,
+      agenda: ownerFull && app.planner ? app.planner.agenda(now, s.timeZone) : undefined,
+      day: inner ? app.life?.get(today) : undefined,
       inner: inner ? describeInner(inner, now, s.timeZone, owner, { shiftMin: dayShiftMin(s, now), gapHours: null, daysKnown: daysKnown(app.store, now, s.timeZone), conflict: app.persona.conflict ? CONFLICT[app.persona.conflict]?.line : undefined }) : undefined,
-      dates: app.memory && memCfg.enabled ? datesNote(app.memory, localDate(now.toISOString(), s.timeZone)) : undefined,
+      dates: datesCombined,
       threads: inner ? threadsNote(app.life) : undefined,
       ...bondContext(app, inner?.closeness),
-      followUps: conv && app.memory && memCfg.enabled ? followUpsNote(followUps(app, conv.id, localDate(now.toISOString(), s.timeZone)), owner) : undefined,
+      followUps: conv && app.memory && memCfg.enabled ? followUpsNote(followUps(app, conv.id, today), owner) : undefined,
       // The R1 session note (same as a typed turn) replaces the older "elsewhere" line when it applies.
       elsewhere: conv && !scope?.sections.session ? elsewhereNote(app, conv, now, owner) : undefined,
       language: languageLine(talkLanguage(s, userText || undefined)),
     });
+    // 9.4.0: Include Living Realism (Narrative Memory, Shared Lore, Cross-Channel Working Mind,
+    // Inner Mind, and Per-Entity Relationship Graph) so she is unmistakably herself on voice calls.
+    let realismBlock = '';
+    if (ownerFull && conv) {
+      try {
+        const rCfg = realismSettings(app);
+        const nowMs = now.getTime();
+        const turnSpace = spaceOf(app, conv);
+        const ns = narrativeStoreOf(app.store.db);
+        const arcs = rCfg.narrativeMemory && memCfg.enabled ? ns.activeArcsNote({ space: turnSpace, privateConvId: null, userText: memSeed, nowMs }) : undefined;
+        const lore = rCfg.sharedLore ? ns.matchingLoreNote({ userText: memSeed, privateConvId: null, nowMs, markUsed: false }) : undefined;
+        let topOfMind = rCfg.crossChannelMind ? ns.topOfMindNote({ channel: conv.channel, conversationId: conv.id, space: turnSpace, nowMs }) : undefined;
+        if (rCfg.crossChannelMind) {
+          const socialMind = ns.recentSocialNote({ nowMs, maxAgeHours: 72, limit: 4 });
+          if (socialMind) topOfMind = topOfMind ? `${topOfMind} | ${socialMind}` : socialMind;
+        }
+        const innerMind = innerMindOf(app.store.db).mindPromptNote({ queryText: memSeed, now, privateConvId: null });
+        const relTargets: Array<{ kind: EntityKind; id: string; name: string }> = [{ kind: 'owner', id: 'owner', name: owner }];
+        for (const c of app.companions?.all?.() ?? []) {
+          if (c.id !== app.companionId) relTargets.push({ kind: 'companion', id: c.id, name: c.app.persona.name });
+        }
+        const relationships = relationshipGraphOf(app.store.db).promptSectionFor(relTargets);
+        const flow = buildTurnFlowBrief({ topOfMind, arcs, lore, innerMind, relationships, maxChars: 1800 });
+        if (flow) realismBlock = `\n\n${flow}`;
+      } catch {
+        /* best-effort realism enrichment */
+      }
+    }
     // Phase 37: expressive voice on a live call: she may laugh, sigh or whisper with her voice.
     const level = s.voice?.expressive ?? 'subtle';
     const expressive = level === 'off' ? '' : `\n${level === 'lively' ? 'Let your voice be expressive: laugh when something is funny, sigh, take a breath, drop to a whisper for something private, the way you would with someone close.' : 'Your voice can show feeling now and then: a small laugh at something funny, a sigh, a softer voice for something tender. Keep it natural and occasional.'} ${expressiveCallsOn(s) ? ` ${liveMoodLine(moodStrengthOf(s.voice))}` : ''} Never say the names of these sounds out loud and never write them as words.`;
     const video = this.#video ? `\n\n${videoCallNote(owner, this.seesFrames, this.describedFrames)}` : '';
     const extra = [scope?.sections.checkpoint, scope?.sections.session].filter((x): x is string => Boolean(x)).map((x) => `\n\n${x}`).join('');
     const toolsNote = this.#declared.size ? `${LIVE_TOOLS}${this.#toolsMore ? ' Other tools are only in the chat.' : ''}` : LIVE_NO_TOOLS;
+    const canRecall = this.#declared.has('recall') || this.#declared.has('ask_everything');
+    const canWeb = this.#declared.has('web_search');
+    const recallNote = canRecall
+      ? ` You have full access to your past conversations and memories on this call: use ${this.#declared.has('recall') ? 'recall' : 'ask_everything'}${this.#declared.has('recall') && this.#declared.has('ask_everything') ? ' or ask_everything' : ''} whenever ${owner} refers to a past chat, group chat, hangout, Discord message, or earlier event BEFORE saying you don't remember. Never search library for past conversations (library is only for uploaded PDFs and documents).${canWeb ? ' Use web_search for current events, news, weather, or live facts.' : ''}`
+      : canWeb ? ' Use web_search for current events, news, weather, or live facts.' : '';
     const canLookup = this.#declared.has('library') && app.tools.permission('library', s.toolPermissions) !== 'never' && !conv?.partner && scope?.tools.some(t => t.spec.name === 'library');
     const pdfs = canLookup && app.tools.permission('library', s.toolPermissions) === 'auto' ? app.library?.searchablePdfs() : undefined;
     const libraryNote = canLookup
       ? ` ${pdfs ? `You have ${pdfs} searchable PDF${pdfs === 1 ? '' : 's'}, possibly partial. ` : ''}Use library action list for inventory, search or read for contents before answering about files. A failed or unmatched search does not mean an empty library.`
       : ' If asked about documents, distinguish unavailable library access from an empty library.';
-    const tail = `\n\n${personalize(`${LIVE_NOTE} ${toolsNote}${libraryNote}`, identityOf(app.persona)).replaceAll('{owner}', owner)}${expressive}${video}${this.#opening ? `\n\n${this.#opening}` : ''}`;
-    // R2 budget: at most LIVE_INSTRUCTIONS_CHARS; the earlier lines of this conversation give way first (oldest first).
+    const tail = `\n\n${personalize(`${LIVE_NOTE} ${toolsNote}${recallNote}${libraryNote}`, identityOf(app.persona)).replaceAll('{owner}', owner)}${expressive}${video}${this.#opening ? `\n\n${this.#opening}` : ''}`;
+    // R2 budget: at most LIVE_INSTRUCTIONS_CHARS; earlier lines give way first, then recentLife if still tight.
     let before = this.#before;
-    const room = LIVE_INSTRUCTIONS_CHARS - system.length - extra.length - tail.length - 2;
-    if (before.length > room) {
-      const head = before.slice(0, before.indexOf('\n') + 1);
-      const lines = before.slice(head.length).split('\n');
-      while (lines.length && head.length + lines.join('\n').length > room) lines.shift();
-      before = lines.length ? head + lines.join('\n') : '';
+    let life = recentLife ? `\n\n${recentLife}` : '';
+    const fixedLen = system.length + realismBlock.length + extra.length + tail.length + 2;
+    if (fixedLen + life.length + before.length > LIVE_INSTRUCTIONS_CHARS) {
+      const roomForBefore = Math.max(0, LIVE_INSTRUCTIONS_CHARS - fixedLen - life.length);
+      if (before.length > roomForBefore) {
+        const head = before.slice(0, before.indexOf('\n') + 1);
+        const lines = before.slice(head.length).split('\n');
+        while (lines.length && head.length + lines.join('\n').length > roomForBefore) lines.shift();
+        before = lines.length ? head + lines.join('\n') : '';
+      }
+      if (fixedLen + life.length + before.length > LIVE_INSTRUCTIONS_CHARS) {
+        const roomForLife = Math.max(0, LIVE_INSTRUCTIONS_CHARS - fixedLen - before.length);
+        life = roomForLife > 160 ? life.slice(0, roomForLife) : '';
+      }
     }
     // Phase 26: until she has said why she called, that's the first thing on her mind (in the tail).
-    return `${system}${before ? `\n\n${before}` : ''}${extra}${tail}`;
+    return `${system}${realismBlock}${life}${before ? `\n\n${before}` : ''}${extra}${tail}`;
   }
 
   /**
-   * R2c: the specs she may call on this call: the turn scope's eligible tools on an engine with
-   * function calling, without command runners, count-first tools, her hands or SSH (those stay in the
-   * chat), automatic ones first, within LIVE_TOOLS_MAX and LIVE_TOOLS_CHARS.
+   * R2c / 9.4.0: the specs she may call on this call: the turn scope's eligible tools on an engine
+   * with function calling, without command runners, count-first tools, her hands or SSH (those stay
+   * in the chat). Recall, memory, people, day-recall, web search, and library are prioritized first
+   * so she can always look up past chats and current events on a call.
    */
   #declare(): { specs: unknown[]; fallback: boolean } {
     const conv = this.#app.store.getConversation(this.#convId);
@@ -728,11 +935,14 @@ export class LiveCall {
     if (!this.#engine.functions) return { specs: [], fallback: eligible.length > 0 };
     const perms = this.#app.settings.get().toolPermissions;
     const fit = eligible.filter((t) => (t.spec.name !== 'library' || (!conv?.partner && this.#app.tools.permission('library', perms) !== 'never')) && !t.runsCommands && !t.prepare && !t.spec.name.startsWith('pc_') && !isSshTool(t.spec.name));
-    // Reserve space for short approval-gated actions even with many built-in reads.
+    const prio = (name: string) => {
+      const idx = LIVE_PRIORITY_TOOLS.indexOf(name);
+      return idx < 0 ? 999 : idx;
+    };
     const cost = (t: typeof fit[number]) => JSON.stringify(t.spec.parameters).length + Math.min(600, t.spec.description.length)
       + (this.#app.tools.permission(t.spec.name, perms) === 'auto' ? 0 : 40);
-    // A full catalog of small tools must not crowd out the document reader.
-    fit.sort((a, b) => Number(b.spec.name === 'library') - Number(a.spec.name === 'library') || cost(a) - cost(b));
+    // Core conversational recall, memory, people, current events, and library tools come first.
+    fit.sort((a, b) => prio(a.spec.name) - prio(b.spec.name) || cost(a) - cost(b));
     const specs: unknown[] = [];
     let size = 0;
     for (const t of fit) {
