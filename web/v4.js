@@ -104,7 +104,7 @@ export const frameDue = (last, now, fps) => fps > 0 && now - last >= 1000 / Math
 
 // ---------- the page ----------
 
-const ui = { ctx: null, data: {}, today: null, todayAt: 0, timer: 0, kick: 0, busy: 0, field: null };
+const ui = { ctx: null, data: {}, today: null, todayAt: 0, timer: 0, kick: 0, busy: 0, field: null, stripSig: '', sparkSig: '', workersSig: '', todaySig: '' };
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -135,27 +135,38 @@ function renderStrip() {
   const host = $('#v4-chips');
   if (!host) return;
   const chips = stripChips(ui.data);
-  host.replaceChildren(
-    ...chips.map((ch) => {
-      const b = el('button', `v4-chip${ch.live ? ' live' : ''}${ch.ok ? ' ok' : ''}${ch.warn ? ' warn' : ''}${ch.second ? ' second' : ''}`);
-      b.type = 'button';
-      b.dataset.chip = ch.key;
-      b.setAttribute('role', 'listitem');
-      if (ch.title) b.title = ch.title;
-      const dot = el('span', 'v4-dot');
-      dot.setAttribute('aria-hidden', 'true');
-      const words = el('span', 'v4-chip-t num', ch.text);
-      if (ch.raw) words.dataset.raw = '';
-      b.append(dot, words);
-      b.addEventListener('click', () => void go(ch));
-      return b;
-    }),
-  );
+  const sig = JSON.stringify(chips.map((c) => [c.key, c.live, c.ok, c.warn, c.second, c.text, c.title, c.go, c.id, c.conversationId]));
+  if (sig !== ui.stripSig) {
+    ui.stripSig = sig;
+    host.replaceChildren(
+      ...chips.map((ch) => {
+        const b = el('button', `v4-chip${ch.live ? ' live' : ''}${ch.ok ? ' ok' : ''}${ch.warn ? ' warn' : ''}${ch.second ? ' second' : ''}`);
+        b.type = 'button';
+        b.dataset.chip = ch.key;
+        b.setAttribute('role', 'listitem');
+        if (ch.title) b.title = ch.title;
+        const dot = el('span', 'v4-dot');
+        dot.setAttribute('aria-hidden', 'true');
+        const words = el('span', 'v4-chip-t num', ch.text);
+        if (ch.raw) words.dataset.raw = '';
+        b.append(dot, words);
+        b.addEventListener('click', () => void go(ch));
+        return b;
+      }),
+    );
+  }
   // Z2 (polish): on a phone the strip takes a row only when something is going on.
-  document.documentElement.classList.toggle('v4-has-chips', stripHasNews(chips));
+  const hasNews = stripHasNews(chips);
+  if (document.documentElement.classList.contains('v4-has-chips') !== hasNews) {
+    document.documentElement.classList.toggle('v4-has-chips', hasNews);
+  }
   const live = chips.filter((c) => c.live).length;
   ui.busy = ui.ctx.streaming?.() ? 1 : live ? 0.6 : 0.15;
-  document.documentElement.dataset.busy = ui.busy >= 1 ? 'answering' : live ? 'working' : 'idle';
+  const nextBusy = ui.busy >= 1 ? 'answering' : live ? 'working' : 'idle';
+  // Avoid redundant dataset writes: every assignment fires a MutationRecord on <html> and jolts startField().
+  if (document.documentElement.dataset.busy !== nextBusy) {
+    document.documentElement.dataset.busy = nextBusy;
+  }
 }
 
 function renderGlance() {
@@ -174,21 +185,25 @@ function renderGlance() {
     $('#v4-g-spend-sub').textContent = `${limit ? t('of a {limit} daily limit', { limit: money(limit) }) : t('No daily limit set')}${plain ? '' : ` · ${saver}`}`;
     const sp = sparkPath(spend.hours);
     const host = $('#v4-g-spark');
-    host.replaceChildren();
-    if (sp && day > 0) {
-      const NS = 'http://www.w3.org/2000/svg';
-      const svg = document.createElementNS(NS, 'svg');
-      svg.setAttribute('viewBox', '0 0 260 46');
-      svg.setAttribute('preserveAspectRatio', 'none');
-      host.append(svg);
-      const area = document.createElementNS(NS, 'path');
-      area.setAttribute('d', sp.area);
-      area.setAttribute('class', 'v4-spark-area');
-      const line = document.createElementNS(NS, 'path');
-      line.setAttribute('d', sp.line);
-      line.setAttribute('class', 'v4-spark-line');
-      line.setAttribute('vector-effect', 'non-scaling-stroke');
-      svg.append(area, line);
+    const sparkSig = sp && day > 0 ? `${sp.line}|${sp.area}` : '';
+    if (sparkSig !== ui.sparkSig) {
+      ui.sparkSig = sparkSig;
+      host.replaceChildren();
+      if (sp && day > 0) {
+        const NS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('viewBox', '0 0 260 46');
+        svg.setAttribute('preserveAspectRatio', 'none');
+        host.append(svg);
+        const area = document.createElementNS(NS, 'path');
+        area.setAttribute('d', sp.area);
+        area.setAttribute('class', 'v4-spark-area');
+        const line = document.createElementNS(NS, 'path');
+        line.setAttribute('d', sp.line);
+        line.setAttribute('class', 'v4-spark-line');
+        line.setAttribute('vector-effect', 'non-scaling-stroke');
+        svg.append(area, line);
+      }
     }
     host.hidden = !(sp && day > 0);
   }
@@ -197,30 +212,34 @@ function renderGlance() {
   const list = $('#v4-g-workers-list');
   if (workers && list) {
     const ws = (workers.workers ?? []).slice().sort((a, b) => Number(Boolean(b.running)) - Number(Boolean(a.running))).slice(0, 4);
-    list.replaceChildren(
-      ...(ws.length
-        ? ws.map((w) => {
-            const row = el('button', `v4-worker${w.running ? ' on' : ''}`);
-            row.type = 'button';
-            const orb = el('span', 'v4-orb');
-            orb.dataset.orbSize = '16';
-            orb.dataset.orbName = String(w.name ?? '');
-            if (w.running) orb.dataset.orbState = 'thinking';
-            const name = el('span', 'v4-worker-name', w.name);
-            name.dataset.raw = '';
-            const state = el('span', 'v4-muted num', w.running ? t('working') : w.queued ? t('{n} waiting', { n: w.queued }) : w.paused || w.state === 'paused' ? t('paused') : t('idle'));
-            row.append(orb, name, state);
-            if (w.running) {
-              const bar = el('span', 'v4-bar');
-              bar.append(el('i'));
-              row.append(bar);
-              row.title = String(w.running.title ?? '');
-            }
-            row.addEventListener('click', () => void ui.ctx.openTeam());
-            return row;
-          })
-        : [el('p', 'v4-muted', t('No workers yet. In Team you can name helpers that keep going.'))]),
-    );
+    const workersSig = JSON.stringify(ws.map((w) => [w.name, Boolean(w.running), w.running?.title ?? '', w.queued ?? 0, w.paused ?? false, w.state ?? '']));
+    if (workersSig !== ui.workersSig) {
+      ui.workersSig = workersSig;
+      list.replaceChildren(
+        ...(ws.length
+          ? ws.map((w) => {
+              const row = el('button', `v4-worker${w.running ? ' on' : ''}`);
+              row.type = 'button';
+              const orb = el('span', 'v4-orb');
+              orb.dataset.orbSize = '16';
+              orb.dataset.orbName = String(w.name ?? '');
+              if (w.running) orb.dataset.orbState = 'thinking';
+              const name = el('span', 'v4-worker-name', w.name);
+              name.dataset.raw = '';
+              const state = el('span', 'v4-muted num', w.running ? t('working') : w.queued ? t('{n} waiting', { n: w.queued }) : w.paused || w.state === 'paused' ? t('paused') : t('idle'));
+              row.append(orb, name, state);
+              if (w.running) {
+                const bar = el('span', 'v4-bar');
+                bar.append(el('i'));
+                row.append(bar);
+                row.title = String(w.running.title ?? '');
+              }
+              row.addEventListener('click', () => void ui.ctx.openTeam());
+              return row;
+            })
+          : [el('p', 'v4-muted', t('No workers yet. In Team you can name helpers that keep going.'))]),
+      );
+    }
   }
   // Today.
   const g = glanceToday(ui.today, triggers);
@@ -228,11 +247,15 @@ function renderGlance() {
   if (dl) {
     const rows = [[t('Tasks done'), String(g.done)], [t('Waiting on you'), String(g.waiting)]];
     if (g.watching) rows.push([t('Watching for'), g.watching]);
-    dl.replaceChildren(...rows.flatMap(([k, v], i) => {
-      const dd = el('dd', i === 2 ? '' : 'num', v);
-      if (i === 2) dd.dataset.raw = '';
-      return [el('dt', '', k), dd];
-    }));
+    const todaySig = JSON.stringify(rows);
+    if (todaySig !== ui.todaySig) {
+      ui.todaySig = todaySig;
+      dl.replaceChildren(...rows.flatMap(([k, v], i) => {
+        const dd = el('dd', i === 2 ? '' : 'num', v);
+        if (i === 2) dd.dataset.raw = '';
+        return [el('dt', '', k), dd];
+      }));
+    }
   }
 }
 

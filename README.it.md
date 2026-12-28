@@ -24,7 +24,7 @@
 
 **Aggiornare:** su un server Linux `sudo noetrel update` (prima fa un backup e torna indietro se il server non risponde) · Docker: `sudo git pull && sudo docker compose up -d --build` · app per Windows e Mac: Impostazioni → Dati e salute → Aggiornamenti · Android: Google Play. [Come aggiornare](docs/INSTALL.md#upgrading).
 
-> **Stato:** 9.1.0 — **OS IA Personale Vivo + Rifinitura & Affidabilità Discord** · Riconosce vocativi finali tra persone (anche con `LOL` o emoji), mantiene il grounding senza eco nelle istruzioni di sistema, elimina i falsi doppi invii su «I dropped it», porta le descrizioni foto nel contesto proprietario e mantiene aggiornati i riassunti locali tutto il giorno. [Vedi cosa è cambiato](#novità)
+> **Stato:** 9.1.1 — **OS IA Personale Vivo + Rifinitura & Affidabilità Discord** · Riconosce vocativi finali tra persone (anche con `LOL` o emoji), mantiene il grounding senza eco nelle istruzioni di sistema, elimina i falsi doppi invii su «I dropped it», porta le descrizioni foto nel contesto proprietario e mantiene aggiornati i riassunti locali tutto il giorno. [Vedi cosa è cambiato](#novità)
 >
 > Consulta i programmi di installazione disponibili e le firme nella [versione più recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,7 +161,7 @@ Guide di un minuto, registrate su un server di prova con un modello locale (in i
 
 ## Novità
 
-- **9.1.0** · Rifinitura e affidabilità Discord: vocativi finali (`…Scott LOL`) rispettati, grounding con handle del proprietario, zero eco di tag sui modelli locali, niente falsi doppi invii su «I dropped it», foto della stanza nel contesto proprietario e riassunti locali continui.
+- **9.1.1** · Rifinitura e affidabilità Discord: vocativi finali (`…Scott LOL`) rispettati, grounding con handle del proprietario, zero eco di tag sui modelli locali, niente falsi doppi invii su «I dropped it», foto della stanza nel contesto proprietario e riassunti locali continui.
 - **9.0.1** · Distinzione parlanti su Discord: turni riflessi del proprietario come account distinto, destinatario sulle risposte precedenti, segnale di cambio parlante con pulizia eco, Speaker Grounding con nomi e nomi esatti nei riassunti di stanza.
 - **9.0.0** · Il Sistema Operativo IA Personale Vivo: Cervello di Vetro & subconscio continuo (avvisi filtrati che rispettano Focus/Gaming), micro-app Genesis senza rete con archivio locale e mutazione live, finestra Presenza Scrivania, Palazzo della Memoria con biforcazioni e Case Federate Ed25519.
 
@@ -171,7 +171,7 @@ Versioni recenti · 24 dicembre 2026. [Registro completo](CHANGELOG.md) · [Tutt
 
 | Versione | Cosa cambia per te |
 |---|---|
-| **[9.1.0](https://github.com/farena-ai/noetrel/releases/tag/v9.1.0)** | Rifinitura e affidabilità Discord: vocativi finali (`…Scott LOL`) rispettati, grounding esplicito dell’handle proprietario, zero eco di tag, stop ai falsi doppi invii su «I dropped it», contesto foto della stanza e riassunti locali attivi tutto il giorno. |
+| **[9.1.1](https://github.com/farena-ai/noetrel/releases/tag/v9.1.1)** | Rifinitura e affidabilità Discord: vocativi finali (`…Scott LOL`) rispettati, grounding esplicito dell’handle proprietario, zero eco di tag, stop ai falsi doppi invii su «I dropped it», contesto foto della stanza e riassunti locali attivi tutto il giorno. |
 | **[9.0.1](https://github.com/farena-ai/noetrel/releases/tag/v9.0.1)** | Distinzione parlanti in stanze Discord condivise: turni riflessi del proprietario come account distinto, risposte precedenti con destinatario esplicito, marcatore di cambio parlante con filtro eco, Speaker Grounding con nomi e nomi esatti nei riassunti di stanza. |
 | **[9.0.0](https://github.com/farena-ai/noetrel/releases/tag/v9.0.0)** | Il Sistema Operativo IA Personale Vivo: flusso subconscio & Cervello di Vetro live (rispetta pause Focus/Gaming), micro-app Genesis in sandbox senza rete con mutazione live, finestra Presenza Scrivania, Palazzo della Memoria Spaziale con biforcazione in 1 clic e Case Federate Ed25519. |
 | **[8.5.0](https://github.com/farena-ai/noetrel/releases/tag/v8.5.0)** | Anima Portatile, Co-Presenza Scrivania 2.0 & Casa Autonoma 2.0: calibrazione automatica della fedeltà vocale in 3 prove con adattatori compatti ed export SHA-256, co-presenza schermo per attività (0 token su schermate ferme) con vivavoce, e ritmo circadiano con attività condivise divergenti. |

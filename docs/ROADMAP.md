@@ -1,5 +1,9 @@
 # Roadmap
 
+## 9.1.1 — Desktop Anti-Flash & Zero-Flicker Live UI Fix
+
+- Eliminate desktop UI flashing and refresh flicker across Today and the live dashboard: keep already-ordered Today cards attached in place during live partial updates so entrance animations never replay, and diff the top status strip, At-a-Glance cards, subscription quota rings, mini memory map, right-panel inspector and Live Pilot bar before touching the DOM.
+
 ## 9.1.0 — Noetrel Live Pilot, 52-Server MCP Catalog & 10 New Native Power Plugins
 
 - Upgrade Computer Use into **Noetrel Live Pilot** across every model (vision or text-only, local or cloud): toggle live between **Guide Me** mode (click-through highlight boxes, arrows, numbered badges and callouts directly on your Windows or macOS desktop with zero mouse takeover) and **Execute** mode (fast multi-step batching, local screen-change waits, window management, secret-masked clipboard tools, selectable speed profiles, and live mid-task voice or text steering without stopping the run).

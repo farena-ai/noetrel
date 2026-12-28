@@ -275,10 +275,11 @@ export async function openMemoryMap() {
  * shows, after a reply and when Memory closes; without `force` it re-reads at most once a minute.
  */
 let slotAt = 0;
+let slotSig = '';
 export async function renderMemorySlot({ force = false } = {}) {
   const slot = $('#v4-mem-slot');
   if (!slot) return;
-  if (!force && slotAt && Date.now() - slotAt < 60_000) return void mini?.kick(true);
+  if (!force && slotAt && Date.now() - slotAt < 60_000) return void mini?.kick(false);
   slotAt = Date.now();
   let d = null;
   try {
@@ -287,10 +288,14 @@ export async function renderMemorySlot({ force = false } = {}) {
     /* the panel stays empty: Memory itself shows why */
   }
   if (!d?.nodes?.length) {
-    slot.replaceChildren();
-    mini = null;
+    if (slotSig !== '') {
+      slotSig = '';
+      slot.replaceChildren();
+      mini = null;
+    }
     return;
   }
+  const nextSig = `${d.nodes.length}:${d.nodes.map((n) => `${n.id}:${n.pinned ? 1 : 0}:${n.fading ? 1 : 0}`).join(',')}:${d.links?.length ?? 0}`;
   let canvas = slot.querySelector('canvas.mm-mini');
   if (!canvas) {
     mini = null;
@@ -307,6 +312,8 @@ export async function renderMemorySlot({ force = false } = {}) {
     });
     slot.replaceChildren(canvas);
   }
+  if (nextSig === slotSig && mini) return;
+  slotSig = nextSig;
   canvas.setAttribute('aria-label', `${t('Open the memory map')}: ${summary(d)}`);
   mini ??= new MapView(canvas);
   mini.set(d);

@@ -1314,6 +1314,7 @@ dialog#guided-setup-dialog > .dialog-top { display: none; }
 .skl-pack-foot { display: flex; justify-content: flex-end; margin-top: 4px; }
 
 /* 9.1.0: Live Pilot ("Skydive") HUD bar */
+.pilot-bar[hidden] { display: none; }
 .pilot-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; margin: 4px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); }
 .pilot-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pilot-label { font-weight: 700; font-size: 0.8rem; letter-spacing: 0.02em; color: var(--accent-text); }

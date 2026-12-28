@@ -706,9 +706,13 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
     if (!dlg.open) dlg.showModal();
   };
 
+  let lastInspectorSig = '';
   const refreshInspector = async () => {
     const host = document.getElementById('n48-inspector');
-    if (!host) return;
+    if (!host || document.hidden) return;
+    // Skip polling/rebuilding while hidden (e.g. body.n50-ready hides #n48-inspector) or while user is interacting inside it.
+    if (host.offsetParent === null || getComputedStyle(host).display === 'none') return;
+    if (host.contains(document.activeElement)) return;
     const conv = typeof getConv === 'function' ? getConv() : null;
     const ws = typeof getWorkspace === 'function' ? getWorkspace() : '';
     try {
@@ -719,6 +723,20 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
       if (!r.ok) return;
       const d = await r.json();
       lastMemories = Array.isArray(d.memories) ? d.memories : [];
+      const sig = JSON.stringify({
+        convId: conv?.id ?? '',
+        ws,
+        activeTab,
+        totalMemories: d.totalMemories ?? 0,
+        memIds: lastMemories.map((m) => `${m.id ?? ''}:${m.label ?? ''}:${m.pinned ? 1 : 0}`),
+        ctx: d.context ?? null,
+        runs: Array.isArray(d.runs) ? d.runs.map((x) => `${x.id}:${x.status}:${x.step}`) : [],
+        git: d.git ? `${d.git.branch ?? ''}:${d.git.dirty?.length ?? 0}` : '',
+        sandbox: d.sandbox?.source ?? '',
+        topModel: d.scorecard?.[0] ? `${d.scorecard[0].model}:${d.scorecard[0].successRate}` : '',
+      });
+      if (sig === lastInspectorSig && host.childElementCount > 0) return;
+      lastInspectorSig = sig;
 
       const renderTabs = () => {
         host.replaceChildren();
@@ -734,6 +752,7 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
           b.type = 'button';
           b.addEventListener('click', () => {
             activeTab = id;
+            lastInspectorSig = '';
             renderTabs();
           });
           tabs.append(b);
@@ -872,7 +891,7 @@ export function initNoetrel48({ getConv, getWorkspace, getInput, sendText, getMo
     }
   };
   setTimeout(() => void refreshInspector(), 600);
-  setInterval(() => void refreshInspector(), 15_000);
+  setInterval(() => void refreshInspector(), 30_000);
 
   // --- 6. Opt-In Auto-Update & Pre-Update Backup persistence in Settings → Updates ---
   const autoCb = document.getElementById('up-auto-install');

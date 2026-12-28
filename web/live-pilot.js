@@ -4,7 +4,7 @@
 import { t } from './naming.js';
 
 let ctx = null;
-const lp = { conv: '', view: null, listening: false, rec: null };
+const lp = { conv: '', view: null, listening: false, rec: null, paintSig: '' };
 const $ = (s) => document.querySelector(s);
 
 function setPressed(id, on) {
@@ -19,6 +19,10 @@ function paint() {
   if (!bar) return;
   const v = lp.view;
   const show = Boolean(v && (v.connectedDesktops > 0 || v.annotationsActive || (v.steps && v.steps.length > 0)));
+  const lastSteer = v?.recentSteers?.length ? v.recentSteers[v.recentSteers.length - 1].text.slice(0, 48) : '';
+  const sig = show ? `${v.mode}|${v.speed}|${v.annotationsActive ? v.annotations.length : 0}|${lastSteer}` : 'hidden';
+  if (sig === lp.paintSig && bar.hidden === !show) return;
+  lp.paintSig = sig;
   bar.hidden = !show;
   if (!show) return;
 
@@ -31,7 +35,7 @@ function paint() {
   if (status) {
     const modeTxt = v.mode === 'guide' ? t('Guide Me (visual overlays only)') : t('Execute (Live Pilot)');
     const ov = v.annotationsActive ? ` · ${t('{n} overlay(s) shown', { n: v.annotations.length })}` : '';
-    const last = v.recentSteers?.length ? ` · ${t('Steered:')} "${v.recentSteers[v.recentSteers.length - 1].text.slice(0, 48)}"` : '';
+    const last = lastSteer ? ` · ${t('Steered:')} "${lastSteer}"` : '';
     status.textContent = `${modeTxt}${ov}${last}`;
   }
   const clearBtn = $('#pilot-clear');

@@ -258,7 +258,7 @@ function applySoftTarget(v, targets, usedWeek) {
   };
 }
 
-const ui = { ctx: null, data: null, view: [], timer: 0, open: false, anchor: null, last: 0, answered: false };
+const ui = { ctx: null, data: null, view: [], timer: 0, open: false, anchor: null, last: 0, answered: false, renderSig: '' };
 
 function render() {
   const host = $('#quota-meters');
@@ -266,12 +266,22 @@ function render() {
   // T170: worked out again at each paint, so the words and times follow the app language even when the
   // first answer came before the language was loaded.
   const targets = readSoftTargets();
-  ui.view = quotaView(ui.data, Date.now(), document.documentElement.lang || undefined, targets);
+  const lang = document.documentElement.lang || '';
+  ui.view = quotaView(ui.data, Date.now(), lang || undefined, targets);
   const view = ui.view;
+  const sig = JSON.stringify([lang, view.map((v) => [v.key, v.name, v.left, v.displayLeft, v.level, v.displayLevel, v.label, v.displayLabel, v.limit, v.note, v.updated])]);
+  const hasQuota = view.length > 0;
+  if (document.documentElement.classList.contains('v4-has-quota') !== hasQuota) {
+    document.documentElement.classList.toggle('v4-has-quota', hasQuota);
+  }
+  if (sig === ui.renderSig && host.hidden === !hasQuota) {
+    if (ui.open) fillPop();
+    return;
+  }
+  ui.renderSig = sig;
   host.replaceChildren();
-  host.hidden = !view.length;
-  document.documentElement.classList.toggle('v4-has-quota', view.length > 0);
-  if (!view.length) {
+  host.hidden = !hasQuota;
+  if (!hasQuota) {
     closePop();
     return;
   }

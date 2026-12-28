@@ -3,6 +3,10 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 9.1.1 (2026-12-27)
+
+- Fixed: Desktop UI flashing and periodic refresh flicker — Today live layout updates now keep already-ordered cards attached in place so cards never vanish and replay entrance animations on background refreshes, and the top status strip, At-a-Glance panel, subscription quota rings, mini memory map, right-panel inspector and Live Pilot bar diff state before touching the DOM instead of tearing down and rebuilding every 15–60 seconds.
+
 ## 9.1.0 (2026-12-27)
 
 - New: Noetrel Live Pilot — model-agnostic "Skydive"-class Computer Use working with any vision or text-only model (local GPU or cloud): switch live between Guide Me mode (click-through native desktop highlight boxes, arrows, numbered step badges and callouts on Windows and macOS with zero mouse takeover, excluded from screen capture) and Execute mode (compound validated `pc_pilot_batch` sequences, local `pc_wait` UI-change polling, `pc_window_manage`, secret-masked `pc_clipboard`, expanded safe hotkeys, `Careful`/`Default`/`Fast`/`Turbo` speed profiles, and live mid-task voice/text steering that adapts between steps without restarting).

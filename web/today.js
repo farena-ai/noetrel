@@ -1838,15 +1838,16 @@ export function applyLayout(prefs, { empty = {}, pending = false, keep = [] } = 
   view?.classList.toggle('td-ff-tablet', form === 'tablet');
   const model = layoutModel(prefs, { member: ctx?.member?.() });
   const isOn = (x) => x.shown && (pending ? keep.includes(x.id) : !empty[x.id]);
-  const place = (grid, x) => {
+  const place = (grid, x, idx) => {
     const tile = $(`#${x.id}`);
     if (!tile) return false;
-    if (tile.parentNode !== grid || grid.lastElementChild !== tile) grid.append(tile);
+    // Keep tiles in place when already in order so moving them never restarts v4e-rise (opacity: 0) flash.
+    const at = grid.children[idx] ?? null;
+    if (tile.parentNode !== grid || at !== tile) grid.insertBefore(tile, at);
     const on = isOn(x);
     tile.hidden = !on;
     tile.classList.toggle('td-skel', pending && on);
-    tile.dataset.size = x.size;
-    tile.className = tile.className.split(' ').filter((c) => !/^td-(span|lg|md)-\d+$/.test(c)).join(' ');
+    if (tile.dataset.size !== x.size) tile.dataset.size = x.size;
     return on;
   };
   const visible = [];
@@ -1857,12 +1858,19 @@ export function applyLayout(prefs, { empty = {}, pending = false, keep = [] } = 
       const node = $(`#td-sec-${sec.id}`);
       if (node) node.hidden = true;
     }
+    let pgIdx = 0;
     for (const g of phoneOrder(prefs, { member: ctx?.member?.() })) {
       if (g.id === 'now') continue;
       const node = phoneGroup(g.id);
-      root.append(node);
+      const at = root.children[pgIdx++] ?? null;
+      if (at !== node) at ? root.insertBefore(node, at) : root.append(node);
       const grid = node.querySelector('.td-grid');
-      const here = g.tiles.filter((x) => place(grid, x));
+      const here = g.tiles.filter((x, i) => place(grid, x, i));
+      for (const x of g.tiles) {
+        const tile = $(`#${x.id}`);
+        if (!tile) continue;
+        for (const c of [...tile.classList]) if (/^td-(span|lg|md)-\d+$/.test(c)) tile.classList.remove(c);
+      }
       node.hidden = !here.length;
       node.classList.toggle('td-pg-single', g.single);
       // A swipe row only with two cards or more (one card is just a card).
@@ -1885,9 +1893,15 @@ export function applyLayout(prefs, { empty = {}, pending = false, keep = [] } = 
       if (!node) continue;
       if (node.parentNode !== root) root.append(node);
       const grid = node.querySelector('.td-grid');
-      const shownHere = sec.tiles.filter((x) => place(grid, x));
+      const shownHere = sec.tiles.filter((x, i) => place(grid, x, i));
       const spans = spanClasses(shownHere);
-      for (const x of shownHere) $(`#${x.id}`)?.classList.add(...spans[x.id]);
+      for (const x of sec.tiles) {
+        const tile = $(`#${x.id}`);
+        if (!tile) continue;
+        const want = spans[x.id] ?? [];
+        for (const c of [...tile.classList]) if (/^td-(span|lg|md)-\d+$/.test(c) && !want.includes(c)) tile.classList.remove(c);
+        for (const c of want) if (!tile.classList.contains(c)) tile.classList.add(c);
+      }
       node.hidden = !shownHere.length;
       // Tablets: the section headings open and close (remembered for tablets only).
       sectionToggle(node, sec.id, form === 'tablet');
@@ -1898,7 +1912,8 @@ export function applyLayout(prefs, { empty = {}, pending = false, keep = [] } = 
   }
   // Hidden tiles' sizes are remembered for the renderers (rows per size).
   currentSizes = Object.fromEntries(model.flatMap((s) => s.tiles.map((x) => [x.id, x.size])));
-  root.append($('#td-live') ?? document.createComment(''));
+  const live = $('#td-live');
+  if (live && (live.parentNode !== root || root.lastElementChild !== live)) root.append(live);
   placeNow();
   summarise();
   return visible;

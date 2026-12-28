@@ -45,7 +45,7 @@
 git clone https://github.com/farena-ai/noetrel && cd noetrel && sudo docker compose up -d
 ```
 
-> **Status:** 9.1.0 — **The Living Personal AI OS + Shared Discord Polish & Reliability** · Catches trailing human-to-human Discord addressing (even with `LOL` or emojis), keeps cross-speaker grounding cleanly in system instructions so local models never echo tags, fixes casual `"I dropped it"` false-positive attachment retries, propagates room photo descriptions into owner context, and keeps local room summaries fresh all day. [See what changed](#whats-new)
+> **Status:** 9.1.1 — **The Living Personal AI OS + Shared Discord Polish & Reliability** · Catches trailing human-to-human Discord addressing (even with `LOL` or emojis), keeps cross-speaker grounding cleanly in system instructions so local models never echo tags, fixes casual `"I dropped it"` false-positive attachment retries, propagates room photo descriptions into owner context, and keeps local room summaries fresh all day. [See what changed](#whats-new)
 >
 > See the [latest release](https://github.com/farena-ai/noetrel/releases/latest) for available installers and signing details. [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -266,7 +266,7 @@ Short walkthroughs recorded on a clean local-model server ([full playlist →](h
 
 ## What's New
 
-- **9.1.0** · Shared Discord addressing, zero-echo grounding, receipt honesty & room photo context: trailing human vocatives (`...Scott LOL`) step back cleanly, owner-handle grounding prevents mix-ups, cross-speaker cues stay out of assistant text, casual `"I dropped it"` no longer causes phantom double-posts, room photo descriptions reach owner turns, and local summaries run all day.
+- **9.1.1** · Shared Discord addressing, zero-echo grounding, receipt honesty & room photo context: trailing human vocatives (`...Scott LOL`) step back cleanly, owner-handle grounding prevents mix-ups, cross-speaker cues stay out of assistant text, casual `"I dropped it"` no longer causes phantom double-posts, room photo descriptions reach owner turns, and local summaries run all day.
 - **9.0.1** · Shared Discord multi-speaker grounding fix: distinct account labeling for mirrored owner turns, addressee tagging on cross-speaker assistant replies, explicit speaker-switch handoffs with echo stripping, named partner Speaker Grounding, and exact speaker names in room summaries.
 - **9.0.0** · The Living Personal AI OS: Live Glass Brain & Always-On Subconscious stream (salience-gated knocking honoring Focus/Gaming holds), Genesis self-forging zero-network sandboxed live personal apps with in-place mutation, pop-out Desk Presence Window, Spatial Memory Palace with 1-click Counterfactual Time Machine forking, and Zero-Trust Ed25519 Federated Houses.
 
@@ -276,7 +276,7 @@ Recent releases · 24 December 2026. [Full changelog](CHANGELOG.md) · [All down
 
 | Release | What changed for you |
 |---|---|
-| **[9.1.0](https://github.com/farena-ai/noetrel/releases/tag/v9.1.0)** | Shared Discord polish & reliability: trailing human vocatives (`...Scott LOL`) yield cleanly, explicit owner-handle grounding stops identity swaps, cross-speaker cues stay strictly in system prompts (zero tag echoing on local models), casual `"I dropped it"` no longer causes false missing-attachment double-posts, room photo descriptions reach owner turns, and local room summaries stay fresh all day. |
+| **[9.1.1](https://github.com/farena-ai/noetrel/releases/tag/v9.1.1)** | Shared Discord polish & reliability: trailing human vocatives (`...Scott LOL`) yield cleanly, explicit owner-handle grounding stops identity swaps, cross-speaker cues stay strictly in system prompts (zero tag echoing on local models), casual `"I dropped it"` no longer causes false missing-attachment double-posts, room photo descriptions reach owner turns, and local room summaries stay fresh all day. |
 | **[9.0.1](https://github.com/farena-ai/noetrel/releases/tag/v9.0.1)** | Shared Discord multi-speaker grounding fix: mirrored owner turns are tagged as a distinct account instead of unverified, prior assistant replies name who they addressed, speaker switches carry an explicit handoff marker (with echo cleanup), partner Discord turns get named Speaker Grounding, and rolling room summaries use exact speaker names instead of `"the user"`. |
 | **[9.0.0](https://github.com/farena-ai/noetrel/releases/tag/v9.0.0)** | The Living Personal AI OS: Always-On Subconscious attention stream & Live Glass Brain neural/Compute Mesh map (honoring Focus/Gaming holds), Genesis self-forging sandboxed personal micro-apps with persistent local KV storage and live mutation, pop-out Desk Presence Window, Spatial Memory Palace with 1-click Counterfactual Time Machine forking, and Zero-Trust Ed25519 Federated Houses. |
 | **[8.5.0](https://github.com/farena-ai/noetrel/releases/tag/v8.5.0)** | Portable Soul Auto-Calibration, Live Desk Co-Presence 2.0 & Autonomous House 2.0: automated 3-probe Voice Fidelity calibration that synthesizes compact per-model Voice Adapters (plus SHA-256 Soul Bundle export/import), activity-aware Gaming/Coding/Trading/Media screen delta co-presence (zero tokens on static frames) with hands-free Car/Voice Call mode, and circadian companion energy rhythms with divergent Shared Activities. |

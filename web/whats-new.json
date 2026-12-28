@@ -2,6 +2,21 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "9.1.1",
+   "date": "2026-12-27",
+   "title": "",
+   "items": [
+    {
+     "id": "9-1-1-desktop-ui-flashing-and-periodic",
+     "kind": "fixed",
+     "text": "Desktop UI flashing and periodic refresh flicker — Today live layout updates now keep already-ordered cards attached in place so cards never vanish and replay…",
+     "try": [
+      "desktop-anti-flash-911"
+     ]
+    }
+   ]
+  },
+  {
    "version": "9.1.0",
    "date": "2026-12-27",
    "title": "",
@@ -163,35 +178,6 @@
      "try": [
       "compute-mesh-factory-coach-840"
      ]
-    }
-   ]
-  },
-  {
-   "version": "8.3.3",
-   "date": "2026-12-25",
-   "title": "",
-   "items": [
-    {
-     "id": "8-3-3-natural-human-to-human-discord-etiquette",
-     "kind": "fixed",
-     "text": "Natural human-to-human Discord etiquette — channel addressing now recognizes handle stems (like Scott6897 → Scott) and direct imperatives (\"Scott try downloading...\").",
-     "try": [
-      "discord-human-realism-presence"
-     ]
-    },
-    {
-     "id": "8-3-3-speaker-grounding-quiet-room-presence",
-     "kind": "fixed",
-     "text": "Speaker grounding & quiet room presence — shared Discord owner-work channels now clearly distinguish the owner from other room members.",
-     "link": "#view=meetings",
-     "try": [
-      "discord-human-realism-presence"
-     ]
-    },
-    {
-     "id": "8-3-3-secondary-companion-anti-echo-tightened-",
-     "kind": "fixed",
-     "text": "Secondary-companion anti-echo — tightened the multi-companion broker prompt toward [react:] or (pass) when a sibling already covered a moment."
     }
    ]
   }
