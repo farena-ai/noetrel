@@ -54,7 +54,7 @@ test('128d.3 N38: the new guide sections resolve to unique ids, and every # link
 
 test('128d.4 C4: every sara-plugin.mjs, http1.mjs and pace.mjs (outside node_modules and outputs) has its source\'s hash', () => {
   const copies = sdkCopies();
-  assert.equal(copies['sara-plugin.mjs'].length, 65 /* EC1: + plugins/slack, EC7: + plugins/teams, T119: + plugins/mattermost, plugins/googlechat, 8.3.0: + 7 Power Plugins */, copies['sara-plugin.mjs'].join(', '));
+  assert.equal(copies['sara-plugin.mjs'].length, 75 /* EC1: + plugins/slack, EC7: + plugins/teams, T119: + plugins/mattermost, plugins/googlechat, 8.3.0: + 7 Power Plugins, 9.1.0: + 10 Power Plugins */, copies['sara-plugin.mjs'].join(', '));
   assert.deepEqual(copies['sara-job.mjs'], ['src/plugins/sara-job.mjs', 'store/plugins/documentation-doctor/sara-job.mjs', 'store/plugins/flaky-test-lab/sara-job.mjs', 'store/plugins/release-readiness/sara-job.mjs', 'store/plugins/repository-onboarding/sara-job.mjs', 'store/plugins/test-doctor/sara-job.mjs']);
   for (const id of ['daily-briefing', 'meeting-assistant', 'document-desk', 'research-notebook', 'project-handoff', 'weekly-review', 'inbox-triage', 'content-studio', 'image-workshop', 'spreadsheet-assistant', 'travel-planner', 'home-dashboard']) {
     assert.ok(copies['sara-plugin.mjs'].includes(`store/plugins/${id}/sara-plugin.mjs`), `${id}: standalone SDK remains hash-checked`);

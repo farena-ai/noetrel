@@ -50,7 +50,7 @@
 import { HandsFree } from './handsfree.ts';
 import { randomUUID } from 'node:crypto';
 import type { EventHub } from './events.ts';
-import { CU5_OPS, CU6_OPS, DESKTOP_INPUT_OPS, TAB_OPS, TAB_SWITCH_OPS } from './hands-desktop.ts';
+import { CU5_OPS, CU6_OPS, DESKTOP_INPUT_OPS, LIVE_PILOT_ACT_OPS, LIVE_PILOT_OPS, LIVE_PILOT_READ_OPS, TAB_OPS, TAB_SWITCH_OPS } from './hands-desktop.ts';
 import { fileRootsOf, FILE_SCOPES, type FileScope } from './hands-files.ts';
 import { FILE_OPS, FILE_OPS_SET } from './hands-files.ts';
 import { RUN_OPS, RUN_OPS_SET } from './hands-run.ts';
@@ -72,14 +72,14 @@ export const CU3_OPS = ['c.tunnel', 'c.untunnel'] as const;
 export const CU4_OPS = ['b.login', 'b.saveLogin', 'b.logins', 'b.forgetLogin', 'b.yourTurn'] as const;
 /** Phase 91 (CU4b): the owner's password managers: the person unlocks one in its own prompt; Sara locks them again. */
 export const CU4B_OPS = ['b.unlock', 'b.relock'] as const;
-export { CU5_OPS, CU7_OPS, FILE_OPS, RUN_OPS, TAB_OPS, TAB_SWITCH_OPS };
-/** CU6: typed browser and desktop operations; no scripts or password-reading operation. */
-export const HANDS_OPS = [...CU1_OPS, ...CU2_OPS, ...CU3_OPS, ...CU4_OPS, ...CU4B_OPS, ...CU5_OPS, ...CU6_OPS, ...CU7_OPS, 'c.endTask', ...TAB_OPS, ...FILE_OPS, ...RUN_OPS, ...TAB_SWITCH_OPS] as const;
-/** Phase 92: the desktop ops (need "The whole screen" on that computer). */
-export const DESKTOP_OPS: ReadonlySet<string> = new Set([...CU5_OPS, ...CU6_OPS, ...CU7_OPS, ...TAB_OPS, ...TAB_SWITCH_OPS]);
+export { CU5_OPS, CU7_OPS, FILE_OPS, LIVE_PILOT_ACT_OPS, LIVE_PILOT_OPS, LIVE_PILOT_READ_OPS, RUN_OPS, TAB_OPS, TAB_SWITCH_OPS };
+/** CU6 + 9.1.0 Live Pilot: typed browser and desktop operations; no scripts or password-reading operation. */
+export const HANDS_OPS = [...CU1_OPS, ...CU2_OPS, ...CU3_OPS, ...CU4_OPS, ...CU4B_OPS, ...CU5_OPS, ...CU6_OPS, ...CU7_OPS, ...LIVE_PILOT_OPS, 'c.endTask', ...TAB_OPS, ...FILE_OPS, ...RUN_OPS, ...TAB_SWITCH_OPS] as const;
+/** Phase 92 + 9.1.0: the desktop ops (need "The whole screen" on that computer). */
+export const DESKTOP_OPS: ReadonlySet<string> = new Set([...CU5_OPS, ...CU6_OPS, ...CU7_OPS, ...LIVE_PILOT_OPS, ...TAB_OPS, ...TAB_SWITCH_OPS]);
 /** Ops that wait for the person at the computer (the consent window, "Your turn", a manager's unlock prompt): up to 10 minutes. */
-// d.tabswitch waits for the person's approval on that computer like the other desktop actions.
-export const WAITING_OPS: ReadonlySet<string> = new Set(['b.saveLogin', 'b.yourTurn', 'b.unlock', ...CU6_OPS, 'd.tabswitch', 's.apply', ...RUN_OPS]);
+// d.tabswitch and Live Pilot mutating ops wait for the person's approval on that computer like the other desktop actions.
+export const WAITING_OPS: ReadonlySet<string> = new Set(['b.saveLogin', 'b.yourTurn', 'b.unlock', ...CU6_OPS, ...LIVE_PILOT_ACT_OPS, 'd.tabswitch', 's.apply', ...RUN_OPS]);
 export const WAITING_DEADLINE_MS = 10 * 60_000;
 /** Ops only the server itself sends (never from the owner's "try one op" route): the tunnel checks port ownership first. */
 export const SERVER_ONLY_OPS: ReadonlySet<string> = new Set([...CU3_OPS, 'c.endTask', ...RUN_OPS]);

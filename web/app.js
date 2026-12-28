@@ -101,6 +101,7 @@ import { initWorkApps, loadWorkApps } from './workapps.js';
 import { alwaysAllowButton, serverPolicyRows } from './tool-policy.js';
 import { onPcRunEvent } from './pc-run-card.js';
 import { initHandsFree, onHandsFreeEvent, refreshHandsFree } from './handsfree.js';
+import { initLivePilot, onLivePilotEvent, refreshLivePilot } from './live-pilot.js';
 import { initAlwaysAllow, refreshAlwaysAllow } from './always-allow.js';
 import { initPcRunSettings, renderPcRunPrefs } from './pc-run-settings.js';
 import { initPcFilesSettings, renderPcFilesPrefs } from './pc-files-settings.js';
@@ -1639,6 +1640,7 @@ async function openConversation(id) {
   continueOpen(); // W1.3: this device is on this chat now
   // HANDSFREE: "Let her finish this task" banner and step log for this chat.
   void refreshHandsFree(conv.id);
+  void refreshLivePilot(conv.id);
   // R1C2: other chats of his active on this project (coding chats only; the server decides).
   void projectNowOpen(conv.id, { api, open: (other) => void openConversation(other), current: () => state.currentId });
   void peChatView(conv); // T208 F (48): a simple-view project's chat hides her tool steps
@@ -17859,6 +17861,7 @@ $('#cu-desktop').addEventListener('change', async () => {
 });
 initPcRunSettings(() => handsBridge());
 initHandsFree({ api, stop: () => { if (state.streaming) $('#stop')?.click(); } });
+initLivePilot({ api, stop: () => { if (state.streaming) $('#stop')?.click(); } });
 initAlwaysAllow({ api, confirmProof: () => confirmProof() }); // W0.7
 $('#cu-tabs').addEventListener('change', async () => {
   const box = $('#cu-tabs');
@@ -18089,6 +18092,7 @@ async function onComputerEvent(ev) {
   if (!ev || typeof ev !== 'object') return;
   const mine = !ev.conversationId || ev.conversationId === state.currentId;
   if (onHandsFreeEvent(ev)) return;
+  if (onLivePilotEvent(ev)) return;
   // 3.5 (PC tools): a command on the owner's computer: the live panel with its output and Stop.
   if (ev.run) {
     onPcRunEvent(ev, state.currentId, { stop: async (id) => { if (state.streaming) $('#stop')?.click(); await api(`/hands/${encodeURIComponent(id)}/stop`, { method: 'POST', body: {} }).catch(() => {}); } });

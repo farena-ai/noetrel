@@ -501,6 +501,17 @@ export function createAdminRoutes(ctx: RouteCtx): RouteHandler {
       const installed = new Set((app.settings.get().mcpServers ?? []).map((m) => m.name));
       return send(res, 200, { items: MCP_CATALOG.map((x) => ({ ...x, installed: installed.has(x.id), ready: runnerFound(x.runner) })) });
     }
+    if (a === 'mcp' && b === 'catalog' && c && parts[3] === 'repair' && !parts[4] && method === 'POST') {
+      const item = MCP_CATALOG.find((x) => x.id === c);
+      if (!item) throw new HttpError(404, 'Not found');
+      const existing = (app.settings.get().mcpServers ?? []).find((s) => s.name === item.id);
+      if (!existing) throw new HttpError(404, 'Not installed');
+      const failed = await catalogDeps.prefetch(item, app.dataDir);
+      if (failed) throw new HttpError(400, 'Could not warm cache for {name}: {why}', { params: { name: item.name, why: failed.slice(0, 200) } });
+      if (existing.enabled) await app.mcp?.start(existing);
+      const conn = app.mcp?.get(item.id);
+      return send(res, 200, { repaired: true, status: conn?.status ?? 'stopped', error: conn?.error ?? '', tools: conn?.tools.map((t) => t.name) ?? [] });
+    }
     if (a === 'mcp' && b === 'catalog' && c && !parts[3] && method === 'POST') {
       const item = MCP_CATALOG.find((x) => x.id === c);
       if (!item) throw new HttpError(404, 'Not found');

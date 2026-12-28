@@ -122,6 +122,16 @@ COPY store/plugins/workspace-hygiene ./store/plugins/workspace-hygiene
 COPY store/plugins/meeting-action-extractor ./store/plugins/meeting-action-extractor
 COPY store/plugins/social-content-publisher ./store/plugins/social-content-publisher
 COPY store/plugins/subscription-drift-radar ./store/plugins/subscription-drift-radar
+COPY store/plugins/workflow-macro-recorder ./store/plugins/workflow-macro-recorder
+COPY store/plugins/media-library-organizer ./store/plugins/media-library-organizer
+COPY store/plugins/prompt-benchmark-studio ./store/plugins/prompt-benchmark-studio
+COPY store/plugins/pdf-ocr-studio ./store/plugins/pdf-ocr-studio
+COPY store/plugins/finance-expense-ledger ./store/plugins/finance-expense-ledger
+COPY store/plugins/homelab-ops-desk ./store/plugins/homelab-ops-desk
+COPY store/plugins/privacy-pii-redactor ./store/plugins/privacy-pii-redactor
+COPY store/plugins/seo-content-auditor ./store/plugins/seo-content-auditor
+COPY store/plugins/knowledge-flashcard-forge ./store/plugins/knowledge-flashcard-forge
+COPY store/plugins/git-changelog-storyteller ./store/plugins/git-changelog-storyteller
 # Phase 87: the shared page agent her testing browser reads pages with (also in the desktop apps).
 COPY desktop/shared/page-agent.js ./desktop/shared/page-agent.js
 

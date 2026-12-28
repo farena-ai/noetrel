@@ -54,6 +54,7 @@
 #include <sstream>
 
 #include "hands-screen.h"
+#include "hands-overlay.h"
 #include "hands-files.h"
 #include "hands-run.h"
 #include "hands-approval.h"  // Phase 92: desktop look
@@ -378,6 +379,8 @@ const std::set<std::string> kOps = {"b.start", "b.tabs", "b.open", "b.navigate",
                                     "b.unlock", "b.relock",
                                     // Phase 92 (CU5): desktop look (hands-screen.cpp); only with "The whole screen" on.
                                     "d.screens", "d.windows", "d.shot", "d.elements", "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "c.endTask",
+                                    // 9.1.0 Live Pilot: click-through overlays, local change waits, window/clipboard control & batching.
+                                    "d.annotate", "d.clearAnnotations", "d.waitChange", "d.windowManage", "d.clipboard", "d.batch",
                                     // Phase 94 (CU7): the read-only check-up (hands-checkup.cpp). No s.apply in this build:
                                     // check-up changes are made by the person (Sara says where).
                                     "s.check",
@@ -388,9 +391,9 @@ const std::set<std::string> kOps = {"b.start", "b.tabs", "b.open", "b.navigate",
                                     // 3.5 (PC tools): commands and "open this", with "Let her run commands" on (hands-run.cpp).
                                     "c.run", "c.open"};
 /** Ops that act: they count against the input rate limit and stop when the person takes over. */
-const std::set<std::string> kInputOps = {"b.click", "b.type", "b.select", "b.keys", "b.scroll", "b.upload", "b.login", "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "d.tabswitch"};
+const std::set<std::string> kInputOps = {"b.click", "b.type", "b.select", "b.keys", "b.scroll", "b.upload", "b.login", "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "d.tabswitch", "d.windowManage", "d.clipboard", "d.batch"};
 /** Phase 90: ops that wait for the person (the consent window, "Your turn"): up to 10 minutes. */
-const std::set<std::string> kWaitingOps = {"b.saveLogin", "b.yourTurn", "b.unlock", "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "d.tabswitch", "c.run", "c.open"};
+const std::set<std::string> kWaitingOps = {"b.saveLogin", "b.yourTurn", "b.unlock", "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "d.tabswitch", "d.windowManage", "d.clipboard", "d.batch", "c.run", "c.open"};
 const int kMaxChars = 2000;
 
 /** Now as ISO 8601 (UTC). */
@@ -4068,6 +4071,48 @@ class Hands {
       return {};
     }
     const J& a = r.args;
+    // 9.1.0 Live Pilot read-only / visual-only ops (no mouse/keyboard input, no approval card).
+    if (r.op == "d.annotate") {
+      std::vector<saraoverlay::Annotation> list;
+      std::string vid = a["viewId"].str();
+      if (a["annotations"].t == J::Arr) {
+        for (const J& it : a["annotations"].a) {
+          if (list.size() >= 12) break;
+          saraoverlay::Annotation an;
+          an.kind = it["kind"].str("box");
+          an.label = sarascreen::maskSecrets(it["label"].str()).substr(0, 140);
+          an.step = (int)it["step"].num(0);
+          std::string col = it["color"].str();
+          if (col.size() == 7 && col[0] == '#') {
+            an.rgb = (unsigned int)strtoul(col.c_str() + 1, nullptr, 16);
+          }
+          sarascreen::mapRectToScreen(vid, it["x"].num(0), it["y"].num(0), it["w"].num(44), it["h"].num(44), an.x, an.y, an.w, an.h);
+          if (it.has("toX") && it.has("toY")) {
+            sarascreen::mapPointToScreen(vid, it["toX"].num(0), it["toY"].num(0), an.toX, an.toY);
+          }
+          list.push_back(an);
+        }
+      }
+      int ttlMs = (int)a["ttlMs"].num(12000);
+      saraoverlay::show(list, ttlMs);
+      localLog("d.annotate", "showed " + std::to_string(list.size()) + " screen overlay(s)", "");
+      return "{\"ok\":true,\"count\":" + std::to_string(list.size()) + ",\"ttlMs\":" + std::to_string(ttlMs) + "}";
+    }
+    if (r.op == "d.clearAnnotations") {
+      saraoverlay::clear();
+      return "{\"ok\":true}";
+    }
+    if (r.op == "d.waitChange") {
+      auto x = sarascreen::waitChange(a["window"].str(), a["viewId"].str(), a["watchText"].str(), (int)a["timeoutMs"].num(6000), (int)a["pollMs"].num(220), [&] { return r.cancel->load() || stopping || !desktop; });
+      if (!x.code.empty()) { e = {x.code, x.message}; return {}; }
+      return x.json;
+    }
+    if (r.op == "d.clipboard" && a["action"].str("read") == "read") {
+      auto x = sarascreen::clipboardRead();
+      if (!x.code.empty()) { e = {x.code, x.message}; return {}; }
+      localLog("d.clipboard", "read clipboard (secret-masked)", "");
+      return x.json;
+    }
     if (kInputOps.count(r.op)) {
       if (!hotkeyOk) { e = {"denied_local", "The global Stop shortcut is unavailable. Desktop input stays off until it is available."}; return {}; }
       if (!mouseHook_ || !keyHook_) { e = {"denied_local", "Global input monitoring is unavailable: desktop input stays off."}; return {}; }
@@ -4081,7 +4126,31 @@ class Hands {
       action.x = a["x"].num(-1); action.y = a["y"].num(-1); action.toX = a["toX"].num(-1); action.toY = a["toY"].num(-1);
       action.dx = a["dx"].num(0); action.dy = a["dy"].num(0); action.right = a["button"].str() == "right"; action.twice = a["double"].truthy();
       action.tab = (int)a["tab"].num(0); action.title = a["title"].str(); action.review = r.op == "d.type" ? a["review"].str() : std::string(); action.ownBrowserPid = browser.pid(); action.onlyPid = (DWORD)host.tabsTestPid;
-      sarascreen::ActionInfo info; auto checked = sarascreen::inspect(action, info);
+      sarascreen::ActionInfo info;
+      sarascreen::Result checked;
+      if (r.op == "d.windowManage") {
+        checked = sarascreen::windowManage(action.window, a["action"].str("focus"), false, &info);
+      } else if (r.op == "d.clipboard") {
+        checked = sarascreen::clipboardWrite(action.text, false, &info);
+      } else if (r.op == "d.batch") {
+        if (a["steps"].t != J::Arr || a["steps"].a.empty() || a["steps"].a.size() > 8) { e = {"denied_local", "Batch must contain 1 to 8 steps."}; return {}; }
+        info.target = "Live Pilot batch (" + std::to_string(a["steps"].a.size()) + " steps)";
+        for (const J& st : a["steps"].a) {
+          std::string sop = st["op"].str();
+          if (sop == "d.annotate" || sop == "d.waitChange") continue;
+          sarascreen::Action sa = action;
+          sa.op = sop; sa.ref = st["ref"].str(); sa.text = st["text"].str(); sa.combo = st["combo"].str();
+          sa.x = st["x"].num(-1); sa.y = st["y"].num(-1); sa.dx = st["dx"].num(0); sa.dy = st["dy"].num(0);
+          sa.right = st["button"].str() == "right"; sa.twice = st["double"].truthy();
+          sarascreen::ActionInfo sinfo;
+          checked = sarascreen::inspect(sa, sinfo);
+          if (!checked.code.empty()) break;
+          info.once = info.once || sinfo.once;
+          info.hard = info.hard || sinfo.hard;
+        }
+      } else {
+        checked = sarascreen::inspect(action, info);
+      }
       if (!checked.code.empty()) { e = {checked.code, checked.message}; return {}; }
       if (clearDeskGrants_.exchange(false)) { deskGrants_.clear(); freeGrants_.clear(); }
       auto now = GetTickCount64(); std::string task = a["task"].str().substr(0, 160);
@@ -4113,7 +4182,7 @@ class Hands {
         approving_ = false;
         sendText(std::string("{\"t\":\"ev\",\"kind\":\"local_approval\",\"allowed\":") + (answer ? "true" : "false") + "}");
         if (!answer || r.cancel->load()) { e = {"denied_local", "The person at this computer did not approve that action."}; return {}; }
-        if (r.op != "d.launch" && r.op != "d.tabswitch") { auto fresh = sarascreen::refreshApproved(action); if (!fresh.code.empty()) { e = {fresh.code, fresh.message}; return {}; } }
+        if (r.op != "d.launch" && r.op != "d.tabswitch" && r.op != "d.windowManage" && r.op != "d.clipboard" && r.op != "d.batch") { auto fresh = sarascreen::refreshApproved(action); if (!fresh.code.empty()) { e = {fresh.code, fresh.message}; return {}; } }
         if (answer == 2 && offerAll) {
           double ms = a["allowAllMs"].num(3600000);
           if (!(ms >= 60000)) ms = 60000;
@@ -4129,7 +4198,50 @@ class Hands {
         }
         if (answer == 2) deskGrants_[task] = GetTickCount64();
       }
-      auto result = sarascreen::input(action, [&] { return r.cancel->load() || isPaused || takeoverPending_ || stopping || !desktop; });
+      auto cancelled = [&] { return r.cancel->load() || isPaused || takeoverPending_ || stopping || !desktop; };
+      sarascreen::Result result;
+      if (r.op == "d.windowManage") {
+        result = sarascreen::windowManage(action.window, a["action"].str("focus"), true);
+      } else if (r.op == "d.clipboard") {
+        result = sarascreen::clipboardWrite(action.text, true);
+      } else if (r.op == "d.batch") {
+        int delayMs = std::clamp((int)a["stepDelayMs"].num(150), 0, 1000);
+        bool reticle = a["autoReticle"].truthy();
+        int completed = 0;
+        std::string curViewId = action.viewId;
+        for (const J& st : a["steps"].a) {
+          if (cancelled()) { saraoverlay::clear(); e = {"stopped", "Stopped during Live Pilot batch."}; return {}; }
+          std::string sop = st["op"].str();
+          if (sop == "d.waitChange") {
+            auto wres = sarascreen::waitChange(action.window, curViewId, st["watchText"].str(), (int)st["timeoutMs"].num(4000), 180, cancelled);
+            if (!wres.code.empty()) { e = {wres.code, wres.message}; return {}; }
+            completed++;
+            continue;
+          }
+          if (sop == "d.annotate") {
+            completed++;
+            continue;
+          }
+          if (reticle && st.has("x") && st.has("y")) {
+            saraoverlay::Annotation ret;
+            ret.kind = "reticle";
+            sarascreen::mapPointToScreen(curViewId, st["x"].num(0), st["y"].num(0), ret.x, ret.y);
+            saraoverlay::show({ret}, 1500);
+          }
+          sarascreen::Action sa = action;
+          sa.op = sop; sa.viewId = curViewId; sa.ref = st["ref"].str(); sa.text = st["text"].str(); sa.combo = st["combo"].str();
+          sa.x = st["x"].num(-1); sa.y = st["y"].num(-1); sa.dx = st["dx"].num(0); sa.dy = st["dy"].num(0);
+          sa.right = st["button"].str() == "right"; sa.twice = st["double"].truthy();
+          auto sres = sarascreen::input(sa, cancelled);
+          if (!sres.code.empty()) { saraoverlay::clear(); e = {sres.code, sres.message}; return {}; }
+          completed++;
+          if (delayMs > 0) Sleep((DWORD)delayMs);
+        }
+        saraoverlay::clear();
+        result.json = "{\"changed\":true,\"completed\":" + std::to_string(completed) + ",\"total\":" + std::to_string(a["steps"].a.size()) + "}";
+      } else {
+        result = sarascreen::input(action, cancelled);
+      }
       if (!result.code.empty()) { e = {result.code, result.message}; return {}; }
       localLog(r.op, info.target, task);
       return result.json;

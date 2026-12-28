@@ -233,11 +233,22 @@ extension HandsScreen {
       }
     } else if op == "d.keys" {
       let combo = (a["combo"] as? String ?? "").lowercased()
-      let keys: [String: CGKeyCode] = ["enter": 36, "tab": 48, "shift+tab": 48, "escape": 53, "arrowleft": 123, "arrowright": 124, "arrowup": 126, "arrowdown": 125, "home": 115, "end": 119, "pageup": 116, "pagedown": 121, "backspace": 51, "cmd+a": 0, "ctrl+a": 0]
+      let keys: [String: CGKeyCode] = [
+        "enter": 36, "tab": 48, "shift+tab": 48, "escape": 53, "space": 49, "delete": 117,
+        "arrowleft": 123, "arrowright": 124, "arrowup": 126, "arrowdown": 125,
+        "home": 115, "end": 119, "pageup": 116, "pagedown": 121, "backspace": 51,
+        "cmd+a": 0, "ctrl+a": 0, "cmd+c": 8, "ctrl+c": 8, "cmd+v": 9, "ctrl+v": 9,
+        "cmd+x": 7, "ctrl+x": 7, "cmd+z": 6, "ctrl+z": 6, "cmd+shift+z": 6, "ctrl+y": 16,
+        "cmd+f": 3, "ctrl+f": 3, "cmd+s": 1, "ctrl+s": 1, "cmd+l": 37, "ctrl+l": 37,
+        "cmd+t": 17, "ctrl+t": 17, "cmd+w": 13, "ctrl+w": 13,
+      ]
       guard let key = keys[combo] else { throw denied("That key combination is not on the safe desktop key list.") }
       try focus()
       let down = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: true), up = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: false)
-      let flags: CGEventFlags = combo == "shift+tab" ? .maskShift : combo.hasSuffix("+a") ? .maskCommand : []
+      var flags: CGEventFlags = []
+      if combo == "shift+tab" { flags = .maskShift }
+      else if combo == "cmd+shift+z" { flags = [.maskCommand, .maskShift] }
+      else if combo.hasPrefix("cmd+") || combo.hasPrefix("ctrl+") { flags = .maskCommand }
       down?.flags = flags; up?.flags = flags
       try post(down); up?.setIntegerValueField(.eventSourceUserData, value: inputTag); up?.post(tap: .cghidEventTap)
     } else if op == "d.scroll" {
@@ -272,6 +283,112 @@ extension HandsScreen {
     } else { throw HandsOpError(code: "unsupported", message: "Unsupported desktop input operation.") }
     let after = try elements(["window": "w\(b.window.id)"])
     return ["changed": true, "after": after]
+  }
+
+  // MARK: 9.1.0 Live Pilot helpers (overlay mapping, window management, clipboard, waitChange)
+  static func mapRectToScreen(viewId: String?, x: Double, y: Double, w: Double, h: Double) -> (CGFloat, CGFloat, CGFloat, CGFloat) {
+    lock.lock()
+    let v = viewId.flatMap { views[$0] }
+    lock.unlock()
+    if let v, v.scale > 0 {
+      return (CGFloat(v.ox + x / v.scale), CGFloat(v.oy + y / v.scale), CGFloat(w / v.scale), CGFloat(h / v.scale))
+    }
+    return (CGFloat(x), CGFloat(y), CGFloat(w), CGFloat(h))
+  }
+
+  static func mapPointToScreen(viewId: String?, x: Double, y: Double) -> (CGFloat, CGFloat) {
+    lock.lock()
+    let v = viewId.flatMap { views[$0] }
+    lock.unlock()
+    if let v, v.scale > 0 {
+      return (CGFloat(v.ox + x / v.scale), CGFloat(v.oy + y / v.scale))
+    }
+    return (CGFloat(x), CGFloat(y))
+  }
+
+  static func windowManage(_ a: [String: Any], execute: Bool) throws -> (summary: String, once: Bool, result: [String: Any]) {
+    let all = list()
+    let winId = a["window"] as? String ?? ""
+    let w = try find(all, winId)
+    let action = (a["action"] as? String ?? "focus").lowercased()
+    guard ["focus", "maximize", "minimize", "restore", "snap_left", "snap_right"].contains(action) else {
+      throw denied("Unsupported window action.")
+    }
+    let summary = "Window \(action): \(handsMask(clip(w.title, 120)))"
+    let once = onceAction(w.title)
+    if !execute { return (summary, once, [:]) }
+    let appEl = AXUIElementCreateApplication(w.pid)
+    var winsRef: CFTypeRef?
+    var axWin: AXUIElement?
+    if AXUIElementCopyAttributeValue(appEl, kAXWindowsAttribute as CFString, &winsRef) == .success, let arr = winsRef as? [AXUIElement] {
+      axWin = arr.first(where: { el in
+        var tRef: CFTypeRef?
+        let t = (AXUIElementCopyAttributeValue(el, kAXTitleAttribute as CFString, &tRef) == .success ? (tRef as? String) : nil) ?? ""
+        return t == w.title
+      }) ?? arr.first
+    }
+    if action == "minimize" {
+      if let axWin { AXUIElementSetAttributeValue(axWin, kAXMinimizedAttribute as CFString, kCFBooleanTrue) }
+    } else {
+      if let axWin { AXUIElementSetAttributeValue(axWin, kAXMinimizedAttribute as CFString, kCFBooleanFalse) }
+      NSRunningApplication(processIdentifier: w.pid)?.activate(options: [.activateIgnoringOtherApps])
+      if let axWin {
+        AXUIElementPerformAction(axWin, kAXRaiseAction as CFString)
+        if let screen = NSScreen.main?.visibleFrame, action == "maximize" || action == "snap_left" || action == "snap_right" {
+          let totalH = NSScreen.screens.first?.frame.height ?? screen.height
+          let topY = totalH - (screen.origin.y + screen.height)
+          var pt = CGPoint(x: action == "snap_right" ? screen.origin.x + screen.width / 2 : screen.origin.x, y: topY)
+          var sz = CGSize(width: action == "maximize" ? screen.width : screen.width / 2, height: screen.height)
+          if let pVal = AXValueCreate(.cgPoint, &pt) { AXUIElementSetAttributeValue(axWin, kAXPositionAttribute as CFString, pVal) }
+          if let sVal = AXValueCreate(.cgSize, &sz) { AXUIElementSetAttributeValue(axWin, kAXSizeAttribute as CFString, sVal) }
+        }
+      }
+    }
+    return (summary, once, ["changed": true, "action": action, "window": "w\(w.id)", "title": handsMask(clip(w.title, 160))])
+  }
+
+  static func clipboardRead() -> [String: Any] {
+    let raw = NSPasteboard.general.string(forType: .string) ?? ""
+    let trimmed = String(raw.prefix(8000))
+    return ["action": "read", "text": handsMask(trimmed)]
+  }
+
+  static func clipboardWrite(_ text: String, execute: Bool) throws -> (summary: String, once: Bool, result: [String: Any]) {
+    guard !text.isEmpty, text.utf16.count <= 8000, handsMask(text) == text else {
+      throw denied("Clipboard text is empty, too long, or looks like a secret.")
+    }
+    let summary = "Copy text to clipboard (\(text.utf16.count) chars)"
+    if !execute { return (summary, false, [:]) }
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(text, forType: .string)
+    return (summary, false, ["changed": true, "action": "write", "length": text.utf16.count])
+  }
+
+  static func waitChange(_ a: [String: Any], cancelled: @escaping () -> Bool) throws -> [String: Any] {
+    let timeoutMs = max(500, min(20_000, a["timeoutMs"] as? Int ?? 6000))
+    let pollMs = max(80, min(1000, a["pollMs"] as? Int ?? 220))
+    let watchText = (a["watchText"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    let winId = a["window"] as? String
+    let start = Date()
+    let baseEl = try? elements(winId != nil ? ["window": winId!, "limit": 120] : ["limit": 120])
+    let baseline = baseEl.map { "\($0["items"] ?? "")" } ?? ""
+    while true {
+      if cancelled() { throw HandsOpError(code: "stopped", message: "Stopped while waiting.") }
+      let cur = try? elements(winId != nil ? ["window": winId!, "limit": 120] : ["limit": 120])
+      let elapsed = Int(Date().timeIntervalSince(start) * 1000)
+      if let cur {
+        let repr = "\(cur["items"] ?? "")"
+        if !watchText.isEmpty {
+          if repr.lowercased().contains(watchText) {
+            return ["changed": true, "matchedText": a["watchText"] as? String ?? "", "elapsedMs": elapsed]
+          }
+        } else if !baseline.isEmpty && repr != baseline {
+          return ["changed": true, "elapsedMs": elapsed]
+        }
+      }
+      if elapsed >= timeoutMs { return ["changed": false, "elapsedMs": elapsed] }
+      Thread.sleep(forTimeInterval: Double(pollMs) / 1000.0)
+    }
   }
 }
 

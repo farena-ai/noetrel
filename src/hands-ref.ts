@@ -47,7 +47,7 @@ import { findBrowser, pageAgentCall, type BrowserInfo } from './browser.ts';
 import { CdpClient, type CdpEvent } from './cdp.ts';
 import { HANDS_OPS, HANDS_PROTOCOL, packBinary, parseBinary } from './hands.ts';
 import { DesktopConsent, type DesktopPrompt } from './hands-desktop-consent.ts';
-import { CU5_OPS, CU6_OPS, DESKTOP_INPUT_OPS, TAB_OPS, TAB_SWITCH_OPS, TestDesktop, type DesktopHands } from './hands-desktop.ts';
+import { CU5_OPS, CU6_OPS, DESKTOP_INPUT_OPS, LIVE_PILOT_OPS, TAB_OPS, TAB_SWITCH_OPS, TestDesktop, type DesktopHands } from './hands-desktop.ts';
 import { FILE_OPS, FileRuleError, listFiles, readTextFile, type FileAreas, type FileScope } from './hands-files.ts';
 import { applyAllowed, applyCardText, CheckupError, CU7_OPS, TestSystem, type CheckData } from './hands-checkup.ts';
 import { BRAND, DEFAULT_IDENTITY } from './identity.ts';
@@ -60,8 +60,8 @@ export const REF_VERSION = 'hands-ref 8';
 /** Phase 89 (CU3): the device's own dev-tunnel limits (loopback only, whatever the server says). */
 export const TUNNEL_DEVICE_LIMITS = { tunnels: 4, streams: 64, chunk: 64 * 1024, highWater: 4 * 1024 * 1024 };
 /** Phase 92: the desktop ops are in the command set only with a (fixture) desktop to look at. */
-const OPS = new Set<string>(HANDS_OPS.filter((o) => !(CU5_OPS as readonly string[]).includes(o) && !(CU6_OPS as readonly string[]).includes(o) && !(CU7_OPS as readonly string[]).includes(o) && !(TAB_OPS as readonly string[]).includes(o) && !(TAB_SWITCH_OPS as readonly string[]).includes(o) && !(FILE_OPS as readonly string[]).includes(o) && !RUN_OPS_SET.has(o)));
-const DESKTOP_OP = new Set<string>([...CU5_OPS, ...CU6_OPS]);
+const OPS = new Set<string>(HANDS_OPS.filter((o) => !(CU5_OPS as readonly string[]).includes(o) && !(CU6_OPS as readonly string[]).includes(o) && !(CU7_OPS as readonly string[]).includes(o) && !(LIVE_PILOT_OPS as readonly string[]).includes(o) && !(TAB_OPS as readonly string[]).includes(o) && !(TAB_SWITCH_OPS as readonly string[]).includes(o) && !(FILE_OPS as readonly string[]).includes(o) && !RUN_OPS_SET.has(o)));
+const DESKTOP_OP = new Set<string>([...CU5_OPS, ...CU6_OPS, ...LIVE_PILOT_OPS]);
 const DESKTOP_INPUT = new Set<string>(DESKTOP_INPUT_OPS);
 /** §7.7: the device's own input limits. */
 export const INPUT_LIMITS = { perSecond: 4, perMinute: 120, chars: 2000 };
@@ -721,7 +721,7 @@ export class HandsRef {
       vault: { kind: 'test', verify: this.opts.verify?.on === true },
       busy: false,
       localOnly: this.opts.localOnly === true,
-      ops: [...OPS, ...(this.opts.desktop ? [...CU5_OPS, ...CU6_OPS, ...(this.opts.noTabs ? [] : [...TAB_OPS, ...TAB_SWITCH_OPS])] : []), ...(this.opts.files ? FILE_OPS : []), ...(this.opts.run ? RUN_OPS : []), ...(this.opts.system ? CU7_OPS : this.opts.checkSystem ? ['s.check'] : [])],
+      ops: [...OPS, ...(this.opts.desktop ? [...CU5_OPS, ...CU6_OPS, ...LIVE_PILOT_OPS, ...(this.opts.noTabs ? [] : [...TAB_OPS, ...TAB_SWITCH_OPS])] : []), ...(this.opts.files ? FILE_OPS : []), ...(this.opts.run ? RUN_OPS : []), ...(this.opts.system ? CU7_OPS : this.opts.checkSystem ? ['s.check'] : [])],
       takeover: this.opts.takeover ?? 'pause',
       hotkey: '',
       paused: this.paused,
@@ -1300,7 +1300,14 @@ export class HandsRef {
       if (op === 'd.windows') return await dt.list();
       if (op === 'd.tabs') return await dt.tabs();
       if (op === 'd.elements') return await dt.elements(a);
+      if (op === 'd.annotate') return dt.annotate ? await dt.annotate(a) : { ok: true, count: 0 };
+      if (op === 'd.clearAnnotations') return dt.clearAnnotations ? await dt.clearAnnotations() : { ok: true, cleared: 0 };
+      if (op === 'd.waitChange') return dt.waitChange ? await dt.waitChange(a) : { changed: false, elapsedMs: 0 };
       if (DESKTOP_INPUT.has(op)) {
+        // Read-only clipboard inspection never mutates the computer; still runs through inspect() for secret masking.
+        if (op === 'd.clipboard' && String(a.action ?? 'read') === 'read') {
+          return await dt.act(op, a);
+        }
         const signal = this.#running.get(id)?.signal;
         if (!signal) throw new OpError('stopped', 'The desktop request was cancelled.');
         const act = async () => {
@@ -1312,7 +1319,7 @@ export class HandsRef {
           if (signal?.aborted) throw new OpError('stopped', 'Stopped.');
           this.ws?.send(JSON.stringify({ t: 'ev', kind: 'local_approval', op, allowed: ok }));
           if (!ok) throw new OpError('denied_local', 'The person at this computer did not approve that action.');
-          if (op !== 'd.launch' && op !== 'd.tabswitch') await dt.refreshApproved(a);
+          if (op !== 'd.launch' && op !== 'd.tabswitch' && op !== 'd.windowManage' && op !== 'd.clipboard' && op !== 'd.batch') await dt.refreshApproved(a);
           const result = await dt.act(op, a); // Re-check after the person answers; never trust the earlier inspection.
           this.#localLog(op, String(a.task ?? ''), String(target.element?.name ?? a.app ?? ''));
           return result;

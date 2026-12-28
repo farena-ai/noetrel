@@ -1,0 +1,57 @@
+{
+  "manifest": 1,
+  "id": "prompt-benchmark-studio",
+  "name": "Prompt & Model Benchmark Studio",
+  "version": "1.0.0",
+  "description": "Local prompt and model evaluation studio: tracks structured benchmark suites and trial runs across local and cloud models, calculates average latency, throughput (tok/s), cost-per-run and rubric scores, detects regressions and renders Markdown scorecards.",
+  "author": "Noetrel team",
+  "license": "MIT",
+  "sara": ">=9.0.0",
+  "main": "main.mjs",
+  "permissions": {
+    "hooks": [],
+    "tools": [
+      "bench"
+    ],
+    "callTools": [],
+    "network": [],
+    "files": {
+      "read": [
+        "none"
+      ],
+      "write": [
+        "none"
+      ]
+    },
+    "settings": false,
+    "cards": true,
+    "bridges": [],
+    "model": {
+      "callsPerDay": 0,
+      "tokensPerDay": 0
+    },
+    "memory": "none"
+  },
+  "i18n": {
+    "es": {
+      "Prompt & Model Benchmark Studio": "Estudio de benchmarks de prompts y modelos",
+      "Local prompt and model evaluation studio: tracks structured benchmark suites and trial runs across local and cloud models, calculates average latency, throughput (tok/s), cost-per-run and rubric scores, detects regressions and renders Markdown scorecards.": "Estudio local de evaluación de prompts y modelos: registra pruebas entre modelos locales y en la nube, calcula latencia media, velocidad (tok/s), coste y puntuación de rúbrica, detecta regresiones y genera tablas Markdown."
+    },
+    "fr": {
+      "Prompt & Model Benchmark Studio": "Studio de benchmark prompts & modèles",
+      "Local prompt and model evaluation studio: tracks structured benchmark suites and trial runs across local and cloud models, calculates average latency, throughput (tok/s), cost-per-run and rubric scores, detects regressions and renders Markdown scorecards.": "Studio local d’évaluation de prompts et modèles : suit des suites de tests sur modèles locaux et cloud, calcule latence moyenne, débit (tok/s), coût et score qualité, détecte les régressions et génère des tableaux Markdown."
+    },
+    "de": {
+      "Prompt & Model Benchmark Studio": "Prompt- & Modell-Benchmark-Studio",
+      "Local prompt and model evaluation studio: tracks structured benchmark suites and trial runs across local and cloud models, calculates average latency, throughput (tok/s), cost-per-run and rubric scores, detects regressions and renders Markdown scorecards.": "Lokales Prompt- und Modell-Evaluationsstudio: protokolliert Testläufe für lokale und Cloud-Modelle, berechnet Latenz, Durchsatz (Tok/s), Kosten und Qualitätsscores, erkennt Regressionen und erzeugt Markdown-Scorecards."
+    },
+    "pt-BR": {
+      "Prompt & Model Benchmark Studio": "Estúdio de Benchmark de Prompts e Modelos",
+      "Local prompt and model evaluation studio: tracks structured benchmark suites and trial runs across local and cloud models, calculates average latency, throughput (tok/s), cost-per-run and rubric scores, detects regressions and renders Markdown scorecards.": "Estúdio local de avaliação de prompts e modelos: acompanha suítes de testes em modelos locais e na nuvem, calcula latência média, velocidade (tok/s), custo e pontuação de rubrica, detecta regressões e gera tabelas Markdown."
+    },
+    "it": {
+      "Prompt & Model Benchmark Studio": "Studio Benchmark Prompt & Modelli",
+      "Local prompt and model evaluation studio: tracks structured benchmark suites and trial runs across local and cloud models, calculates average latency, throughput (tok/s), cost-per-run and rubric scores, detects regressions and renders Markdown scorecards.": "Studio locale di valutazione prompt e modelli: traccia suite di test su modelli locali e cloud, calcola latenza media, throughput (tok/s), costo e punteggio di rubrica, rileva regressioni e genera scorecard Markdown."
+    }
+  }
+}

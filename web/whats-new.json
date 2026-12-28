@@ -2,6 +2,32 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "9.1.0",
+   "date": "2026-12-27",
+   "title": "",
+   "items": [
+    {
+     "id": "9-1-0-noetrel-live-pilot-model-agnostic-skydiv",
+     "kind": "new",
+     "text": "Noetrel Live Pilot — model-agnostic \"Skydive\"-class Computer Use working with any vision or text-only model (local GPU or cloud): switch live between Guide Me mode.",
+     "try": [
+      "live-pilot-mcp-plugins-910"
+     ]
+    },
+    {
+     "id": "9-1-0-expanded-mcp-catalog-52-curated",
+     "kind": "new",
+     "text": "Expanded MCP Catalog (52 curated servers) — adds 25 pinned/official MCP servers across Local & Private, Databases, Research & Web, Developer, Design & 3D."
+    },
+    {
+     "id": "9-1-0-10-original-mit-native-power",
+     "kind": "new",
+     "text": "10 original MIT native Power Plugins (56 local candidates total) — workflow-macro-recorder, media-library-organizer, prompt-benchmark-studio, pdf-ocr-studio.",
+     "link": "#view=study"
+    }
+   ]
+  },
+  {
    "version": "9.0.3",
    "date": "2026-12-27",
    "title": "",
@@ -166,28 +192,6 @@
      "id": "8-3-3-secondary-companion-anti-echo-tightened-",
      "kind": "fixed",
      "text": "Secondary-companion anti-echo — tightened the multi-companion broker prompt toward [react:] or (pass) when a sibling already covered a moment."
-    }
-   ]
-  },
-  {
-   "version": "8.3.2",
-   "date": "2026-12-24",
-   "title": "",
-   "items": [
-    {
-     "id": "8-3-2-discord-bridge-continuity-casual-discord",
-     "kind": "fixed",
-     "text": "Discord & bridge continuity — casual Discord and Telegram channels no longer stall on web-only restate prompts or spam Project Brief updates."
-    },
-    {
-     "id": "8-3-2-multi-companion-discord-pacing-raised-th",
-     "kind": "fixed",
-     "text": "Multi-companion Discord pacing — raised the sibling broker wait window to 35 seconds so local GPU/GB10 replies finish before secondary companions respond."
-    },
-    {
-     "id": "8-3-2-smart-routing-fallback-resilience-casual",
-     "kind": "fixed",
-     "text": "Smart routing & fallback resilience — casual first-person remarks (\"have to look up my bookmarks\") no longer hijack chats onto the Research model."
     }
    ]
   }

@@ -20,9 +20,15 @@ import { deflateSync, inflateSync, crc32 } from 'node:zlib';
 export const CU5_OPS = ['d.screens', 'd.windows', 'd.shot', 'd.elements'] as const;
 /** CU6's command set: typed, supervised desktop input. */
 export const CU6_OPS = ['d.click', 'd.type', 'd.keys', 'd.scroll', 'd.drag', 'd.launch'] as const;
+/** 9.1.0 Live Pilot (Skydive-class model-agnostic desktop overlays, waits, window/clipboard control & batching). */
+export const LIVE_PILOT_READ_OPS = ['d.annotate', 'd.clearAnnotations', 'd.waitChange'] as const;
+export const LIVE_PILOT_ACT_OPS = ['d.windowManage', 'd.clipboard', 'd.batch'] as const;
+export const LIVE_PILOT_OPS = [...LIVE_PILOT_READ_OPS, ...LIVE_PILOT_ACT_OPS] as const;
 /** 3.5.x: bring one of the person's OWN browser tabs to the front (approved on the computer like a desktop action). */
 export const TAB_SWITCH_OPS = ['d.tabswitch'] as const;
-export const DESKTOP_INPUT_OPS: ReadonlySet<string> = new Set([...CU6_OPS, ...TAB_SWITCH_OPS]);
+export const DESKTOP_INPUT_OPS: ReadonlySet<string> = new Set([...CU6_OPS, ...TAB_SWITCH_OPS, ...LIVE_PILOT_ACT_OPS]);
+/** Safe desktop keyboard combinations shared across Windows, macOS, Linux, and reference hands. */
+export const ALLOWED_DESKTOP_KEYS_RE = /^(?:Enter|Tab|Shift\+Tab|Escape|Space|Delete|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|Home|End|PageUp|PageDown|Backspace|Ctrl\+[ACVXZFYSLT]|Ctrl\+W|Cmd\+[ACVXZFYSLT]|Cmd\+W|Cmd\+Shift\+Z)$/i;
 /** 3.4.x: the tabs of the person's OWN open browsers (Edge, Chrome, Firefox, Brave…), read only. Needs "The whole screen". */
 export const TAB_OPS = ['d.tabs'] as const;
 /** App/process names of the person's own browsers (d.tabs reads their tab strips; the fallback lists their windows). */
@@ -263,6 +269,10 @@ export interface DesktopHands {
   refreshApproved(a: Record<string, unknown>): void | Promise<void>;
   act(op: string, a: Record<string, unknown>): Record<string, unknown> | Promise<Record<string, unknown>>;
   shot(a: Record<string, unknown>): DesktopShot | Promise<DesktopShot>;
+  /** 9.1.0 Live Pilot optional desktop capabilities (older apps omit them cleanly). */
+  annotate?(a: Record<string, unknown>): Record<string, unknown> | Promise<Record<string, unknown>>;
+  clearAnnotations?(): Record<string, unknown> | Promise<Record<string, unknown>>;
+  waitChange?(a: Record<string, unknown>): Record<string, unknown> | Promise<Record<string, unknown>>;
 }
 export interface DesktopShot { png: Buffer; w: number; h: number; viewId: string; result: Record<string, unknown> }
 
@@ -367,6 +377,8 @@ export class TestDesktop implements DesktopHands {
   drag?: { from: string; x: number; y: number };
   launched: string[] = [];
   paused = false;
+  clipboardText = '';
+  annotations: Record<string, unknown>[] = [];
   /** Tests: the clock. */
   now = () => Date.now();
 
@@ -513,6 +525,38 @@ export class TestDesktop implements DesktopHands {
       if (!['fixture-notes', 'fixture-calculator'].includes(String(a.app))) fail('denied_local', 'Only an installed, allowed app may be opened; no paths or commands.');
       return {};
     }
+    if (op === 'd.windowManage') {
+      const w = this.#find(a.window);
+      if (w.elevated) fail('denied_local', "I can't control windows running as administrator");
+      const act = String(a.action ?? 'focus');
+      if (!['focus', 'maximize', 'minimize', 'restore', 'snap_left', 'snap_right'].includes(act)) fail('denied_local', 'Unsupported window action.');
+      return { window: w };
+    }
+    if (op === 'd.clipboard') {
+      const act = String(a.action ?? 'read');
+      if (act === 'write') {
+        const text = String(a.text ?? '');
+        if (!text || text.length > 8000 || looksSecret(text)) fail('denied_local', 'Clipboard text is empty, too long, or looks like a secret.');
+      } else if (act !== 'read') fail('denied_local', 'Clipboard action must be read or write.');
+      return {};
+    }
+    if (op === 'd.batch') {
+      const steps = Array.isArray(a.steps) ? a.steps : [];
+      if (!steps.length || steps.length > 8) fail('denied_local', 'Batch must contain 1 to 8 desktop steps.');
+      const v = this.#view(a);
+      const w = this.#find(v.window);
+      if (w.elevated) fail('denied_local', "I can't control windows running as administrator");
+      if (this.foreground !== w.id) fail('denied_local', 'The target window is not in front: look again.');
+      for (const s of steps) {
+        if (!s || typeof s !== 'object') fail('denied_local', 'Invalid batch step.');
+        const so = s as Record<string, unknown>;
+        const sop = String(so.op ?? '');
+        if (!['d.click', 'd.type', 'd.keys', 'd.scroll', 'd.waitChange', 'd.annotate'].includes(sop)) fail('denied_local', `Batch step op "${sop}" is not allowed.`);
+        if (sop === 'd.type' && (String(so.text ?? '').length > 2000 || looksSecret(String(so.text ?? '')))) fail('denied_local', 'Batch text is too long or looks like a secret.');
+        if (sop === 'd.keys' && !ALLOWED_DESKTOP_KEYS_RE.test(String(so.combo ?? ''))) fail('denied_local', 'That key combination is not an allowed desktop key.');
+      }
+      return { window: w };
+    }
     const v = this.#view(a);
     if (a.window && a.window !== v.window) {
       this.#find(a.window); // Preserve the specific blocked-window refusal.
@@ -554,7 +598,7 @@ export class TestDesktop implements DesktopHands {
     const verdict = desktopActionVerdict({ site: w.app, target: { role: element!.role, name: element!.name }, level: 'always', text: typeof a.text === 'string' ? a.text : undefined });
     if (verdict.act === 'block') fail('denied_local', verdict.why);
     if (op === 'd.type' && (String(a.text ?? '').length > 2000 || looksSecret(String(a.text ?? '')))) fail('denied_local', 'Text is too long or looks like a secret.');
-    if (op === 'd.keys' && !/^(?:Enter|Tab|Shift\+Tab|Escape|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|Home|End|PageUp|PageDown|Backspace|Ctrl\+A)$/i.test(String(a.combo))) fail('denied_local', 'That key combination is not an allowed desktop key.');
+    if (op === 'd.keys' && !ALLOWED_DESKTOP_KEYS_RE.test(String(a.combo))) fail('denied_local', 'That key combination is not an allowed desktop key.');
     if (op === 'd.drag' && (![a.toX, a.toY].every(n => typeof n === 'number' && Number.isFinite(n)) || Number(a.toX) < 0 || Number(a.toY) < 0 || Number(a.toX) >= (v.width ?? 0) || Number(a.toY) >= (v.height ?? 0))) fail('denied_local', 'The drag endpoint is outside this picture.');
     return { window: w, element, ...(pageRule?.act === 'once' ? { once: true } : {}) };
   }
@@ -571,6 +615,44 @@ export class TestDesktop implements DesktopHands {
   /** Observable fixture effects; unsupported operations never report success. */
   act(op: string, a: Record<string, unknown>): Record<string, unknown> {
     const { window: w, element: e, tab } = this.inspect(op, a);
+    if (op === 'd.windowManage') {
+      const act = String(a.action ?? 'focus');
+      if (act === 'minimize') w!.minimized = true;
+      else {
+        w!.minimized = false;
+        this.foreground = w!.id;
+        if (act === 'maximize') w!.bounds = [0, 0, this.screen.w, this.screen.h];
+        else if (act === 'snap_left') w!.bounds = [0, 0, Math.floor(this.screen.w / 2), this.screen.h];
+        else if (act === 'snap_right') w!.bounds = [Math.floor(this.screen.w / 2), 0, Math.floor(this.screen.w / 2), this.screen.h];
+      }
+      return { changed: true, action: act, window: w!.id, title: maskDesktopText(w!.title), bounds: w!.bounds, minimized: Boolean(w!.minimized) };
+    }
+    if (op === 'd.clipboard') {
+      const act = String(a.action ?? 'read');
+      if (act === 'read') return { action: 'read', text: maskDesktopText(this.clipboardText) };
+      this.clipboardText = String(a.text ?? '');
+      return { changed: true, action: 'write', length: this.clipboardText.length };
+    }
+    if (op === 'd.batch') {
+      const steps = (Array.isArray(a.steps) ? a.steps : []) as Record<string, unknown>[];
+      const results: Record<string, unknown>[] = [];
+      for (let i = 0; i < steps.length; i++) {
+        if (this.stopped || this.paused) throw Object.assign(new Error('Paused or stopped during batch.'), { code: this.stopped ? 'stopped' : 'takeover' });
+        const st = steps[i];
+        const sop = String(st.op);
+        if (sop === 'd.annotate') {
+          results.push(this.annotate(st));
+        } else if (sop === 'd.waitChange') {
+          results.push(this.waitChange(st));
+        } else {
+          // Keep the view fresh across sequential fixture batch steps on the same window.
+          const v = this.#views.get(String(a.viewId));
+          if (v && w) { v.signature = this.#signature(w); v.bounds = JSON.stringify(w.bounds); }
+          results.push(this.act(sop, { ...st, viewId: a.viewId, window: a.window ?? w?.id }));
+        }
+      }
+      return { changed: true, completed: results.length, total: steps.length, results };
+    }
     if (op === 'd.tabswitch') {
       // The tab comes to the front, its page's controls become the window's, and the window comes to the front.
       w!.tabs!.forEach((t, i) => (t.active = i === tab! - 1));
@@ -624,6 +706,30 @@ export class TestDesktop implements DesktopHands {
     else if (op === 'd.scroll') { this.scroll.x += Number(a.dx ?? 0); this.scroll.y += Number(a.dy ?? 0); }
     else if (op === 'd.drag') this.drag = { from: ref, x: Number(a.toX), y: Number(a.toY) };
     return { changed: true, op, window: w!.id, ref, focused: this.focused, selection: this.selection, keys: this.keyEvents.slice(-4), clicked: this.clicked, scroll: this.scroll, ...(this.drag ? { drag: this.drag } : {}) };
+  }
+
+  annotate(a: Record<string, unknown>): Record<string, unknown> {
+    const list = Array.isArray(a.annotations) ? (a.annotations as Record<string, unknown>[]).slice(0, 12) : [];
+    this.annotations = list;
+    return { ok: true, count: list.length, mode: a.mode === 'guide' ? 'guide' : 'execute', ttlMs: Math.max(1000, Math.min(60_000, Number(a.ttlMs) || 12_000)) };
+  }
+
+  clearAnnotations(): Record<string, unknown> {
+    const cleared = this.annotations.length;
+    this.annotations = [];
+    return { ok: true, cleared };
+  }
+
+  waitChange(a: Record<string, unknown>): Record<string, unknown> {
+    const watchText = typeof a.watchText === 'string' ? a.watchText.trim().toLowerCase() : '';
+    const w = a.window ? this.#find(a.window) : this.front();
+    if (watchText && w) {
+      const hay = `${w.title} ${w.elements.map((e) => `${e.name ?? ''} ${e.secure ? '' : (e.value ?? '')}`).join(' ')}`.toLowerCase();
+      return { changed: hay.includes(watchText), matchedText: hay.includes(watchText) ? a.watchText : null, elapsedMs: 10, window: w.id };
+    }
+    const v = a.viewId ? this.#views.get(String(a.viewId)) : undefined;
+    const changed = Boolean(v && w && v.signature !== this.#signature(w));
+    return { changed, elapsedMs: 10, ...(w ? { window: w.id } : {}) };
   }
 
   /** d.shot: the picture with hidden windows black, secure fields boxed out, Sara's own windows left out. */

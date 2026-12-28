@@ -1312,3 +1312,15 @@ dialog#guided-setup-dialog > .dialog-top { display: none; }
 .skl-pack-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .skl-pack-card p { margin: 0; flex: 1; }
 .skl-pack-foot { display: flex; justify-content: flex-end; margin-top: 4px; }
+
+/* 9.1.0: Live Pilot ("Skydive") HUD bar */
+.pilot-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; margin: 4px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); }
+.pilot-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pilot-label { font-weight: 700; font-size: 0.8rem; letter-spacing: 0.02em; color: var(--accent-text); }
+.pilot-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--surface-1); border: 1px solid var(--line); }
+.pilot-seg button.is-active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.pilot-speed { padding: 3px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-1); color: var(--text-1); font-size: 0.8rem; }
+.pilot-status { max-width: 340px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pilot-steer-form { display: flex; align-items: center; gap: 6px; flex: 1 1 240px; max-width: 440px; }
+.pilot-steer-form input { flex: 1 1 auto; min-width: 140px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-1); color: var(--text-1); font-size: 0.82rem; }
+#pilot-steer-mic.is-active { background: var(--danger-soft, var(--accent-soft)); color: var(--danger, var(--accent-text)); }

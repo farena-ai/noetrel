@@ -23,6 +23,19 @@ async function api(path, opts = {}) {
 }
 
 let onChanged = () => {};
+let catalogItems = [];
+let activeCategory = 'all';
+let searchQuery = '';
+const CATEGORIES = [
+  ['all', () => t('All')],
+  ['local', () => t('Local & Private')],
+  ['developer', () => t('Developer')],
+  ['data', () => t('Databases')],
+  ['research', () => t('Research & Web')],
+  ['productivity', () => t('Productivity')],
+  ['design', () => t('Design & 3D')],
+  ['cloud', () => t('Cloud & Ops')],
+];
 const RUNNER = { npx: () => t('Runs on this computer (Node.js)'), uvx: () => t('Runs on this computer (uv for Python)'), remote: () => t('Runs on the service\'s own servers') };
 
 /** The approval card's lines: exactly what the server will be able to do. */
@@ -127,6 +140,7 @@ function itemCard(item) {
   const name = el('strong', '', t(item.name));
   head.append(name);
   if (item.installed) head.append(el('span', 'mcpc-chip', t('Added')));
+  if (!item.network) head.append(el('span', 'mcpc-chip', t('Offline-safe')));
   li.append(head, el('p', 'small', t(item.summary)));
   const src = el('p', 'muted small mcpc-src');
   const a = el('a', '', item.repo.replace(/^https:\/\/github\.com\//, ''));
@@ -174,6 +188,25 @@ function itemCard(item) {
       else box.replaceChildren();
     });
     row.append(perms);
+    if (!item.network && item.runner !== 'remote') {
+      const repair = el('button', 'ghost small', t('Repair cache'));
+      repair.type = 'button';
+      repair.addEventListener('click', async () => {
+        repair.disabled = true;
+        const st = $('#mcpc-status');
+        if (st) st.textContent = t('Warming offline cache…');
+        try {
+          const r = await api(`/mcp/catalog/${encodeURIComponent(item.id)}/repair`, { method: 'POST' });
+          if (st) st.textContent = r.status === 'ready' ? t('Cache repaired and connected.') : r.error ? t('Cache warmed, but server reported: {why}', { why: r.error }) : t('Cache repaired.');
+          onChanged();
+        } catch (err) {
+          if (st) st.textContent = err.message;
+        } finally {
+          repair.disabled = false;
+        }
+      });
+      row.append(repair);
+    }
   } else {
     const add = el('button', '', t('Add'));
     add.type = 'button';
@@ -186,17 +219,62 @@ function itemCard(item) {
   return li;
 }
 
+function renderCatalog(host) {
+  const controls = el('div', 'mcpc-controls');
+  controls.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;';
+  const search = el('input', 'mcpc-search');
+  search.type = 'search';
+  search.placeholder = t('Search {n} MCP servers…', { n: catalogItems.length });
+  search.value = searchQuery;
+  search.style.cssText = 'flex:1 1 200px;min-width:160px;';
+  search.addEventListener('input', () => {
+    searchQuery = search.value;
+    renderList();
+  });
+  const pills = el('div', 'mcpc-pills');
+  pills.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
+  const ul = el('ul', 'mcpc-list');
+  const status = el('p', 'small', '');
+  status.id = 'mcpc-status';
+  status.setAttribute('role', 'status');
+  const renderList = () => {
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = catalogItems.filter((it) => {
+      if (activeCategory !== 'all' && it.category !== activeCategory) return false;
+      if (!q) return true;
+      return `${it.id} ${it.name} ${it.summary} ${it.category ?? ''}`.toLowerCase().includes(q);
+    });
+    ul.replaceChildren(...(filtered.length ? filtered.map(itemCard) : [el('li', 'muted small', t('No matching MCP servers.'))]));
+  };
+  const renderPills = () => {
+    pills.replaceChildren(
+      ...CATEGORIES.map(([id, labelFn]) => {
+        const count = id === 'all' ? catalogItems.length : catalogItems.filter((x) => x.category === id).length;
+        const b = el('button', activeCategory === id ? 'small' : 'ghost small', `${labelFn()} (${count})`);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(activeCategory === id));
+        b.addEventListener('click', () => {
+          activeCategory = id;
+          renderPills();
+          renderList();
+        });
+        return b;
+      }),
+    );
+  };
+  renderPills();
+  renderList();
+  controls.append(search, pills);
+  host.replaceChildren(controls, ul, status);
+}
+
 export async function loadMcpCatalog() {
   const host = $('#mcp-catalog');
   if (!host) return;
   try {
     const d = await api('/mcp/catalog');
-    const ul = el('ul', 'mcpc-list');
-    ul.append(...d.items.map(itemCard));
-    const status = el('p', 'small', '');
-    status.id = 'mcpc-status';
-    status.setAttribute('role', 'status');
-    host.replaceChildren(ul, status);
+    catalogItems = Array.isArray(d.items) ? d.items : [];
+    renderCatalog(host);
   } catch (err) {
     host.replaceChildren(el('p', 'muted small', err.status === 404 ? t('Not available on this server.') : err.message));
   }

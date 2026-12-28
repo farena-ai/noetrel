@@ -1,0 +1,57 @@
+{
+  "manifest": 1,
+  "id": "knowledge-flashcard-forge",
+  "name": "Knowledge & Flashcard Forge",
+  "version": "1.0.0",
+  "description": "Local spaced-repetition learning engine: stores flashcards by deck in bounded plugin storage, updates ease factor and next review interval using the SM-2 algorithm, surfaces due cards and exports Anki-compatible TSV or Markdown study guides.",
+  "author": "Noetrel team",
+  "license": "MIT",
+  "sara": ">=9.0.0",
+  "main": "main.mjs",
+  "permissions": {
+    "hooks": [],
+    "tools": [
+      "flashcards"
+    ],
+    "callTools": [],
+    "network": [],
+    "files": {
+      "read": [
+        "none"
+      ],
+      "write": [
+        "none"
+      ]
+    },
+    "settings": false,
+    "cards": true,
+    "bridges": [],
+    "model": {
+      "callsPerDay": 0,
+      "tokensPerDay": 0
+    },
+    "memory": "none"
+  },
+  "i18n": {
+    "es": {
+      "Knowledge & Flashcard Forge": "Forja de conocimiento y tarjetas",
+      "Local spaced-repetition learning engine: stores flashcards by deck in bounded plugin storage, updates ease factor and next review interval using the SM-2 algorithm, surfaces due cards and exports Anki-compatible TSV or Markdown study guides.": "Motor local de repetición espaciada: guarda tarjetas por mazo en almacenamiento del plugin, actualiza facilidad e intervalo con SM-2, muestra tarjetas pendientes y exporta TSV para Anki o guías Markdown."
+    },
+    "fr": {
+      "Knowledge & Flashcard Forge": "Forge de fiches & répétition espacée",
+      "Local spaced-repetition learning engine: stores flashcards by deck in bounded plugin storage, updates ease factor and next review interval using the SM-2 algorithm, surfaces due cards and exports Anki-compatible TSV or Markdown study guides.": "Moteur local de répétition espacée : stocke des cartes par paquet dans le plugin, calcule la facilité et l’intervalle SM-2, affiche les cartes dues et exporte en TSV Anki ou fiches Markdown."
+    },
+    "de": {
+      "Knowledge & Flashcard Forge": "Wissens- & Lernkarten-Schmiede",
+      "Local spaced-repetition learning engine: stores flashcards by deck in bounded plugin storage, updates ease factor and next review interval using the SM-2 algorithm, surfaces due cards and exports Anki-compatible TSV or Markdown study guides.": "Lokale Spaced-Repetition-Engine: speichert Lernkarten pro Deck im Plugin-Speicher, berechnet Leichtigkeit und Intervall per SM-2, zeigt fällige Karten und exportiert Anki-TSV oder Markdown."
+    },
+    "pt-BR": {
+      "Knowledge & Flashcard Forge": "Forja de Conhecimento e Flashcards",
+      "Local spaced-repetition learning engine: stores flashcards by deck in bounded plugin storage, updates ease factor and next review interval using the SM-2 algorithm, surfaces due cards and exports Anki-compatible TSV or Markdown study guides.": "Motor local de repetição espaçada: armazena flashcards por baralho no plugin, atualiza fator de facilidade e intervalo SM-2, lista cartões vencidos e exporta TSV compatível com Anki ou Markdown."
+    },
+    "it": {
+      "Knowledge & Flashcard Forge": "Fucina di Conoscenza & Flashcard",
+      "Local spaced-repetition learning engine: stores flashcards by deck in bounded plugin storage, updates ease factor and next review interval using the SM-2 algorithm, surfaces due cards and exports Anki-compatible TSV or Markdown study guides.": "Motore locale di ripetizione spaziata: memorizza flashcard per mazzo nel plugin, aggiorna facilità e intervalli con SM-2, mostra le carte in scadenza ed esporta TSV Anki o guide Markdown."
+    }
+  }
+}

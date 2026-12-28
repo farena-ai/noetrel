@@ -1,0 +1,57 @@
+{
+  "manifest": 1,
+  "id": "finance-expense-ledger",
+  "name": "Local Finance & Expense Ledger",
+  "version": "1.0.0",
+  "description": "Private personal/small-business expense ledger: ingests pasted CSV rows or structured transactions into bounded local plugin storage, auto-categorizes merchants, spots recurring bills, checks category budgets and exports tax-ready totals with zero cloud sharing.",
+  "author": "Noetrel team",
+  "license": "MIT",
+  "sara": ">=9.0.0",
+  "main": "main.mjs",
+  "permissions": {
+    "hooks": [],
+    "tools": [
+      "ledger"
+    ],
+    "callTools": [],
+    "network": [],
+    "files": {
+      "read": [
+        "none"
+      ],
+      "write": [
+        "none"
+      ]
+    },
+    "settings": false,
+    "cards": true,
+    "bridges": [],
+    "model": {
+      "callsPerDay": 0,
+      "tokensPerDay": 0
+    },
+    "memory": "none"
+  },
+  "i18n": {
+    "es": {
+      "Local Finance & Expense Ledger": "Libro local de finanzas y gastos",
+      "Private personal/small-business expense ledger: ingests pasted CSV rows or structured transactions into bounded local plugin storage, auto-categorizes merchants, spots recurring bills, checks category budgets and exports tax-ready totals with zero cloud sharing.": "Libro privado de gastos personales o de negocio: importa filas CSV o transacciones en almacenamiento local, categoriza comercios automáticamente, detecta cobros recurrentes, revisa presupuestos y exporta totales listos para impuestos sin nube."
+    },
+    "fr": {
+      "Local Finance & Expense Ledger": "Grand livre local finances & dépenses",
+      "Private personal/small-business expense ledger: ingests pasted CSV rows or structured transactions into bounded local plugin storage, auto-categorizes merchants, spots recurring bills, checks category budgets and exports tax-ready totals with zero cloud sharing.": "Journal local et privé des dépenses : importe des lignes CSV ou transactions dans le stockage du plugin, catégorise les marchands, détecte les abonnements récurrents, vérifie les budgets et produit des totaux fiscaux sans cloud."
+    },
+    "de": {
+      "Local Finance & Expense Ledger": "Lokales Finanz- & Ausgabenbuch",
+      "Private personal/small-business expense ledger: ingests pasted CSV rows or structured transactions into bounded local plugin storage, auto-categorizes merchants, spots recurring bills, checks category budgets and exports tax-ready totals with zero cloud sharing.": "Privates lokales Ausgabenbuch: importiert CSV-Zeilen oder Transaktionen in lokalen Plugin-Speicher, kategorisiert Händler automatisch, erkennt wiederkehrende Kosten, prüft Budgets und exportiert steuerfertige Summen ohne Cloud."
+    },
+    "pt-BR": {
+      "Local Finance & Expense Ledger": "Livro Local de Finanças e Despesas",
+      "Private personal/small-business expense ledger: ingests pasted CSV rows or structured transactions into bounded local plugin storage, auto-categorizes merchants, spots recurring bills, checks category budgets and exports tax-ready totals with zero cloud sharing.": "Livro privado de despesas pessoais ou empresariais: importa linhas CSV ou transações no armazenamento local, categoriza estabelecimentos, identifica cobranças recorrentes, acompanha orçamentos e gera totais fiscais sem nuvem."
+    },
+    "it": {
+      "Local Finance & Expense Ledger": "Registro Locale Finanze & Spese",
+      "Private personal/small-business expense ledger: ingests pasted CSV rows or structured transactions into bounded local plugin storage, auto-categorizes merchants, spots recurring bills, checks category budgets and exports tax-ready totals with zero cloud sharing.": "Registro privato delle spese: importa righe CSV o transazioni nella memoria locale del plugin, categorizza gli esercenti, individua addebiti ricorrenti, controlla i budget ed esporta totali pronti per le tasse senza cloud."
+    }
+  }
+}

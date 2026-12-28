@@ -151,9 +151,14 @@ const fail = (code: string, message: string): never => { throw Object.assign(new
 /** X11 key names / Linux input key codes for the allowed desktop keys (the same list as the apps). */
 const KEYS: Record<string, { x: string; codes: number[] }> = {
   enter: { x: 'Return', codes: [28] }, tab: { x: 'Tab', codes: [15] }, 'shift+tab': { x: 'shift+Tab', codes: [42, 15] }, escape: { x: 'Escape', codes: [1] },
+  space: { x: 'space', codes: [57] }, delete: { x: 'Delete', codes: [111] },
   arrowleft: { x: 'Left', codes: [105] }, arrowright: { x: 'Right', codes: [106] }, arrowup: { x: 'Up', codes: [103] }, arrowdown: { x: 'Down', codes: [108] },
   home: { x: 'Home', codes: [102] }, end: { x: 'End', codes: [107] }, pageup: { x: 'Prior', codes: [104] }, pagedown: { x: 'Next', codes: [109] },
-  backspace: { x: 'BackSpace', codes: [14] }, 'ctrl+a': { x: 'ctrl+a', codes: [29, 30] },
+  backspace: { x: 'BackSpace', codes: [14] },
+  'ctrl+a': { x: 'ctrl+a', codes: [29, 30] }, 'ctrl+c': { x: 'ctrl+c', codes: [29, 46] }, 'ctrl+v': { x: 'ctrl+v', codes: [29, 47] },
+  'ctrl+x': { x: 'ctrl+x', codes: [29, 45] }, 'ctrl+z': { x: 'ctrl+z', codes: [29, 44] }, 'ctrl+y': { x: 'ctrl+y', codes: [29, 21] },
+  'ctrl+f': { x: 'ctrl+f', codes: [29, 33] }, 'ctrl+s': { x: 'ctrl+s', codes: [29, 31] }, 'ctrl+l': { x: 'ctrl+l', codes: [29, 38] },
+  'ctrl+t': { x: 'ctrl+t', codes: [29, 20] }, 'ctrl+w': { x: 'ctrl+w', codes: [29, 17] },
 };
 
 export function procInfo(pid: number): { comm: string; uid: number } | undefined {
@@ -349,6 +354,34 @@ export class LinuxDesktop implements DesktopHands {
       finally { try { (this.#d.removeFile ?? ((p: string) => rmSync(p, { force: true })))(path); } catch { /* the portal's own file */ } }
     }
     return fail('perm_missing', `No way to take a picture of this screen here.${this.caps.install ? ` Install: ${this.caps.install}` : ''}`);
+  }
+
+  #annotations: Record<string, unknown>[] = [];
+  annotate(a: Record<string, unknown>): Record<string, unknown> {
+    this.#annotations = Array.isArray(a.annotations) ? (a.annotations as Record<string, unknown>[]).slice(0, 12) : [];
+    return { ok: true, count: this.#annotations.length, ttlMs: Math.max(1000, Math.min(60_000, Number(a.ttlMs) || 12_000)) };
+  }
+  clearAnnotations(): Record<string, unknown> {
+    const cleared = this.#annotations.length;
+    this.#annotations = [];
+    return { ok: true, cleared };
+  }
+  async waitChange(a: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const timeoutMs = Math.max(500, Math.min(20_000, Number(a.timeoutMs) || 4000));
+    const pollMs = Math.max(100, Math.min(1000, Number(a.pollMs) || 250));
+    const watchText = String(a.watchText ?? '').trim().toLowerCase();
+    const start = Date.now();
+    const base = this.#d.accessible ? JSON.stringify(await this.#d.accessible().catch(() => ({ items: [] }))) : '';
+    while (Date.now() - start < timeoutMs) {
+      if (this.stopped) fail('stopped', 'Stopped while waiting.');
+      if (this.#d.accessible) {
+        const cur = JSON.stringify(await this.#d.accessible().catch(() => ({ items: [] })));
+        if (watchText && cur.toLowerCase().includes(watchText)) return { changed: true, matchedText: a.watchText, elapsedMs: Date.now() - start };
+        if (!watchText && base && cur !== base) return { changed: true, elapsedMs: Date.now() - start };
+      }
+      await new Promise((r) => setTimeout(r, pollMs));
+    }
+    return { changed: false, elapsedMs: Date.now() - start };
   }
 
   async shot(a: Record<string, unknown>): Promise<DesktopShot> {

@@ -1,0 +1,57 @@
+{
+  "manifest": 1,
+  "id": "seo-content-auditor",
+  "name": "SEO & Content Quality Auditor",
+  "version": "1.0.0",
+  "description": "Local SEO and editorial checker: inspects supplied HTML or Markdown for title and meta-description lengths, OpenGraph/canonical tags, heading hierarchy, missing image alt attributes, link hygiene, JSON-LD presence and Flesch-style readability score.",
+  "author": "Noetrel team",
+  "license": "MIT",
+  "sara": ">=9.0.0",
+  "main": "main.mjs",
+  "permissions": {
+    "hooks": [],
+    "tools": [
+      "seo"
+    ],
+    "callTools": [],
+    "network": [],
+    "files": {
+      "read": [
+        "none"
+      ],
+      "write": [
+        "none"
+      ]
+    },
+    "settings": false,
+    "cards": true,
+    "bridges": [],
+    "model": {
+      "callsPerDay": 0,
+      "tokensPerDay": 0
+    },
+    "memory": "none"
+  },
+  "i18n": {
+    "es": {
+      "SEO & Content Quality Auditor": "Auditor SEO y calidad de contenido",
+      "Local SEO and editorial checker: inspects supplied HTML or Markdown for title and meta-description lengths, OpenGraph/canonical tags, heading hierarchy, missing image alt attributes, link hygiene, JSON-LD presence and Flesch-style readability score.": "Comprobador local de SEO y redacción: revisa HTML o Markdown para longitud de título/meta, etiquetas OpenGraph/canónicas, estructura de encabezados, atributos alt faltantes, JSON-LD y legibilidad."
+    },
+    "fr": {
+      "SEO & Content Quality Auditor": "Auditeur SEO & Qualité de contenu",
+      "Local SEO and editorial checker: inspects supplied HTML or Markdown for title and meta-description lengths, OpenGraph/canonical tags, heading hierarchy, missing image alt attributes, link hygiene, JSON-LD presence and Flesch-style readability score.": "Vérificateur SEO et éditorial local : analyse le HTML ou Markdown fourni pour la longueur des titres/méta, OpenGraph/canonical, hiérarchie des titres, textes alt manquants, JSON-LD et lisibilité."
+    },
+    "de": {
+      "SEO & Content Quality Auditor": "SEO- & Content-Qualitäts-Auditor",
+      "Local SEO and editorial checker: inspects supplied HTML or Markdown for title and meta-description lengths, OpenGraph/canonical tags, heading hierarchy, missing image alt attributes, link hygiene, JSON-LD presence and Flesch-style readability score.": "Lokaler SEO- und Redaktionsprüfer: analysiert übergebenes HTML oder Markdown auf Titel-/Meta-Längen, OpenGraph/Canonical-Tags, Überschriftenstruktur, fehlende Alt-Texte, JSON-LD und Lesbarkeit."
+    },
+    "pt-BR": {
+      "SEO & Content Quality Auditor": "Auditor de SEO e Qualidade de Conteúdo",
+      "Local SEO and editorial checker: inspects supplied HTML or Markdown for title and meta-description lengths, OpenGraph/canonical tags, heading hierarchy, missing image alt attributes, link hygiene, JSON-LD presence and Flesch-style readability score.": "Verificador local de SEO e conteúdo: analisa HTML ou Markdown em busca de tamanho de título/meta, tags OpenGraph/canônicas, hierarquia de títulos, atributos alt ausentes, JSON-LD e legibilidade."
+    },
+    "it": {
+      "SEO & Content Quality Auditor": "Auditor SEO & Qualità Contenuti",
+      "Local SEO and editorial checker: inspects supplied HTML or Markdown for title and meta-description lengths, OpenGraph/canonical tags, heading hierarchy, missing image alt attributes, link hygiene, JSON-LD presence and Flesch-style readability score.": "Controllore SEO ed editoriale locale: esamina HTML o Markdown per lunghezza di title/meta, tag OpenGraph/canonical, gerarchia dei titoli, attributi alt mancanti, JSON-LD e leggibilità."
+    }
+  }
+}

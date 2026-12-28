@@ -1,0 +1,57 @@
+{
+  "manifest": 1,
+  "id": "workflow-macro-recorder",
+  "name": "Workflow & Pilot Macro Recorder",
+  "version": "1.0.0",
+  "description": "Local automation recipe library: records parameterized multi-step desktop, browser and tool macros with variable substitution, safety validation against destructive/secret steps, and dry-run plan previews. Never executes actions autonomously.",
+  "author": "Noetrel team",
+  "license": "MIT",
+  "sara": ">=9.0.0",
+  "main": "main.mjs",
+  "permissions": {
+    "hooks": [],
+    "tools": [
+      "macro"
+    ],
+    "callTools": [],
+    "network": [],
+    "files": {
+      "read": [
+        "none"
+      ],
+      "write": [
+        "none"
+      ]
+    },
+    "settings": false,
+    "cards": true,
+    "bridges": [],
+    "model": {
+      "callsPerDay": 0,
+      "tokensPerDay": 0
+    },
+    "memory": "none"
+  },
+  "i18n": {
+    "es": {
+      "Workflow & Pilot Macro Recorder": "Grabador de macros de flujo y Pilot",
+      "Local automation recipe library: records parameterized multi-step desktop, browser and tool macros with variable substitution, safety validation against destructive/secret steps, and dry-run plan previews. Never executes actions autonomously.": "Biblioteca local de recetas de automatización: guarda macros multipaso parametrizadas de escritorio, navegador y herramientas con sustitución de variables, validación de seguridad y vista previa en seco. Nunca ejecuta acciones sin permiso."
+    },
+    "fr": {
+      "Workflow & Pilot Macro Recorder": "Enregistreur de macros Workflow & Pilot",
+      "Local automation recipe library: records parameterized multi-step desktop, browser and tool macros with variable substitution, safety validation against destructive/secret steps, and dry-run plan previews. Never executes actions autonomously.": "Bibliothèque locale de recettes d’automatisation : enregistre des macros multi-étapes paramétrées (bureau, navigateur, outils) avec variables, contrôle de sécurité et prévisualisation à blanc. N’exécute jamais d’action seul."
+    },
+    "de": {
+      "Workflow & Pilot Macro Recorder": "Workflow- & Pilot-Makro-Rekorder",
+      "Local automation recipe library: records parameterized multi-step desktop, browser and tool macros with variable substitution, safety validation against destructive/secret steps, and dry-run plan previews. Never executes actions autonomously.": "Lokale Automatisierungs-Rezeptbibliothek: speichert parametrisierte Desktop-, Browser- und Tool-Makros mit Variablenersetzung, Sicherheitsprüfung gegen riskante Schritte und Trockenlauf-Vorschau. Führt niemals autonom Aktionen aus."
+    },
+    "pt-BR": {
+      "Workflow & Pilot Macro Recorder": "Gravador de Macros de Fluxo e Pilot",
+      "Local automation recipe library: records parameterized multi-step desktop, browser and tool macros with variable substitution, safety validation against destructive/secret steps, and dry-run plan previews. Never executes actions autonomously.": "Biblioteca local de receitas de automação: grava macros parametrizadas de desktop, navegador e ferramentas com substituição de variáveis, validação de segurança e pré-visualização em simulação. Nunca executa ações sozinho."
+    },
+    "it": {
+      "Workflow & Pilot Macro Recorder": "Registratore Macro Workflow & Pilot",
+      "Local automation recipe library: records parameterized multi-step desktop, browser and tool macros with variable substitution, safety validation against destructive/secret steps, and dry-run plan previews. Never executes actions autonomously.": "Libreria locale di ricette di automazione: registra macro parametrizzate per desktop, browser e strumenti con sostituzione di variabili, controllo di sicurezza e anteprima in simulazione. Non esegue mai azioni in autonomia."
+    }
+  }
+}

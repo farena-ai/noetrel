@@ -1536,7 +1536,7 @@ Result inspect(const Action& a, ActionInfo& info) {
   if (a.op == "d.launch") { info.target = "Open installed app: " + a.app; info.once = onceAction(a.app); info.hard = hardAction(a.app); return launch(a, false); }
   if (a.op == "d.tabswitch") return tabSwitch(a, false, &info);
   Bound b; auto r = bind(a, b, false, false, true); if (!r.code.empty()) return r;
-  if (a.op == "d.keys" && !std::regex_match(lower(a.combo), std::regex("enter|tab|shift\\+tab|escape|arrowleft|arrowright|arrowup|arrowdown|home|end|pageup|pagedown|backspace|ctrl\\+a"))) return refusal("denied_local", "That key combination is not on the safe desktop key list.");
+  if (a.op == "d.keys" && !std::regex_match(lower(a.combo), std::regex("enter|tab|shift\\+tab|escape|space|delete|arrowleft|arrowright|arrowup|arrowdown|home|end|pageup|pagedown|backspace|ctrl\\+[acvxzfysltw]"))) return refusal("denied_local", "That key combination is not on the safe desktop key list.");
   if (a.text.size() > 8000 || maskText(a.text) != a.text) return refusal("denied_local", "That text is too long or looks like a secret.");
   info.target = a.op + " in " + b.win.title + " / " + b.item.role + " " + b.item.name;
   if (a.op == "d.type") info.target += "\nText: " + a.text;
@@ -1676,14 +1676,24 @@ Result input(const Action& a, const std::function<bool()>& cancelled) {
   }
 
   if (a.op == "d.keys") {
-    static const std::map<std::string, int> keys = {{"enter", VK_RETURN}, {"tab", VK_TAB}, {"shift+tab", VK_TAB}, {"escape", VK_ESCAPE}, {"arrowleft", VK_LEFT}, {"arrowright", VK_RIGHT}, {"arrowup", VK_UP}, {"arrowdown", VK_DOWN}, {"home", VK_HOME}, {"end", VK_END}, {"pageup", VK_PRIOR}, {"pagedown", VK_NEXT}, {"backspace", VK_BACK}, {"ctrl+a", static_cast<WORD>('A')}};
-    auto key = keys.find(lower(a.combo)); if (key == keys.end()) return refusal("denied_local", "That key combination is not on the safe desktop key list.");
+    static const std::map<std::string, int> keys = {
+      {"enter", VK_RETURN}, {"tab", VK_TAB}, {"shift+tab", VK_TAB}, {"escape", VK_ESCAPE},
+      {"space", VK_SPACE}, {"delete", VK_DELETE},
+      {"arrowleft", VK_LEFT}, {"arrowright", VK_RIGHT}, {"arrowup", VK_UP}, {"arrowdown", VK_DOWN},
+      {"home", VK_HOME}, {"end", VK_END}, {"pageup", VK_PRIOR}, {"pagedown", VK_NEXT}, {"backspace", VK_BACK},
+      {"ctrl+a", static_cast<WORD>('A')}, {"ctrl+c", static_cast<WORD>('C')}, {"ctrl+v", static_cast<WORD>('V')},
+      {"ctrl+x", static_cast<WORD>('X')}, {"ctrl+z", static_cast<WORD>('Z')}, {"ctrl+y", static_cast<WORD>('Y')},
+      {"ctrl+f", static_cast<WORD>('F')}, {"ctrl+s", static_cast<WORD>('S')}, {"ctrl+l", static_cast<WORD>('L')},
+      {"ctrl+t", static_cast<WORD>('T')}, {"ctrl+w", static_cast<WORD>('W')},
+    };
+    auto lo = lower(a.combo);
+    auto key = keys.find(lo); if (key == keys.end()) return refusal("denied_local", "That key combination is not on the safe desktop key list.");
     if (FAILED(b.item.element->SetFocus())) return refusal("denied_local", "The target could not receive keyboard focus.");
     auto u = uia(); ComPtr<IUIAutomationElement> focus; BOOL same = FALSE;
     if (!u || FAILED(u->GetFocusedElement(&focus)) || FAILED(u->CompareElements(focus.Get(), b.item.element.Get(), &same)) || !same) return refusal("denied_local", "Focus is not on the target control.");
     std::vector<INPUT> events;
     auto k = [&](WORD vk, bool up) { INPUT e{}; e.type = INPUT_KEYBOARD; e.ki.wVk = vk; e.ki.dwFlags = up ? KEYEVENTF_KEYUP : 0; events.push_back(e); };
-    WORD modifier = lower(a.combo) == "ctrl+a" ? VK_CONTROL : lower(a.combo) == "shift+tab" ? VK_SHIFT : 0;
+    WORD modifier = lo.rfind("ctrl+", 0) == 0 ? VK_CONTROL : lo == "shift+tab" ? VK_SHIFT : 0;
     if (modifier) k(modifier, false); k(static_cast<WORD>(key->second), false); k(static_cast<WORD>(key->second), true); if (modifier) k(modifier, true);
     done = send(events);
   }
@@ -1723,6 +1733,181 @@ Result input(const Action& a, const std::function<bool()>& cancelled) {
   Result after = elements(idOf(b.win.h), "", kMaxElements);
   if (!after.code.empty()) return refusal(after.code, "The action ran, but verification failed: " + after.message);
   after.json = "{\"changed\":true,\"method\":\"accessibility-or-tagged-input\",\"after\":" + after.json + "}"; return after;
+}
+
+// ---------------- 9.1.0 Live Pilot desktop helpers ----------------
+bool mapPointToScreen(const std::string& viewId, double vx, double vy, int& sx, int& sy) {
+  std::lock_guard<std::mutex> l(g_m);
+  auto it = viewId.empty() ? g_views.end() : g_views.find(viewId);
+  if (it != g_views.end() && it->second.scale > 0) {
+    sx = (int)std::lround(it->second.ox + vx / it->second.scale);
+    sy = (int)std::lround(it->second.oy + vy / it->second.scale);
+    return true;
+  }
+  sx = (int)std::lround(vx);
+  sy = (int)std::lround(vy);
+  return false;
+}
+
+bool mapRectToScreen(const std::string& viewId, double vx, double vy, double vw, double vh, int& sx, int& sy, int& sw, int& sh) {
+  std::lock_guard<std::mutex> l(g_m);
+  auto it = viewId.empty() ? g_views.end() : g_views.find(viewId);
+  if (it != g_views.end() && it->second.scale > 0) {
+    sx = (int)std::lround(it->second.ox + vx / it->second.scale);
+    sy = (int)std::lround(it->second.oy + vy / it->second.scale);
+    sw = (int)std::lround(vw / it->second.scale);
+    sh = (int)std::lround(vh / it->second.scale);
+    return true;
+  }
+  sx = (int)std::lround(vx);
+  sy = (int)std::lround(vy);
+  sw = (int)std::lround(vw);
+  sh = (int)std::lround(vh);
+  return false;
+}
+
+Result windowManage(const std::string& windowId, const std::string& action, bool execute, ActionInfo* info) {
+  auto all = listAll();
+  Result res;
+  Win* w = findWin(all, windowId, res);
+  if (!w) return res.code.empty() ? refusal("not_found", "Window not found.") : res;
+  if (elevated(w->h)) return refusal("denied_local", "I can't control windows running as administrator");
+  if (action != "focus" && action != "maximize" && action != "minimize" && action != "restore" && action != "snap_left" && action != "snap_right") {
+    return refusal("denied_local", "Unsupported window action.");
+  }
+  if (info) {
+    info->target = "Window " + action + ": " + maskText(clip(w->title, 120));
+    info->once = onceAction(w->title);
+    info->hard = false;
+  }
+  if (!execute) return {};
+  if (action == "minimize") {
+    ShowWindow(w->h, SW_MINIMIZE);
+  } else if (action == "maximize") {
+    ShowWindow(w->h, SW_MAXIMIZE);
+    bringToFront(w->h);
+  } else if (action == "restore") {
+    ShowWindow(w->h, SW_RESTORE);
+    bringToFront(w->h);
+  } else if (action == "focus") {
+    if (IsIconic(w->h)) ShowWindow(w->h, SW_RESTORE);
+    bringToFront(w->h);
+  } else if (action == "snap_left" || action == "snap_right") {
+    if (IsIconic(w->h) || IsZoomed(w->h)) ShowWindow(w->h, SW_RESTORE);
+    HMONITOR mon = MonitorFromWindow(w->h, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{sizeof(mi)};
+    if (GetMonitorInfoW(mon, &mi)) {
+      RECT wa = mi.rcWork;
+      int halfW = (wa.right - wa.left) / 2;
+      int h = wa.bottom - wa.top;
+      int x = action == "snap_left" ? wa.left : wa.left + halfW;
+      SetWindowPos(w->h, nullptr, x, wa.top, halfW, h, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    bringToFront(w->h);
+  }
+  res.json = "{\"changed\":true,\"action\":" + jq(action) + ",\"window\":" + jq(idOf(w->h)) + ",\"title\":" + jq(maskText(clip(w->title, 160))) + "}";
+  return res;
+}
+
+Result clipboardRead() {
+  Result res;
+  std::string out;
+  if (OpenClipboard(nullptr)) {
+    HANDLE h = GetClipboardData(CF_UNICODETEXT);
+    if (h) {
+      const wchar_t* ptr = static_cast<const wchar_t*>(GlobalLock(h));
+      if (ptr) {
+        int n = WideCharToMultiByte(CP_UTF8, 0, ptr, -1, nullptr, 0, nullptr, nullptr);
+        if (n > 1) {
+          out.resize((size_t)(n - 1));
+          WideCharToMultiByte(CP_UTF8, 0, ptr, -1, out.data(), n - 1, nullptr, nullptr);
+        }
+        GlobalUnlock(h);
+      }
+    }
+    CloseClipboard();
+  }
+  if (out.size() > 8000) out.resize(8000);
+  res.json = "{\"action\":\"read\",\"text\":" + jq(maskText(out)) + "}";
+  return res;
+}
+
+Result clipboardWrite(const std::string& text, bool execute, ActionInfo* info) {
+  if (text.empty() || text.size() > 8000 || maskText(text) != text) {
+    return refusal("denied_local", "Clipboard text is empty, too long, or looks like a secret.");
+  }
+  if (info) {
+    info->target = "Copy text to clipboard (" + std::to_string(text.size()) + " chars)";
+    info->once = false;
+    info->hard = false;
+  }
+  if (!execute) return {};
+  int wn = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), (int)text.size(), nullptr, 0);
+  if (wn <= 0) return refusal("denied_local", "Could not encode clipboard text.");
+  HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, (size_t)(wn + 1) * sizeof(wchar_t));
+  if (!mem) return refusal("denied_local", "Out of memory for clipboard.");
+  wchar_t* dst = static_cast<wchar_t*>(GlobalLock(mem));
+  MultiByteToWideChar(CP_UTF8, 0, text.c_str(), (int)text.size(), dst, wn);
+  dst[wn] = L'\0';
+  GlobalUnlock(mem);
+  if (!OpenClipboard(nullptr)) {
+    GlobalFree(mem);
+    return refusal("denied_local", "Clipboard is busy.");
+  }
+  EmptyClipboard();
+  if (!SetClipboardData(CF_UNICODETEXT, mem)) {
+    CloseClipboard();
+    GlobalFree(mem);
+    return refusal("denied_local", "Could not write to clipboard.");
+  }
+  CloseClipboard();
+  Result res;
+  res.json = "{\"changed\":true,\"action\":\"write\",\"length\":" + std::to_string(text.size()) + "}";
+  return res;
+}
+
+Result waitChange(const std::string& windowId, const std::string& viewId, const std::string& watchText, int timeoutMs, int pollMs, const std::function<bool()>& cancelled) {
+  Com com;
+  int maxMs = std::clamp(timeoutMs > 0 ? timeoutMs : 6000, 500, 20000);
+  int stepMs = std::clamp(pollMs > 0 ? pollMs : 220, 80, 1000);
+  std::string needle = lower(watchText);
+  ULONGLONG start = GetTickCount64();
+  std::string baseline;
+  if (!viewId.empty()) {
+    std::lock_guard<std::mutex> l(g_m);
+    auto it = g_views.find(viewId);
+    if (it != g_views.end()) {
+      for (const auto& s : it->second.identity) baseline += s + "\n";
+    }
+  }
+  if (baseline.empty() && needle.empty()) {
+    auto cur = elements(windowId, "", 120);
+    baseline = cur.json;
+  }
+  while (true) {
+    if (cancelled()) return refusal("stopped", "Stopped while waiting.");
+    auto cur = elements(windowId, "", 120);
+    ULONGLONG elapsed = GetTickCount64() - start;
+    if (cur.code.empty()) {
+      if (!needle.empty()) {
+        if (lower(cur.json).find(needle) != std::string::npos) {
+          Result ok;
+          ok.json = "{\"changed\":true,\"matchedText\":" + jq(watchText) + ",\"elapsedMs\":" + std::to_string(elapsed) + "}";
+          return ok;
+        }
+      } else if (!baseline.empty() && cur.json != baseline) {
+        Result ok;
+        ok.json = "{\"changed\":true,\"elapsedMs\":" + std::to_string(elapsed) + "}";
+        return ok;
+      }
+    }
+    if ((int)elapsed >= maxMs) {
+      Result done;
+      done.json = "{\"changed\":false,\"elapsedMs\":" + std::to_string(elapsed) + "}";
+      return done;
+    }
+    Sleep((DWORD)stepMs);
+  }
 }
 #ifdef SARA_TEST_HOOKS
 std::string policyConformance() {

@@ -1490,6 +1490,296 @@ export const discoveryData ={
       "version": "1.0.0",
       "tool": "radar",
       "contentSha": "7e04d1349c00dec98b81a56031ce1ea0042b740a09a4f63ecb7f901e1240e162"
+    },
+    {
+      "id": "workflow-macro-recorder",
+      "kind": "plugin",
+      "name": "Workflow & Pilot Macro Recorder",
+      "summary": "Save, parameterize, validate and dry-run replay reusable Live Pilot and multi-step workflow recipes locally.",
+      "description": "Local automation recipe library: records parameterized multi-step desktop, browser and tool macros with variable substitution, safety validation against destructive/secret steps, and dry-run plan previews. Never executes actions autonomously.",
+      "status": "tested",
+      "costTier": "local-only",
+      "source": "https://backstagecoding.com/sara/store/",
+      "documentation": "https://backstagecoding.com/sara/store/",
+      "qualification": "Pinned source scope: Verified through real PluginManager staging, explicit trust approval, disabled-by-default install, permission-limited JSON channel execution and disablement for the exact package bytes.",
+      "prerequisites": [
+        "Noetrel >=9.1.0; Node 24+",
+        "Review installation trust and explicitly enable for the intended companion; tool access defaults to Ask."
+      ],
+      "permissions": [
+        "Adds macro tool (Ask)",
+        "Local plugin key-value storage only; no network, no filesystem, no shell and no model calls."
+      ],
+      "limitations": [
+        "Operates only on explicitly supplied inputs; performs no autonomous external posting, fetching or file deletion.",
+        "Local qualification is separate from signed Store shelf publication."
+      ],
+      "cost": "No model or API requests. Local machine resources only.",
+      "privacy": "local",
+      "version": "1.0.0",
+      "tool": "macro",
+      "contentSha": "c363950bd7f9db6dfba9f2dea548ae060928c8af9fc725f5f4bfd89a2c5beec3"
+    },
+    {
+      "id": "media-library-organizer",
+      "kind": "plugin",
+      "name": "Media Library Organizer",
+      "summary": "Parse messy movie/TV/music filenames into Plex/Jellyfin naming standards, spot duplicates and build dry-run rename plans.",
+      "description": "Local dry-run media organizer: parses release tags (resolution, codec, HDR, group, year, SxxExx), outputs clean Plex/Jellyfin/Kodi filenames, flags duplicate titles or older rips and emits reversible rename plans without touching files.",
+      "status": "tested",
+      "costTier": "local-only",
+      "source": "https://backstagecoding.com/sara/store/",
+      "documentation": "https://backstagecoding.com/sara/store/",
+      "qualification": "Pinned source scope: Verified through real PluginManager staging, explicit trust approval, disabled-by-default install, permission-limited JSON channel execution and disablement for the exact package bytes.",
+      "prerequisites": [
+        "Noetrel >=9.1.0; Node 24+",
+        "Review installation trust and explicitly enable for the intended companion; tool access defaults to Ask."
+      ],
+      "permissions": [
+        "Adds media tool (Ask)",
+        "Local plugin key-value storage only; no network, no filesystem, no shell and no model calls."
+      ],
+      "limitations": [
+        "Operates only on explicitly supplied inputs; performs no autonomous external posting, fetching or file deletion.",
+        "Local qualification is separate from signed Store shelf publication."
+      ],
+      "cost": "No model or API requests. Local machine resources only.",
+      "privacy": "local",
+      "version": "1.0.0",
+      "tool": "media",
+      "contentSha": "65bd0e9046408e6493b395137fbe5702e7f959ace8d5eb9743b100011cc65f9f"
+    },
+    {
+      "id": "prompt-benchmark-studio",
+      "kind": "plugin",
+      "name": "Prompt & Model Benchmark Studio",
+      "summary": "Record side-by-side model runs (latency, tok/s, cost, rubric scores), rank winners and export Markdown benchmark tables.",
+      "description": "Local prompt and model evaluation studio: tracks structured benchmark suites and trial runs across local and cloud models, calculates average latency, throughput (tok/s), cost-per-run and rubric scores, detects regressions and renders Markdown scorecards.",
+      "status": "tested",
+      "costTier": "local-only",
+      "source": "https://backstagecoding.com/sara/store/",
+      "documentation": "https://backstagecoding.com/sara/store/",
+      "qualification": "Pinned source scope: Verified through real PluginManager staging, explicit trust approval, disabled-by-default install, permission-limited JSON channel execution and disablement for the exact package bytes.",
+      "prerequisites": [
+        "Noetrel >=9.1.0; Node 24+",
+        "Review installation trust and explicitly enable for the intended companion; tool access defaults to Ask."
+      ],
+      "permissions": [
+        "Adds bench tool (Ask)",
+        "Local plugin key-value storage only; no network, no filesystem, no shell and no model calls."
+      ],
+      "limitations": [
+        "Operates only on explicitly supplied inputs; performs no autonomous external posting, fetching or file deletion.",
+        "Local qualification is separate from signed Store shelf publication."
+      ],
+      "cost": "No model or API requests. Local machine resources only.",
+      "privacy": "local",
+      "version": "1.0.0",
+      "tool": "bench",
+      "contentSha": "7bfa864a6db0e2f733bd991b84e8c11244563b30c45ccfc4fdffae9fc09b8ac1"
+    },
+    {
+      "id": "pdf-ocr-studio",
+      "kind": "plugin",
+      "name": "Document & OCR Structure Studio",
+      "summary": "Extract structured sections, Markdown tables, key-value fields, dates and citation anchors from raw document or OCR text.",
+      "description": "Local document intelligence analyzer: cleans noisy OCR or PDF-extracted text, reconstructs headings and tables, pulls structured key-value metadata (dates, totals, IDs, emails) and generates numbered citation packs with zero external calls.",
+      "status": "tested",
+      "costTier": "local-only",
+      "source": "https://backstagecoding.com/sara/store/",
+      "documentation": "https://backstagecoding.com/sara/store/",
+      "qualification": "Pinned source scope: Verified through real PluginManager staging, explicit trust approval, disabled-by-default install, permission-limited JSON channel execution and disablement for the exact package bytes.",
+      "prerequisites": [
+        "Noetrel >=9.1.0; Node 24+",
+        "Review installation trust and explicitly enable for the intended companion; tool access defaults to Ask."
+      ],
+      "permissions": [
+        "Adds docparse tool (Ask)",
+        "Local plugin key-value storage only; no network, no filesystem, no shell and no model calls."
+      ],
+      "limitations": [
+        "Operates only on explicitly supplied inputs; performs no autonomous external posting, fetching or file deletion.",
+        "Local qualification is separate from signed Store shelf publication."
+      ],
+      "cost": "No model or API requests. Local machine resources only.",
+      "privacy": "local",
+      "version": "1.0.0",
+      "tool": "docparse",
+      "contentSha": "cb42b984b18868f9a73b95baddd678211d14cc3176a6050e906e8d0877acedaa"
+    },
+    {
+      "id": "finance-expense-ledger",
+      "kind": "plugin",
+      "name": "Local Finance & Expense Ledger",
+      "summary": "Categorize CSV/transaction exports 100% locally, detect recurring charges, track budgets and generate tax-category summaries.",
+      "description": "Private personal/small-business expense ledger: ingests pasted CSV rows or structured transactions into bounded local plugin storage, auto-categorizes merchants, spots recurring bills, checks category budgets and exports tax-ready totals with zero cloud sharing.",
+      "status": "tested",
+      "costTier": "local-only",
+      "source": "https://backstagecoding.com/sara/store/",
+      "documentation": "https://backstagecoding.com/sara/store/",
+      "qualification": "Pinned source scope: Verified through real PluginManager staging, explicit trust approval, disabled-by-default install, permission-limited JSON channel execution and disablement for the exact package bytes.",
+      "prerequisites": [
+        "Noetrel >=9.1.0; Node 24+",
+        "Review installation trust and explicitly enable for the intended companion; tool access defaults to Ask."
+      ],
+      "permissions": [
+        "Adds ledger tool (Ask)",
+        "Local plugin key-value storage only; no network, no filesystem, no shell and no model calls."
+      ],
+      "limitations": [
+        "Operates only on explicitly supplied inputs; performs no autonomous external posting, fetching or file deletion.",
+        "Local qualification is separate from signed Store shelf publication."
+      ],
+      "cost": "No model or API requests. Local machine resources only.",
+      "privacy": "local",
+      "version": "1.0.0",
+      "tool": "ledger",
+      "contentSha": "8b0fbd11507ff1891f182f2011214e827dec2d619a16167fd3eb00831cfb8ca6"
+    },
+    {
+      "id": "homelab-ops-desk",
+      "kind": "plugin",
+      "name": "Homelab & Server Ops Desk",
+      "summary": "Lint Docker Compose, systemd and reverse-proxy configs for port conflicts, 0.0.0.0 exposure, missing restarts and DR gaps.",
+      "description": "Local homelab and self-hosting ops auditor: inspects pasted Docker Compose, systemd unit and nginx/Caddy snippets for host port collisions, unguarded 0.0.0.0 binds, missing restart/healthcheck/memory policies, privileged containers and disaster-recovery readiness.",
+      "status": "tested",
+      "costTier": "local-only",
+      "source": "https://backstagecoding.com/sara/store/",
+      "documentation": "https://backstagecoding.com/sara/store/",
+      "qualification": "Pinned source scope: Verified through real PluginManager staging, explicit trust approval, disabled-by-default install, permission-limited JSON channel execution and disablement for the exact package bytes.",
+      "prerequisites": [
+        "Noetrel >=9.1.0; Node 24+",
+        "Review installation trust and explicitly enable for the intended companion; tool access defaults to Ask."
+      ],
+      "permissions": [
+        "Adds homelab tool (Ask)",
+        "Local plugin key-value storage only; no network, no filesystem, no shell and no model calls."
+      ],
+      "limitations": [
+        "Operates only on explicitly supplied inputs; performs no autonomous external posting, fetching or file deletion.",
+        "Local qualification is separate from signed Store shelf publication."
+      ],
+      "cost": "No model or API requests. Local machine resources only.",
+      "privacy": "local",
+      "version": "1.0.0",
+      "tool": "homelab",
+      "contentSha": "05c1c212297522f004e1889b9870f2e80478e2bf24bb131ab01fa4de5062dafd"
+    },
+    {
+      "id": "privacy-pii-redactor",
+      "kind": "plugin",
+      "name": "Privacy & PII Redactor",
+      "summary": "Scan logs, CSVs, diffs and notes for PII and secrets (emails, phones, SSNs, cards, keys, JWTs) and output redacted text.",
+      "description": "Local privacy sanitizer: detects emails, phone numbers, US SSNs, credit-card numbers (Luhn-checked), bearer tokens, API keys, JWTs and IPv4 addresses in pasted text or logs, producing a clean redacted copy and typed category counts with zero network access.",
+      "status": "tested",
+      "costTier": "local-only",
+      "source": "https://backstagecoding.com/sara/store/",
+      "documentation": "https://backstagecoding.com/sara/store/",
+      "qualification": "Pinned source scope: Verified through real PluginManager staging, explicit trust approval, disabled-by-default install, permission-limited JSON channel execution and disablement for the exact package bytes.",
+      "prerequisites": [
+        "Noetrel >=9.1.0; Node 24+",
+        "Review installation trust and explicitly enable for the intended companion; tool access defaults to Ask."
+      ],
+      "permissions": [
+        "Adds redact tool (Ask)",
+        "Local plugin key-value storage only; no network, no filesystem, no shell and no model calls."
+      ],
+      "limitations": [
+        "Operates only on explicitly supplied inputs; performs no autonomous external posting, fetching or file deletion.",
+        "Local qualification is separate from signed Store shelf publication."
+      ],
+      "cost": "No model or API requests. Local machine resources only.",
+      "privacy": "local",
+      "version": "1.0.0",
+      "tool": "redact",
+      "contentSha": "d503ebe8fbe37d1b93964bc8a20bcfa06b95a3e1ef292f83448a7fdb0f86af9b"
+    },
+    {
+      "id": "seo-content-auditor",
+      "kind": "plugin",
+      "name": "SEO & Content Quality Auditor",
+      "summary": "Audit HTML or Markdown pages for title/meta lengths, OpenGraph/JSON-LD tags, H1-H6 hierarchy, alt text and readability.",
+      "description": "Local SEO and editorial checker: inspects supplied HTML or Markdown for title and meta-description lengths, OpenGraph/canonical tags, heading hierarchy, missing image alt attributes, link hygiene, JSON-LD presence and Flesch-style readability score.",
+      "status": "tested",
+      "costTier": "local-only",
+      "source": "https://backstagecoding.com/sara/store/",
+      "documentation": "https://backstagecoding.com/sara/store/",
+      "qualification": "Pinned source scope: Verified through real PluginManager staging, explicit trust approval, disabled-by-default install, permission-limited JSON channel execution and disablement for the exact package bytes.",
+      "prerequisites": [
+        "Noetrel >=9.1.0; Node 24+",
+        "Review installation trust and explicitly enable for the intended companion; tool access defaults to Ask."
+      ],
+      "permissions": [
+        "Adds seo tool (Ask)",
+        "Local plugin key-value storage only; no network, no filesystem, no shell and no model calls."
+      ],
+      "limitations": [
+        "Operates only on explicitly supplied inputs; performs no autonomous external posting, fetching or file deletion.",
+        "Local qualification is separate from signed Store shelf publication."
+      ],
+      "cost": "No model or API requests. Local machine resources only.",
+      "privacy": "local",
+      "version": "1.0.0",
+      "tool": "seo",
+      "contentSha": "82ca43d258feabae3df1c49a46990cdf2dea3207bf2099c5f493b6952ada7301"
+    },
+    {
+      "id": "knowledge-flashcard-forge",
+      "kind": "plugin",
+      "name": "Knowledge & Flashcard Forge",
+      "summary": "Build SM-2 spaced-repetition flashcard decks from notes, track review schedules and export Anki TSV or Markdown.",
+      "description": "Local spaced-repetition learning engine: stores flashcards by deck in bounded plugin storage, updates ease factor and next review interval using the SM-2 algorithm, surfaces due cards and exports Anki-compatible TSV or Markdown study guides.",
+      "status": "tested",
+      "costTier": "local-only",
+      "source": "https://backstagecoding.com/sara/store/",
+      "documentation": "https://backstagecoding.com/sara/store/",
+      "qualification": "Pinned source scope: Verified through real PluginManager staging, explicit trust approval, disabled-by-default install, permission-limited JSON channel execution and disablement for the exact package bytes.",
+      "prerequisites": [
+        "Noetrel >=9.1.0; Node 24+",
+        "Review installation trust and explicitly enable for the intended companion; tool access defaults to Ask."
+      ],
+      "permissions": [
+        "Adds flashcards tool (Ask)",
+        "Local plugin key-value storage only; no network, no filesystem, no shell and no model calls."
+      ],
+      "limitations": [
+        "Operates only on explicitly supplied inputs; performs no autonomous external posting, fetching or file deletion.",
+        "Local qualification is separate from signed Store shelf publication."
+      ],
+      "cost": "No model or API requests. Local machine resources only.",
+      "privacy": "local",
+      "version": "1.0.0",
+      "tool": "flashcards",
+      "contentSha": "e8f356282b08543f3ca87e23c05b6fe067646930ea5d913acbbe493db04f78df"
+    },
+    {
+      "id": "git-changelog-storyteller",
+      "kind": "plugin",
+      "name": "Git Changelog & Release Storyteller",
+      "summary": "Turn raw git commit lists into Keep-a-Changelog release notes, breaking-change alerts and stakeholder launch summaries.",
+      "description": "Local release-notes composer: parses Conventional Commits or raw commit lines into grouped Keep-a-Changelog Markdown (Features, Fixes, Security, Performance, Breaking Changes), computes the recommended next semver bump and drafts concise launch notes.",
+      "status": "tested",
+      "costTier": "local-only",
+      "source": "https://backstagecoding.com/sara/store/",
+      "documentation": "https://backstagecoding.com/sara/store/",
+      "qualification": "Pinned source scope: Verified through real PluginManager staging, explicit trust approval, disabled-by-default install, permission-limited JSON channel execution and disablement for the exact package bytes.",
+      "prerequisites": [
+        "Noetrel >=9.1.0; Node 24+",
+        "Review installation trust and explicitly enable for the intended companion; tool access defaults to Ask."
+      ],
+      "permissions": [
+        "Adds changelog tool (Ask)",
+        "Local plugin key-value storage only; no network, no filesystem, no shell and no model calls."
+      ],
+      "limitations": [
+        "Operates only on explicitly supplied inputs; performs no autonomous external posting, fetching or file deletion.",
+        "Local qualification is separate from signed Store shelf publication."
+      ],
+      "cost": "No model or API requests. Local machine resources only.",
+      "privacy": "local",
+      "version": "1.0.0",
+      "tool": "changelog",
+      "contentSha": "0a108d8f44143ffbf1c35e2d69f384bd0bd4fe3bc61d873bd6708082c5556beb"
     }
   ],
   "investigations": [

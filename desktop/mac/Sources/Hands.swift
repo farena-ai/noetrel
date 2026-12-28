@@ -1182,15 +1182,17 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
                                    "d.screens", "d.windows", "d.shot", "d.elements",
                                    // Phase 93 (CU6): supervised desktop input.
                                    "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "c.endTask",
+                                   // 9.1.0 Live Pilot: click-through overlays, local change waits, window/clipboard control & batching.
+                                   "d.annotate", "d.clearAnnotations", "d.waitChange", "d.windowManage", "d.clipboard", "d.batch",
                                    // Phase 94 (CU7): the read-only check-up (HandsCheckup.swift). No s.apply in this build:
                                    // check-up changes are made by the person (Sara says where).
                                    "s.check",
                                    // N5 (Mac parity): the person's own tabs (AppleScript), files (read only), approved commands.
                                    "d.tabs", "d.tabswitch", "f.list", "f.read", "c.run", "c.open"]
   /// Ops that act: they count against the input rate limit and stop when the person takes over.
-  static let inputOps: Set<String> = ["b.click", "b.type", "b.select", "b.keys", "b.scroll", "b.upload", "b.login", "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "d.tabswitch"]
+  static let inputOps: Set<String> = ["b.click", "b.type", "b.select", "b.keys", "b.scroll", "b.upload", "b.login", "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "d.tabswitch", "d.windowManage", "d.clipboard", "d.batch"]
   /// Phase 90: ops that wait for the person (the consent panel, "Your turn"): up to 10 minutes.
-  static let waitingOps: Set<String> = ["b.saveLogin", "b.yourTurn", "b.unlock", "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "d.tabswitch", "c.run", "c.open"]
+  static let waitingOps: Set<String> = ["b.saveLogin", "b.yourTurn", "b.unlock", "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "d.windowManage", "d.clipboard", "d.batch", "d.tabswitch", "c.run", "c.open"]
   /// Phase 91: the owner's password managers on this Mac.
   let pm = HandsManagers()
   /// Phase 90: Touch ID before a saved login is used (off by default).
@@ -1723,12 +1725,62 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
   /// Phase 92: d.screens / d.windows / d.shot / d.elements, with HandsScreen's rules.
   private func desktopOp(id: String, op: String, _ a: [String: Any], cancel: HandsCancel) throws -> [String: Any] {
     guard desktop else { throw HandsOpError(code: "denied_local", message: "\"The whole screen\" is off on this Mac: only the person here can switch it on, in the \(appBrand) app.") }
+    if op == "d.annotate" {
+      let vid = a["viewId"] as? String
+      let raw = a["annotations"] as? [[String: Any]] ?? []
+      var items: [PilotOverlayItem] = []
+      for o in raw.prefix(12) {
+        let kind = o["kind"] as? String ?? "box"
+        let (sx, sy, sw, sh) = HandsScreen.mapRectToScreen(viewId: vid, x: (o["x"] as? NSNumber)?.doubleValue ?? 0, y: (o["y"] as? NSNumber)?.doubleValue ?? 0, w: (o["w"] as? NSNumber)?.doubleValue ?? 44, h: (o["h"] as? NSNumber)?.doubleValue ?? 44)
+        let (tx, ty) = o["toX"] != nil && o["toY"] != nil ? HandsScreen.mapPointToScreen(viewId: vid, x: (o["toX"] as? NSNumber)?.doubleValue ?? 0, y: (o["toY"] as? NSNumber)?.doubleValue ?? 0) : (CGFloat(0), CGFloat(0))
+        let label = handsMask(String((o["label"] as? String ?? "").prefix(140)))
+        let step = (o["step"] as? NSNumber)?.intValue ?? 0
+        let color = HandsOverlay.parseHexColor(o["color"] as? String)
+        items.append(PilotOverlayItem(kind: kind, x: sx, y: sy, w: sw, h: sh, toX: tx, toY: ty, label: label, step: step, color: color))
+      }
+      let ttlMs = max(1000, min(60_000, a["ttlMs"] as? Int ?? 12_000))
+      HandsOverlay.shared.show(items, ttlMs: ttlMs)
+      localLog("d.annotate", "showed \(items.count) screen overlay(s)", "")
+      return ["ok": true, "count": items.count, "ttlMs": ttlMs]
+    }
+    if op == "d.clearAnnotations" {
+      HandsOverlay.shared.clear()
+      return ["ok": true]
+    }
+    if op == "d.waitChange" {
+      return try HandsScreen.waitChange(a, cancelled: { cancel.isSet || self.stopping || !self.desktop })
+    }
+    if op == "d.clipboard", (a["action"] as? String ?? "read") == "read" {
+      localLog("d.clipboard", "read clipboard (secret-masked)", "")
+      return HandsScreen.clipboardRead()
+    }
     if Hands.inputOps.contains(op) {
       guard let url = URLComponents(string: server), url.scheme == "https" || ["localhost", "127.0.0.1", "::1", "[::1]"].contains(url.host ?? "") else { throw HandsScreen.denied("Desktop input is refused over an unencrypted connection unless it is loopback.") }
       guard hotkeyOk else { throw HandsScreen.denied("The global Stop shortcut is unavailable. Desktop input stays off until it is available.") }
       guard let tap = desktopTap, CGEvent.tapIsEnabled(tap: tap) else { throw HandsOpError(code: "perm_missing", message: "Desktop input monitoring is unavailable. Allow Sara in System Settings → Privacy & Security → Accessibility (and Input Monitoring if macOS asks), then reopen Sara.") }
       var action = a
-      let info = try HandsScreen.inspectInput(op, action)
+      let info: (summary: String, once: Bool)
+      if op == "d.windowManage" {
+        let w = try HandsScreen.windowManage(action, execute: false)
+        info = (w.summary, w.once)
+      } else if op == "d.clipboard" {
+        let c = try HandsScreen.clipboardWrite(action["text"] as? String ?? "", execute: false)
+        info = (c.summary, c.once)
+      } else if op == "d.batch" {
+        let steps = action["steps"] as? [[String: Any]] ?? []
+        guard !steps.isEmpty, steps.count <= 8 else { throw HandsScreen.denied("Batch must contain 1 to 8 steps.") }
+        var anyOnce = false
+        for st in steps {
+          let sop = st["op"] as? String ?? ""
+          if sop == "d.annotate" || sop == "d.waitChange" { continue }
+          var sub = action; for (k, v) in st { sub[k] = v }
+          let si = try HandsScreen.inspectInput(sop, sub)
+          if si.once { anyOnce = true }
+        }
+        info = ("Live Pilot batch (\(steps.count) steps)", anyOnce)
+      } else {
+        info = try HandsScreen.inspectInput(op, action)
+      }
       lock.lock()
       desktopGrants = desktopGrants.filter { Date().timeIntervalSince($0.value) < 15 * 60 }
       let taskName = String((a["task"] as? String ?? "").prefix(160))
@@ -1750,11 +1802,43 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
         lock.lock(); desktopApproving = false; lock.unlock()
         sendText(jsonText(["t": "ev", "kind": "local_approval", "allowed": answer > 0]))
         guard answer > 0, !cancel.isSet else { throw HandsScreen.denied("The person at this computer did not approve that action.") }
-        if op != "d.launch" { try HandsScreen.refreshApproved(&action, operation: op) }
+        if op != "d.launch" && op != "d.windowManage" && op != "d.clipboard" && op != "d.batch" { try HandsScreen.refreshApproved(&action, operation: op) }
         if answer == 2 { lock.lock(); desktopGrants[taskName] = Date(); lock.unlock() }
         if answer == 3 && !allKey.isEmpty { lock.lock(); allGrants[allKey] = Date().addingTimeInterval(Hands.allowAllSeconds(a["allowAllMs"])); lock.unlock(); localLog("allowall", "Always allow everything", allKey) }
       }
-      let result = try HandsScreen.input(op, action, cancelled: { self.lock.lock(); defer { self.lock.unlock() }; return cancel.isSet || self.paused || self.stopping || !self.desktop })
+      let isCancelled: () -> Bool = { self.lock.lock(); defer { self.lock.unlock() }; return cancel.isSet || self.paused || self.stopping || !self.desktop }
+      let result: [String: Any]
+      if op == "d.windowManage" {
+        result = try HandsScreen.windowManage(action, execute: true).result
+      } else if op == "d.clipboard" {
+        result = try HandsScreen.clipboardWrite(action["text"] as? String ?? "", execute: true).result
+      } else if op == "d.batch" {
+        let steps = action["steps"] as? [[String: Any]] ?? []
+        let delayMs = max(0, min(1000, action["stepDelayMs"] as? Int ?? 150))
+        let reticle = action["autoReticle"] as? Bool == true
+        var completed = 0
+        for st in steps {
+          if isCancelled() { HandsOverlay.shared.clear(); throw HandsOpError(code: "stopped", message: "Stopped during Live Pilot batch.") }
+          let sop = st["op"] as? String ?? ""
+          if sop == "d.waitChange" {
+            _ = try HandsScreen.waitChange(st, cancelled: isCancelled)
+            completed += 1; continue
+          }
+          if sop == "d.annotate" { completed += 1; continue }
+          if reticle, let x = (st["x"] as? NSNumber)?.doubleValue, let y = (st["y"] as? NSNumber)?.doubleValue {
+            let (sx, sy) = HandsScreen.mapPointToScreen(viewId: action["viewId"] as? String, x: x, y: y)
+            HandsOverlay.shared.show([PilotOverlayItem(kind: "reticle", x: sx, y: sy, w: 0, h: 0, toX: 0, toY: 0, label: "", step: 0, color: HandsOverlay.parseHexColor(nil))], ttlMs: 1500)
+          }
+          var sub = action; for (k, v) in st { sub[k] = v }
+          _ = try HandsScreen.input(sop, sub, cancelled: isCancelled)
+          completed += 1
+          if delayMs > 0 { Thread.sleep(forTimeInterval: Double(delayMs) / 1000.0) }
+        }
+        HandsOverlay.shared.clear()
+        result = ["changed": true, "completed": completed, "total": steps.count]
+      } else {
+        result = try HandsScreen.input(op, action, cancelled: isCancelled)
+      }
       localLog(op, info.summary, taskName)
       return result
     }

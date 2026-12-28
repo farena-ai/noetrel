@@ -471,6 +471,29 @@
       <!-- T101 (C5): the stricter kind: nothing of it is written anywhere (src/never-stored.ts). -->
       <div id="never-bar" class="offrecord-bar never-bar" hidden>🕶 <strong>Never stored.</strong> Nothing of this chat is written anywhere: no memory, no title, no log line. It lives only while it's open. No tools or photos here. <button id="never-end" type="button" class="ghost small">Close it now</button></div>
       <div id="hf-banner" class="hf-banner" role="status" hidden><span class="cu-badge-dot" aria-hidden="true"></span><span id="hf-text" class="hf-text"></span> <button id="hf-log" type="button" class="ghost small">Steps</button> <button id="hf-stop" type="button" class="danger small">Stop</button> <button id="hf-hide" class="ghost small bar-hide" type="button" aria-label="Dismiss" title="Dismiss">×</button><ol id="hf-steps" class="hf-steps" hidden></ol></div>
+      <!-- 9.1.0 Live Pilot ("Skydive"): Guide Me / Execute toggle, speed selector & live voice/text mid-task steering. -->
+      <div id="pilot-bar" class="pilot-bar" role="region" aria-label="Live Pilot controls" hidden>
+        <div class="pilot-controls">
+          <span class="pilot-label">Live Pilot</span>
+          <div class="pilot-seg" role="group" aria-label="Pilot mode">
+            <button id="pilot-mode-guide" type="button" class="ghost small" aria-pressed="false" title="Highlight & point on screen without clicking">Guide Me</button>
+            <button id="pilot-mode-exec" type="button" class="ghost small is-active" aria-pressed="true" title="Act directly on your desktop">Execute</button>
+          </div>
+          <select id="pilot-speed" class="pilot-speed" aria-label="Pilot speed">
+            <option value="careful">Careful</option>
+            <option value="default" selected>Default</option>
+            <option value="fast">Fast</option>
+            <option value="turbo">Turbo</option>
+          </select>
+          <button id="pilot-clear" type="button" class="ghost small" hidden>Clear overlays</button>
+          <span id="pilot-status" class="pilot-status muted small" role="status"></span>
+        </div>
+        <form id="pilot-steer-form" class="pilot-steer-form">
+          <input id="pilot-steer-input" type="text" placeholder="Steer live mid-task (e.g. 'pick the second tab', 'switch to guide mode', 'stop')…" autocomplete="off" />
+          <button id="pilot-steer-mic" type="button" class="ghost small" title="Speak a live mid-task redirect" aria-label="Voice steer">Mic</button>
+          <button type="submit" class="ghost small">Steer</button>
+        </form>
+      </div>
       <!-- W0.7: Always allow everything is on (web/always-allow.js). -->
       <details id="alw-status-chip" class="alw-chip" hidden><summary id="alw-chip-label"></summary><div><span id="alw-banner-text"></span> <button id="alw-banner-off" type="button" class="ghost small">Turn off</button></div></details>
       <div id="cu-badge" class="cu-badge" role="status" hidden><span class="cu-badge-dot" aria-hidden="true"></span><span id="cu-badge-text" class="cu-badge-text"></span> <button id="cu-badge-stop" type="button" class="danger small">Stop</button> <button id="cu-badge-hide" class="ghost small bar-hide" type="button" aria-label="Dismiss" title="Dismiss">×</button></div>

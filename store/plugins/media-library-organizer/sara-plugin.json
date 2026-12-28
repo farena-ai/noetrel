@@ -1,0 +1,57 @@
+{
+  "manifest": 1,
+  "id": "media-library-organizer",
+  "name": "Media Library Organizer",
+  "version": "1.0.0",
+  "description": "Local dry-run media organizer: parses release tags (resolution, codec, HDR, group, year, SxxExx), outputs clean Plex/Jellyfin/Kodi filenames, flags duplicate titles or older rips and emits reversible rename plans without touching files.",
+  "author": "Noetrel team",
+  "license": "MIT",
+  "sara": ">=9.0.0",
+  "main": "main.mjs",
+  "permissions": {
+    "hooks": [],
+    "tools": [
+      "media"
+    ],
+    "callTools": [],
+    "network": [],
+    "files": {
+      "read": [
+        "none"
+      ],
+      "write": [
+        "none"
+      ]
+    },
+    "settings": false,
+    "cards": true,
+    "bridges": [],
+    "model": {
+      "callsPerDay": 0,
+      "tokensPerDay": 0
+    },
+    "memory": "none"
+  },
+  "i18n": {
+    "es": {
+      "Media Library Organizer": "Organizador de biblioteca multimedia",
+      "Local dry-run media organizer: parses release tags (resolution, codec, HDR, group, year, SxxExx), outputs clean Plex/Jellyfin/Kodi filenames, flags duplicate titles or older rips and emits reversible rename plans without touching files.": "Organizador multimedia local en simulación: analiza etiquetas de lanzamiento (resolución, códec, HDR, año, SxxExx), genera nombres limpios para Plex/Jellyfin/Kodi, señala duplicados y produce planes reversibles sin tocar archivos."
+    },
+    "fr": {
+      "Media Library Organizer": "Organiseur de médiathèque",
+      "Local dry-run media organizer: parses release tags (resolution, codec, HDR, group, year, SxxExx), outputs clean Plex/Jellyfin/Kodi filenames, flags duplicate titles or older rips and emits reversible rename plans without touching files.": "Organiseur multimédia local en simulation : analyse les balises de release (résolution, codec, HDR, année, SxxExx), génère des noms propres Plex/Jellyfin/Kodi, détecte les doublons et produit des plans réversibles sans modifier de fichiers."
+    },
+    "de": {
+      "Media Library Organizer": "Mediathek-Organizer",
+      "Local dry-run media organizer: parses release tags (resolution, codec, HDR, group, year, SxxExx), outputs clean Plex/Jellyfin/Kodi filenames, flags duplicate titles or older rips and emits reversible rename plans without touching files.": "Lokaler Trockenlauf-Medienorganizer: erkennt Release-Tags (Auflösung, Codec, HDR, Jahr, SxxExx), erzeugt saubere Plex/Jellyfin/Kodi-Dateinamen, markiert Duplikate und erstellt umkehrbare Umbenennungspläne ohne Dateien anzufassen."
+    },
+    "pt-BR": {
+      "Media Library Organizer": "Organizador de Biblioteca de Mídia",
+      "Local dry-run media organizer: parses release tags (resolution, codec, HDR, group, year, SxxExx), outputs clean Plex/Jellyfin/Kodi filenames, flags duplicate titles or older rips and emits reversible rename plans without touching files.": "Organizador de mídia local em simulação: analisa tags de release (resolução, codec, HDR, ano, SxxExx), gera nomes limpos no padrão Plex/Jellyfin/Kodi, aponta duplicatas e cria planos reversíveis sem tocar em arquivos."
+    },
+    "it": {
+      "Media Library Organizer": "Organizzatore Libreria Multimediale",
+      "Local dry-run media organizer: parses release tags (resolution, codec, HDR, group, year, SxxExx), outputs clean Plex/Jellyfin/Kodi filenames, flags duplicate titles or older rips and emits reversible rename plans without touching files.": "Organizzatore multimediale locale in simulazione: analizza i tag di release (risoluzione, codec, HDR, anno, SxxExx), genera nomi puliti Plex/Jellyfin/Kodi, individua duplicati e produce piani reversibili senza toccare i file."
+    }
+  }
+}

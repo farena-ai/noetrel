@@ -273,6 +273,9 @@ CANDIDATE_PLUGINS=(
   test-doctor flaky-test-lab documentation-doctor release-readiness repository-onboarding
   deep-research-workbench trace-observability diagram-studio workspace-hygiene
   meeting-action-extractor social-content-publisher subscription-drift-radar
+  workflow-macro-recorder media-library-organizer prompt-benchmark-studio pdf-ocr-studio
+  finance-expense-ledger homelab-ops-desk privacy-pii-redactor seo-content-auditor
+  knowledge-flashcard-forge git-changelog-storyteller
 )
 rm -rf "${APP_DIR:?}/store/plugins"
 mkdir -p "$APP_DIR/store/plugins"

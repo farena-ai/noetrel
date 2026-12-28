@@ -28,9 +28,18 @@ export interface OwnerCheck {
 }
 
 /** Newest first in the app; every release here has at least one item (test/u1check-owner-checks). */
-export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0', '3.67.0', '3.68.0', '3.69.0', '3.70.0', '3.71.0', '3.78.0', '6.1.0', '6.2.0', '6.3.0', '6.4.0', '6.10.0', '7.3.0', '7.10.0', '7.12.6', '7.15.1', '7.16.0', '7.16.1', '7.16.2', '7.17.0', '7.18.0', '8.3.3', '8.4.0', '8.5.0', '9.0.0', '9.0.1', '9.0.2', '9.0.3'];
+export const CHECK_RELEASES = ['3.15.0', '3.16.0', '3.17.0', '3.18.0', '3.18.1', '3.18.2', '3.19.0', '3.20.0', '3.21.0', '3.22.0', '3.22.1', '3.23.0', '3.24.0', '3.31.0', '3.32.0', '3.33.0', '3.34.0', '3.35.0', '3.36.0', '3.43.0', '3.47.0', '3.48.0', '3.50.0', '3.52.0', '3.53.0', '3.54.0', '3.55.0', '3.56.0', '3.57.0', '3.58.0', '3.59.0', '3.60.0', '3.61.0', '3.62.0', '3.63.0', '3.64.0', '3.65.0', '3.66.0', '3.67.0', '3.68.0', '3.69.0', '3.70.0', '3.71.0', '3.78.0', '6.1.0', '6.2.0', '6.3.0', '6.4.0', '6.10.0', '7.3.0', '7.10.0', '7.12.6', '7.15.1', '7.16.0', '7.16.1', '7.16.2', '7.17.0', '7.18.0', '8.3.3', '8.4.0', '8.5.0', '9.0.0', '9.0.1', '9.0.2', '9.0.3', '9.1.0'];
 
 export const CHECKS: OwnerCheck[] = [
+  {
+    id: 'live-pilot-mcp-plugins-910', release: '9.1.0', title: en('Try Live Pilot overlays, 52 MCP servers and 10 new plugins'),
+    view: '#view=settings:co-computer',
+    steps: [
+      en('Connect a desktop app, toggle Guide Me vs Execute mode in the Live Pilot bar, highlight a button without clicking, and test live mid-task steering.'),
+      en('Open Settings → Other programs (MCP) to filter the 52-server catalog and Settings → Plugins to review the 10 new MIT local Power Plugins.'),
+    ],
+    expect: en('Click-through overlays draw directly on screen without stealing focus or screenshots, live steers redirect mid-run, and all 52 MCP servers and 56 plugins are discoverable.'),
+  },
   {
     id: 'discord-blueprint-sara1001-903', release: '9.0.3', title: en('Verify Discord reactions, room flow and local setup'),
     view: '#view=settings:co-discord',

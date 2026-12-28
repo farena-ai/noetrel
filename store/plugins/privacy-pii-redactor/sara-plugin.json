@@ -1,0 +1,57 @@
+{
+  "manifest": 1,
+  "id": "privacy-pii-redactor",
+  "name": "Privacy & PII Redactor",
+  "version": "1.0.0",
+  "description": "Local privacy sanitizer: detects emails, phone numbers, US SSNs, credit-card numbers (Luhn-checked), bearer tokens, API keys, JWTs and IPv4 addresses in pasted text or logs, producing a clean redacted copy and typed category counts with zero network access.",
+  "author": "Noetrel team",
+  "license": "MIT",
+  "sara": ">=9.0.0",
+  "main": "main.mjs",
+  "permissions": {
+    "hooks": [],
+    "tools": [
+      "redact"
+    ],
+    "callTools": [],
+    "network": [],
+    "files": {
+      "read": [
+        "none"
+      ],
+      "write": [
+        "none"
+      ]
+    },
+    "settings": false,
+    "cards": true,
+    "bridges": [],
+    "model": {
+      "callsPerDay": 0,
+      "tokensPerDay": 0
+    },
+    "memory": "none"
+  },
+  "i18n": {
+    "es": {
+      "Privacy & PII Redactor": "Redactor de privacidad y PII",
+      "Local privacy sanitizer: detects emails, phone numbers, US SSNs, credit-card numbers (Luhn-checked), bearer tokens, API keys, JWTs and IPv4 addresses in pasted text or logs, producing a clean redacted copy and typed category counts with zero network access.": "Sanitizador local de privacidad: detecta correos, teléfonos, SSN, tarjetas (verificadas con Luhn), tokens, claves API, JWT e IPs en texto o logs pegados, devolviendo una copia segura y conteos por categoría sin internet."
+    },
+    "fr": {
+      "Privacy & PII Redactor": "Rédacteur Confidentialité & PII",
+      "Local privacy sanitizer: detects emails, phone numbers, US SSNs, credit-card numbers (Luhn-checked), bearer tokens, API keys, JWTs and IPv4 addresses in pasted text or logs, producing a clean redacted copy and typed category counts with zero network access.": "Nettoyeur local de confidentialité : détecte e-mails, téléphones, numéros SSN, cartes bancaires (Luhn), jetons, clés API, JWT et adresses IP dans vos textes ou logs, produisant une copie anonymisée hors ligne."
+    },
+    "de": {
+      "Privacy & PII Redactor": "Datenschutz- & PII-Schwärzer",
+      "Local privacy sanitizer: detects emails, phone numbers, US SSNs, credit-card numbers (Luhn-checked), bearer tokens, API keys, JWTs and IPv4 addresses in pasted text or logs, producing a clean redacted copy and typed category counts with zero network access.": "Lokaler Datenschutz-Bereiniger: erkennt E-Mail-Adressen, Telefonnummern, SSNs, Kreditkarten (Luhn-geprüft), API-Keys, JWTs und IP-Adressen in Texten oder Logs und erzeugt eine sicher geschwärzte Kopie komplett lokal."
+    },
+    "pt-BR": {
+      "Privacy & PII Redactor": "Redator de Privacidade e PII",
+      "Local privacy sanitizer: detects emails, phone numbers, US SSNs, credit-card numbers (Luhn-checked), bearer tokens, API keys, JWTs and IPv4 addresses in pasted text or logs, producing a clean redacted copy and typed category counts with zero network access.": "Higienizador local de privacidade: detecta e-mails, telefones, SSNs, cartões (Luhn), tokens, chaves de API, JWTs e IPs em textos ou logs, devolvendo uma cópia segura anonimizada sem acesso à rede."
+    },
+    "it": {
+      "Privacy & PII Redactor": "Oscuratore Privacy & PII",
+      "Local privacy sanitizer: detects emails, phone numbers, US SSNs, credit-card numbers (Luhn-checked), bearer tokens, API keys, JWTs and IPv4 addresses in pasted text or logs, producing a clean redacted copy and typed category counts with zero network access.": "Sanificatore locale per la privacy: rileva email, numeri di telefono, SSN, carte di credito (Luhn), token, chiavi API, JWT e indirizzi IP in testi o log, producendo una copia oscurata e sicura offline."
+    }
+  }
+}

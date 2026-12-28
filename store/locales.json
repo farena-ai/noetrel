@@ -1937,6 +1937,226 @@
     "summary": "Traccia SaaS e bollette ricorrenti, rileva rincari silenziosi, segnala categorie duplicate e calcola i risparmi annuali.",
     "description": "Radar locale delle spese ricorrenti: mantiene un registro personale di SaaS e bollette nell’archivio del plugin, rileva aumenti di prezzo tra cicli, segnala sovrapposizioni di categoria, evidenzia i prossimi rinnovi e calcola la spesa mensile/annuale."
    }
+  },
+  "workflow-macro-recorder": {
+   "es": {
+    "summary": "Guarda, parametriza, valida y simula recetas reutilizables de Live Pilot y flujos multipaso en local.",
+    "description": "Biblioteca local de recetas de automatización: guarda macros multipaso parametrizadas de escritorio, navegador y herramientas con sustitución de variables, validación de seguridad y vista previa en seco. Nunca ejecuta acciones sin permiso."
+   },
+   "fr": {
+    "summary": "Enregistrez, paramétrez, validez et simulez des recettes Live Pilot et workflows multi-étapes en local.",
+    "description": "Bibliothèque locale de recettes d’automatisation : enregistre des macros multi-étapes paramétrées (bureau, navigateur, outils) avec variables, contrôle de sécurité et prévisualisation à blanc. N’exécute jamais d’action seul."
+   },
+   "de": {
+    "summary": "Speichere, parametrisiere, prüfe und simuliere wiederverwendbare Live-Pilot- und mehrstufige Workflow-Rezepte lokal.",
+    "description": "Lokale Automatisierungs-Rezeptbibliothek: speichert parametrisierte Desktop-, Browser- und Tool-Makros mit Variablenersetzung, Sicherheitsprüfung gegen riskante Schritte und Trockenlauf-Vorschau. Führt niemals autonom Aktionen aus."
+   },
+   "pt-BR": {
+    "summary": "Salve, parametrize, valide e simule receitas reutilizáveis do Live Pilot e fluxos em várias etapas localmente.",
+    "description": "Biblioteca local de receitas de automação: grava macros parametrizadas de desktop, navegador e ferramentas com substituição de variáveis, validação de segurança e pré-visualização em simulação. Nunca executa ações sozinho."
+   },
+   "it": {
+    "summary": "Salva, parametrizza, valida e simula localmente ricette Live Pilot e flussi multi-step riutilizzabili.",
+    "description": "Libreria locale di ricette di automazione: registra macro parametrizzate per desktop, browser e strumenti con sostituzione di variabili, controllo di sicurezza e anteprima in simulazione. Non esegue mai azioni in autonomia."
+   }
+  },
+  "media-library-organizer": {
+   "es": {
+    "summary": "Normaliza nombres de películas, series y música al estándar Plex/Jellyfin, detecta duplicados y crea planes en seco.",
+    "description": "Organizador multimedia local en simulación: analiza etiquetas de lanzamiento (resolución, códec, HDR, año, SxxExx), genera nombres limpios para Plex/Jellyfin/Kodi, señala duplicados y produce planes reversibles sin tocar archivos."
+   },
+   "fr": {
+    "summary": "Normalisez les noms de films, séries et musiques selon Plex/Jellyfin, repérez les doublons et créez des plans à blanc.",
+    "description": "Organiseur multimédia local en simulation : analyse les balises de release (résolution, codec, HDR, année, SxxExx), génère des noms propres Plex/Jellyfin/Kodi, détecte les doublons et produit des plans réversibles sans modifier de fichiers."
+   },
+   "de": {
+    "summary": "Normalisiere Film-, Serien- und Musikdateinamen nach Plex/Jellyfin-Standard, finde Duplikate und erstelle Trockenlauf-Pläne.",
+    "description": "Lokaler Trockenlauf-Medienorganizer: erkennt Release-Tags (Auflösung, Codec, HDR, Jahr, SxxExx), erzeugt saubere Plex/Jellyfin/Kodi-Dateinamen, markiert Duplikate und erstellt umkehrbare Umbenennungspläne ohne Dateien anzufassen."
+   },
+   "pt-BR": {
+    "summary": "Padronize nomes de filmes, séries e músicas para Plex/Jellyfin, encontre duplicatas e gere planos de renomeação em simulação.",
+    "description": "Organizador de mídia local em simulação: analisa tags de release (resolução, codec, HDR, ano, SxxExx), gera nomes limpos no padrão Plex/Jellyfin/Kodi, aponta duplicatas e cria planos reversíveis sem tocar em arquivos."
+   },
+   "it": {
+    "summary": "Normalizza i nomi di film, serie e musica secondo Plex/Jellyfin, rileva duplicati e genera piani di rinomina in simulazione.",
+    "description": "Organizzatore multimediale locale in simulazione: analizza i tag di release (risoluzione, codec, HDR, anno, SxxExx), genera nomi puliti Plex/Jellyfin/Kodi, individua duplicati e produce piani reversibili senza toccare i file."
+   }
+  },
+  "prompt-benchmark-studio": {
+   "es": {
+    "summary": "Registra pruebas comparativas de modelos (latencia, tok/s, coste y rúbrica), clasifica ganadores y exporta tablas Markdown.",
+    "description": "Estudio local de evaluación de prompts y modelos: registra pruebas entre modelos locales y en la nube, calcula latencia media, velocidad (tok/s), coste y puntuación de rúbrica, detecta regresiones y genera tablas Markdown."
+   },
+   "fr": {
+    "summary": "Comparez vos modèles (latence, tok/s, coût, scores), classez les gagnants et exportez des tableaux Markdown.",
+    "description": "Studio local d’évaluation de prompts et modèles : suit des suites de tests sur modèles locaux et cloud, calcule latence moyenne, débit (tok/s), coût et score qualité, détecte les régressions et génère des tableaux Markdown."
+   },
+   "de": {
+    "summary": "Vergleiche Modellläufe (Latenz, Tok/s, Kosten, Bewertung), ermittle Sieger und exportiere Markdown-Benchmark-Tabellen.",
+    "description": "Lokales Prompt- und Modell-Evaluationsstudio: protokolliert Testläufe für lokale und Cloud-Modelle, berechnet Latenz, Durchsatz (Tok/s), Kosten und Qualitätsscores, erkennt Regressionen und erzeugt Markdown-Scorecards."
+   },
+   "pt-BR": {
+    "summary": "Registre testes comparativos de modelos (latência, tok/s, custo e notas), classifique vencedores e exporte tabelas Markdown.",
+    "description": "Estúdio local de avaliação de prompts e modelos: acompanha suítes de testes em modelos locais e na nuvem, calcula latência média, velocidade (tok/s), custo e pontuação de rubrica, detecta regressões e gera tabelas Markdown."
+   },
+   "it": {
+    "summary": "Registra test comparativi di modelli (latenza, tok/s, costo e punteggi), classifica i migliori ed esporta tabelle Markdown.",
+    "description": "Studio locale di valutazione prompt e modelli: traccia suite di test su modelli locali e cloud, calcola latenza media, throughput (tok/s), costo e punteggio di rubrica, rileva regressioni e genera scorecard Markdown."
+   }
+  },
+  "pdf-ocr-studio": {
+   "es": {
+    "summary": "Extrae secciones, tablas Markdown, campos clave-valor, fechas y anclas de cita de texto PDF u OCR en bruto.",
+    "description": "Analizador local de documentos: limpia texto OCR o PDF ruidoso, reconstruye encabezados y tablas, extrae metadatos clave-valor (fechas, totales, IDs) y genera paquetes de citas numeradas sin llamadas externas."
+   },
+   "fr": {
+    "summary": "Extrayez sections, tableaux Markdown, champs clé-valeur, dates et ancres de citation depuis du texte PDF ou OCR brut.",
+    "description": "Analyseur local de documents : nettoie le texte OCR ou PDF brut, reconstruit titres et tableaux, extrait métadonnées clé-valeur (dates, montants, identifiants) et génère des citations numérotées hors ligne."
+   },
+   "de": {
+    "summary": "Extrahiere Abschnitte, Markdown-Tabellen, Schlüssel-Wert-Felder, Daten und Zitatanker aus rohem PDF- oder OCR-Text.",
+    "description": "Lokaler Dokument-Analyzer: bereinigt verrauschten OCR- oder PDF-Text, rekonstruiert Überschriften und Tabellen, liest strukturierte Metadaten (Daten, Summen, IDs) aus und erstellt nummerierte Zitatpakete komplett lokal."
+   },
+   "pt-BR": {
+    "summary": "Extraia seções, tabelas Markdown, campos chave-valor, datas e âncoras de citação de texto bruto de PDF ou OCR.",
+    "description": "Analisador local de documentos: limpa texto OCR ou PDF ruidoso, reconstrói títulos e tabelas, extrai metadados chave-valor (datas, totais, IDs) e cria pacotes de citações numeradas sem chamadas externas."
+   },
+   "it": {
+    "summary": "Estrai sezioni, tabelle Markdown, campi chiave-valore, date e ancore di citazione da testo PDF o OCR grezzo.",
+    "description": "Analizzatore locale di documenti: ripulisce testo OCR o PDF rumoroso, ricostruisce intestazioni e tabelle, estrae metadati chiave-valore (date, totali, ID) e genera pacchetti di citazioni numerate offline."
+   }
+  },
+  "finance-expense-ledger": {
+   "es": {
+    "summary": "Categoriza transacciones CSV 100 % en local, detecta cargos recurrentes, controla presupuestos y resume gastos fiscales.",
+    "description": "Libro privado de gastos personales o de negocio: importa filas CSV o transacciones en almacenamiento local, categoriza comercios automáticamente, detecta cobros recurrentes, revisa presupuestos y exporta totales listos para impuestos sin nube."
+   },
+   "fr": {
+    "summary": "Catégorisez vos CSV 100 % en local, détectez les frais récurrents, suivez vos budgets et résumez vos catégories fiscales.",
+    "description": "Journal local et privé des dépenses : importe des lignes CSV ou transactions dans le stockage du plugin, catégorise les marchands, détecte les abonnements récurrents, vérifie les budgets et produit des totaux fiscaux sans cloud."
+   },
+   "de": {
+    "summary": "Kategorisiere CSV-Transaktionen 100 % lokal, erkenne wiederkehrende Abbuchungen, prüfe Budgets und erstelle Steuer-Summen.",
+    "description": "Privates lokales Ausgabenbuch: importiert CSV-Zeilen oder Transaktionen in lokalen Plugin-Speicher, kategorisiert Händler automatisch, erkennt wiederkehrende Kosten, prüft Budgets und exportiert steuerfertige Summen ohne Cloud."
+   },
+   "pt-BR": {
+    "summary": "Categorize transações CSV 100% localmente, detecte cobranças recorrentes, acompanhe orçamentos e gere resumos fiscais.",
+    "description": "Livro privado de despesas pessoais ou empresariais: importa linhas CSV ou transações no armazenamento local, categoriza estabelecimentos, identifica cobranças recorrentes, acompanha orçamentos e gera totais fiscais sem nuvem."
+   },
+   "it": {
+    "summary": "Categorizza transazioni CSV 100% in locale, rileva addebiti ricorrenti, monitora i budget e crea riepiloghi fiscali.",
+    "description": "Registro privato delle spese: importa righe CSV o transazioni nella memoria locale del plugin, categorizza gli esercenti, individua addebiti ricorrenti, controlla i budget ed esporta totali pronti per le tasse senza cloud."
+   }
+  },
+  "homelab-ops-desk": {
+   "es": {
+    "summary": "Audita Docker Compose, systemd y proxies inversos por conflictos de puertos, exposición 0.0.0.0 y fallos de reinicio.",
+    "description": "Auditor local de operaciones homelab: revisa configuraciones Docker Compose, unidades systemd y nginx/Caddy para detectar colisiones de puertos, enlaces 0.0.0.0 sin control, falta de reinicio o healthcheck y brechas de recuperación."
+   },
+   "fr": {
+    "summary": "Auditez Docker Compose, systemd et proxys inverses : conflits de ports, expositions 0.0.0.0 et redémarrages manquants.",
+    "description": "Auditeur local d’opérations homelab : analyse vos extraits Docker Compose, systemd et nginx/Caddy pour repérer collisions de ports, expositions 0.0.0.0, absences de restart/healthcheck, conteneurs privilégiés et lacunes de reprise."
+   },
+   "de": {
+    "summary": "Prüfe Docker-Compose-, systemd- und Reverse-Proxy-Konfigs auf Portkonflikte, 0.0.0.0-Freigaben und fehlende Restarts.",
+    "description": "Lokaler Homelab- und Self-Hosting-Auditor: analysiert Docker-Compose-, systemd- und nginx/Caddy-Konfigurationen auf Portkollisionen, offene 0.0.0.0-Bindungen, fehlende Restart-/Healthcheck-Regeln und Backup-Lücken."
+   },
+   "pt-BR": {
+    "summary": "Audite Docker Compose, systemd e proxies reversos contra conflitos de porta, exposição 0.0.0.0 e falhas de reinício.",
+    "description": "Auditor local de operações homelab: analisa trechos de Docker Compose, systemd e nginx/Caddy em busca de colisões de porta, bindings 0.0.0.0 expostos, falta de restart/healthcheck e lacunas de recuperação."
+   },
+   "it": {
+    "summary": "Controlla Docker Compose, systemd e reverse proxy per conflitti di porta, esposizioni 0.0.0.0 e riavvii mancanti.",
+    "description": "Auditor locale per homelab e self-hosting: ispeziona configurazioni Docker Compose, unità systemd e nginx/Caddy per collisioni di porta, binding 0.0.0.0 non protetti, policy di restart/healthcheck mancanti e checklist DR."
+   }
+  },
+  "privacy-pii-redactor": {
+   "es": {
+    "summary": "Escanea logs, CSV y notas buscando datos personales y secretos (correos, teléfonos, tarjetas, claves, JWT) y devuelve texto censurado.",
+    "description": "Sanitizador local de privacidad: detecta correos, teléfonos, SSN, tarjetas (verificadas con Luhn), tokens, claves API, JWT e IPv4 en texto o logs pegados, devolviendo una copia segura y conteos por categoría sin internet."
+   },
+   "fr": {
+    "summary": "Analysez logs, CSV et notes pour masquer e-mails, téléphones, cartes, clés API et JWT avant partage.",
+    "description": "Nettoyeur local de confidentialité : détecte e-mails, téléphones, numéros SSN, cartes bancaires (Luhn), jetons, clés API, JWT et adresses IPv4 dans vos textes ou logs, produisant une copie anonymisée hors ligne."
+   },
+   "de": {
+    "summary": "Prüfe Logs, CSVs und Notizen auf personenbezogene Daten und Secrets (E-Mails, Telefon, Karten, Keys, JWTs) und schwärze sie.",
+    "description": "Lokaler Datenschutz-Bereiniger: erkennt E-Mail-Adressen, Telefonnummern, SSNs, Kreditkarten (Luhn-geprüft), API-Keys, JWTs und IPv4-Adressen in Texten oder Logs und erzeugt eine sicher geschwärzte Kopie komplett lokal."
+   },
+   "pt-BR": {
+    "summary": "Verifique logs, CSVs e notas em busca de PII e segredos (e-mails, telefones, cartões, chaves, JWTs) e gere texto anonimizado.",
+    "description": "Higienizador local de privacidade: detecta e-mails, telefones, SSNs, cartões (Luhn), tokens, chaves de API, JWTs e endereços IPv4 em textos ou logs, devolvendo uma cópia segura anonimizada sem acesso à rede."
+   },
+   "it": {
+    "summary": "Scansiona log, CSV e appunti per PII e segreti (email, telefoni, carte, chiavi, JWT) e genera testo oscurato.",
+    "description": "Sanificatore locale per la privacy: rileva email, numeri di telefono, SSN, carte di credito (Luhn), token, chiavi API, JWT e indirizzi IPv4 in testi o log, producendo una copia oscurata e sicura offline."
+   }
+  },
+  "seo-content-auditor": {
+   "es": {
+    "summary": "Audita páginas HTML o Markdown: títulos, meta descripciones, OpenGraph, jerarquía H1-H6, textos alt y legibilidad.",
+    "description": "Comprobador local de SEO y redacción: revisa HTML o Markdown para longitud de título/meta, etiquetas OpenGraph/canónicas, estructura de encabezados, atributos alt faltantes, JSON-LD y legibilidad."
+   },
+   "fr": {
+    "summary": "Auditez vos pages HTML ou Markdown : balises titre/meta, OpenGraph/JSON-LD, hiérarchie H1-H6, attributs alt et lisibilité.",
+    "description": "Vérificateur SEO et éditorial local : analyse le HTML ou Markdown fourni pour la longueur des titres/méta, OpenGraph/canonical, hiérarchie des titres, textes alt manquants, JSON-LD et lisibilité."
+   },
+   "de": {
+    "summary": "Prüfe HTML- oder Markdown-Seiten auf Titel-/Meta-Längen, OpenGraph/JSON-LD, H1-H6-Hierarchie, Alt-Texte und Lesbarkeit.",
+    "description": "Lokaler SEO- und Redaktionsprüfer: analysiert übergebenes HTML oder Markdown auf Titel-/Meta-Längen, OpenGraph/Canonical-Tags, Überschriftenstruktur, fehlende Alt-Texte, JSON-LD und Lesbarkeit."
+   },
+   "pt-BR": {
+    "summary": "Audite páginas HTML ou Markdown quanto a título/meta, OpenGraph/JSON-LD, hierarquia H1-H6, alt text e legibilidade.",
+    "description": "Verificador local de SEO e conteúdo: analisa HTML ou Markdown em busca de tamanho de título/meta, tags OpenGraph/canônicas, hierarquia de títulos, atributos alt ausentes, JSON-LD e legibilidade."
+   },
+   "it": {
+    "summary": "Verifica pagine HTML o Markdown per lunghezza title/meta, OpenGraph/JSON-LD, gerarchia H1-H6, testi alt e leggibilità.",
+    "description": "Controllore SEO ed editoriale locale: esamina HTML o Markdown per lunghezza di title/meta, tag OpenGraph/canonical, gerarchia dei titoli, attributi alt mancanti, JSON-LD e leggibilità."
+   }
+  },
+  "knowledge-flashcard-forge": {
+   "es": {
+    "summary": "Crea mazos de repetición espaciada SM-2 desde notas, sigue repasos y exporta TSV para Anki o Markdown.",
+    "description": "Motor local de repetición espaciada: guarda tarjetas por mazo en almacenamiento del plugin, actualiza facilidad e intervalo con SM-2, muestra tarjetas pendientes y exporta TSV para Anki o guías Markdown."
+   },
+   "fr": {
+    "summary": "Créez des paquets de cartes SM-2 à partir de notes, suivez les révisions et exportez en TSV Anki ou Markdown.",
+    "description": "Moteur local de répétition espacée : stocke des cartes par paquet dans le plugin, calcule la facilité et l’intervalle SM-2, affiche les cartes dues et exporte en TSV Anki ou fiches Markdown."
+   },
+   "de": {
+    "summary": "Erstelle SM-2-Lernkarten-Decks aus Notizen, verfolge Wiederholungen und exportiere Anki-TSV oder Markdown.",
+    "description": "Lokale Spaced-Repetition-Engine: speichert Lernkarten pro Deck im Plugin-Speicher, berechnet Leichtigkeit und Intervall per SM-2, zeigt fällige Karten und exportiert Anki-TSV oder Markdown."
+   },
+   "pt-BR": {
+    "summary": "Crie baralhos de repetição espaçada SM-2 a partir de notas, acompanhe revisões e exporte Anki TSV ou Markdown.",
+    "description": "Motor local de repetição espaçada: armazena flashcards por baralho no plugin, atualiza fator de facilidade e intervalo SM-2, lista cartões vencidos e exporta TSV compatível com Anki ou Markdown."
+   },
+   "it": {
+    "summary": "Crea mazzi di ripetizione spaziata SM-2 dagli appunti, traccia le revisioni ed esporta TSV Anki o Markdown.",
+    "description": "Motore locale di ripetizione spaziata: memorizza flashcard per mazzo nel plugin, aggiorna facilità e intervalli con SM-2, mostra le carte in scadenza ed esporta TSV Anki o guide Markdown."
+   }
+  },
+  "git-changelog-storyteller": {
+   "es": {
+    "summary": "Convierte listas de commits en notas Keep-a-Changelog, alertas de cambios incompatibles y resúmenes de lanzamiento.",
+    "description": "Compositor local de notas de versión: agrupa commits convencionales o sin formato en Markdown Keep-a-Changelog (Funciones, Correcciones, Seguridad, Cambios incompatibles), sugiere la versión SemVer y redacta resúmenes."
+   },
+   "fr": {
+    "summary": "Transformez des listes de commits en notes Keep-a-Changelog, alertes de rupture et résumés de sortie.",
+    "description": "Compositeur local de notes de version : classe les commits en Markdown Keep-a-Changelog (Nouveautés, Correctifs, Sécurité, Ruptures), calcule l’incrément SemVer recommandé et prépare des résumés clairs."
+   },
+   "de": {
+    "summary": "Verwandle rohe Commit-Listen in Keep-a-Changelog-Release-Notes, Breaking-Change-Hinweise und Launch-Zusammenfassungen.",
+    "description": "Lokaler Release-Notes-Composer: gruppiert Conventional Commits oder Commit-Zeilen in Keep-a-Changelog-Markdown (Features, Fixes, Sicherheit, Breaking Changes), schlägt die nächste SemVer vor und entwirft Launch-Notizen."
+   },
+   "pt-BR": {
+    "summary": "Transforme listas de commits em notas Keep-a-Changelog, alertas de breaking changes e resumos de lançamento.",
+    "description": "Compositor local de notas de versão: agrupa commits em Markdown Keep-a-Changelog (Recursos, Correções, Segurança, Breaking Changes), sugere o próximo incremento SemVer e redige resumos para stakeholders."
+   },
+   "it": {
+    "summary": "Trasforma elenchi di commit in note Keep-a-Changelog, avvisi breaking change e riepiloghi di lancio.",
+    "description": "Compositore locale di release notes: raggruppa commit in Markdown Keep-a-Changelog (Funzionalità, Correzioni, Sicurezza, Breaking Changes), suggerisce il bump SemVer e prepara riepiloghi pronti per il lancio."
+   }
   }
  }
 }

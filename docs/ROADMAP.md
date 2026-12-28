@@ -1,5 +1,10 @@
 # Roadmap
 
+## 9.1.0 — Noetrel Live Pilot, 52-Server MCP Catalog & 10 New Native Power Plugins
+
+- Upgrade Computer Use into **Noetrel Live Pilot** across every model (vision or text-only, local or cloud): toggle live between **Guide Me** mode (click-through highlight boxes, arrows, numbered badges and callouts directly on your Windows or macOS desktop with zero mouse takeover) and **Execute** mode (fast multi-step batching, local screen-change waits, window management, secret-masked clipboard tools, selectable speed profiles, and live mid-task voice or text steering without stopping the run).
+- Expand the one-click **MCP Catalog** from 27 to **52** curated servers with category filters, search, offline-safe badges, one-click cache repair, and improved offline sandbox prefetching, plus add **10 new MIT native Power Plugins** (`workflow-macro-recorder`, `media-library-organizer`, `prompt-benchmark-studio`, `pdf-ocr-studio`, `finance-expense-ledger`, `homelab-ops-desk`, `privacy-pii-redactor`, `seo-content-auditor`, `knowledge-flashcard-forge` and `git-changelog-storyteller`).
+
 ## 9.0.3 — Discord Reactions, Live Room-Flow Continuity, Blueprint Safeguards & Local Model Setup Fix
 
 - Turn `[react: :candle:]` shortcodes into real Discord emoji reactions across every server channel reply without leaking raw `[react: ...]` tags, keep companions locked onto the live conversation flow when you jump into a busy shared channel, and recognize mid-message addressing before dashes and sentence breaks.

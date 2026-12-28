@@ -74,4 +74,12 @@ Result inspect(const Action& a, ActionInfo& info);
 Result refreshApproved(Action& a);
 Result input(const Action& a, const std::function<bool()>& cancelled);
 
+// 9.1.0 Live Pilot helpers: view-to-screen mapping, window management, masked clipboard, and local wait.
+bool mapPointToScreen(const std::string& viewId, double vx, double vy, int& sx, int& sy);
+bool mapRectToScreen(const std::string& viewId, double vx, double vy, double vw, double vh, int& sx, int& sy, int& sw, int& sh);
+Result windowManage(const std::string& windowId, const std::string& action, bool execute, ActionInfo* info = nullptr);
+Result clipboardRead();
+Result clipboardWrite(const std::string& text, bool execute, ActionInfo* info = nullptr);
+Result waitChange(const std::string& windowId, const std::string& viewId, const std::string& watchText, int timeoutMs, int pollMs, const std::function<bool()>& cancelled);
+
 }  // namespace sarascreen

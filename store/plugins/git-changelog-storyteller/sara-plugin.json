@@ -1,0 +1,57 @@
+{
+  "manifest": 1,
+  "id": "git-changelog-storyteller",
+  "name": "Git Changelog & Release Storyteller",
+  "version": "1.0.0",
+  "description": "Local release-notes composer: parses Conventional Commits or raw commit lines into grouped Keep-a-Changelog Markdown (Features, Fixes, Security, Performance, Breaking Changes), computes the recommended next semver bump and drafts concise launch notes.",
+  "author": "Noetrel team",
+  "license": "MIT",
+  "sara": ">=9.0.0",
+  "main": "main.mjs",
+  "permissions": {
+    "hooks": [],
+    "tools": [
+      "changelog"
+    ],
+    "callTools": [],
+    "network": [],
+    "files": {
+      "read": [
+        "none"
+      ],
+      "write": [
+        "none"
+      ]
+    },
+    "settings": false,
+    "cards": true,
+    "bridges": [],
+    "model": {
+      "callsPerDay": 0,
+      "tokensPerDay": 0
+    },
+    "memory": "none"
+  },
+  "i18n": {
+    "es": {
+      "Git Changelog & Release Storyteller": "Narrador de changelog y lanzamientos Git",
+      "Local release-notes composer: parses Conventional Commits or raw commit lines into grouped Keep-a-Changelog Markdown (Features, Fixes, Security, Performance, Breaking Changes), computes the recommended next semver bump and drafts concise launch notes.": "Compositor local de notas de versión: agrupa commits convencionales o sin formato en Markdown Keep-a-Changelog (Funciones, Correcciones, Seguridad, Cambios incompatibles), sugiere la versión SemVer y redacta resúmenes."
+    },
+    "fr": {
+      "Git Changelog & Release Storyteller": "Rédacteur Changelog Git & Release Notes",
+      "Local release-notes composer: parses Conventional Commits or raw commit lines into grouped Keep-a-Changelog Markdown (Features, Fixes, Security, Performance, Breaking Changes), computes the recommended next semver bump and drafts concise launch notes.": "Compositeur local de notes de version : classe les commits en Markdown Keep-a-Changelog (Nouveautés, Correctifs, Sécurité, Ruptures), calcule l’incrément SemVer recommandé et prépare des résumés clairs."
+    },
+    "de": {
+      "Git Changelog & Release Storyteller": "Git-Changelog- & Release-Storyteller",
+      "Local release-notes composer: parses Conventional Commits or raw commit lines into grouped Keep-a-Changelog Markdown (Features, Fixes, Security, Performance, Breaking Changes), computes the recommended next semver bump and drafts concise launch notes.": "Lokaler Release-Notes-Composer: gruppiert Conventional Commits oder Commit-Zeilen in Keep-a-Changelog-Markdown (Features, Fixes, Sicherheit, Breaking Changes), schlägt die nächste SemVer vor und entwirft Launch-Notizen."
+    },
+    "pt-BR": {
+      "Git Changelog & Release Storyteller": "Narrador de Changelog Git e Releases",
+      "Local release-notes composer: parses Conventional Commits or raw commit lines into grouped Keep-a-Changelog Markdown (Features, Fixes, Security, Performance, Breaking Changes), computes the recommended next semver bump and drafts concise launch notes.": "Compositor local de notas de versão: agrupa commits em Markdown Keep-a-Changelog (Recursos, Correções, Segurança, Breaking Changes), sugere o próximo incremento SemVer e redige resumos para stakeholders."
+    },
+    "it": {
+      "Git Changelog & Release Storyteller": "Narratore Changelog Git & Release Notes",
+      "Local release-notes composer: parses Conventional Commits or raw commit lines into grouped Keep-a-Changelog Markdown (Features, Fixes, Security, Performance, Breaking Changes), computes the recommended next semver bump and drafts concise launch notes.": "Compositore locale di release notes: raggruppa commit in Markdown Keep-a-Changelog (Funzionalità, Correzioni, Sicurezza, Breaking Changes), suggerisce il bump SemVer e prepara riepiloghi pronti per il lancio."
+    }
+  }
+}

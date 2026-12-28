@@ -1,0 +1,57 @@
+{
+  "manifest": 1,
+  "id": "homelab-ops-desk",
+  "name": "Homelab & Server Ops Desk",
+  "version": "1.0.0",
+  "description": "Local homelab and self-hosting ops auditor: inspects pasted Docker Compose, systemd unit and nginx/Caddy snippets for host port collisions, unguarded 0.0.0.0 binds, missing restart/healthcheck/memory policies, privileged containers and disaster-recovery readiness.",
+  "author": "Noetrel team",
+  "license": "MIT",
+  "sara": ">=9.0.0",
+  "main": "main.mjs",
+  "permissions": {
+    "hooks": [],
+    "tools": [
+      "homelab"
+    ],
+    "callTools": [],
+    "network": [],
+    "files": {
+      "read": [
+        "none"
+      ],
+      "write": [
+        "none"
+      ]
+    },
+    "settings": false,
+    "cards": true,
+    "bridges": [],
+    "model": {
+      "callsPerDay": 0,
+      "tokensPerDay": 0
+    },
+    "memory": "none"
+  },
+  "i18n": {
+    "es": {
+      "Homelab & Server Ops Desk": "Consola de operaciones Homelab y servidor",
+      "Local homelab and self-hosting ops auditor: inspects pasted Docker Compose, systemd unit and nginx/Caddy snippets for host port collisions, unguarded 0.0.0.0 binds, missing restart/healthcheck/memory policies, privileged containers and disaster-recovery readiness.": "Auditor local de operaciones homelab: revisa configuraciones Docker Compose, unidades systemd y nginx/Caddy para detectar colisiones de puertos, enlaces 0.0.0.0 sin control, falta de reinicio o healthcheck y brechas de recuperación."
+    },
+    "fr": {
+      "Homelab & Server Ops Desk": "Console Ops Homelab & Serveur",
+      "Local homelab and self-hosting ops auditor: inspects pasted Docker Compose, systemd unit and nginx/Caddy snippets for host port collisions, unguarded 0.0.0.0 binds, missing restart/healthcheck/memory policies, privileged containers and disaster-recovery readiness.": "Auditeur local d’opérations homelab : analyse vos extraits Docker Compose, systemd et nginx/Caddy pour repérer collisions de ports, expositions 0.0.0.0, absences de restart/healthcheck, conteneurs privilégiés et lacunes de reprise."
+    },
+    "de": {
+      "Homelab & Server Ops Desk": "Homelab- & Server-Ops-Desk",
+      "Local homelab and self-hosting ops auditor: inspects pasted Docker Compose, systemd unit and nginx/Caddy snippets for host port collisions, unguarded 0.0.0.0 binds, missing restart/healthcheck/memory policies, privileged containers and disaster-recovery readiness.": "Lokaler Homelab- und Self-Hosting-Auditor: analysiert Docker-Compose-, systemd- und nginx/Caddy-Konfigurationen auf Portkollisionen, offene 0.0.0.0-Bindungen, fehlende Restart-/Healthcheck-Regeln und Backup-Lücken."
+    },
+    "pt-BR": {
+      "Homelab & Server Ops Desk": "Console de Operações Homelab e Servidor",
+      "Local homelab and self-hosting ops auditor: inspects pasted Docker Compose, systemd unit and nginx/Caddy snippets for host port collisions, unguarded 0.0.0.0 binds, missing restart/healthcheck/memory policies, privileged containers and disaster-recovery readiness.": "Auditor local de operações homelab: analisa trechos de Docker Compose, systemd e nginx/Caddy em busca de colisões de porta, bindings 0.0.0.0 expostos, falta de restart/healthcheck e lacunas de recuperação."
+    },
+    "it": {
+      "Homelab & Server Ops Desk": "Console Ops Homelab & Server",
+      "Local homelab and self-hosting ops auditor: inspects pasted Docker Compose, systemd unit and nginx/Caddy snippets for host port collisions, unguarded 0.0.0.0 binds, missing restart/healthcheck/memory policies, privileged containers and disaster-recovery readiness.": "Auditor locale per homelab e self-hosting: ispeziona configurazioni Docker Compose, unità systemd e nginx/Caddy per collisioni di porta, binding 0.0.0.0 non protetti, policy di restart/healthcheck mancanti e checklist DR."
+    }
+  }
+}

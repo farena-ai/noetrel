@@ -6,6 +6,7 @@ import { groupEpisode, groupReference } from './group-reference.ts';
 import { runCodeCall, runToolCall, type ToolCallEnv } from './tool-call.ts';
 import { clearTurnCheckpoint, getTurnCheckpoint, saveTurnCheckpoint } from './turn-checkpoints.ts';
 import { consumeSteerNotes, finishMissionRun, upsertMissionRun, waitWhilePaused } from './mission-control.ts';
+import { livePilotHub } from './live-pilot.ts';
 import { buildProactiveTurnPlan, isTaskFocused } from './proactive-engine.ts';
 import { getDefaultBrandKit } from './brand-kit.ts';
 import { observeTurnForSelfImprovement, recordVerificationCatch, selectLessonsForTurn } from './self-improve.ts';
@@ -3438,6 +3439,19 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     if (signal?.aborted) return;
     const liveSteer = consumeSteerNotes(conv.id);
     if (liveSteer.length) steerNotes.push(...liveSteer);
+    // 9.1.0 Live Pilot: inject Guide/Execute mode note & live voice/text mid-task steers.
+    if (livePilotHub.has(conv.id)) {
+      const pilotNote = livePilotHub.promptNote(conv.id);
+      if (pilotNote) steerNotes.push(pilotNote);
+      const pilotSteers = livePilotHub.consumeSteers(conv.id);
+      if (pilotSteers.some((st) => st.immediate === 'stop')) {
+        yield { type: 'notice', kind: 'continuity', text: 'Live Pilot stopped on your command.' };
+        return;
+      }
+      for (const st of pilotSteers) {
+        steerNotes.push(`[Live ${st.source} steering from the owner mid-task — adapt immediately without restarting: "${st.text}"]`);
+      }
+    }
     // C1: the step's context after the history (src/turn-context.ts); `ctx.fresh()` builds the history again before the call.
     const made = yield* stepContext(cx, { app, store, conv, opts, userMsg, s, step, system, provider, model, stepBudget, budget, canSee: () => sees(provider, model), refsText, clock: turnClock, wsDir, checkpointExternal, lookNote, tools, turnPhotoIds, privateVisionOff, correction, contradictNotes, steerNotes, guardNotes, saverOn: saver.on, checkNote, pluginNotes, codingNote: reproStep });
     const { ctx } = made;

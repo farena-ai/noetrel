@@ -19,6 +19,7 @@
 //   GET    /api/computer/frame/<id>?after=n the live view: the newest frame after n (long-poll, memory only)
 //   GET    /api/computer/thumb/<sha>        a step thumbnail from the run record
 import { HANDS_FREE_FOR, handsFreeFor } from '../handsfree.ts';
+import { livePilotHub, PILOT_MODES, PILOT_SPEEDS, type PilotMode, type PilotSpeed } from '../live-pilot.ts';
 import { ALWAYS_FOR, AlwaysAllowError, alwaysAllowView, mayAlwaysAllow, setAlwaysAllow } from '../always-allow.ts';
 import { policy } from '../policy-profile.ts';
 import type { IncomingMessage } from 'node:http';
@@ -150,6 +151,55 @@ export function createHandsRoutes(ctx: RouteCtx): RouteHandler {
           hub.handsFree.stop(c, 'you');
           return send(res, 200, hub.handsFree.view(c));
         }
+      }
+      // 9.1.0 Live Pilot ("Skydive"): Guide/Execute mode, speed profile, overlays & mid-task voice/text steering.
+      if (b === 'pilot' && c && !d) {
+        if (!app.store.getConversation(c)) throw new HttpError(404, 'Not found');
+        if (method === 'GET') {
+          const online = hub.devices().filter((dev) => dev.connected && dev.optIn?.desktop);
+          const supportsOverlay = online.some((dev) => (dev.ops ?? []).includes('d.annotate'));
+          const supportsBatch = online.some((dev) => (dev.ops ?? []).includes('d.batch'));
+          return send(res, 200, { ...livePilotHub.view(c), connectedDesktops: online.length, supportsOverlay, supportsBatch });
+        }
+        if (method === 'PUT') {
+          const body = await readJson(req);
+          if (body.mode !== undefined && !(PILOT_MODES as readonly string[]).includes(String(body.mode))) throw new HttpError(400, 'mode: guide or execute.');
+          if (body.speed !== undefined && !(PILOT_SPEEDS as readonly string[]).includes(String(body.speed))) throw new HttpError(400, 'speed: careful, default, fast or turbo.');
+          livePilotHub.configure(c, { ...(body.mode ? { mode: body.mode as PilotMode } : {}), ...(body.speed ? { speed: body.speed as PilotSpeed } : {}) });
+          app.events?.publish({ type: 'computer', deviceId: livePilotHub.get(c).deviceId || '', conversationId: c, pilot: livePilotHub.view(c) });
+          return send(res, 200, livePilotHub.view(c));
+        }
+      }
+      if (b === 'pilot' && c && d === 'annotations' && method === 'DELETE') {
+        if (!app.store.getConversation(c)) throw new HttpError(404, 'Not found');
+        const sess = livePilotHub.get(c);
+        if (sess.deviceId && hub.connected(sess.deviceId) && (hub.hello(sess.deviceId)?.ops ?? []).includes('d.clearAnnotations')) {
+          await hub.request(sess.deviceId, 'd.clearAnnotations', {}, { deadlineMs: 5_000 }).catch(() => {});
+        }
+        livePilotHub.clearAnnotations(c);
+        app.events?.publish({ type: 'computer', deviceId: livePilotHub.get(c).deviceId || '', conversationId: c, pilot: livePilotHub.view(c) });
+        return send(res, 200, livePilotHub.view(c));
+      }
+      if (b === 'steer' && c && !d && method === 'POST') {
+        if (!app.store.getConversation(c)) throw new HttpError(404, 'Not found');
+        const body = await readJson(req);
+        const text = String(body.text ?? '').trim();
+        if (!text) throw new HttpError(400, 'text is required.');
+        const source = body.source === 'voice' ? 'voice' : 'text';
+        const entry = livePilotHub.pushSteer(c, text, source);
+        if (entry.immediate === 'stop') {
+          hub.handsFree.stop(c, 'you');
+          const devId = livePilotHub.get(c).deviceId;
+          if (devId && hub.connected(devId)) {
+            hub.cancelAll(devId);
+            if ((hub.hello(devId)?.ops ?? []).includes('d.clearAnnotations')) {
+              void hub.request(devId, 'd.clearAnnotations', {}, { deadlineMs: 5_000 }).catch(() => {});
+            }
+          }
+          livePilotHub.clearAnnotations(c);
+        }
+        app.events?.publish({ type: 'computer', deviceId: livePilotHub.get(c).deviceId || '', conversationId: c, pilot: livePilotHub.view(c), steer: entry });
+        return send(res, 200, { ok: true, steer: entry, pilot: livePilotHub.view(c) });
       }
       if (b === 'frame' && c && !d && method === 'GET') {
         const url = new URL(req.url ?? '/', 'http://x');

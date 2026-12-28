@@ -1,0 +1,57 @@
+{
+  "manifest": 1,
+  "id": "pdf-ocr-studio",
+  "name": "Document & OCR Structure Studio",
+  "version": "1.0.0",
+  "description": "Local document intelligence analyzer: cleans noisy OCR or PDF-extracted text, reconstructs headings and tables, pulls structured key-value metadata (dates, totals, IDs, emails) and generates numbered citation packs with zero external calls.",
+  "author": "Noetrel team",
+  "license": "MIT",
+  "sara": ">=9.0.0",
+  "main": "main.mjs",
+  "permissions": {
+    "hooks": [],
+    "tools": [
+      "docparse"
+    ],
+    "callTools": [],
+    "network": [],
+    "files": {
+      "read": [
+        "none"
+      ],
+      "write": [
+        "none"
+      ]
+    },
+    "settings": false,
+    "cards": true,
+    "bridges": [],
+    "model": {
+      "callsPerDay": 0,
+      "tokensPerDay": 0
+    },
+    "memory": "none"
+  },
+  "i18n": {
+    "es": {
+      "Document & OCR Structure Studio": "Estudio de documentos y estructura OCR",
+      "Local document intelligence analyzer: cleans noisy OCR or PDF-extracted text, reconstructs headings and tables, pulls structured key-value metadata (dates, totals, IDs, emails) and generates numbered citation packs with zero external calls.": "Analizador local de documentos: limpia texto OCR o PDF ruidoso, reconstruye encabezados y tablas, extrae metadatos clave-valor (fechas, totales, IDs) y genera paquetes de citas numeradas sin llamadas externas."
+    },
+    "fr": {
+      "Document & OCR Structure Studio": "Studio Documents & Structure OCR",
+      "Local document intelligence analyzer: cleans noisy OCR or PDF-extracted text, reconstructs headings and tables, pulls structured key-value metadata (dates, totals, IDs, emails) and generates numbered citation packs with zero external calls.": "Analyseur local de documents : nettoie le texte OCR ou PDF brut, reconstruit titres et tableaux, extrait métadonnées clé-valeur (dates, montants, identifiants) et génère des citations numérotées hors ligne."
+    },
+    "de": {
+      "Document & OCR Structure Studio": "Dokument- & OCR-Struktur-Studio",
+      "Local document intelligence analyzer: cleans noisy OCR or PDF-extracted text, reconstructs headings and tables, pulls structured key-value metadata (dates, totals, IDs, emails) and generates numbered citation packs with zero external calls.": "Lokaler Dokument-Analyzer: bereinigt verrauschten OCR- oder PDF-Text, rekonstruiert Überschriften und Tabellen, liest strukturierte Metadaten (Daten, Summen, IDs) aus und erstellt nummerierte Zitatpakete komplett lokal."
+    },
+    "pt-BR": {
+      "Document & OCR Structure Studio": "Estúdio de Documentos e Estrutura OCR",
+      "Local document intelligence analyzer: cleans noisy OCR or PDF-extracted text, reconstructs headings and tables, pulls structured key-value metadata (dates, totals, IDs, emails) and generates numbered citation packs with zero external calls.": "Analisador local de documentos: limpa texto OCR ou PDF ruidoso, reconstrói títulos e tabelas, extrai metadados chave-valor (datas, totais, IDs) e cria pacotes de citações numeradas sem chamadas externas."
+    },
+    "it": {
+      "Document & OCR Structure Studio": "Studio Documenti & Struttura OCR",
+      "Local document intelligence analyzer: cleans noisy OCR or PDF-extracted text, reconstructs headings and tables, pulls structured key-value metadata (dates, totals, IDs, emails) and generates numbered citation packs with zero external calls.": "Analizzatore locale di documenti: ripulisce testo OCR o PDF rumoroso, ricostruisce intestazioni e tabelle, estrae metadati chiave-valore (date, totali, ID) e genera pacchetti di citazioni numerate offline."
+    }
+  }
+}

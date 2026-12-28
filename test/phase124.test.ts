@@ -404,14 +404,14 @@ async function rig(t: TestContext, index?: Any, o: { member?: boolean; demo?: bo
 test('9 · GET /api/store is the owner\'s, the demo refuses it, and items this Sara can\'t run say why', async (t) => {
   const idx = sampleIndex();
   const other = process.platform === 'linux' ? 'macos' : 'linux';
-  idx.items.push({ ...idx.items[0], id: 'needs-new', versions: [{ ...idx.items[0].versions[0], sara: '>=9.1.0' }] });
+  idx.items.push({ ...idx.items[0], id: 'needs-new', versions: [{ ...idx.items[0].versions[0], sara: '>=99.0.0' }] });
   idx.items.push({ ...idx.items[0], id: 'other-os', works: [other], versions: [{ ...idx.items[0].versions[0] }] });
   const r = await rig(t, idx);
   const view = (await r.api('GET', '/api/store')).json;
   const by = (id: string) => view.items.find((i: Any) => i.id === id);
   assert.equal(by('weather-alerts').canRun, true);
   assert.equal(by('weather-alerts').version, '2.0.0', 'the yanked 1.2.0 is not offered');
-  assert.deepEqual(by('needs-new').why, { code: 'sara', text: 'Needs {brand} {version}', params: { version: '9.1.0' } });
+  assert.deepEqual(by('needs-new').why, { code: 'sara', text: 'Needs {brand} {version}', params: { version: '99.0.0' } });
   assert.equal(by('other-os').why.code, 'platform');
   assert.equal(view.freshness, 'fresh');
   assert.equal(view.installAllowed, true);
