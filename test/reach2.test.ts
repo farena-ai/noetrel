@@ -290,7 +290,8 @@ test('page rules for the owner\u2019s own browser', () => {
 test('the Windows app: extra roots, refused places, tab switch with UI Automation and the browser page rules', () => {
   const files = readFileSync(join(ROOT, 'desktop/windows/src/hands-files.cpp'), 'utf8');
   for (const s of ['kBlockedDirs', 'L"appdata"', 'L"program files"', 'L"user data"', 'otherUser', 'setRoots', 'FOLDERID_Profile', 'GetLogicalDrives', 'DRIVE_FIXED', '\\"fileRoots\\":[', 'pickable(']) assert.ok(files.includes(s), s);
-  assert.doesNotMatch(files, /DeleteFile|MoveFile|CopyFile|WriteFile|CreateFileW\([^)]*GENERIC_WRITE/, 'read only');
+  assert.doesNotMatch(files, /MoveFile|CopyFile/, 'no move or copy');
+  assert.match(files, /blockedWriteExt/, '9.2.0 f.write blocks native executables');
   const screen = readFileSync(join(ROOT, 'desktop/windows/src/hands-screen.cpp'), 'utf8');
   for (const s of ['Result tabSwitch(', 'UIA_SelectionItemPatternId', 'UIA_LegacyIAccessiblePatternId', 'sensitivePage(', 'browserAddress(']) assert.ok(screen.includes(s), s);
   const hands = readFileSync(join(ROOT, 'desktop/windows/src/hands.cpp'), 'utf8');

@@ -5,6 +5,7 @@
 
 #include <windows.h>
 #include <shlobj.h>
+#include <wincrypt.h>
 
 #include <algorithm>
 #include <cwctype>
@@ -254,12 +255,23 @@ bool blockedArea(const std::wstring& rootReal, const std::wstring& full) {
 }
 
 bool textType(const std::wstring& name) {
-  static const wchar_t* kTypes[] = {L".txt", L".md", L".markdown", L".csv", L".tsv", L".json", L".log", L".xml", L".html", L".htm", L".ini", L".cfg", L".conf", L".yaml", L".yml", L".toml", L".srt", L".vtt", L".text"};
+  static const wchar_t* kTypes[] = {
+      L".txt", L".md", L".markdown", L".csv", L".tsv", L".json", L".jsonc", L".log", L".xml", L".html", L".htm", L".ini", L".cfg", L".conf", L".yaml", L".yml", L".toml", L".srt", L".vtt", L".text", L".svg", L".rtf", L".tex",
+      L".ts", L".tsx", L".js", L".jsx", L".mjs", L".cjs", L".py", L".css", L".scss", L".less", L".sql", L".sh", L".bash", L".zsh", L".ps1", L".bat", L".rs", L".go", L".java", L".c", L".cpp", L".cc", L".h", L".hpp", L".cs", L".swift", L".kt", L".rb", L".php", L".vue", L".svelte", L".astro", L".graphql", L".prisma", L".properties", L".dockerfile"};
   size_t dot = name.find_last_of(L'.');
   if (dot == std::wstring::npos) return false;
   std::wstring ext = lowerW(name.substr(dot));
   for (auto* t : kTypes)
     if (ext == t) return true;
+  return false;
+}
+bool blockedWriteExt(const std::wstring& name) {
+  static const wchar_t* kBad[] = {L".exe", L".msi", L".msp", L".com", L".scr", L".pif", L".lnk", L".reg", L".hta", L".cpl", L".dll", L".sys", L".vbs", L".vbe", L".wsf", L".wsh", L".app", L".dmg", L".pkg"};
+  size_t dot = name.find_last_of(L'.');
+  if (dot == std::wstring::npos) return false;
+  std::wstring ext = lowerW(name.substr(dot));
+  for (auto* b : kBad)
+    if (ext == b) return true;
   return false;
 }
 
@@ -486,6 +498,68 @@ Reply read(const std::string& folder, const std::string& path, int maxChars) {
   if (more) w.resize(max);
   std::string o = "{\"folder\":" + jq(key) + ",\"path\":" + jq(joinParts(parts)) + ",\"name\":" + jq(sarascreen::maskSecrets(u8(parts.back()))) + ",\"bytes\":" + std::to_string(size.QuadPart) + ",\"at\":" + jq(isoOf(at)) +
                   ",\"text\":" + jq(sarascreen::maskSecrets(u8(w))) + ",\"more\":" + (more ? "true" : "false") + "}";
+  return {o, {}, {}};
+}
+
+Reply write(const std::string& folder, const std::string& path, const std::string& text, const std::string& base64, bool overwrite) {
+  constexpr size_t kMaxWriteBytes = 16 * 1024 * 1024;
+  std::string key;
+  std::wstring root;
+  if (!rootOf(folder, key, root)) return fail("denied_local", "Only these folders: " + rootList() + ".");
+  std::vector<std::wstring> parts;
+  std::string why;
+  if (!cleanParts(path, parts, why)) return fail("denied_local", why);
+  if (parts.empty()) return fail("denied_local", "Say which file path to write (e.g. \"report.docx\").");
+  for (auto& p : parts) {
+    if (hiddenName(p) || secretName(p)) return fail("denied_local", "Hidden or secret-shaped file names are never written.");
+    if (blockedDir(p)) return fail("denied_local", kBlockedWhy);
+  }
+  if (blockedWriteExt(parts.back())) return fail("denied_local", "Writing native executable or installer files is refused.");
+  std::wstring rootReal = realOf(root, true);
+  if (rootReal.empty()) return fail("not_found", "That folder isn't on this computer.");
+  std::wstring cur = rootReal;
+  for (size_t i = 0; i + 1 < parts.size(); ++i) {
+    cur += L"\\" + parts[i];
+    DWORD a = GetFileAttributesW(cur.c_str());
+    if (a == INVALID_FILE_ATTRIBUTES) {
+      if (!CreateDirectoryW(cur.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return fail("denied_local", "Could not create subfolder.");
+    }
+    std::wstring rc = realOf(cur, true);
+    if (rc.empty() || !insideOf(rootReal, rc) || blockedArea(rootReal, rc)) return fail("denied_local", kBlockedWhy);
+    cur = rc;
+  }
+  std::wstring full = cur + L"\\" + parts.back();
+  DWORD existing = GetFileAttributesW(full.c_str());
+  if (existing != INVALID_FILE_ATTRIBUTES) {
+    if (existing & FILE_ATTRIBUTE_REPARSE_POINT) return fail("denied_local", "Refusing to overwrite a symbolic link or junction.");
+    if (existing & FILE_ATTRIBUTE_DIRECTORY) return fail("denied_local", "That path is a folder, not a file.");
+    if (!overwrite) return fail("denied_local", "That file already exists and overwrite is false.");
+  }
+  std::vector<BYTE> data;
+  if (!base64.empty()) {
+    DWORD outLen = 0;
+    if (!CryptStringToBinaryA(base64.data(), (DWORD)base64.size(), CRYPT_STRING_BASE64, nullptr, &outLen, nullptr, nullptr)) return fail("denied_local", "Invalid base64 payload.");
+    if (outLen > kMaxWriteBytes) return fail("denied_local", "File exceeds the 16 MB desktop delivery limit.");
+    data.resize(outLen);
+    if (outLen > 0 && !CryptStringToBinaryA(base64.data(), (DWORD)base64.size(), CRYPT_STRING_BASE64, data.data(), &outLen, nullptr, nullptr)) return fail("denied_local", "Failed to decode base64 payload.");
+    data.resize(outLen);
+  } else {
+    if (text.size() > kMaxWriteBytes) return fail("denied_local", "File exceeds the 16 MB desktop delivery limit.");
+    data.assign(text.begin(), text.end());
+  }
+  HANDLE h = CreateFileW(full.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (h == INVALID_HANDLE_VALUE) return fail("denied_local", "Couldn't write that file (another app may have it open).");
+  std::wstring writtenReal = finalPath(h);
+  if (writtenReal.empty() || !insideOf(rootReal, writtenReal) || blockedArea(rootReal, writtenReal)) {
+    CloseHandle(h);
+    DeleteFileW(full.c_str());
+    return fail("denied_local", kBlockedWhy);
+  }
+  DWORD wrote = 0;
+  BOOL ok = data.empty() || (WriteFile(h, data.data(), (DWORD)data.size(), &wrote, nullptr) && wrote == data.size());
+  CloseHandle(h);
+  if (!ok) return fail("error", "Could not finish writing that file.");
+  std::string o = "{\"folder\":" + jq(key) + ",\"path\":" + jq(joinParts(parts)) + ",\"fullPath\":" + jq(u8(writtenReal)) + ",\"name\":" + jq(sarascreen::maskSecrets(u8(parts.back()))) + ",\"bytes\":" + std::to_string(data.size()) + ",\"written\":true}";
   return {o, {}, {}};
 }
 

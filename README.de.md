@@ -24,7 +24,7 @@
 
 **Aktualisieren:** auf einem Linux-Server `sudo noetrel update` (sichert zuerst und rollt zurück, wenn der Server nicht antwortet) · Docker: `sudo git pull && sudo docker compose up -d --build` · Apps für Windows und Mac: Einstellungen → Daten und Zustand → Updates · Android: Google Play. [Upgrade](docs/INSTALL.md#upgrading).
 
-> **Status:** 9.1.1 — **Das Lebendige Persönliche KI-OS + Discord-Feinschliff & Stabilität** · Erkennt nachgestellte Ansprachen (auch mit `LOL` oder Emojis), hält Sprecher-Grounding echo-frei in Systemanweisungen, verhindert falsche Anhang-Doppelposts bei „I dropped it“, liefert Raumfoto-Beschreibungen an Besitzer-Züge und hält lokale Raum-Zusammenfassungen den ganzen Tag aktuell. [Was sich geändert hat](#was-ist-neu)
+> **Status:** 9.2.0 — **Das Lebendige Persönliche KI-OS + Discord-Feinschliff & Stabilität** · Erkennt nachgestellte Ansprachen (auch mit `LOL` oder Emojis), hält Sprecher-Grounding echo-frei in Systemanweisungen, verhindert falsche Anhang-Doppelposts bei „I dropped it“, liefert Raumfoto-Beschreibungen an Besitzer-Züge und hält lokale Raum-Zusammenfassungen den ganzen Tag aktuell. [Was sich geändert hat](#was-ist-neu)
 >
 > Verfügbare Installationsprogramme und Angaben zur Signatur findest du in der [aktuellen Version](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,7 +161,7 @@ Einminütige Anleitungen, aufgenommen auf einem Testserver mit einem lokalen Mod
 
 ## Was ist neu
 
-- **9.1.1** · Discord-Feinschliff & Stabilität: nachgestellte Ansprachen (`…Scott LOL`) weichen sauber zurück, Besitzer-Handle-Grounding verhindert Verwechslungen, echo-freies System-Grounding, kein Doppelpost bei „I dropped it“, Raumfotos im Besitzer-Kontext und durchlaufende lokale Raum-Zusammenfassungen.
+- **9.2.0** · Discord-Feinschliff & Stabilität: nachgestellte Ansprachen (`…Scott LOL`) weichen sauber zurück, Besitzer-Handle-Grounding verhindert Verwechslungen, echo-freies System-Grounding, kein Doppelpost bei „I dropped it“, Raumfotos im Besitzer-Kontext und durchlaufende lokale Raum-Zusammenfassungen.
 - **9.0.1** · Discord-Sprecher-Trennung in geteilten Räumen: gespiegelte Besitzer-Nachrichten als eigenes Konto, Adressaten-Markierung früherer Antworten, Sprecherwechsel-Hinweis mit Echo-Bereinigung, benanntes Partner-Speaker-Grounding und exakte Namen in Raum-Zusammenfassungen.
 - **9.0.0** · Das Lebendige Persönliche KI-OS: Live-Glasgehirn & dauerhaftes Unterbewusstsein (relevanzgesteuertes Anklopfen mit Fokus-/Gaming-Pausen), Genesis-Sandbox-Apps mit lokalem Speicher und Live-Mutation, Desk-Präsenzfenster, räumlicher Gedächtnispalast mit Abzweigungen und Zero-Trust-Ed25519-Häuserverbund.
 
@@ -171,7 +171,7 @@ Aktuelle Releases · 24. Dezember 2026. [Vollständiges Änderungsprotokoll](CHA
 
 | Version | Was sich für dich ändert |
 |---|---|
-| **[9.1.1](https://github.com/farena-ai/noetrel/releases/tag/v9.1.1)** | Discord-Feinschliff & Stabilität: nachgestellte Ansprachen (`…Scott LOL`) lassen Menschen ungestört reden, Besitzer-Handle-Grounding stoppt Identitäts-Verwechslungen, echo-freies System-Grounding, kein falscher Anhang-Retry bei „I dropped it“, Raumfoto-Kontext und lokale Zusammenfassungen ohne Tagesstopp. |
+| **[9.2.0](https://github.com/farena-ai/noetrel/releases/tag/v9.2.0)** | Discord-Feinschliff & Stabilität: nachgestellte Ansprachen (`…Scott LOL`) lassen Menschen ungestört reden, Besitzer-Handle-Grounding stoppt Identitäts-Verwechslungen, echo-freies System-Grounding, kein falscher Anhang-Retry bei „I dropped it“, Raumfoto-Kontext und lokale Zusammenfassungen ohne Tagesstopp. |
 | **[9.0.1](https://github.com/farena-ai/noetrel/releases/tag/v9.0.1)** | Discord-Sprecher-Trennung in geteilten Räumen: gespiegelte Besitzer-Zeilen als eigenes Konto statt unbestätigt, Adressaten-Tag an früheren Antworten, Sprecherwechsel-Hinweis mit Echo-Filter, benanntes Partner-Speaker-Grounding und exakte Namen statt „the user“ in Raum-Zusammenfassungen. |
 | **[9.0.0](https://github.com/farena-ai/noetrel/releases/tag/v9.0.0)** | Das Lebendige Persönliche KI-OS: dauerhaftes Unterbewusstsein & Live-Glasgehirn (achtet Fokus-/Gaming-Pausen), Genesis-Mikro-Apps in Offline-Sandboxen mit Live-Mutation, Desk-Präsenzfenster, räumlicher Gedächtnispalast mit Ein-Klick-Abzweigung und Zero-Trust-Ed25519-Häuserverbund. |
 | **[8.5.0](https://github.com/farena-ai/noetrel/releases/tag/v8.5.0)** | Portable Seele, Desk-Kopräsenz 2.0 & Autonomes Haus 2.0: automatische 3-Proben-Stimmtreue-Kalibrierung mit kompakten Stimm-Adaptern und SHA-256-Seelen-Paket-Export, aktivitätsbezogene Bildschirm-Kopräsenz (0 Token auf Stillbild) mit Freisprech-Sprachanruf sowie Tagesrhythmus-Energie und divergente gemeinsame Aktivitäten. |

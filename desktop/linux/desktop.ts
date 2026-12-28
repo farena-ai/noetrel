@@ -150,15 +150,28 @@ const fail = (code: string, message: string): never => { throw Object.assign(new
 
 /** X11 key names / Linux input key codes for the allowed desktop keys (the same list as the apps). */
 const KEYS: Record<string, { x: string; codes: number[] }> = {
-  enter: { x: 'Return', codes: [28] }, tab: { x: 'Tab', codes: [15] }, 'shift+tab': { x: 'shift+Tab', codes: [42, 15] }, escape: { x: 'Escape', codes: [1] },
-  space: { x: 'space', codes: [57] }, delete: { x: 'Delete', codes: [111] },
+  enter: { x: 'Return', codes: [28] }, tab: { x: 'Tab', codes: [15] }, 'shift+tab': { x: 'shift+Tab', codes: [42, 15] }, 'shift+enter': { x: 'shift+Return', codes: [42, 28] }, escape: { x: 'Escape', codes: [1] },
+  space: { x: 'space', codes: [57] }, delete: { x: 'Delete', codes: [111] }, insert: { x: 'Insert', codes: [110] },
   arrowleft: { x: 'Left', codes: [105] }, arrowright: { x: 'Right', codes: [106] }, arrowup: { x: 'Up', codes: [103] }, arrowdown: { x: 'Down', codes: [108] },
   home: { x: 'Home', codes: [102] }, end: { x: 'End', codes: [107] }, pageup: { x: 'Prior', codes: [104] }, pagedown: { x: 'Next', codes: [109] },
   backspace: { x: 'BackSpace', codes: [14] },
-  'ctrl+a': { x: 'ctrl+a', codes: [29, 30] }, 'ctrl+c': { x: 'ctrl+c', codes: [29, 46] }, 'ctrl+v': { x: 'ctrl+v', codes: [29, 47] },
-  'ctrl+x': { x: 'ctrl+x', codes: [29, 45] }, 'ctrl+z': { x: 'ctrl+z', codes: [29, 44] }, 'ctrl+y': { x: 'ctrl+y', codes: [29, 21] },
-  'ctrl+f': { x: 'ctrl+f', codes: [29, 33] }, 'ctrl+s': { x: 'ctrl+s', codes: [29, 31] }, 'ctrl+l': { x: 'ctrl+l', codes: [29, 38] },
-  'ctrl+t': { x: 'ctrl+t', codes: [29, 20] }, 'ctrl+w': { x: 'ctrl+w', codes: [29, 17] },
+  f1: { x: 'F1', codes: [59] }, f2: { x: 'F2', codes: [60] }, f3: { x: 'F3', codes: [61] }, f4: { x: 'F4', codes: [62] },
+  f5: { x: 'F5', codes: [63] }, f6: { x: 'F6', codes: [64] }, f7: { x: 'F7', codes: [65] }, f8: { x: 'F8', codes: [66] },
+  f9: { x: 'F9', codes: [67] }, f10: { x: 'F10', codes: [68] }, f11: { x: 'F11', codes: [87] }, f12: { x: 'F12', codes: [88] },
+  'alt+left': { x: 'alt+Left', codes: [56, 105] }, 'alt+right': { x: 'alt+Right', codes: [56, 106] }, 'alt+tab': { x: 'alt+Tab', codes: [56, 15] }, 'alt+enter': { x: 'alt+Return', codes: [56, 28] },
+  'ctrl+enter': { x: 'ctrl+Return', codes: [29, 28] }, 'ctrl+tab': { x: 'ctrl+Tab', codes: [29, 15] }, 'ctrl+shift+tab': { x: 'ctrl+shift+Tab', codes: [29, 42, 15] },
+  'ctrl+a': { x: 'ctrl+a', codes: [29, 30] }, 'ctrl+b': { x: 'ctrl+b', codes: [29, 48] }, 'ctrl+c': { x: 'ctrl+c', codes: [29, 46] },
+  'ctrl+d': { x: 'ctrl+d', codes: [29, 32] }, 'ctrl+e': { x: 'ctrl+e', codes: [29, 18] }, 'ctrl+f': { x: 'ctrl+f', codes: [29, 33] },
+  'ctrl+g': { x: 'ctrl+g', codes: [29, 34] }, 'ctrl+h': { x: 'ctrl+h', codes: [29, 35] }, 'ctrl+i': { x: 'ctrl+i', codes: [29, 23] },
+  'ctrl+j': { x: 'ctrl+j', codes: [29, 36] }, 'ctrl+k': { x: 'ctrl+k', codes: [29, 37] }, 'ctrl+l': { x: 'ctrl+l', codes: [29, 38] },
+  'ctrl+m': { x: 'ctrl+m', codes: [29, 50] }, 'ctrl+n': { x: 'ctrl+n', codes: [29, 49] }, 'ctrl+o': { x: 'ctrl+o', codes: [29, 24] },
+  'ctrl+p': { x: 'ctrl+p', codes: [29, 25] }, 'ctrl+q': { x: 'ctrl+q', codes: [29, 16] }, 'ctrl+r': { x: 'ctrl+r', codes: [29, 19] },
+  'ctrl+s': { x: 'ctrl+s', codes: [29, 31] }, 'ctrl+t': { x: 'ctrl+t', codes: [29, 20] }, 'ctrl+u': { x: 'ctrl+u', codes: [29, 22] },
+  'ctrl+v': { x: 'ctrl+v', codes: [29, 47] }, 'ctrl+w': { x: 'ctrl+w', codes: [29, 17] }, 'ctrl+x': { x: 'ctrl+x', codes: [29, 45] },
+  'ctrl+y': { x: 'ctrl+y', codes: [29, 21] }, 'ctrl+z': { x: 'ctrl+z', codes: [29, 44] },
+  'ctrl+shift+p': { x: 'ctrl+shift+p', codes: [29, 42, 25] }, 'ctrl+shift+s': { x: 'ctrl+shift+s', codes: [29, 42, 31] },
+  'ctrl+shift+z': { x: 'ctrl+shift+z', codes: [29, 42, 44] }, 'ctrl+shift+n': { x: 'ctrl+shift+n', codes: [29, 42, 49] },
+  'ctrl+shift+t': { x: 'ctrl+shift+t', codes: [29, 42, 20] }, 'ctrl+shift+i': { x: 'ctrl+shift+i', codes: [29, 42, 23] },
 };
 
 export function procInfo(pid: number): { comm: string; uid: number } | undefined {
@@ -501,9 +514,9 @@ export class LinuxDesktop implements DesktopHands {
       if (op === 'd.drag') toPoint();
     }
     const element = { role: op === 'd.type' ? 'edit' : 'point', name: window ? maskDesktopText(window.title) : 'the screen' };
-    const verdict = desktopActionVerdict({ site: window?.app ?? 'desktop', target: element, level: 'always', text: typeof a.text === 'string' ? a.text : undefined, ...(window ? { window: { app: window.app, title: window.title } } : {}) });
+    const verdict = desktopActionVerdict({ site: window?.app ?? 'desktop', target: element, level: 'always', text: typeof a.text === 'string' ? a.text : undefined, allowAll: Boolean(a.allowAll), ...(window ? { window: { app: window.app, title: window.title } } : {}) });
     if (verdict.act === 'block') fail('denied_local', verdict.why);
-    if (op === 'd.type' && (String(a.text ?? '').length > 2000 || looksSecret(String(a.text ?? '')))) fail('denied_local', 'Text is too long or looks like a secret.');
+    if (op === 'd.type' && (String(a.text ?? '').length > 4000 || looksSecret(String(a.text ?? '')))) fail('denied_local', 'Text is too long or looks like a secret.');
     if (op === 'd.keys' && !KEYS[String(a.combo ?? '').toLowerCase()]) fail('denied_local', 'That key combination is not an allowed desktop key.');
     this.#lastOp = op;
     return { ...(window ? { window } : {}), element, ...(point ? { point } : {}), ...(raise ? { raise } : {}) };

@@ -288,7 +288,8 @@ test('names: every computer-use description and the cards use the companion\u201
 test('the apps: the Windows app reads every tab with UI Automation and files read only, with the same rules', () => {
   const win = readFileSync(join(ROOT, 'desktop/windows/src/hands-files.cpp'), 'utf8');
   for (const s of ['kMaxEntries = 200', 'kMaxReadBytes = 1024 * 1024', 'kMaxChars = 32000', 'FILE_ATTRIBUTE_HIDDEN', 'FILE_ATTRIBUTE_REPARSE_POINT', 'GetFinalPathNameByHandleW', "find_first_not_of(L'.')"]) assert.ok(win.includes(s), s);
-  assert.doesNotMatch(win, /DeleteFile|MoveFile|CopyFile|WriteFile|CreateFileW\([^)]*GENERIC_WRITE/, 'read only');
+  assert.doesNotMatch(win, /MoveFile|CopyFile/, 'no move or copy');
+  assert.match(win, /blockedWriteExt/, '9.2.0 f.write blocks native executables');
   const tabs = readFileSync(join(ROOT, 'desktop/windows/src/hands-screen.cpp'), 'utf8');
   for (const s of ['UIA_TabItemControlTypeId', 'Result tabs(', 'browserApp(']) assert.ok(tabs.includes(s), s);
   const hands = readFileSync(join(ROOT, 'desktop/windows/src/hands.cpp'), 'utf8');

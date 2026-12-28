@@ -384,16 +384,14 @@ const std::set<std::string> kOps = {"b.start", "b.tabs", "b.open", "b.navigate",
                                     // Phase 94 (CU7): the read-only check-up (hands-checkup.cpp). No s.apply in this build:
                                     // check-up changes are made by the person (Sara says where).
                                     "s.check",
-                                    // 3.4.x: the person's own browser tabs (with "The whole screen") and files (with "Files"), read only.
-                                    "d.tabs", "f.list", "f.read", "d.tabswitch",
-                                    // d.tabswitch (switching the person's own tabs) is built but not offered yet: held back
-                                    // until desktop input after an approval is fast and reliable (docs/BACKLOG.md).
+                                    // 3.4.x + 9.2.0: the person's own browser tabs (with "The whole screen") and files (with "Files", including f.write delivery).
+                                    "d.tabs", "f.list", "f.read", "f.write", "d.tabswitch",
                                     // 3.5 (PC tools): commands and "open this", with "Let her run commands" on (hands-run.cpp).
                                     "c.run", "c.open"};
 /** Ops that act: they count against the input rate limit and stop when the person takes over. */
-const std::set<std::string> kInputOps = {"b.click", "b.type", "b.select", "b.keys", "b.scroll", "b.upload", "b.login", "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "d.tabswitch", "d.windowManage", "d.clipboard", "d.batch"};
+const std::set<std::string> kInputOps = {"b.click", "b.type", "b.select", "b.keys", "b.scroll", "b.upload", "b.login", "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "d.tabswitch", "d.windowManage", "d.clipboard", "d.batch", "f.write"};
 /** Phase 90: ops that wait for the person (the consent window, "Your turn"): up to 10 minutes. */
-const std::set<std::string> kWaitingOps = {"b.saveLogin", "b.yourTurn", "b.unlock", "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "d.tabswitch", "d.windowManage", "d.clipboard", "d.batch", "c.run", "c.open"};
+const std::set<std::string> kWaitingOps = {"b.saveLogin", "b.yourTurn", "b.unlock", "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "d.tabswitch", "d.windowManage", "d.clipboard", "d.batch", "f.write", "c.run", "c.open"};
 const int kMaxChars = 2000;
 
 /** Now as ISO 8601 (UTC). */
@@ -4120,11 +4118,15 @@ class Hands {
       if (!WinHttpCrackUrl(host.server.c_str(), 0, 0, &uc)) { e = {"denied_local", "The server address could not be checked."}; return {}; }
       std::wstring name(hostName, uc.dwHostNameLength);
       if (uc.nScheme != INTERNET_SCHEME_HTTPS && name != L"localhost" && name != L"127.0.0.1" && name != L"::1" && name != L"[::1]") { e = {"denied_local", "Desktop input is refused over an unencrypted connection unless it is loopback."}; return {}; }
+      std::string preAllKey = a["allowAll"].str().substr(0, 160);
+      auto preNow = GetTickCount64();
+      for (auto it = allGrants_.begin(); it != allGrants_.end();) it = preNow >= it->second ? allGrants_.erase(it) : std::next(it);
+      bool preAllOn = !preAllKey.empty() && allGrants_.count(preAllKey) > 0;
       sarascreen::Action action;
       action.op = r.op; action.window = a["window"].str(); action.viewId = a["viewId"].str(); action.ref = a["ref"].str();
       action.text = a["text"].str(); action.combo = a["combo"].str(); action.app = a["app"].str();
       action.x = a["x"].num(-1); action.y = a["y"].num(-1); action.toX = a["toX"].num(-1); action.toY = a["toY"].num(-1);
-      action.dx = a["dx"].num(0); action.dy = a["dy"].num(0); action.right = a["button"].str() == "right"; action.twice = a["double"].truthy();
+      action.dx = a["dx"].num(0); action.dy = a["dy"].num(0); action.right = a["button"].str() == "right"; action.twice = a["double"].truthy(); action.allowAll = preAllOn;
       action.tab = (int)a["tab"].num(0); action.title = a["title"].str(); action.review = r.op == "d.type" ? a["review"].str() : std::string(); action.ownBrowserPid = browser.pid(); action.onlyPid = (DWORD)host.tabsTestPid;
       sarascreen::ActionInfo info;
       sarascreen::Result checked;
@@ -4133,15 +4135,22 @@ class Hands {
       } else if (r.op == "d.clipboard") {
         checked = sarascreen::clipboardWrite(action.text, false, &info);
       } else if (r.op == "d.batch") {
-        if (a["steps"].t != J::Arr || a["steps"].a.empty() || a["steps"].a.size() > 8) { e = {"denied_local", "Batch must contain 1 to 8 steps."}; return {}; }
+        if (a["steps"].t != J::Arr || a["steps"].a.empty() || a["steps"].a.size() > 16) { e = {"denied_local", "Batch must contain 1 to 16 steps."}; return {}; }
         info.target = "Live Pilot batch (" + std::to_string(a["steps"].a.size()) + " steps)";
         for (const J& st : a["steps"].a) {
           std::string sop = st["op"].str();
           if (sop == "d.annotate" || sop == "d.waitChange") continue;
+          if (sop == "d.windowManage") {
+            sarascreen::ActionInfo sinfo;
+            checked = sarascreen::windowManage(st["window"].str().empty() ? action.window : st["window"].str(), st["action"].str("focus"), false, &sinfo);
+            if (!checked.code.empty()) break;
+            info.once = info.once || sinfo.once;
+            continue;
+          }
           sarascreen::Action sa = action;
           sa.op = sop; sa.ref = st["ref"].str(); sa.text = st["text"].str(); sa.combo = st["combo"].str();
-          sa.x = st["x"].num(-1); sa.y = st["y"].num(-1); sa.dx = st["dx"].num(0); sa.dy = st["dy"].num(0);
-          sa.right = st["button"].str() == "right"; sa.twice = st["double"].truthy();
+          sa.x = st["x"].num(-1); sa.y = st["y"].num(-1); sa.toX = st["toX"].num(-1); sa.toY = st["toY"].num(-1); sa.dx = st["dx"].num(0); sa.dy = st["dy"].num(0);
+          sa.right = st["button"].str() == "right"; sa.twice = st["double"].truthy(); sa.allowAll = preAllOn;
           sarascreen::ActionInfo sinfo;
           checked = sarascreen::inspect(sa, sinfo);
           if (!checked.code.empty()) break;
@@ -4222,6 +4231,13 @@ class Hands {
             completed++;
             continue;
           }
+          if (sop == "d.windowManage") {
+            auto wres = sarascreen::windowManage(st["window"].str().empty() ? action.window : st["window"].str(), st["action"].str("focus"), true);
+            if (!wres.code.empty()) { saraoverlay::clear(); e = {wres.code, wres.message}; return {}; }
+            completed++;
+            if (delayMs > 0) Sleep((DWORD)delayMs);
+            continue;
+          }
           if (reticle && st.has("x") && st.has("y")) {
             saraoverlay::Annotation ret;
             ret.kind = "reticle";
@@ -4230,8 +4246,8 @@ class Hands {
           }
           sarascreen::Action sa = action;
           sa.op = sop; sa.viewId = curViewId; sa.ref = st["ref"].str(); sa.text = st["text"].str(); sa.combo = st["combo"].str();
-          sa.x = st["x"].num(-1); sa.y = st["y"].num(-1); sa.dx = st["dx"].num(0); sa.dy = st["dy"].num(0);
-          sa.right = st["button"].str() == "right"; sa.twice = st["double"].truthy();
+          sa.x = st["x"].num(-1); sa.y = st["y"].num(-1); sa.toX = st["toX"].num(-1); sa.toY = st["toY"].num(-1); sa.dx = st["dx"].num(0); sa.dy = st["dy"].num(0);
+          sa.right = st["button"].str() == "right"; sa.twice = st["double"].truthy(); sa.allowAll = allOn || (!allKey.empty() && allGrants_.count(allKey) > 0);
           auto sres = sarascreen::input(sa, cancelled);
           if (!sres.code.empty()) { saraoverlay::clear(); e = {sres.code, sres.message}; return {}; }
           completed++;
@@ -4323,11 +4339,46 @@ class Hands {
       }
       return x.json;
     }
-    // 3.4.x: the person's own files, read only, only with "Files" on here.
-    if (r.op == "f.list" || r.op == "f.read") {
+    // 3.4.x + 9.2.0: the person's own files (f.list / f.read / f.write), only with "Files" on here.
+    if (r.op == "f.list" || r.op == "f.read" || r.op == "f.write") {
       if (!files) {
         e = {"denied_local", "\"Files\" is off on this computer: only the person here can switch it on, in the " BRAND_A " app (Settings, Computer use)."};
         return {};
+      }
+      if (r.op == "f.write") {
+        auto now = GetTickCount64();
+        std::string task = a["task"].str().substr(0, 160);
+        std::string allKey = a["allowAll"].str().substr(0, 160);
+        for (auto it = deskGrants_.begin(); it != deskGrants_.end();) it = now - it->second > 15 * 60000 ? deskGrants_.erase(it) : std::next(it);
+        for (auto it = allGrants_.begin(); it != allGrants_.end();) it = now >= it->second ? allGrants_.erase(it) : std::next(it);
+        int level = desktopLevel.load();
+        bool allOn = !allKey.empty() && allGrants_.count(allKey) > 0;
+        bool granted = allOn || level == 2 || (level == 1 && !task.empty() && deskGrants_.count(task));
+        if (!granted) {
+          std::string label = "Save file: " + a["folder"].str() + "/" + a["path"].str();
+          bool offerAll = !allKey.empty() && !allOn;
+          approving_ = true;
+          int answer = desktopApproval(wide(label), level == 1 && !task.empty(), host.testLabel, r.cancel.get(), false, offerAll);
+          approving_ = false;
+          sendText(std::string("{\"t\":\"ev\",\"kind\":\"local_approval\",\"allowed\":") + (answer ? "true" : "false") + "}");
+          if (!answer || r.cancel->load()) { e = {"denied_local", "The person at this computer did not approve saving that file."}; return {}; }
+          if (answer == 2 && offerAll) {
+            double ms = a["allowAllMs"].num(3600000);
+            if (!(ms >= 60000)) ms = 60000;
+            if (ms > 7.0 * 24 * 3600000) ms = 7.0 * 24 * 3600000;
+            allGrants_[allKey] = GetTickCount64() + (ULONGLONG)ms;
+            localLog("allowall", "Always allow everything", allKey);
+          } else if (answer == 2 && !task.empty()) {
+            deskGrants_[task] = GetTickCount64();
+          }
+        }
+        auto x = sarafiles::write(a["folder"].str(), a["path"].str(), a["text"].str(), a["base64"].str(), !a.has("overwrite") || a["overwrite"].truthy());
+        if (!x.code.empty()) {
+          e = {x.code, x.message};
+          return {};
+        }
+        localLog("f.write", "saved a file to your folder", shortText(a["folder"].str() + "/" + a["path"].str(), 200));
+        return x.json;
       }
       auto x = r.op == "f.list" ? sarafiles::list(a["folder"].str(), a["path"].str()) : sarafiles::read(a["folder"].str(), a["path"].str(), (int)a["max"].num(32000));
       if (!x.code.empty()) {

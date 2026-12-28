@@ -471,10 +471,11 @@
       <!-- T101 (C5): the stricter kind: nothing of it is written anywhere (src/never-stored.ts). -->
       <div id="never-bar" class="offrecord-bar never-bar" hidden>🕶 <strong>Never stored.</strong> Nothing of this chat is written anywhere: no memory, no title, no log line. It lives only while it's open. No tools or photos here. <button id="never-end" type="button" class="ghost small">Close it now</button></div>
       <div id="hf-banner" class="hf-banner" role="status" hidden><span class="cu-badge-dot" aria-hidden="true"></span><span id="hf-text" class="hf-text"></span> <button id="hf-log" type="button" class="ghost small">Steps</button> <button id="hf-stop" type="button" class="danger small">Stop</button> <button id="hf-hide" class="ghost small bar-hide" type="button" aria-label="Dismiss" title="Dismiss">×</button><ol id="hf-steps" class="hf-steps" hidden></ol></div>
-      <!-- 9.1.0 Live Pilot ("Skydive"): Guide Me / Execute toggle, speed selector & live voice/text mid-task steering. -->
+      <!-- 9.1.0 / 9.2.0 Live Pilot ("Skydive 2.0"): Guide Me / Execute toggle, speed selector, talk-through voice co-pilot, quick workflow chips & live mid-task steering. -->
       <div id="pilot-bar" class="pilot-bar" role="region" aria-label="Live Pilot controls" hidden>
         <div class="pilot-controls">
           <span class="pilot-label">Live Pilot</span>
+          <span id="pilot-allowed-badge" class="pilot-allowed-badge" hidden title="Always allow everything is active">Allowed</span>
           <div class="pilot-seg" role="group" aria-label="Pilot mode">
             <button id="pilot-mode-guide" type="button" class="ghost small" aria-pressed="false" title="Highlight & point on screen without clicking">Guide Me</button>
             <button id="pilot-mode-exec" type="button" class="ghost small is-active" aria-pressed="true" title="Act directly on your desktop">Execute</button>
@@ -485,6 +486,13 @@
             <option value="fast">Fast</option>
             <option value="turbo">Turbo</option>
           </select>
+          <button id="pilot-talk-btn" type="button" class="ghost small" aria-pressed="false" title="Continuous hands-free voice co-pilot: keep talking through documents, coding, images, or screen steps">Talk-Through</button>
+          <div class="pilot-chips" role="group" aria-label="Live Pilot workflows">
+            <button type="button" class="ghost small pilot-chip" data-pilot-workflow="doc" title="Talk through creating & opening a document on your computer">Doc</button>
+            <button type="button" class="ghost small pilot-chip" data-pilot-workflow="code" title="Talk through building & running code live">Code</button>
+            <button type="button" class="ghost small pilot-chip" data-pilot-workflow="image" title="Talk through generating & opening an image on your computer">Image</button>
+            <button type="button" class="ghost small pilot-chip" data-pilot-workflow="screen" title="Look at your screen and guide or help live">Screen</button>
+          </div>
           <button id="pilot-clear" type="button" class="ghost small" hidden>Clear overlays</button>
           <span id="pilot-status" class="pilot-status muted small" role="status"></span>
         </div>

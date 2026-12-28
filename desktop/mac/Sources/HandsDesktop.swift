@@ -61,6 +61,9 @@ extension HandsScreen {
     let s = name.lowercased()
     return ["finder", "terminal", "iterm", "powershell", "script editor", "automator", "system settings", "system preferences", "sara"].contains(where: s.contains) || blockedKind(name, name) != nil
   }
+  static func hardNeverAction(_ text: String) -> Bool {
+    text.range(of: "run as administrator|elevat(ed|ion)|empty (the )?(trash|recycle)|format (disk|drive)|security settings", options: .regularExpression.union(.caseInsensitive)) != nil
+  }
   static func neverAction(_ text: String) -> Bool {
     text.range(of: "\\b(delete|remove|erase|trash|recycle|unlink)\\b(?!\\s+(my |your |this |the )?account\\b)|run as administrator|elevat(ed|ion)|delete (a )?(file|folder)|remove (a )?(file|folder)|empty (the )?(trash|recycle)|move to trash|format (disk|drive)|security settings", options: .regularExpression.union(.caseInsensitive)) != nil
   }
@@ -118,7 +121,8 @@ extension HandsScreen {
     }
     let context = ancestors.labels + actual.labels
     guard !item.secret, !ancestors.secure, !actual.secure else { throw denied("That is a password field: Sara never types or presses keys into those.") }
-    guard !item.disabled, !neverAction(item.name + context) else { throw denied("That disabled or protected desktop action is refused.") }
+    let isAll = a["allowAllConfirmed"] as? Bool == true
+    guard !item.disabled, !(isAll ? hardNeverAction(item.name + context) : neverAction(item.name + context)) else { throw denied("That disabled or protected desktop action is refused.") }
     guard all.first(where: { $0.bounds.contains(point) && $0.layer >= 0 })?.id == w.id else { throw denied("Another window covers that point. Sara will not act on it.") }
     if let f = attr(AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute), CFGetTypeID(f) == AXUIElementGetTypeID() {
       let e = f as! AXUIElement
@@ -233,22 +237,30 @@ extension HandsScreen {
       }
     } else if op == "d.keys" {
       let combo = (a["combo"] as? String ?? "").lowercased()
-      let keys: [String: CGKeyCode] = [
-        "enter": 36, "tab": 48, "shift+tab": 48, "escape": 53, "space": 49, "delete": 117,
-        "arrowleft": 123, "arrowright": 124, "arrowup": 126, "arrowdown": 125,
-        "home": 115, "end": 119, "pageup": 116, "pagedown": 121, "backspace": 51,
-        "cmd+a": 0, "ctrl+a": 0, "cmd+c": 8, "ctrl+c": 8, "cmd+v": 9, "ctrl+v": 9,
-        "cmd+x": 7, "ctrl+x": 7, "cmd+z": 6, "ctrl+z": 6, "cmd+shift+z": 6, "ctrl+y": 16,
-        "cmd+f": 3, "ctrl+f": 3, "cmd+s": 1, "ctrl+s": 1, "cmd+l": 37, "ctrl+l": 37,
-        "cmd+t": 17, "ctrl+t": 17, "cmd+w": 13, "ctrl+w": 13,
-      ]
-      guard let key = keys[combo] else { throw denied("That key combination is not on the safe desktop key list.") }
-      try focus()
-      let down = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: true), up = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: false)
+      guard combo != "alt+f4", !combo.contains("ctrl+alt+del") else { throw denied("That key combination is not on the safe desktop key list.") }
+      var key = combo
       var flags: CGEventFlags = []
-      if combo == "shift+tab" { flags = .maskShift }
-      else if combo == "cmd+shift+z" { flags = [.maskCommand, .maskShift] }
-      else if combo.hasPrefix("cmd+") || combo.hasPrefix("ctrl+") { flags = .maskCommand }
+      var hasCmd = false, hasAlt = false
+      while true {
+        if key.hasPrefix("cmd+") || key.hasPrefix("ctrl+") { hasCmd = true; flags.insert(.maskCommand); key = String(key.dropFirst(key.hasPrefix("cmd+") ? 4 : 5)) }
+        else if key.hasPrefix("shift+") { flags.insert(.maskShift); key = String(key.dropFirst(6)) }
+        else if key.hasPrefix("alt+") { hasAlt = true; flags.insert(.maskAlternate); key = String(key.dropFirst(4)) }
+        else { break }
+      }
+      if hasAlt && !["left", "right", "up", "down", "enter", "tab"].contains(key) { throw denied("That key combination is not on the safe desktop key list.") }
+      let keyCodes: [String: CGKeyCode] = [
+        "enter": 36, "tab": 48, "escape": 53, "space": 49, "delete": 117, "backspace": 51,
+        "arrowleft": 123, "left": 123, "arrowright": 124, "right": 124, "arrowup": 126, "up": 126, "arrowdown": 125, "down": 125,
+        "home": 115, "end": 119, "pageup": 116, "pagedown": 121,
+        "f1": 122, "f2": 120, "f3": 99, "f4": 118, "f5": 96, "f6": 97, "f7": 98, "f8": 100, "f9": 101, "f10": 109, "f11": 103, "f12": 111,
+        "a": 0, "b": 11, "c": 8, "d": 2, "e": 14, "f": 3, "g": 5, "h": 4, "i": 34, "j": 38, "k": 40, "l": 37, "m": 46,
+        "n": 45, "o": 31, "p": 35, "q": 12, "r": 15, "s": 1, "t": 17, "u": 32, "v": 9, "w": 13, "x": 7, "y": 16, "z": 6,
+        "0": 29, "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28, "9": 25,
+        "-": 27, "=": 24, "+": 24, "[": 33, "]": 30, "/": 44, "\\": 42, ".": 47, ",": 43, ";": 41, "`": 50,
+      ]
+      guard let code = keyCodes[key], (key.count > 1 || hasCmd) else { throw denied("That key combination is not on the safe desktop key list.") }
+      try focus()
+      let down = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true), up = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false)
       down?.flags = flags; up?.flags = flags
       try post(down); up?.setIntegerValueField(.eventSourceUserData, value: inputTag); up?.post(tap: .cghidEventTap)
     } else if op == "d.scroll" {

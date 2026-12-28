@@ -5,7 +5,7 @@
 # winget installs Sara for the signed-in user (no administrator): her server runs while you're
 # signed in. For a Windows service, run the installer yourself (it asks).
 PackageIdentifier: BackstageCoding.Noetrel
-PackageVersion: 9.1.0
+PackageVersion: 9.1.1
 InstallerLocale: en-US
 MinimumOSVersion: 10.0.17763.0
 InstallerType: inno
@@ -27,7 +27,7 @@ AppsAndFeaturesEntries:
     ProductCode: '{6F0B2C1E-7A51-4C8B-9E2D-3B5A0C9D4E17}_is1'
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/farena-ai/noetrel/releases/download/v9.1.0/Sara-Setup-9.1.0.exe
-    InstallerSha256: A5EAA7589DB7E73C7B5985BB65513559BC83D1C58A8E987ACAED5E73090F6D58
+    InstallerUrl: https://github.com/farena-ai/noetrel/releases/download/v9.1.1/Sara-Setup-9.1.1.exe
+    InstallerSha256: BDB1464AA3894E5EF2535AF3C8D1935C491F77319838DEE620F7DA85F215C58C
 ManifestType: installer
 ManifestVersion: 1.10.0

@@ -3,6 +3,12 @@
 Format: newest first. Semantic versions since 1.0.0 (before that `0.<phase>.<patch>`). New entries go under
 "Unreleased" until a release takes them.
 
+## 9.2.0 (2026-12-28)
+
+- New: Live Pilot 2.0 ("Skydive 2.0") — super-accurate, expansive Computer Use & Talk-Through Co-Pilot for any model: aim by visible control text (`target: "Export PDF"`) or element `ref` with automatic stale-view self-healing, run up to 16 batched steps with inline post-action verification (cutting round-trips in half), use full pro shortcuts (`Ctrl/Cmd+Shift+*`, `F1`–`F12`, `Alt+Tab/Left/Right`, `Ctrl+Enter`, `Shift+Enter`), and talk hands-free with the new continuous Talk-Through toggle and one-click `Doc`, `Code`, `Image`, and `Screen` workflow chips.
+- New: Direct Desktop File Creation & Artifact Delivery (`f.write`, `pc_write_file`, `pc_deliver_file`) — save documents made with `make_document` (Word, PDF, Excel, PowerPoint, HTML), generated images from Image Studio / ComfyUI, or code files directly into Desktop, Documents, Downloads, or picked project folders and open them immediately in native apps, plus expanded `pc_files` reading for all major source-code extensions.
+- Improved: True "Allowed means allowed" desktop & guardrail handling — turning on Always allow everything now genuinely honors in-app Delete/Remove/Trash actions and `computerUse.level` across the server, Windows, macOS, and Linux (while keeping password fields, secret text, banking/password-manager windows, OS format/wipe, and administrator windows strictly protected), plus raised task budgets for long creative/coding sessions.
+
 ## 9.1.1 (2026-12-27)
 
 - Fixed: Desktop UI flashing and periodic refresh flicker — Today live layout updates now keep already-ordered cards attached in place so cards never vanish and replay entrance animations on background refreshes, and the top status strip, At-a-Glance panel, subscription quota rings, mini memory map, right-panel inspector and Live Pilot bar diff state before touching the DOM instead of tearing down and rebuilding every 15–60 seconds.

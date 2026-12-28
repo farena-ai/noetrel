@@ -48,7 +48,7 @@ import { CdpClient, type CdpEvent } from './cdp.ts';
 import { HANDS_OPS, HANDS_PROTOCOL, packBinary, parseBinary } from './hands.ts';
 import { DesktopConsent, type DesktopPrompt } from './hands-desktop-consent.ts';
 import { CU5_OPS, CU6_OPS, DESKTOP_INPUT_OPS, LIVE_PILOT_OPS, TAB_OPS, TAB_SWITCH_OPS, TestDesktop, type DesktopHands } from './hands-desktop.ts';
-import { FILE_OPS, FileRuleError, listFiles, readTextFile, type FileAreas, type FileScope } from './hands-files.ts';
+import { FILE_OPS, FILE_WRITE_OPS, FileRuleError, listFiles, readTextFile, writeDesktopFile, type FileAreas, type FileScope } from './hands-files.ts';
 import { applyAllowed, applyCardText, CheckupError, CU7_OPS, TestSystem, type CheckData } from './hands-checkup.ts';
 import { BRAND, DEFAULT_IDENTITY } from './identity.ts';
 import { CAUGHT_KEEP_MS, cleanLoginName, defaultLoginName, LoginError, loginOrigin, SAVE_LOGIN_WARNING, siteMatches, TestVault, type ConsentAnswer, type ConsentRequest } from './hands-logins.ts';
@@ -60,7 +60,7 @@ export const REF_VERSION = 'hands-ref 8';
 /** Phase 89 (CU3): the device's own dev-tunnel limits (loopback only, whatever the server says). */
 export const TUNNEL_DEVICE_LIMITS = { tunnels: 4, streams: 64, chunk: 64 * 1024, highWater: 4 * 1024 * 1024 };
 /** Phase 92: the desktop ops are in the command set only with a (fixture) desktop to look at. */
-const OPS = new Set<string>(HANDS_OPS.filter((o) => !(CU5_OPS as readonly string[]).includes(o) && !(CU6_OPS as readonly string[]).includes(o) && !(CU7_OPS as readonly string[]).includes(o) && !(LIVE_PILOT_OPS as readonly string[]).includes(o) && !(TAB_OPS as readonly string[]).includes(o) && !(TAB_SWITCH_OPS as readonly string[]).includes(o) && !(FILE_OPS as readonly string[]).includes(o) && !RUN_OPS_SET.has(o)));
+const OPS = new Set<string>(HANDS_OPS.filter((o) => !(CU5_OPS as readonly string[]).includes(o) && !(CU6_OPS as readonly string[]).includes(o) && !(CU7_OPS as readonly string[]).includes(o) && !(LIVE_PILOT_OPS as readonly string[]).includes(o) && !(TAB_OPS as readonly string[]).includes(o) && !(TAB_SWITCH_OPS as readonly string[]).includes(o) && !(FILE_OPS as readonly string[]).includes(o) && !(FILE_WRITE_OPS as readonly string[]).includes(o) && !RUN_OPS_SET.has(o)));
 const DESKTOP_OP = new Set<string>([...CU5_OPS, ...CU6_OPS, ...LIVE_PILOT_OPS]);
 const DESKTOP_INPUT = new Set<string>(DESKTOP_INPUT_OPS);
 /** §7.7: the device's own input limits. */
@@ -721,7 +721,7 @@ export class HandsRef {
       vault: { kind: 'test', verify: this.opts.verify?.on === true },
       busy: false,
       localOnly: this.opts.localOnly === true,
-      ops: [...OPS, ...(this.opts.desktop ? [...CU5_OPS, ...CU6_OPS, ...LIVE_PILOT_OPS, ...(this.opts.noTabs ? [] : [...TAB_OPS, ...TAB_SWITCH_OPS])] : []), ...(this.opts.files ? FILE_OPS : []), ...(this.opts.run ? RUN_OPS : []), ...(this.opts.system ? CU7_OPS : this.opts.checkSystem ? ['s.check'] : [])],
+      ops: [...OPS, ...(this.opts.desktop ? [...CU5_OPS, ...CU6_OPS, ...LIVE_PILOT_OPS, ...(this.opts.noTabs ? [] : [...TAB_OPS, ...TAB_SWITCH_OPS])] : []), ...(this.opts.files ? [...FILE_OPS, ...FILE_WRITE_OPS] : []), ...(this.opts.run ? RUN_OPS : []), ...(this.opts.system ? CU7_OPS : this.opts.checkSystem ? ['s.check'] : [])],
       takeover: this.opts.takeover ?? 'pause',
       hotkey: '',
       paused: this.paused,
@@ -882,7 +882,7 @@ export class HandsRef {
     const timer = setTimeout(() => ac.abort(new OpError('timeout', `Took longer than ${Math.round(deadline / 1000)} s.`)), deadline);
     let reply: Record<string, unknown>;
     try {
-      if (!OPS.has(op) && !(DESKTOP_OP.has(op) && this.opts.desktop) && !((op === 'd.tabs' || op === 'd.tabswitch') && this.opts.desktop && !this.opts.noTabs) && !(op.startsWith('f.') && this.opts.files && (FILE_OPS as readonly string[]).includes(op)) && !((CU7_OPS as readonly string[]).includes(op) && this.opts.system) && !(op === 's.check' && this.opts.checkSystem) && !(RUN_OPS_SET.has(op) && this.runner)) throw new OpError('unsupported', `This computer doesn't do "${op.slice(0, 40)}" (not in its command set).`);
+      if (!OPS.has(op) && !(DESKTOP_OP.has(op) && this.opts.desktop) && !((op === 'd.tabs' || op === 'd.tabswitch') && this.opts.desktop && !this.opts.noTabs) && !(op.startsWith('f.') && this.opts.files && ([...FILE_OPS, ...FILE_WRITE_OPS] as readonly string[]).includes(op)) && !((CU7_OPS as readonly string[]).includes(op) && this.opts.system) && !(op === 's.check' && this.opts.checkSystem) && !(RUN_OPS_SET.has(op) && this.runner)) throw new OpError('unsupported', `This computer doesn't do "${op.slice(0, 40)}" (not in its command set).`);
       if ((op.startsWith('b.') || op === 'c.tunnel') && this.opts.optIn?.browser === false) throw new OpError('denied_local', '"Let Sara use this computer" is off here.');
       // Phase 92: the whole screen only with its own switch on here.
       if ((op.startsWith('d.') || op.startsWith('s.')) && !this.#desktopOn) throw new OpError('denied_local', '"The whole screen" is off on this computer.');
@@ -1400,9 +1400,18 @@ export class HandsRef {
         throw err;
       }
     }
-    // 3.4.x: the person's own files, read only (src/hands-files.ts).
-    if (op === 'f.list' || op === 'f.read') {
+    // 3.4.x + 9.2.0: the person's own files (f.list / f.read / f.write, src/hands-files.ts).
+    if (op === 'f.list' || op === 'f.read' || op === 'f.write') {
       try {
+        if (op === 'f.write') {
+          if (this.opts.desktopConsent) {
+            const ok = await this.desktopConsent.allow({ op, task: String(args.task ?? ''), target: { role: 'file', name: `Write ${String(args.folder ?? '')}/${String(args.path ?? '')}` }, ...(typeof args.allowAll === 'string' ? { allowAll: args.allowAll, allowAllMs: Number(args.allowAllMs) || undefined } : {}) }, this.opts.desktopConsent);
+            if (!ok) throw new OpError('denied_local', 'The person at this computer did not approve writing that file.');
+          }
+          const r = writeDesktopFile(this.opts.files ?? {}, args, this.opts.fileAreas);
+          this.#localLog(op, 'wrote a file', `${String(args.folder ?? '')}/${String(args.path ?? '')}`.slice(0, 200));
+          return r;
+        }
         const r = op === 'f.list' ? listFiles(this.opts.files ?? {}, args, this.opts.fileAreas) : readTextFile(this.opts.files ?? {}, args, this.opts.fileAreas);
         this.#localLog(op, op === 'f.list' ? 'listed a folder' : 'read a file', `${String(args.folder ?? '')}/${String(args.path ?? '')}`.slice(0, 200));
         return r;

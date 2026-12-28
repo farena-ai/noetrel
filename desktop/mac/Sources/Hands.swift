@@ -1187,12 +1187,12 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
                                    // Phase 94 (CU7): the read-only check-up (HandsCheckup.swift). No s.apply in this build:
                                    // check-up changes are made by the person (Sara says where).
                                    "s.check",
-                                   // N5 (Mac parity): the person's own tabs (AppleScript), files (read only), approved commands.
-                                   "d.tabs", "d.tabswitch", "f.list", "f.read", "c.run", "c.open"]
+                                   // N5 + 9.2.0: the person's own tabs (AppleScript), files (list/read/write), approved commands.
+                                   "d.tabs", "d.tabswitch", "f.list", "f.read", "f.write", "c.run", "c.open"]
   /// Ops that act: they count against the input rate limit and stop when the person takes over.
-  static let inputOps: Set<String> = ["b.click", "b.type", "b.select", "b.keys", "b.scroll", "b.upload", "b.login", "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "d.tabswitch", "d.windowManage", "d.clipboard", "d.batch"]
+  static let inputOps: Set<String> = ["b.click", "b.type", "b.select", "b.keys", "b.scroll", "b.upload", "b.login", "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "d.tabswitch", "d.windowManage", "d.clipboard", "d.batch", "f.write"]
   /// Phase 90: ops that wait for the person (the consent panel, "Your turn"): up to 10 minutes.
-  static let waitingOps: Set<String> = ["b.saveLogin", "b.yourTurn", "b.unlock", "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "d.windowManage", "d.clipboard", "d.batch", "d.tabswitch", "c.run", "c.open"]
+  static let waitingOps: Set<String> = ["b.saveLogin", "b.yourTurn", "b.unlock", "d.click", "d.type", "d.keys", "d.scroll", "d.drag", "d.launch", "d.windowManage", "d.clipboard", "d.batch", "f.write", "d.tabswitch", "c.run", "c.open"]
   /// Phase 91: the owner's password managers on this Mac.
   let pm = HandsManagers()
   /// Phase 90: Touch ID before a saved login is used (off by default).
@@ -1759,6 +1759,12 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
       guard hotkeyOk else { throw HandsScreen.denied("The global Stop shortcut is unavailable. Desktop input stays off until it is available.") }
       guard let tap = desktopTap, CGEvent.tapIsEnabled(tap: tap) else { throw HandsOpError(code: "perm_missing", message: "Desktop input monitoring is unavailable. Allow Sara in System Settings → Privacy & Security → Accessibility (and Input Monitoring if macOS asks), then reopen Sara.") }
       var action = a
+      lock.lock()
+      allGrants = allGrants.filter { $0.value > Date() }
+      let preAllKey = String((a["allowAll"] as? String ?? "").prefix(160))
+      let preAllOn = !preAllKey.isEmpty && allGrants[preAllKey] != nil
+      lock.unlock()
+      if preAllOn { action["allowAllConfirmed"] = true }
       let info: (summary: String, once: Bool)
       if op == "d.windowManage" {
         let w = try HandsScreen.windowManage(action, execute: false)
@@ -1768,11 +1774,16 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
         info = (c.summary, c.once)
       } else if op == "d.batch" {
         let steps = action["steps"] as? [[String: Any]] ?? []
-        guard !steps.isEmpty, steps.count <= 8 else { throw HandsScreen.denied("Batch must contain 1 to 8 steps.") }
+        guard !steps.isEmpty, steps.count <= 16 else { throw HandsScreen.denied("Batch must contain 1 to 16 steps.") }
         var anyOnce = false
         for st in steps {
           let sop = st["op"] as? String ?? ""
           if sop == "d.annotate" || sop == "d.waitChange" { continue }
+          if sop == "d.windowManage" {
+            let wm = try HandsScreen.windowManage(st["window"] != nil ? st : action, execute: false)
+            if wm.once { anyOnce = true }
+            continue
+          }
           var sub = action; for (k, v) in st { sub[k] = v }
           let si = try HandsScreen.inspectInput(sop, sub)
           if si.once { anyOnce = true }
@@ -1927,11 +1938,33 @@ final class Hands: NSObject, URLSessionWebSocketDelegate {
     // Phase 91: after the task (and Lock now) every manager locks again; b.unlock is the person's.
     if op == "b.relock" { return ["locked": pm.lockAll("the task ended").map { handsPms[$0].id }] }
     if op == "b.unlock" { return try unlockOp(a, cancel) }
-    // N5: files, commands and the person's own tabs.
-    if op == "f.list" || op == "f.read" {
+    // N5 + 9.2.0: files (list/read/write), commands and the person's own tabs.
+    if op == "f.list" || op == "f.read" || op == "f.write" {
       lock.lock(); let on = files; lock.unlock()
       guard on else { throw HandsOpError(code: "denied_local", message: "\"Files\" is off on this computer: only the person here can switch it on, in the \(appBrand) app (Settings, Computer use).") }
       let folder = a["folder"] as? String ?? "", path = a["path"] as? String ?? ""
+      if op == "f.write" {
+        lock.lock()
+        desktopGrants = desktopGrants.filter { Date().timeIntervalSince($0.value) < 15 * 60 }
+        allGrants = allGrants.filter { $0.value > Date() }
+        let taskName = String((a["task"] as? String ?? "").prefix(160))
+        let allKey = String((a["allowAll"] as? String ?? "").prefix(160))
+        let allOn = !allKey.isEmpty && allGrants[allKey] != nil
+        let granted = allOn || desktopLevel == "always" || (desktopLevel == "task" && !taskName.isEmpty && desktopGrants[taskName] != nil)
+        lock.unlock()
+        if !granted {
+          lock.lock(); desktopApproving = true; lock.unlock()
+          let answer = HandsDesktopApproval.ask("Save file: \(folder)/\(path)", taskChoice: desktopLevel == "task" && !taskName.isEmpty, allChoice: !allKey.isEmpty, test: testLabel, cancel: cancel)
+          lock.lock(); desktopApproving = false; lock.unlock()
+          sendText(jsonText(["t": "ev", "kind": "local_approval", "allowed": answer > 0]))
+          guard answer > 0, !cancel.isSet else { throw HandsScreen.denied("The person at this computer did not approve saving that file.") }
+          if answer == 2 && !taskName.isEmpty { lock.lock(); desktopGrants[taskName] = Date(); lock.unlock() }
+          if answer == 3 && !allKey.isEmpty { lock.lock(); allGrants[allKey] = Date().addingTimeInterval(Hands.allowAllSeconds(a["allowAllMs"])); lock.unlock(); localLog("allowall", "Always allow everything", allKey) }
+        }
+        let r = try HandsFiles.write(folder, path, text: a["text"] as? String, base64: a["base64"] as? String, overwrite: (a["overwrite"] as? Bool) ?? true)
+        localLog("f.write", "saved a file", "\(folder)/\(path)")
+        return r
+      }
       let r = op == "f.list" ? try HandsFiles.list(folder, path) : try HandsFiles.read(folder, path, maxChars: (a["maxChars"] as? NSNumber)?.intValue ?? 0)
       localLog(op, op == "f.list" ? "listed a folder" : "read a file", "\(folder)/\(path)")
       return r

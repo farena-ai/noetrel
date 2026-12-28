@@ -29,5 +29,7 @@ bool pickable(const std::wstring& path, std::string& why);
 Reply list(const std::string& folder, const std::string& path);
 /** f.read {folder, path, max} */
 Reply read(const std::string& folder, const std::string& path, int maxChars);
+/** 9.2.0 f.write {folder, path, text | base64, overwrite} */
+Reply write(const std::string& folder, const std::string& path, const std::string& text, const std::string& base64, bool overwrite);
 
 }  // namespace sarafiles

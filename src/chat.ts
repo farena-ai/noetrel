@@ -7,6 +7,7 @@ import { runCodeCall, runToolCall, type ToolCallEnv } from './tool-call.ts';
 import { clearTurnCheckpoint, getTurnCheckpoint, saveTurnCheckpoint } from './turn-checkpoints.ts';
 import { consumeSteerNotes, finishMissionRun, upsertMissionRun, waitWhilePaused } from './mission-control.ts';
 import { livePilotHub } from './live-pilot.ts';
+import { alwaysAllowOn } from './always-allow.ts';
 import { buildProactiveTurnPlan, isTaskFocused } from './proactive-engine.ts';
 import { getDefaultBrandKit } from './brand-kit.ts';
 import { observeTurnForSelfImprovement, recordVerificationCatch, selectLessonsForTurn } from './self-improve.ts';
@@ -3439,9 +3440,11 @@ async function* runTurnInner(app: AppContext, conversationId: string, userText: 
     if (signal?.aborted) return;
     const liveSteer = consumeSteerNotes(conv.id);
     if (liveSteer.length) steerNotes.push(...liveSteer);
-    // 9.1.0 Live Pilot: inject Guide/Execute mode note & live voice/text mid-task steers.
-    if (livePilotHub.has(conv.id)) {
-      const pilotNote = livePilotHub.promptNote(conv.id);
+    // 9.1.0 / 9.2.0 Live Pilot: inject Guide/Execute mode, cross-capability talk-through playbook & live voice/text mid-task steers.
+    const hasConnectedDesktop = Boolean(app.hands?.devices().some((d) => d.connected && d.optIn?.desktop));
+    if (livePilotHub.has(conv.id) || hasConnectedDesktop) {
+      if (!livePilotHub.has(conv.id)) livePilotHub.get(conv.id);
+      const pilotNote = livePilotHub.promptNote(conv.id, { allowAll: alwaysAllowOn(app as never) });
       if (pilotNote) steerNotes.push(pilotNote);
       const pilotSteers = livePilotHub.consumeSteers(conv.id);
       if (pilotSteers.some((st) => st.immediate === 'stop')) {

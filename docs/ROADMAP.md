@@ -1,6 +1,6 @@
 # Roadmap
 
-## 9.1.1 — Desktop Anti-Flash & Zero-Flicker Live UI Fix
+## 9.2.0 — Desktop Anti-Flash & Zero-Flicker Live UI Fix
 
 - Eliminate desktop UI flashing and refresh flicker across Today and the live dashboard: keep already-ordered Today cards attached in place during live partial updates so entrance animations never replay, and diff the top status strip, At-a-Glance cards, subscription quota rings, mini memory map, right-panel inspector and Live Pilot bar before touching the DOM.
 

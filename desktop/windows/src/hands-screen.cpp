@@ -1153,6 +1153,10 @@ std::string settingsPage(HWND h) {
   if (header.empty() || std::regex_search(header, never) || !std::regex_search(header, ok)) return {};
   return header.substr(1);
 }
+bool hardNeverAction(const std::string& label) {
+  static const std::regex re(R"(run as administrator|elevat(ed|ion)|\buac\b|empty (the )?(trash|recycle)|format (disk|drive)|security settings)", std::regex::icase);
+  return std::regex_search(label, re);
+}
 bool neverAction(const std::string& label, bool extensions = false) {
   static const std::regex re(R"(\b(delete|remove|erase|trash|recycle|unlink)\b(?!\s+(my |your |this |the )?account\b)|run as administrator|elevat(ed|ion)|\buac\b|delete (a )?(file|folder)|remove (a )?(file|folder)|empty (the )?(trash|recycle)|move to trash|format (disk|drive)|security settings)", std::regex::icase);
   // 3.6.x: on the browser's own extensions page \"Remove\" removes an extension (it asks every time); files and the rest stay refused.
@@ -1419,7 +1423,7 @@ Result bind(const Action& a, Bound& b, bool activate, bool approvedRefresh = fal
   if (b.item.secret) return refusal("denied_local", "That is a password field: Sara never types or presses keys into those.");
   if (b.item.disabled) return refusal("denied_local", "That control is disabled.");
   if (!checking && !ownPopupOf(WindowFromPoint(b.point), w->h)) return refusal("denied_local", "Another window covers that point. Sara will not act on it.");
-  if (neverAction(b.item.name, b.extensions)) return refusal("denied_local", "That protected desktop action is always refused.");
+  if (a.allowAll ? hardNeverAction(b.item.name) : neverAction(b.item.name, b.extensions)) return refusal("denied_local", "That protected desktop action is always refused.");
   // Even keys aimed at an innocent ref must not spill into a secure focused control (checked with the window in front).
   if (checking) return {};
   auto u = uia(); ComPtr<IUIAutomationElement> focus;
@@ -1530,13 +1534,56 @@ Result tabSwitch(const Action& a, bool execute, ActionInfo* info) {
 }
 }  // namespace
 
+/** 9.2.0 Live Pilot: parse expanded pro desktop shortcuts (Ctrl/Shift/Alt + A-Z, 0-9, F1-F12, arrows, punctuation) while keeping Alt+F4 / Ctrl+Alt+Del blocked. */
+bool parseDesktopKeyCombo(const std::string& raw, std::vector<WORD>& mods, WORD& vk) {
+  mods.clear(); vk = 0;
+  std::string s = lower(raw);
+  if (s.empty() || s == "alt+f4" || s.find("win+") != std::string::npos || s.find("ctrl+alt+del") != std::string::npos) return false;
+  bool hasCtrl = false, hasShift = false, hasAlt = false;
+  std::string key = s;
+  for (;;) {
+    if (key.rfind("ctrl+", 0) == 0 || key.rfind("cmd+", 0) == 0) { hasCtrl = true; key = key.substr(key.find('+') + 1); }
+    else if (key.rfind("shift+", 0) == 0) { hasShift = true; key = key.substr(6); }
+    else if (key.rfind("alt+", 0) == 0) { hasAlt = true; key = key.substr(4); }
+    else break;
+  }
+  if (hasAlt && hasCtrl) return false;
+  if (hasAlt && key != "left" && key != "right" && key != "up" && key != "down" && key != "enter" && key != "tab") return false;
+  static const std::map<std::string, WORD> named = {
+    {"enter", VK_RETURN}, {"tab", VK_TAB}, {"escape", VK_ESCAPE}, {"space", VK_SPACE},
+    {"delete", VK_DELETE}, {"insert", VK_INSERT}, {"backspace", VK_BACK},
+    {"arrowleft", VK_LEFT}, {"left", VK_LEFT}, {"arrowright", VK_RIGHT}, {"right", VK_RIGHT},
+    {"arrowup", VK_UP}, {"up", VK_UP}, {"arrowdown", VK_DOWN}, {"down", VK_DOWN},
+    {"home", VK_HOME}, {"end", VK_END}, {"pageup", VK_PRIOR}, {"pagedown", VK_NEXT},
+    {"f1", VK_F1}, {"f2", VK_F2}, {"f3", VK_F3}, {"f4", VK_F4}, {"f5", VK_F5}, {"f6", VK_F6},
+    {"f7", VK_F7}, {"f8", VK_F8}, {"f9", VK_F9}, {"f10", VK_F10}, {"f11", VK_F11}, {"f12", VK_F12},
+    {"-", VK_OEM_MINUS}, {"=", VK_OEM_PLUS}, {"+", VK_OEM_PLUS}, {"[", VK_OEM_4}, {"]", VK_OEM_6},
+    {"/", VK_OEM_2}, {"\\", VK_OEM_5}, {".", VK_OEM_PERIOD}, {",", VK_OEM_COMMA}, {";", VK_OEM_1}, {"`", VK_OEM_3},
+  };
+  auto it = named.find(key);
+  if (it != named.end()) {
+    if (key.size() == 1 && !hasCtrl) return false;
+    vk = it->second;
+  } else if (key.size() == 1 && ((key[0] >= 'a' && key[0] <= 'z') || (key[0] >= '0' && key[0] <= '9'))) {
+    if (!hasCtrl) return false;
+    vk = static_cast<WORD>(toupper((unsigned char)key[0]));
+  } else {
+    return false;
+  }
+  if (hasCtrl) mods.push_back(VK_CONTROL);
+  if (hasShift) mods.push_back(VK_SHIFT);
+  if (hasAlt) mods.push_back(VK_MENU);
+  return true;
+}
+
 Result inspect(const Action& a, ActionInfo& info) {
   TDBG("inspect " + a.op);
   Com com;
   if (a.op == "d.launch") { info.target = "Open installed app: " + a.app; info.once = onceAction(a.app); info.hard = hardAction(a.app); return launch(a, false); }
   if (a.op == "d.tabswitch") return tabSwitch(a, false, &info);
   Bound b; auto r = bind(a, b, false, false, true); if (!r.code.empty()) return r;
-  if (a.op == "d.keys" && !std::regex_match(lower(a.combo), std::regex("enter|tab|shift\\+tab|escape|space|delete|arrowleft|arrowright|arrowup|arrowdown|home|end|pageup|pagedown|backspace|ctrl\\+[acvxzfysltw]"))) return refusal("denied_local", "That key combination is not on the safe desktop key list.");
+  std::vector<WORD> _mods; WORD _vk = 0;
+  if (a.op == "d.keys" && !parseDesktopKeyCombo(a.combo, _mods, _vk)) return refusal("denied_local", "That key combination is not on the safe desktop key list.");
   if (a.text.size() > 8000 || maskText(a.text) != a.text) return refusal("denied_local", "That text is too long or looks like a secret.");
   info.target = a.op + " in " + b.win.title + " / " + b.item.role + " " + b.item.name;
   if (a.op == "d.type") info.target += "\nText: " + a.text;
@@ -1676,25 +1723,16 @@ Result input(const Action& a, const std::function<bool()>& cancelled) {
   }
 
   if (a.op == "d.keys") {
-    static const std::map<std::string, int> keys = {
-      {"enter", VK_RETURN}, {"tab", VK_TAB}, {"shift+tab", VK_TAB}, {"escape", VK_ESCAPE},
-      {"space", VK_SPACE}, {"delete", VK_DELETE},
-      {"arrowleft", VK_LEFT}, {"arrowright", VK_RIGHT}, {"arrowup", VK_UP}, {"arrowdown", VK_DOWN},
-      {"home", VK_HOME}, {"end", VK_END}, {"pageup", VK_PRIOR}, {"pagedown", VK_NEXT}, {"backspace", VK_BACK},
-      {"ctrl+a", static_cast<WORD>('A')}, {"ctrl+c", static_cast<WORD>('C')}, {"ctrl+v", static_cast<WORD>('V')},
-      {"ctrl+x", static_cast<WORD>('X')}, {"ctrl+z", static_cast<WORD>('Z')}, {"ctrl+y", static_cast<WORD>('Y')},
-      {"ctrl+f", static_cast<WORD>('F')}, {"ctrl+s", static_cast<WORD>('S')}, {"ctrl+l", static_cast<WORD>('L')},
-      {"ctrl+t", static_cast<WORD>('T')}, {"ctrl+w", static_cast<WORD>('W')},
-    };
-    auto lo = lower(a.combo);
-    auto key = keys.find(lo); if (key == keys.end()) return refusal("denied_local", "That key combination is not on the safe desktop key list.");
+    std::vector<WORD> mods; WORD vk = 0;
+    if (!parseDesktopKeyCombo(a.combo, mods, vk)) return refusal("denied_local", "That key combination is not on the safe desktop key list.");
     if (FAILED(b.item.element->SetFocus())) return refusal("denied_local", "The target could not receive keyboard focus.");
     auto u = uia(); ComPtr<IUIAutomationElement> focus; BOOL same = FALSE;
     if (!u || FAILED(u->GetFocusedElement(&focus)) || FAILED(u->CompareElements(focus.Get(), b.item.element.Get(), &same)) || !same) return refusal("denied_local", "Focus is not on the target control.");
     std::vector<INPUT> events;
-    auto k = [&](WORD vk, bool up) { INPUT e{}; e.type = INPUT_KEYBOARD; e.ki.wVk = vk; e.ki.dwFlags = up ? KEYEVENTF_KEYUP : 0; events.push_back(e); };
-    WORD modifier = lo.rfind("ctrl+", 0) == 0 ? VK_CONTROL : lo == "shift+tab" ? VK_SHIFT : 0;
-    if (modifier) k(modifier, false); k(static_cast<WORD>(key->second), false); k(static_cast<WORD>(key->second), true); if (modifier) k(modifier, true);
+    auto k = [&](WORD wvk, bool up) { INPUT e{}; e.type = INPUT_KEYBOARD; e.ki.wVk = wvk; e.ki.dwFlags = up ? KEYEVENTF_KEYUP : 0; events.push_back(e); };
+    for (WORD m : mods) k(m, false);
+    k(vk, false); k(vk, true);
+    for (auto it = mods.rbegin(); it != mods.rend(); ++it) k(*it, true);
     done = send(events);
   }
   if (a.op == "d.scroll") {

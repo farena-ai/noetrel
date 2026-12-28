@@ -33,10 +33,11 @@ export class DesktopConsent {
     const epoch = this.#epoch;
     if (signal?.aborted) return false;
     for (const [t, at] of this.#grants) if (this.now() - at > 15 * 60_000) this.#grants.delete(t);
-    const v = desktopActionVerdict({ site: 'desktop', target: p.target, text: p.text, level: this.level, taskGranted: Boolean(p.task && this.#grants.has(p.task)) });
+    const isAll = this.allAllowed(p.allowAll);
+    const v = desktopActionVerdict({ site: 'desktop', target: p.target, text: p.text, level: this.level, taskGranted: Boolean(p.task && this.#grants.has(p.task)), allowAll: isAll });
     if (v.act === 'block') throw Object.assign(new Error(v.why), { code: 'denied_local' });
     // W0.7: confirmed here once: every card (payments, account pages, review cards, Ask every time) is skipped.
-    if (this.allAllowed(p.allowAll)) return true;
+    if (isAll) return true;
     // N4: a review card is always shown (also with "Always allowed"); its "Allow for this task" covers the fields.
     if (v.act === 'allow' && !p.forceOnce && !p.review) return true;
     if (!prompt) return false;

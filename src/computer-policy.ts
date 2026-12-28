@@ -234,6 +234,7 @@ export interface DesktopFacts {
 export type DesktopVerdict = { act: 'allow'; risk: ActRisk; why: string } | { act: 'ask'; risk: ActRisk; why: string; choices: ('once' | 'task' | 'always')[] } | { act: 'block'; risk: ActRisk; why: string };
 const DESKTOP_ACCOUNT_HARD = /password|2fa|two[- ]factor|recovery|passkey|one[- ]time code|verification code|backup code/i;
 
+const DESKTOP_HARD_NEVER = /admin(?:istrator)?|elevat(?:ed|ion)|uac|secure desktop|password manager|bank(?:ing)?|security settings|sara(?:'s)? (?:own )?(?:sign[- ]?in|server token)|empty (?:the )?(?:trash|recycle)|format (?:disk|drive)|run as administrator|credential manager/i;
 const DESKTOP_NEVER = /admin(?:istrator)?|elevat(?:ed|ion)|uac|secure desktop|password manager|bank(?:ing)?|security settings|sara(?:'s)? (?:own )?(?:sign[- ]?in|server token)|(?:delete|remove|erase) (?:a )?(?:file|folder)|empty (?:the )?(?:trash|recycle)|move to trash|run as administrator|credential manager/i;
 const DESKTOP_ACCOUNT = /account|password|2fa|two[- ]factor|recovery|security|privacy|sign out|revoke/i;
 const DESKTOP_PAYMENT = /pay|purchase|buy|checkout|order|donate|card/i;
@@ -296,12 +297,15 @@ export function desktopActionVerdict(f: DesktopFacts): DesktopVerdict {
   const words = `${f.target.name ?? ''} ${f.text ?? ''}`;
   const risk: ActRisk = DESKTOP_PAYMENT.test(words) ? 'payment' : DESKTOP_ACCOUNT.test(words) ? 'account' : 'normal';
   if (f.target.secret || f.target.blocked || f.target.elevated) return { act: 'block', risk, why: f.target.secret ? 'That is a password field: Sara never types into those.' : f.target.elevated ? "I can't control windows running as administrator" : 'That window is blocked on the computer.' };
-  // 3.6.x: on the person's own browser's extensions page (or its \"Remove …?\" confirmation) Remove removes an extension: it asks every time.
+  if (f.text && looksSecret(f.text)) return { act: 'block', risk, why: 'That text looks like a key or a sign-in token: Sara never types those.' };
+  if (DESKTOP_HARD_NEVER.test(words)) return { act: 'block', risk, why: 'The computer refuses that protected desktop action.' };
+  // 9.2.0 ("Allowed means allowed"): when Always allow everything is active, honor it for in-app Delete/Remove/Trash buttons,
+  // payments, account settings and removing extensions (hard OS/admin/password/banking limits above still stand).
+  if (f.allowAll) return { act: 'allow', risk, why: 'always allow everything is on' };
+  // 3.6.x: on the person's own browser's extensions page (or its "Remove …?" confirmation) Remove removes an extension: it asks every time.
   const extensions = Boolean(f.window && extensionsWindow(f.window.app ?? '', f.window.title ?? ''));
   const removeWord = extensions ? /\b(?:delete|erase|trash|recycle|unlink)\b(?!\s+(?:my |your |this |the )?account\b)|\bremove (?:a |the )?(?:file|folder)s?\b/i : /\b(?:delete|remove|erase|trash|recycle|unlink)\b(?!\s+(?:my |your |this |the )?account\b)/i;
   if (DESKTOP_NEVER.test(words) || removeWord.test(f.target.name ?? '')) return { act: 'block', risk, why: 'The computer refuses that protected desktop action.' };
-  // W0.7: Always allow everything: payments, account settings and removing extensions run without a card.
-  if (f.allowAll) return { act: 'allow', risk, why: 'always allow everything is on' };
   if (extensions && /\bremove\b/i.test(f.target.name ?? '')) return { act: 'ask', risk: 'account', why: 'removing a browser extension (asks every time)', choices: ['once'] };
   if (risk === 'payment' || (risk === 'account' && (!f.handsFree || DESKTOP_ACCOUNT_HARD.test(words)))) return { act: 'ask', risk, why: `${risk === 'payment' ? 'payment or purchase' : 'account or security setting'} (asks once)`, choices: ['once'] };
   if (f.handsFree && f.level !== 'ask') return { act: 'allow', risk, why: 'hands-free: she finishes this task' };

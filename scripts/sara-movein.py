@@ -43,7 +43,7 @@ import sys
 import time
 import zipfile
 
-VERSION = '9.1.1'
+VERSION = '9.2.0'
 FORMAT = 'saramove'
 FORMAT_VERSION = 1
 MiB = 1024 * 1024

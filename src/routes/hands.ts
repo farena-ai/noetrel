@@ -20,7 +20,7 @@
 //   GET    /api/computer/thumb/<sha>        a step thumbnail from the run record
 import { HANDS_FREE_FOR, handsFreeFor } from '../handsfree.ts';
 import { livePilotHub, PILOT_MODES, PILOT_SPEEDS, type PilotMode, type PilotSpeed } from '../live-pilot.ts';
-import { ALWAYS_FOR, AlwaysAllowError, alwaysAllowView, mayAlwaysAllow, setAlwaysAllow } from '../always-allow.ts';
+import { ALWAYS_FOR, AlwaysAllowError, alwaysAllowOn, alwaysAllowView, mayAlwaysAllow, setAlwaysAllow } from '../always-allow.ts';
 import { policy } from '../policy-profile.ts';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
@@ -157,9 +157,11 @@ export function createHandsRoutes(ctx: RouteCtx): RouteHandler {
         if (!app.store.getConversation(c)) throw new HttpError(404, 'Not found');
         if (method === 'GET') {
           const online = hub.devices().filter((dev) => dev.connected && dev.optIn?.desktop);
+          const filesOnline = hub.devices().filter((dev) => dev.connected && dev.optIn?.files);
           const supportsOverlay = online.some((dev) => (dev.ops ?? []).includes('d.annotate'));
           const supportsBatch = online.some((dev) => (dev.ops ?? []).includes('d.batch'));
-          return send(res, 200, { ...livePilotHub.view(c), connectedDesktops: online.length, supportsOverlay, supportsBatch });
+          const supportsFileWrite = filesOnline.some((dev) => (dev.ops ?? []).includes('f.write'));
+          return send(res, 200, { ...livePilotHub.view(c), connectedDesktops: online.length, connectedFiles: filesOnline.length, supportsOverlay, supportsBatch, supportsFileWrite, allowAll: alwaysAllowOn(app as never) });
         }
         if (method === 'PUT') {
           const body = await readJson(req);

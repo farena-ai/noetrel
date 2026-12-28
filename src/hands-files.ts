@@ -20,20 +20,27 @@
 // names (HandsHello.fileRoots), never the paths. Whatever the roots, these stay out at any depth: system
 // folders (Windows, Program Files, ProgramData, AppData…), other people's user folders, and places that
 // hold keys or credentials (.ssh, .gnupg, password stores, browser profiles, wallets).
-import { lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, isAbsolute, sep } from 'node:path';
 import { maskDesktopText } from './hands-desktop.ts';
 
-/** The ops (need "Files" on that computer). */
+/** The read-only file ops (need "Files" on that computer). */
 export const FILE_OPS = ['f.list', 'f.read'] as const;
-export const FILE_OPS_SET: ReadonlySet<string> = new Set(FILE_OPS);
+/** 9.2.0: direct desktop file delivery / creation inside allowed roots (needs "Files" on that computer + approval or Always Allow). */
+export const FILE_WRITE_OPS = ['f.write'] as const;
+export const FILE_OPS_SET: ReadonlySet<string> = new Set([...FILE_OPS, ...FILE_WRITE_OPS]);
 /** The person's own folders the companion may read (names as the tool and the device use them). */
 export const FILE_FOLDERS = ['desktop', 'documents', 'downloads'] as const;
 export type FileFolder = (typeof FILE_FOLDERS)[number];
 export const FILE_FOLDER_NAMES: Record<FileFolder, string> = { desktop: 'Desktop', documents: 'Documents', downloads: 'Downloads' };
-export const FILE_LIMITS = { entries: 200, readBytes: 1024 * 1024, chars: 32_000, pathChars: 260 } as const;
-/** File types read as text (lower case, with the dot). */
-export const TEXT_TYPES: ReadonlySet<string> = new Set(['.txt', '.md', '.markdown', '.csv', '.tsv', '.json', '.log', '.xml', '.html', '.htm', '.ini', '.cfg', '.conf', '.yaml', '.yml', '.toml', '.srt', '.vtt', '.text']);
+export const FILE_LIMITS = { entries: 200, readBytes: 1024 * 1024, writeBytes: 16 * 1024 * 1024, chars: 32_000, pathChars: 260 } as const;
+/** File types read as text (lower case, with the dot) — includes documents, configs & source code. */
+export const TEXT_TYPES: ReadonlySet<string> = new Set([
+  '.txt', '.md', '.markdown', '.csv', '.tsv', '.json', '.jsonc', '.log', '.xml', '.html', '.htm', '.ini', '.cfg', '.conf', '.yaml', '.yml', '.toml', '.srt', '.vtt', '.text', '.svg', '.rtf', '.tex',
+  '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.py', '.css', '.scss', '.less', '.sql', '.sh', '.bash', '.zsh', '.ps1', '.bat', '.rs', '.go', '.java', '.c', '.cpp', '.cc', '.h', '.hpp', '.cs', '.swift', '.kt', '.rb', '.php', '.vue', '.svelte', '.astro', '.graphql', '.prisma', '.properties', '.dockerfile',
+]);
+/** Binary/system executable extensions never written by f.write. */
+const BLOCKED_WRITE_EXTS: ReadonlySet<string> = new Set(['.exe', '.msi', '.msp', '.com', '.scr', '.pif', '.lnk', '.reg', '.hta', '.cpl', '.dll', '.sys', '.vbs', '.vbe', '.wsf', '.wsh', '.app', '.dmg', '.pkg']);
 
 /** Secret-shaped file names: left out of lists, never read. */
 const SECRET_NAMES: readonly RegExp[] = [
@@ -281,6 +288,63 @@ export function readTextFile(roots: Partial<Record<string, string>>, args: Recor
   const all = buf.toString('utf8').replace(/^\uFEFF/, '');
   const max = Math.min(FILE_LIMITS.chars, Math.max(500, Number(args.max ?? FILE_LIMITS.chars) || FILE_LIMITS.chars));
   return { folder, path: parts.join('/'), name: maskDesktopText(name), bytes: st.size, at: st.mtime.toISOString(), text: maskDesktopText(all.slice(0, max)), more: all.length > max };
+}
+
+/**
+ * 9.2.0 f.write: save a created document, generated image, or source code file directly inside an
+ * allowed root folder (Desktop, Documents, Downloads, or picked project roots). Never writes hidden,
+ * secret-shaped, system-dir, symlink-escaping, or native executable files.
+ */
+export function writeDesktopFile(roots: Partial<Record<string, string>>, args: Record<string, unknown>, areas: FileAreas = {}): Record<string, unknown> {
+  const names = Object.keys(roots).filter((k) => roots[k]);
+  const folder = matchRoot(args.folder, names);
+  if (!folder) throw new FileRuleError('denied_local', `Only these folders: ${names.map(rootLabel).join(', ')}.`);
+  const parts = cleanRelPath(args.path);
+  if (!parts.length) throw new FileRuleError('denied_local', 'Say which file path to write (e.g. "report.docx" or "my-app/index.html").');
+  for (const p of parts) {
+    if (hiddenName(p) || secretName(p)) throw new FileRuleError('denied_local', 'Hidden or secret-shaped file names are never written.');
+    if (blockedDir(p)) throw new FileRuleError('denied_local', BLOCKED_AREA);
+  }
+  const fileName = parts[parts.length - 1]!;
+  const ext = (/\.[^.]+$/.exec(fileName)?.[0] ?? '').toLowerCase();
+  if (ext && BLOCKED_WRITE_EXTS.has(ext)) throw new FileRuleError('denied_local', `Writing native executable/installer files (${ext}) is refused.`);
+  let root: string;
+  try {
+    root = realpathSync(roots[folder]!);
+  } catch {
+    throw new FileRuleError('not_found', 'That folder isn\u2019t on this computer.');
+  }
+  const parentParts = parts.slice(0, -1);
+  let cur = root;
+  for (const p of parentParts) {
+    cur = join(cur, p);
+    if (existsSync(cur)) {
+      const realCur = realpathSync(cur);
+      if (!inside(root, realCur) || blockedArea(root, realCur, areas)) throw new FileRuleError('denied_local', BLOCKED_AREA);
+    } else {
+      mkdirSync(cur, { recursive: true });
+    }
+  }
+  const realParent = realpathSync(cur);
+  if (!inside(root, realParent) || blockedArea(root, realParent, areas)) throw new FileRuleError('denied_local', BLOCKED_AREA);
+  const fullPath = join(realParent, fileName);
+  if (existsSync(fullPath)) {
+    const lst = lstatSync(fullPath);
+    if (lst.isSymbolicLink()) throw new FileRuleError('denied_local', 'Refusing to overwrite a symbolic link.');
+    if (lst.isDirectory()) throw new FileRuleError('denied_local', 'That path is a folder, not a file.');
+    if (args.overwrite === false) throw new FileRuleError('denied_local', 'That file already exists and overwrite is false.');
+  }
+  let data: Buffer;
+  if (typeof args.base64 === 'string' && args.base64.length > 0) {
+    data = Buffer.from(args.base64, 'base64');
+  } else if (typeof args.text === 'string') {
+    data = Buffer.from(args.text, 'utf8');
+  } else {
+    throw new FileRuleError('denied_local', 'Provide text or base64 content to write.');
+  }
+  if (data.length > FILE_LIMITS.writeBytes) throw new FileRuleError('denied_local', `File is ${Math.round(data.length / (1024 * 1024))} MB: maximum desktop delivery size is ${Math.round(FILE_LIMITS.writeBytes / (1024 * 1024))} MB.`);
+  writeFileSync(fullPath, data);
+  return { folder, path: parts.join('/'), fullPath, name: maskDesktopText(fileName), bytes: data.length, written: true };
 }
 
 /** What the server keeps of a device's f.list answer (whatever a device sends). */

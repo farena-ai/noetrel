@@ -212,7 +212,56 @@ enum HandsFiles {
     return ["folder": r.root.name, "path": r.parts.joined(separator: "/"), "entries": entries, "total": all.count, "more": all.count > maxEntries, "hidden": hidden]
   }
 
-  static let textTypes: Set<String> = ["txt", "md", "markdown", "csv", "tsv", "json", "log", "xml", "html", "htm", "ini", "cfg", "conf", "yaml", "yml", "toml", "srt", "vtt", "text"]
+  static let textTypes: Set<String> = [
+    "txt", "md", "markdown", "csv", "tsv", "json", "jsonc", "log", "xml", "html", "htm", "ini", "cfg", "conf", "yaml", "yml", "toml", "srt", "vtt", "text", "svg", "rtf", "tex",
+    "ts", "tsx", "js", "jsx", "mjs", "cjs", "py", "css", "scss", "less", "sql", "sh", "bash", "zsh", "ps1", "bat", "rs", "go", "java", "c", "cpp", "cc", "h", "hpp", "cs", "swift", "kt", "rb", "php", "vue", "svelte", "astro", "graphql", "prisma", "properties", "dockerfile",
+  ]
+  static let blockedWriteExts: Set<String> = ["exe", "msi", "msp", "com", "scr", "pif", "lnk", "reg", "hta", "cpl", "dll", "sys", "vbs", "vbe", "wsf", "wsh", "app", "dmg", "pkg"]
+
+  static func write(_ folder: String, _ path: String, text: String?, base64: String?, overwrite: Bool = true) throws -> [String: Any] {
+    let maxWriteBytes = 16 * 1024 * 1024
+    guard let root = rootOf(folder) else { throw HandsOpError(code: "denied_local", message: "Only these folders: \(rootList()).") }
+    let parts = try cleanParts(path)
+    guard let last = parts.last else { throw HandsOpError(code: "denied_local", message: "Say which file path to write.") }
+    for p in parts where hiddenName(p) || secretName(p) { throw HandsOpError(code: "denied_local", message: "Hidden or secret-shaped file names are never written.") }
+    for p in parts where blockedDir(p) { throw HandsOpError(code: "denied_local", message: blockedWhy) }
+    if blockedWriteExts.contains((last as NSString).pathExtension.lowercased()) {
+      throw HandsOpError(code: "denied_local", message: "Writing native executable or installer files is refused.")
+    }
+    guard let rootReal = realPath(root.path) else { throw HandsOpError(code: "not_found", message: "That folder isn't on this computer.") }
+    let fm = FileManager.default
+    var cur = rootReal == "/" ? "" : rootReal
+    for p in parts.dropLast() {
+      cur += "/" + p
+      if !fm.fileExists(atPath: cur) {
+        try? fm.createDirectory(atPath: cur, withIntermediateDirectories: true)
+      }
+      guard let rc = realPath(cur), inside(rootReal, rc), !blockedArea(rootReal, rc) else {
+        throw HandsOpError(code: "denied_local", message: blockedWhy)
+      }
+      cur = rc == "/" ? "" : rc
+    }
+    let full = cur + "/" + last
+    var st = stat()
+    if lstat(full, &st) == 0 {
+      if (st.st_mode & S_IFMT) == S_IFLNK { throw HandsOpError(code: "denied_local", message: "Refusing to overwrite a symbolic link.") }
+      if (st.st_mode & S_IFMT) == S_IFDIR { throw HandsOpError(code: "denied_local", message: "That path is a folder, not a file.") }
+      if !overwrite { throw HandsOpError(code: "denied_local", message: "That file already exists and overwrite is false.") }
+    }
+    let data: Data
+    if let b64 = base64, !b64.isEmpty {
+      guard let decoded = Data(base64Encoded: b64) else { throw HandsOpError(code: "denied_local", message: "Invalid base64 payload.") }
+      data = decoded
+    } else if let txt = text {
+      data = Data(txt.utf8)
+    } else {
+      throw HandsOpError(code: "denied_local", message: "Provide text or base64 content to write.")
+    }
+    guard data.count <= maxWriteBytes else { throw HandsOpError(code: "denied_local", message: "File exceeds the 16 MB desktop delivery limit.") }
+    try data.write(to: URL(fileURLWithPath: full), options: .atomic)
+    let finalReal = realPath(full) ?? full
+    return ["folder": root.name, "path": parts.joined(separator: "/"), "fullPath": finalReal, "name": handsMask(last), "bytes": data.count, "written": true]
+  }
 
   static func read(_ folder: String, _ path: String, maxChars mc: Int = 0) throws -> [String: Any] {
     let r = try resolve(folder, path)

@@ -27,8 +27,8 @@ export const LIVE_PILOT_OPS = [...LIVE_PILOT_READ_OPS, ...LIVE_PILOT_ACT_OPS] as
 /** 3.5.x: bring one of the person's OWN browser tabs to the front (approved on the computer like a desktop action). */
 export const TAB_SWITCH_OPS = ['d.tabswitch'] as const;
 export const DESKTOP_INPUT_OPS: ReadonlySet<string> = new Set([...CU6_OPS, ...TAB_SWITCH_OPS, ...LIVE_PILOT_ACT_OPS]);
-/** Safe desktop keyboard combinations shared across Windows, macOS, Linux, and reference hands. */
-export const ALLOWED_DESKTOP_KEYS_RE = /^(?:Enter|Tab|Shift\+Tab|Escape|Space|Delete|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|Home|End|PageUp|PageDown|Backspace|Ctrl\+[ACVXZFYSLT]|Ctrl\+W|Cmd\+[ACVXZFYSLT]|Cmd\+W|Cmd\+Shift\+Z)$/i;
+/** 9.2.0 Live Pilot: expanded safe pro desktop keyboard shortcuts (IDE/creative/office/browser) while still blocking Alt+F4 / Ctrl+Alt+Del / Win+L. */
+export const ALLOWED_DESKTOP_KEYS_RE = /^(?:Enter|Tab|Shift\+Tab|Shift\+Enter|Escape|Space|Delete|Insert|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|Home|End|PageUp|PageDown|Backspace|F(?:[1-9]|1[0-2])|Alt\+(?:Left|Right|Up|Down|Enter|Tab)|(?:Ctrl|Cmd)\+(?:[A-Z0-9]|Enter|Tab|Space|Home|End|Backspace|Delete|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|[-=+\[\]/\\.,;`])|(?:Ctrl|Cmd)\+Shift\+(?:[A-Z0-9]|Tab|Enter|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|Home|End))$/i;
 /** 3.4.x: the tabs of the person's OWN open browsers (Edge, Chrome, Firefox, Brave…), read only. Needs "The whole screen". */
 export const TAB_OPS = ['d.tabs'] as const;
 /** App/process names of the person's own browsers (d.tabs reads their tab strips; the fallback lists their windows). */
@@ -542,7 +542,7 @@ export class TestDesktop implements DesktopHands {
     }
     if (op === 'd.batch') {
       const steps = Array.isArray(a.steps) ? a.steps : [];
-      if (!steps.length || steps.length > 8) fail('denied_local', 'Batch must contain 1 to 8 desktop steps.');
+      if (!steps.length || steps.length > 16) fail('denied_local', 'Batch must contain 1 to 16 desktop steps.');
       const v = this.#view(a);
       const w = this.#find(v.window);
       if (w.elevated) fail('denied_local', "I can't control windows running as administrator");
@@ -551,8 +551,8 @@ export class TestDesktop implements DesktopHands {
         if (!s || typeof s !== 'object') fail('denied_local', 'Invalid batch step.');
         const so = s as Record<string, unknown>;
         const sop = String(so.op ?? '');
-        if (!['d.click', 'd.type', 'd.keys', 'd.scroll', 'd.waitChange', 'd.annotate'].includes(sop)) fail('denied_local', `Batch step op "${sop}" is not allowed.`);
-        if (sop === 'd.type' && (String(so.text ?? '').length > 2000 || looksSecret(String(so.text ?? '')))) fail('denied_local', 'Batch text is too long or looks like a secret.');
+        if (!['d.click', 'd.type', 'd.keys', 'd.scroll', 'd.drag', 'd.waitChange', 'd.annotate', 'd.windowManage'].includes(sop)) fail('denied_local', `Batch step op "${sop}" is not allowed.`);
+        if (sop === 'd.type' && (String(so.text ?? '').length > 4000 || looksSecret(String(so.text ?? '')))) fail('denied_local', 'Batch text is too long or looks like a secret.');
         if (sop === 'd.keys' && !ALLOWED_DESKTOP_KEYS_RE.test(String(so.combo ?? ''))) fail('denied_local', 'That key combination is not an allowed desktop key.');
       }
       return { window: w };
@@ -595,9 +595,9 @@ export class TestDesktop implements DesktopHands {
     }
     if (element!.secure) fail('denied_local', 'That is a password field: Sara never types or presses keys into those.');
     if (element!.disabled) fail('denied_local', 'That control is disabled.');
-    const verdict = desktopActionVerdict({ site: w.app, target: { role: element!.role, name: element!.name }, level: 'always', text: typeof a.text === 'string' ? a.text : undefined });
+    const verdict = desktopActionVerdict({ site: w.app, target: { role: element!.role, name: element!.name }, level: 'always', text: typeof a.text === 'string' ? a.text : undefined, allowAll: Boolean(a.allowAll) });
     if (verdict.act === 'block') fail('denied_local', verdict.why);
-    if (op === 'd.type' && (String(a.text ?? '').length > 2000 || looksSecret(String(a.text ?? '')))) fail('denied_local', 'Text is too long or looks like a secret.');
+    if (op === 'd.type' && (String(a.text ?? '').length > 4000 || looksSecret(String(a.text ?? '')))) fail('denied_local', 'Text is too long or looks like a secret.');
     if (op === 'd.keys' && !ALLOWED_DESKTOP_KEYS_RE.test(String(a.combo))) fail('denied_local', 'That key combination is not an allowed desktop key.');
     if (op === 'd.drag' && (![a.toX, a.toY].every(n => typeof n === 'number' && Number.isFinite(n)) || Number(a.toX) < 0 || Number(a.toY) < 0 || Number(a.toX) >= (v.width ?? 0) || Number(a.toY) >= (v.height ?? 0))) fail('denied_local', 'The drag endpoint is outside this picture.');
     return { window: w, element, ...(pageRule?.act === 'once' ? { once: true } : {}) };
@@ -648,7 +648,7 @@ export class TestDesktop implements DesktopHands {
           // Keep the view fresh across sequential fixture batch steps on the same window.
           const v = this.#views.get(String(a.viewId));
           if (v && w) { v.signature = this.#signature(w); v.bounds = JSON.stringify(w.bounds); }
-          results.push(this.act(sop, { ...st, viewId: a.viewId, window: a.window ?? w?.id }));
+          results.push(this.act(sop, { ...st, viewId: a.viewId, window: a.window ?? w?.id, ...(a.allowAll ? { allowAll: a.allowAll } : {}) }));
         }
       }
       return { changed: true, completed: results.length, total: steps.length, results };

@@ -42,10 +42,10 @@ export const PILOT_SPEEDS: readonly PilotSpeed[] = ['careful', 'default', 'fast'
 export const PILOT_MODES: readonly PilotMode[] = ['guide', 'execute'] as const;
 
 export const PILOT_SPEED_PROFILES: Record<PilotSpeed, PilotSpeedProfile> = {
-  careful: { id: 'careful', label: 'Careful', stepDelayMs: 420, maxBatchSteps: 3, waitPollMs: 350, autoReticle: true },
-  default: { id: 'default', label: 'Default', stepDelayMs: 180, maxBatchSteps: 5, waitPollMs: 220, autoReticle: true },
-  fast: { id: 'fast', label: 'Fast', stepDelayMs: 75, maxBatchSteps: 8, waitPollMs: 140, autoReticle: true },
-  turbo: { id: 'turbo', label: 'Turbo', stepDelayMs: 25, maxBatchSteps: 8, waitPollMs: 90, autoReticle: false },
+  careful: { id: 'careful', label: 'Careful', stepDelayMs: 360, maxBatchSteps: 4, waitPollMs: 300, autoReticle: true },
+  default: { id: 'default', label: 'Default', stepDelayMs: 140, maxBatchSteps: 8, waitPollMs: 180, autoReticle: true },
+  fast: { id: 'fast', label: 'Fast', stepDelayMs: 55, maxBatchSteps: 12, waitPollMs: 110, autoReticle: true },
+  turbo: { id: 'turbo', label: 'Turbo', stepDelayMs: 15, maxBatchSteps: 16, waitPollMs: 70, autoReticle: false },
 };
 
 export interface PilotSteerEntry {
@@ -123,18 +123,88 @@ export function detectImmediateSteer(text: string): PilotSteerEntry['immediate']
   return undefined;
 }
 
+const INTERACTIVE_ROLES = new Set(['button', 'edit', 'combobox', 'link', 'menuitem', 'tab', 'checkbox', 'radio', 'slider', 'listitem', 'treeitem', 'spinner', 'document', 'row']);
+
+/**
+ * 9.2.0 Multi-strategy target resolver so ANY model (vision or text-only, local or cloud) can aim by
+ * ref ("e5"), visible text ("Export PDF"), role + text, placeholder hint, or automation id with fuzzy fallback.
+ */
+export function resolveDesktopTarget(
+  items: readonly DesktopItem[],
+  query: { ref?: string; target?: string; role?: string },
+): { item: DesktopItem; matchKind: 'ref' | 'exact' | 'substring' | 'fuzzy'; score: number } | undefined {
+  const ref = typeof query.ref === 'string' ? query.ref.trim() : '';
+  if (ref) {
+    const hit = items.find((i) => i.ref === ref);
+    if (hit) return { item: hit, matchKind: 'ref', score: 100 };
+  }
+  const rawTarget = typeof query.target === 'string' ? query.target.trim() : '';
+  if (!rawTarget) return undefined;
+  const want = rawTarget.toLowerCase().replace(/\s+/g, ' ');
+  const wantRole = typeof query.role === 'string' ? query.role.trim().toLowerCase() : '';
+  const wantTokens = want.split(/[^a-z0-9]+/i).filter((t) => t.length >= 2);
+
+  let best: { item: DesktopItem; matchKind: 'exact' | 'substring' | 'fuzzy'; score: number } | undefined;
+  for (const it of items) {
+    if (it.secret) continue;
+    const name = (it.name ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const hint = (it.hint ?? '').toLowerCase().trim();
+    const aid = (it.aid ?? '').toLowerCase().trim();
+    const role = (it.role ?? '').toLowerCase();
+    if (!name && !hint && !aid) continue;
+
+    let score = 0;
+    let matchKind: 'exact' | 'substring' | 'fuzzy' = 'fuzzy';
+    if (name === want || hint === want || aid === want) {
+      score = 100;
+      matchKind = 'exact';
+    } else if (name.includes(want) || hint.includes(want) || aid.includes(want)) {
+      const lenDelta = Math.abs((name || hint || aid).length - want.length);
+      score = 82 - Math.min(20, lenDelta * 0.4);
+      matchKind = 'substring';
+    } else if (want.includes(name) && name.length >= 3) {
+      score = 72;
+      matchKind = 'substring';
+    } else if (wantTokens.length) {
+      const hay = `${name} ${hint} ${aid}`;
+      const matched = wantTokens.filter((tk) => hay.includes(tk)).length;
+      if (matched > 0) {
+        score = Math.round((matched / wantTokens.length) * 65);
+        matchKind = 'fuzzy';
+      }
+    }
+    if (score < 42) continue;
+    if (wantRole && role === wantRole) score += 12;
+    else if (wantRole && role !== wantRole) score -= 8;
+    if (INTERACTIVE_ROLES.has(role)) score += 6;
+    if (it.focused) score += 4;
+    if (it.disabled) score -= 25;
+    if (!best || score > best.score) best = { item: it, matchKind, score };
+  }
+  return best;
+}
+
 /** Compact spatial map for text-only or fast local models so ANY model can aim accurately. */
 export function formatSpatialGrounding(items: readonly DesktopItem[], screen?: { w: number; h: number }): string {
   if (!items.length) return '';
   const dims = screen ? ` (${screen.w}x${screen.h})` : '';
-  const lines = items.slice(0, 80).map((it) => {
-    const box = it.box ? ` @(${it.box[0]},${it.box[1]} ${it.box[2]}x${it.box[3]})` : '';
-    const label = it.name ? ` "${it.name.slice(0, 60)}"` : '';
-    const val = it.secret ? ' [secret]' : it.value ? ` = "${it.value.slice(0, 40)}"` : '';
+  // Prioritize focused & interactive controls first while keeping original order inside each tier.
+  const prioritized = [
+    ...items.filter((it) => it.focused),
+    ...items.filter((it) => !it.focused && INTERACTIVE_ROLES.has(it.role.toLowerCase())),
+    ...items.filter((it) => !it.focused && !INTERACTIVE_ROLES.has(it.role.toLowerCase())),
+  ].slice(0, 140);
+  const lines = prioritized.map((it) => {
+    const cx = it.box ? Math.round(it.box[0] + it.box[2] / 2) : undefined;
+    const cy = it.box ? Math.round(it.box[1] + it.box[3] / 2) : undefined;
+    const box = it.box ? ` @(${it.box[0]},${it.box[1]} ${it.box[2]}x${it.box[3]}) ctr(${cx},${cy})` : '';
+    const label = it.name ? ` "${it.name.slice(0, 64)}"` : '';
+    const hint = it.hint && it.hint !== it.name ? ` (hint: "${it.hint.slice(0, 40)}")` : '';
+    const val = it.secret ? ' [secret]' : it.value ? ` = "${it.value.slice(0, 44)}"` : '';
     const flags = `${it.focused ? ' *focused' : ''}${it.disabled ? ' *disabled' : ''}`;
-    return `  ${it.ref} [${it.role}]${label}${val}${box}${flags}`;
+    return `  ${it.ref} [${it.role}]${label}${hint}${val}${box}${flags}`;
   });
-  return `Spatial element map${dims} (${items.length} controls, usable by any model for pc_guide_point / pc_click / pc_pilot_batch):\n${lines.join('\n')}`;
+  return `Spatial element map${dims} (${items.length} controls, showing ${prioritized.length}; usable by any model for pc_guide_point / pc_click / pc_type / pc_pilot_batch by ref OR target text):\n${lines.join('\n')}`;
 }
 
 export class LivePilotHub {
@@ -250,14 +320,16 @@ export class LivePilotHub {
   }
 
   /** Concise prompt guidance injected when a computer is connected or Live Pilot is configured. */
-  promptNote(conversationId: string): string {
+  promptNote(conversationId: string, opts?: { allowAll?: boolean }): string {
     const s = this.#sessions.get(conversationId);
     if (!s) return '';
     const prof = PILOT_SPEED_PROFILES[s.speed];
+    const trustNote = opts?.allowAll ? ' Always Allow Everything is ON: act decisively without asking redundant permission questions.' : '';
+    const bridge = ' Full Talk-Through Capabilities: (1) Documents — create Word/PDF/Excel/PowerPoint/HTML with make_document or doc_from_template, then deliver & open right on their PC via pc_deliver_file(docId, open:true) or edit live in Word/Docs; (2) Coding — use workspace tools + pc_files (reads code) + pc_write_file + pc_run + live IDE/browser piloting (Ctrl+Shift+P, F5, F12, etc.); (3) Images & Media — create via image_make / ComfyUI / MCP, then pc_deliver_file(libraryId, open:true) to open directly on their desktop for live edits; (4) Smart Grounding — aim by ref OR visible text (target:"Button Name") in pc_click/pc_type/pc_keys/pc_guide_point/pc_pilot_batch.';
     if (s.mode === 'guide') {
-      return `[Live Pilot — GUIDE ME MODE (${prof.label} speed): The owner wants visual guidance WITHOUT mouse/keyboard takeover. Use pc_look to inspect their screen/elements and pc_guide_point to draw click-through highlight boxes, arrows, numbered step badges, or callouts directly on their desktop. Do NOT click, type, or take over their cursor unless they explicitly ask you to switch to Execute mode or do it for them.]`;
+      return `[Live Pilot — GUIDE ME MODE (${prof.label} speed): The owner wants visual guidance WITHOUT mouse/keyboard takeover. Use pc_look to inspect their screen/elements and pc_guide_point to draw click-through highlight boxes, arrows, numbered step badges, or callouts directly on their desktop (by ref OR target text). Do NOT click, type, or take over their cursor unless they explicitly ask you to switch to Execute mode or do it for them.${bridge}]`;
     }
-    return `[Live Pilot — EXECUTE MODE (${prof.label} speed, max ${prof.maxBatchSteps} batched steps): You can combine multi-step desktop sequences with pc_pilot_batch, wait locally for UI changes with pc_wait, manage windows with pc_window_manage, read/write masked clipboard with pc_clipboard, and highlight targets with pc_guide_point. Keep spoken/text progress updates crisp (1 short sentence) and adapt immediately to any mid-task voice/text steer.]`;
+    return `[Live Pilot — EXECUTE MODE (${prof.label} speed, max ${prof.maxBatchSteps} batched steps): Combine multi-step desktop sequences with pc_pilot_batch (returns fresh verified elements automatically!), aim by ref OR target text, wait locally with pc_wait, manage windows with pc_window_manage, read/write masked clipboard with pc_clipboard, write/deliver files directly onto their computer with pc_write_file / pc_deliver_file, and highlight targets with pc_guide_point.${trustNote}${bridge} Keep progress updates crisp (1 short sentence) and adapt immediately to any mid-task voice/text steer.]`;
   }
 }
 

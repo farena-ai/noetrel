@@ -2,6 +2,25 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "9.2.0",
+   "date": "2026-12-28",
+   "title": "",
+   "items": [
+    {
+     "id": "9-2-0-live-pilot-20-skydive-20",
+     "kind": "new",
+     "text": "Live Pilot 2.0 (\"Skydive 2.0\") — super-accurate, expansive Computer Use & Talk-Through Co-Pilot for any model: aim by visible control text."
+    },
+    {
+     "id": "9-2-0-direct-desktop-file-creation-artifact",
+     "kind": "new",
+     "text": "Direct Desktop File Creation & Artifact Delivery (f.write, pc_write_file, pc_deliver_file) — save documents made with make_document (Word, PDF, Excel, PowerPoint, HTML).",
+     "link": "#view=images",
+     "owner": true
+    }
+   ]
+  },
+  {
    "version": "9.1.1",
    "date": "2026-12-27",
    "title": "",
@@ -144,39 +163,6 @@
      "text": "Autonomous House 2.0 Circadian Momentum & Shared Divergent Activities — live morning/afternoon/evening/late-night energy rhythms per companion plus Shared Activities…",
      "try": [
       "portable-soul-presence-850"
-     ]
-    }
-   ]
-  },
-  {
-   "version": "8.4.0",
-   "date": "2026-12-25",
-   "title": "",
-   "items": [
-    {
-     "id": "8-4-0-multi-node-compute-mesh-local-savings",
-     "kind": "new",
-     "text": "Multi-Node Compute Mesh & Local Savings Ledger — live telemetry across your local GPUs and frontier subscriptions in Living Community → Mesh & Coach.",
-     "link": "#view=msgs",
-     "owner": true,
-     "try": [
-      "compute-mesh-factory-coach-840"
-     ]
-    },
-    {
-     "id": "8-4-0-two-tier-frontier-local-factory-codifies",
-     "kind": "new",
-     "text": "Two-Tier Frontier → Local Factory — codifies Frontier-Architect specification paired with local GPU worker execution and Ruthless QA verification.",
-     "try": [
-      "compute-mesh-factory-coach-840"
-     ]
-    },
-    {
-     "id": "8-4-0-overnight-realism-coach-life-timeline",
-     "kind": "new",
-     "text": "Overnight Realism Coach & Life Timeline — offline 0–100 human-realism audit across recent Discord, Telegram and web replies.",
-     "try": [
-      "compute-mesh-factory-coach-840"
      ]
     }
    ]

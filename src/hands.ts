@@ -52,7 +52,7 @@ import { randomUUID } from 'node:crypto';
 import type { EventHub } from './events.ts';
 import { CU5_OPS, CU6_OPS, DESKTOP_INPUT_OPS, LIVE_PILOT_ACT_OPS, LIVE_PILOT_OPS, LIVE_PILOT_READ_OPS, TAB_OPS, TAB_SWITCH_OPS } from './hands-desktop.ts';
 import { fileRootsOf, FILE_SCOPES, type FileScope } from './hands-files.ts';
-import { FILE_OPS, FILE_OPS_SET } from './hands-files.ts';
+import { FILE_OPS, FILE_OPS_SET, FILE_WRITE_OPS } from './hands-files.ts';
 import { RUN_OPS, RUN_OPS_SET } from './hands-run.ts';
 import { CU7_OPS } from './hands-checkup.ts';
 import { managerViews, relockMinutes, type ManagerView } from './hands-managers.ts';
@@ -72,20 +72,20 @@ export const CU3_OPS = ['c.tunnel', 'c.untunnel'] as const;
 export const CU4_OPS = ['b.login', 'b.saveLogin', 'b.logins', 'b.forgetLogin', 'b.yourTurn'] as const;
 /** Phase 91 (CU4b): the owner's password managers: the person unlocks one in its own prompt; Sara locks them again. */
 export const CU4B_OPS = ['b.unlock', 'b.relock'] as const;
-export { CU5_OPS, CU7_OPS, FILE_OPS, LIVE_PILOT_ACT_OPS, LIVE_PILOT_OPS, LIVE_PILOT_READ_OPS, RUN_OPS, TAB_OPS, TAB_SWITCH_OPS };
-/** CU6 + 9.1.0 Live Pilot: typed browser and desktop operations; no scripts or password-reading operation. */
-export const HANDS_OPS = [...CU1_OPS, ...CU2_OPS, ...CU3_OPS, ...CU4_OPS, ...CU4B_OPS, ...CU5_OPS, ...CU6_OPS, ...CU7_OPS, ...LIVE_PILOT_OPS, 'c.endTask', ...TAB_OPS, ...FILE_OPS, ...RUN_OPS, ...TAB_SWITCH_OPS] as const;
+export { CU5_OPS, CU7_OPS, FILE_OPS, FILE_WRITE_OPS, LIVE_PILOT_ACT_OPS, LIVE_PILOT_OPS, LIVE_PILOT_READ_OPS, RUN_OPS, TAB_OPS, TAB_SWITCH_OPS };
+/** CU6 + 9.1.0 Live Pilot + 9.2.0 Desktop File Delivery: typed browser, file and desktop operations; no password-reading operation. */
+export const HANDS_OPS = [...CU1_OPS, ...CU2_OPS, ...CU3_OPS, ...CU4_OPS, ...CU4B_OPS, ...CU5_OPS, ...CU6_OPS, ...CU7_OPS, ...LIVE_PILOT_OPS, 'c.endTask', ...TAB_OPS, ...FILE_OPS, ...FILE_WRITE_OPS, ...RUN_OPS, ...TAB_SWITCH_OPS] as const;
 /** Phase 92 + 9.1.0: the desktop ops (need "The whole screen" on that computer). */
 export const DESKTOP_OPS: ReadonlySet<string> = new Set([...CU5_OPS, ...CU6_OPS, ...CU7_OPS, ...LIVE_PILOT_OPS, ...TAB_OPS, ...TAB_SWITCH_OPS]);
 /** Ops that wait for the person at the computer (the consent window, "Your turn", a manager's unlock prompt): up to 10 minutes. */
-// d.tabswitch and Live Pilot mutating ops wait for the person's approval on that computer like the other desktop actions.
-export const WAITING_OPS: ReadonlySet<string> = new Set(['b.saveLogin', 'b.yourTurn', 'b.unlock', ...CU6_OPS, ...LIVE_PILOT_ACT_OPS, 'd.tabswitch', 's.apply', ...RUN_OPS]);
+// d.tabswitch, f.write and Live Pilot mutating ops wait for the person's approval on that computer like the other desktop actions.
+export const WAITING_OPS: ReadonlySet<string> = new Set(['b.saveLogin', 'b.yourTurn', 'b.unlock', ...CU6_OPS, ...LIVE_PILOT_ACT_OPS, 'd.tabswitch', 's.apply', ...FILE_WRITE_OPS, ...RUN_OPS]);
 export const WAITING_DEADLINE_MS = 10 * 60_000;
 /** Ops only the server itself sends (never from the owner's "try one op" route): the tunnel checks port ownership first. */
 export const SERVER_ONLY_OPS: ReadonlySet<string> = new Set([...CU3_OPS, 'c.endTask', ...RUN_OPS]);
 export type HandsOp = (typeof HANDS_OPS)[number];
 /** Ops that act (they count against the device's input rate limit and stop on takeover). */
-export const ACTING_OPS: ReadonlySet<string> = new Set(['b.click', 'b.type', 'b.select', 'b.keys', 'b.scroll', 'b.upload', 'b.login', ...DESKTOP_INPUT_OPS, 's.apply', ...RUN_OPS]);
+export const ACTING_OPS: ReadonlySet<string> = new Set(['b.click', 'b.type', 'b.select', 'b.keys', 'b.scroll', 'b.upload', 'b.login', ...DESKTOP_INPUT_OPS, 's.apply', ...FILE_WRITE_OPS, ...RUN_OPS]);
 export const HANDS_ERROR_CODES = ['denied_local', 'blocked_window', 'takeover', 'stopped', 'stale_view', 'not_found', 'timeout', 'perm_missing', 'rate_limited', 'unsupported'] as const;
 /** Default deadline of an op (b.open waits for a whole page). */
 export const DEFAULT_DEADLINE_MS = 30_000;
@@ -93,7 +93,7 @@ export const OPEN_DEADLINE_MS = 60_000;
 /** Live-view frames kept per device (memory only). */
 const FRAMES_KEPT = 4;
 /** §7.3/§6.4: a computer task's budget (actions and minutes) before she summarizes and stops. */
-export const COMPUTER_BUDGET = { steps: 60, minutes: 15 };
+export const COMPUTER_BUDGET = { steps: 150, minutes: 45 };
 /**
  * A computer's connection reached Sara as a plain request: the web server in front of her (a reverse
  * proxy: Apache, nginx, a tunnel) didn't pass the WebSocket upgrade for /api/hands. The app shows this,
