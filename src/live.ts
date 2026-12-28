@@ -44,7 +44,7 @@ import { buildTurnFlowBrief, realismSettings } from './conversation-flow.ts';
 import { innerMindOf } from './inner-mind.ts';
 import { narrativeStoreOf } from './narrative-memory.ts';
 import { relationshipGraphOf, type EntityKind } from './relationship-graph.ts';
-import { communityStore } from './community.ts';
+import { authorizedHangoutsFor } from './community.ts';
 import { latestSummary, listRooms, roomName } from './bridges/keepup.ts';
 import { groupRooms, guestOf, isGroupChannel } from './group.ts';
 import { personaStoreOf } from './persona-session.ts';
@@ -744,18 +744,10 @@ export class LiveCall {
     }
     if (chatBlocks.length) parts.push(`Recent conversations (last 7 days):\n${chatBlocks.join('\n')}`);
 
-    // 2. Recent Between-Us Hangouts (non-spoiler, last 7 days).
+    // 2. Recent Between-Us Hangouts (authorized participant only, community opted-in, non-spoiler, last 7 days).
     if (root && total < BUDGET - 250) {
       try {
-        const cStore = communityStore(root);
-        const hangouts = cStore
-          .listHangouts(6)
-          .filter((h) => {
-            if (h.dontSpoil) return false;
-            const ts = Date.parse(h.updatedAt || h.createdAt);
-            return Number.isFinite(ts) && now.getTime() - ts < maxAgeMs && (adultOk || !h.explicit) && (h.synopsis || h.summary);
-          })
-          .slice(0, 4);
+        const hangouts = authorizedHangoutsFor(app, { limit: 4, maxAgeMs, requireSummary: true, adultOk });
         const hLines: string[] = [];
         for (const h of hangouts) {
           const desc = (h.synopsis || h.summary || '').replace(/\s+/g, ' ').trim().slice(0, 180);

@@ -1,5 +1,11 @@
 # Roadmap
 
+## 9.4.1 — Strict Cross-Agent Isolation, Scheduled Discord Room Workflows & Equal-Agent Parity
+
+- Harden multi-companion memory and voice isolation so shared hangout summaries only surface for companions who actually participated and opted in, while preserving hidden-room and adult-mode boundaries.
+- Enable reviewed scheduled Discord server-channel delivery (`discord-room`) for any companion's workflows with live server/channel verification, safe cancellation, and zero DM fallback.
+- Give every companion full isolated MCP, SSH, and sandbox tool parity under strict agent isolation so every companion has identical capabilities without sharing private data or credentials.
+
 ## 9.4.0 — True-Self Voice Calls & Instant Multi-Companion Conference Calling
 
 - Bring full chat-parity personality, memories, past-chat search, and current-events awareness to live voice calls: companions always keep past-chat recall, memory, people, and web search tools ready, carry a 7-day digest of recent conversations, group chats, Between-Us hangouts, and active channels, and speak with their true character and relationship context.

@@ -99,6 +99,8 @@ function allowed(app: AppContext, p: Program) {
   if (p.route) {
     if (!proactiveSettings(app).enabled || quietNow(app)) return false;
     const b = app.bridges;
+    if (p.route.channel === 'discord-room')
+      return !!p.contract?.room && !!b?.discord?.workflowRoomAllowed(p.agent, p.route.account!, p.route.guild!, p.route.recipient);
     if (!boundAccount(p.route, b?.[p.route.channel]?.workflowAccount?.())) return false;
     return p.route.channel === 'telegram'
       ? !!(
@@ -153,7 +155,19 @@ export function runtime(app: AppContext): Runtime {
     dir: app.dataDir,
     finishedAt: () => app.now().getTime(),
     allow: (p) => allowed(app, p),
-    send: async (route, text) => {
+    send: async (route, text, signal) => {
+      signal.throwIfAborted();
+      if (route.channel === 'discord-room') {
+        if (!app.bridges?.discord) throw Error('Missing Discord bridge');
+        return app.bridges.discord.sendWorkflowRoom(
+          agent,
+          route.account!,
+          route.guild!,
+          route.recipient,
+          text,
+          () => !signal.aborted && active(app) && agent === app.companionId && proactiveSettings(app).enabled && !quietNow(app),
+        );
+      }
       if (!boundAccount(route, app.bridges?.[route.channel]?.workflowAccount?.())) throw Error('Sender changed');
       if (route.channel === 'telegram') await app.bridges!.telegram!.send(Number(route.recipient), text);
       else await app.bridges!.discord!.sendOwnText(text);

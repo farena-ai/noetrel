@@ -6,7 +6,7 @@ import { comparePairs } from './survey.ts';
 import type { PrivateRecord } from './records.ts';
 import { deadlines } from './reasoning.ts';
 import { digest } from './vault.ts';
-import { nextDue, validateProgram, type Program } from './programs.ts';
+import { nextDue, roomBinding, validateProgram, type Program } from './programs.ts';
 import { TRAITS } from '../traits.ts';
 import { checkDials } from './studio.ts';
 import { validatePersona, type Persona } from '../persona.ts';
@@ -378,7 +378,7 @@ export function compileWork(
     inputs: string[];
     writes: string[];
     permissions: string[];
-    delivery: 'none' | 'owner';
+    delivery: 'none' | 'owner' | 'room';
     fallback: 'hold';
     purpose: string;
     effects?: {
@@ -387,6 +387,8 @@ export function compileWork(
       approved: boolean;
       recipient?: string;
       channel?: string;
+      guild?: string;
+      account?: string;
       proof: string;
     }[];
   },
@@ -410,7 +412,8 @@ export function compileWork(
     plan.fallback !== 'hold' ||
     !plan.permissions.includes(p.action) ||
     ![plan.inputs, plan.writes, plan.permissions].every((x) => Array.isArray(x) && x.every((i) => typeof i === 'string' && i.trim())) ||
-    plan.delivery !== (p.route ? 'owner' : 'none') ||
+    plan.delivery !== (p.route?.channel === 'discord-room' ? 'room' : p.route ? 'owner' : 'none') ||
+    (p.route?.channel === 'discord-room' && (inv.agent !== p.agent || job.destination !== 'discord' || p.contract !== undefined)) ||
     (p.action === 'notify' && !plan.permissions.includes(p.route!.channel)) ||
     (job.destination === 'unknown' && !plan.reviewedFlags.includes('destination'))
   )
@@ -459,7 +462,13 @@ export function compileWork(
       ((job.flags.some((x) => ['hiddenDelivery', 'legacySendCall', 'deliveryCall'].includes(x)) || job.destination !== 'local') &&
         !plan.effects.some((e) => e.kind === 'send')) ||
       sends.length !== Number(!!p.route) ||
-      sends.some((e) => !p.route || p.route.recipient !== e.recipient || p.route.channel !== e.channel) ||
+      sends.some(
+        (e) =>
+          !p.route ||
+          p.route.recipient !== e.recipient ||
+          p.route.channel !== e.channel ||
+          (p.route.channel === 'discord-room' && (e.account !== p.route.account || e.guild !== p.route.guild || e.outcome !== 'preserve')),
+      ) ||
       (['imessage', 'photon', 'bluebubbles'].includes(job.destination) && p.route && p.route.channel !== 'telegram') ||
       (job.flags.includes('legacySendCall') && p.route && p.route.channel !== 'telegram')
     )
@@ -467,7 +476,9 @@ export function compileWork(
   }
   if (p.steps?.some((step) => !plan.permissions.includes(step)) || (p.steps?.includes('checkpoint') && !plan.writes.includes('checkpoint')))
     throw Error('Undeclared workflow step');
-  return { ...p, contract: { inventory: inv.fingerprint, revision: job.revision, approval: checksum(plan) } };
+  const contract: NonNullable<Program['contract']> = { inventory: inv.fingerprint, revision: job.revision, approval: checksum(plan) };
+  if (p.route?.channel === 'discord-room') contract.room = roomBinding({ ...p, contract });
+  return { ...p, contract };
 }
 
 export interface Scenarios {

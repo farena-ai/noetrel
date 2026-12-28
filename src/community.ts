@@ -33,7 +33,7 @@ import type { ChatMessage } from './providers/types.ts';
 import { formatHits, recallMessages, spaceSql } from './recall.ts';
 import { relationshipGraphOf, secretMatcher, type RelationshipEdge } from './relationship-graph.ts';
 import { detectMinorSexualContent, MINOR_BLOCK_REPLY } from './safety.ts';
-import type { Settings } from './settings.ts';
+import { adultModeOn, type Settings } from './settings.ts';
 import { runCuriosityFollowThrough, runSleepConsolidation, type LifeModelRunner } from './sleep-consolidation.ts';
 import { backgroundConversation } from './store.ts';
 import { resolveInside } from './tools/workspace.ts';
@@ -747,6 +747,87 @@ export function closeCommunityStore(rootDir: string): void {
     s.close();
     stores.delete(rootDir);
   }
+}
+
+/**
+ * 9.4.1: Single participation & opt-out predicate for reading a Between-Us Hangout on behalf of one companion.
+ * Enforces:
+ * - Owner companion space only (never members, demo, or missing companionId).
+ * - Community enabled on the space root AND not disabled on the companion (`communityOptIn !== false`, `companion.on !== false`).
+ * - Strict participation check: requesting companion's ID MUST be in `hangout.memberIds`.
+ * - Privacy & rating gates: `!hangout.dontSpoil` and (`adultOk || !hangout.explicit`).
+ */
+export function hangoutAllowedFor(
+  app: AppContext,
+  hangout: Pick<CommunityHangout, 'memberIds' | 'dontSpoil' | 'explicit'>,
+  opts: { adultOk?: boolean } = {},
+): boolean {
+  if (app.member || app.demo) return false;
+  const me = app.companionId;
+  if (!me) return false;
+  const ownSettings = app.settings.get();
+  const rootSettings = app.companions?.main?.app.settings.get() ?? ownSettings;
+  if (!communitySettingsOf(rootSettings).enabled) return false;
+  if (ownSettings.community?.enabled === false) return false;
+  if (ownSettings.communityOptIn === false) return false;
+  if (ownSettings.companion?.on === false) return false;
+  if (hangout.dontSpoil) return false;
+  if (!Array.isArray(hangout.memberIds) || !hangout.memberIds.includes(me)) return false;
+  const adultOk = opts.adultOk ?? adultModeOn(ownSettings);
+  if (!adultOk && hangout.explicit) return false;
+  return true;
+}
+
+/**
+ * 9.4.1: Authorized Between-Us Hangout lookup shared by chat `recall` and voice `LiveCall` instructions.
+ * Never opens/creates `community.db` when none exists and never leaks hangouts to non-participating
+ * or opted-out companions.
+ */
+export function authorizedHangoutsFor(
+  app: AppContext,
+  opts: {
+    limit?: number;
+    maxAgeMs?: number;
+    span?: { from: string; to: string };
+    queryWords?: readonly string[];
+    requireSummary?: boolean;
+    adultOk?: boolean;
+  } = {},
+): CommunityHangout[] {
+  if (app.member || app.demo) return [];
+  const root = app.rootDir ?? app.dataDir;
+  const me = app.companionId;
+  if (!root || !me) return [];
+  const ownSettings = app.settings.get();
+  const rootSettings = app.companions?.main?.app.settings.get() ?? ownSettings;
+  if (!communitySettingsOf(rootSettings).enabled) return [];
+  if (ownSettings.community?.enabled === false) return [];
+  if (ownSettings.communityOptIn === false) return [];
+  if (ownSettings.companion?.on === false) return [];
+  if (!existsSync(join(root, 'community.db'))) return [];
+  const adultOk = opts.adultOk ?? adultModeOn(ownSettings);
+  const nowMs = app.now().getTime();
+  const limit = Math.max(1, Math.min(20, opts.limit ?? 4));
+  const scanLimit = Math.max(40, limit * 10);
+  const cStore = communityStore(root);
+  return cStore
+    .listHangouts(scanLimit)
+    .filter((h) => {
+      if (!hangoutAllowedFor(app, h, { adultOk })) return false;
+      const stamp = h.updatedAt || h.createdAt;
+      if (opts.maxAgeMs !== undefined) {
+        const ts = Date.parse(stamp);
+        if (!Number.isFinite(ts) || nowMs - ts >= opts.maxAgeMs) return false;
+      }
+      if (opts.span && (stamp < opts.span.from || stamp >= opts.span.to)) return false;
+      if (opts.requireSummary && !(h.synopsis || h.summary)) return false;
+      if (opts.queryWords && opts.queryWords.length) {
+        const hay = `${h.title} ${h.synopsis} ${h.summary}`.toLowerCase();
+        if (!opts.queryWords.some((w) => hay.includes(w))) return false;
+      }
+      return true;
+    })
+    .slice(0, limit);
 }
 
 /** What a paid model with no price in the table is taken to cost, USD per million tokens: high on purpose, so the dollar cap still stops it. */

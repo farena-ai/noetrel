@@ -832,7 +832,9 @@ const mcp = new McpManager(mainTools, { dataDir, sandbox, secrets: (name) => mcp
 // C4: tool-server events reach the owner's triggers; watched resources are subscribed on connect.
 mcp.onNotification = (server, method, params) => {
   const ev = mcpEventOf(server, method, params);
-  if (ev) broadcastEvent(ev);
+  if (!ev) return;
+  if (strictAgents()) void companions.main?.app.eventTriggers?.observe(ev).catch(() => undefined);
+  else broadcastEvent(ev);
 };
 mcp.onReady = (conn) => subscribeWanted(conn);
 // Phase 73: the owner's other servers over SSH (docs/SSH.md). Owner only: not in household members'
@@ -1366,27 +1368,59 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
   const { google: cGoogle, googles: cGoogles, spotify: cSpotify, mail: cMail } = seen;
   // Phase 71: in a household member's space only the safe tools are added (docs/HOUSEHOLD.md).
   const isMember = Boolean(space.member);
-  // G15 (T122): her workspaces that run on one of the owner's SSH servers or a Docker container.
-  if (!isMember && !isDemo) registerWorkspaceHosts(wsBase, { ssh: () => sshManager });
   // T88: her GitHub token, Home Assistant and phone line are her own (her vault); the person's Home
   // Assistant only while he shares it with her. Every other key is the space's.
   const spaceVault = space.vault;
   const appVault = own && accessOf ? secretsView(spaceVault, own.vault, (k) => k === 'home:token' && accessOf().home === true) : spaceVault;
+  const companionVault = agentSecrets(appVault, id);
   const settingsC = main ? space.settings : new CompanionSettings(dir, space.settings);
   if (settingsC instanceof CompanionSettings && accessOf) settingsC.sharedFrom = (k) => k === 'home' && accessOf().home === true;
-  const tools = isMember ? new ToolRegistry([]) : main ? mainTools : strictAgents() ? new ToolRegistry() : new LinkedToolRegistry(mainTools);
+  const strict = strictAgents();
+  const tools = isMember ? new ToolRegistry([]) : main ? mainTools : strict ? new ToolRegistry() : new LinkedToolRegistry(mainTools);
+  // 9.4.1: Keep every non-member companion at full tool parity with main (sandbox flag, MCP servers, SSH tools)
+  // while keeping MCP and SSH state/credentials strictly isolated per agent when NOETREL_STRICT_AGENTS=1.
+  let onSandboxChange: ((s: SandboxInfo) => void) | undefined;
+  if (!isMember && !main && strict) {
+    tools.unsandboxed = sandbox.mode === 'none';
+    onSandboxChange = (s) => {
+      tools.unsandboxed = s.mode === 'none';
+    };
+    sandboxListeners.push(onSandboxChange);
+  }
+  const companionMcp = isMember
+    ? undefined
+    : !main && strict
+      ? (() => {
+          const m = new McpManager(tools, {
+            dataDir: dir,
+            sandbox,
+            secrets: (name) => mcpSecrets(companionVault, name),
+            oauth: new McpOAuth(companionVault),
+          });
+          m.onNotification = (server, method, params) => {
+            const ev = mcpEventOf(server, method, params);
+            if (ev) void app.eventTriggers?.observe(ev).catch(() => undefined);
+          };
+          m.onReady = (conn) => subscribeWanted(conn);
+          return m;
+        })()
+      : mcp;
+  const companionSsh = isMember || isDemo ? undefined : !main && strict ? new SshManager({ dir, vault: companionVault }) : sshManager;
+  // G15 (T122): her workspaces that run on one of the owner's SSH servers or a Docker container.
+  if (!isMember && !isDemo) registerWorkspaceHosts(wsBase, { ssh: () => companionSsh });
+  if (!isMember && !main && companionSsh) for (const t of createSshTools(() => companionSsh)) tools.add(t);
   if (!isMember) tools.add(createWebSearchTool(() => searchConfig(settingsC, vault)));
   // G3: the job's task list in coding chats (src/work-plan.ts).
   tools.add(workPlanTool);
   // E7 (A2): a tool server's remembered choice covers its tools that have no setting of their own.
-  if (!isMember) tools.policyFor = policyResolver(() => settingsC.get(), mcp);
+  if (!isMember && companionMcp) tools.policyFor = policyResolver(() => settingsC.get(), companionMcp);
   // R7: the owner's tool rules for household members (src/member-tools.ts), checked on every permission.
   if (isMember) tools.memberClamp = memberClampFor(() => space.member?.id);
   // C25 (T191): the server tools the owner allows for this member (none by default; his search, the guarded page reader).
   if (isMember) for (const t of [createWebSearchTool(() => searchConfig(settings, vault)), webFetchTool]) tools.add(memberServerTool(t, () => space.member?.id, () => Boolean(space.member?.record()?.hosted)));
   const store = new Store(join(dir, 'sara.db'));
   // G7: a tool server's question is answered with the owner's own reply in this companion's chats.
-  if (!isMember) mcp.readRepliesFrom(store);
+  if (!isMember && companionMcp) companionMcp.readRepliesFrom(store);
   // T212: the server's one GPU queue (the owner's database and events; one job at a time on the GPU host).
   if (main && space.id === 'owner' && !isDemo) setGpuQueue(new GpuQueue({ settings: space.settings, db: store.db, vault, publish: (ev) => space.events.publish(ev) }));
   // T212: the GPU host check and queue for this companion's GPU callers (none for members or the demo).
@@ -1556,7 +1590,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     log,
     uploads,
     settings: settingsC,
-    vault: agentSecrets(appVault,id),
+    vault: companionVault,
     // Her edited character (Settings → Character) overrides the default sheet.
     persona: loadPersona(existsSync(join(dir, 'persona.json')) ? join(dir, 'persona.json') : defaultPersonaPath),
     defaultPersonaPath,
@@ -1570,7 +1604,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     approvals: new ApprovalBroker(),
     sandbox,
     sandboxGate: new SandboxGate(main && !isMember ? sandboxRunsDir : join(dir, 'cache', 'sandbox-runs'), sandbox, () => sandboxGateSettings(settingsC.get()), sharedIsolation),
-    ...(isMember ? {} : { mcp }),
+    ...(isMember || !companionMcp ? {} : { mcp: companionMcp }),
     redactor,
     snapshots: new SnapshotStore(wsBase),
     memory,
@@ -1634,7 +1668,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
     // M1: this person's own mailboxes (the owner's, or the member's own; never someone else's).
     ...(space.mail ? { mailAccounts: cMail } : {}),
     ...(isMember || isDemo ? {} : { spotify: cSpotify }),
-    ...(isMember || !sshManager ? {} : { ssh: sshManager }),
+    ...(isMember || !companionSsh ? {} : { ssh: companionSsh }),
   };
   if (space.member) app.member = space.member;
   // T207 (docs/CREATING.md): "Make another like this" and overnight batches make pictures through her
@@ -2344,10 +2378,19 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
       if (!isDemo) startupTimers.push(setTimeout(() => app.historyImport?.start(), 20_000).unref());
       // T87: her own Telegram and Discord bots (the log line names her when she isn't the first companion).
       startOwnBots(app, main);
+      // 9.4.1: In strict mode, start this companion's own isolated MCP servers too.
+      if (!main && strict && companionMcp && !isDrill) {
+        void companionMcp.startAll(settingsC.get().mcpServers ?? []);
+      }
     },
     async stop() {
       // MNT2: wait (bounded) until stopped jobs have saved, so nothing writes after the store closes.
       const jobsStopped = app.jobs?.stopAll(5_000);
+      if (!main && strict && companionMcp) companionMcp.stopAll();
+      if (onSandboxChange) {
+        const idx = sandboxListeners.indexOf(onSandboxChange);
+        if (idx >= 0) sandboxListeners.splice(idx, 1);
+      }
       if (!main) await app.browsers?.closeAll().catch(() => {});
       // Running replies stop and save what they have (the app then offers Continue).
       await app.stopAllTurns?.().catch(() => {});

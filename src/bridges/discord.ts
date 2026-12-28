@@ -49,7 +49,7 @@ import { channelProjectId, discordRoomName, noteRoom, roomOf, roomStale } from '
 import { deleteLine, editLine, keepRoomByKey, leftRoom, logLine, maybeSummarize, noteHerLine, reading, setSeesAll, type KeepRoom, type Who } from './keepup.ts';
 import { interveningRoomLines, roomTurn } from './now.ts';
 import { answerLinkedRoom, linkedChatGone, linkedElsewhere, linkedPersonChanged, linkedRoom, roomCalled, serverRooms, speakerLine } from './group-room.ts';
-import { botVaultKey, botVaultOf, TOKEN_TAKEN_START, tokenTakenBefore } from './own-bots.ts';
+import { botVaultKey, botVaultOf, TOKEN_TAKEN_START, tokenHash, tokenTakenBefore } from './own-bots.ts';
 import { firstDelivery } from './inbound-once.ts';
 import { turnTimer, type TurnTimer, type TurnTimings } from './turn-timing.ts';
 import { decideAnyCompanion } from '../group-round.ts';
@@ -314,6 +314,7 @@ export class DiscordBridge {
   #me: DUser | undefined;
   #error: string | undefined;
   #stopped = true;
+  #connectedTokenHash?: string;
   /** T92: bumped by every stop(): a restart that a later stop or restart overtook opens nothing. */
   #run = 0;
   #link: { code: string; expires: number; misses: number } | undefined;
@@ -402,6 +403,54 @@ export class DiscordBridge {
   get #token(): string | undefined {
     // T87: her own bot (the main companion keeps the server's old vault name).
     return this.#app.vault.get(botVaultOf(this.#app, 'discord'));
+  }
+
+  workflowRoomAllowed(agent: string, account: string, guild: string, channel: string): boolean {
+    const cfg = discordSettings(this.#app);
+    const token = this.#token;
+    return (
+      !this.#stopped &&
+      !privateLocalOn() &&
+      this.#app.companionId === agent &&
+      !!token &&
+      tokenHash(token) === this.#connectedTokenHash &&
+      account === this.workflowAccount() &&
+      cfg.enabled &&
+      cfg.allowServers &&
+      !!serverOf(cfg, guild)?.channelIds?.includes(channel) &&
+      forServer(cfg, guild, channel).allowServers
+    );
+  }
+
+  /** A timer may post only its reviewed line in this exact server channel. No DM or webhook fallback. */
+  async sendWorkflowRoom(agent: string, account: string, guild: string, channel: string, text: string, allowed: () => boolean) {
+    const run = this.#run;
+    const check = () => {
+      if (run !== this.#run || !allowed() || !this.workflowRoomAllowed(agent, account, guild, channel))
+        throw Error('Room permission changed');
+    };
+    check();
+    const target = await this.#rest<{ id: string; guild_id: string; type: number }>('GET', `/channels/${channel}`);
+    if (target?.id !== channel || target.guild_id !== guild || ![0, 5].includes(target.type)) throw Error('Unverified room');
+    check();
+    await sendDelivery(
+      this.#app,
+      this.sendq,
+      `dc:${channel}`,
+      PRIO_REPLY,
+      { bridge: 'discord', operation: 'message', destination: channel, review: { text } },
+      async (nonce) => {
+        check();
+        const receipt = await this.#rest<{ id: string; channel_id: string }>('POST', `/channels/${channel}/messages`, {
+          content: text,
+          allowed_mentions: { parse: [] },
+          nonce,
+          enforce_nonce: true,
+        });
+        if (receipt?.channel_id !== channel) throw new DeliveryUncertain();
+        return receipt;
+      },
+    );
   }
 
   workflowAccount(): string | undefined {
@@ -641,8 +690,10 @@ export class DiscordBridge {
       return;
     }
     try {
+      const identity = tokenHash(this.#token);
       const me = await this.#rest<DUser>('GET', '/users/@me');
-      if (run !== this.#run) return;
+      if (run !== this.#run || !this.#token || identity !== tokenHash(this.#token)) return;
+      this.#connectedTokenHash = identity;
       this.#me = me;
       this.#error = undefined;
     } catch (err) {
@@ -690,6 +741,7 @@ export class DiscordBridge {
     this.#pendingPeers.clear();
     this.resetAwareness();
     this.#stopped = true;
+    this.#connectedTokenHash = undefined;
     this.#run++;
     clearInterval(this.#heartbeat);
     this.#sock?.close();

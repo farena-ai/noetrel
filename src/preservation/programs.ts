@@ -20,7 +20,7 @@ export interface Program {
   pipeline?: { module: string; cursor: string };
   work?: boolean;
   steps?: WorkflowStep[];
-  contract?: { revision: string; inventory: string; approval: string };
+  contract?: { revision: string; inventory: string; approval: string; room?: string };
   agent: string;
   id: string;
   version: number;
@@ -36,7 +36,7 @@ export interface Program {
   minutes?: number;
   intervalFrom?: 'phase' | 'completion';
   calendar?: { expr: string; zone: string };
-  route?: { channel: 'discord' | 'telegram'; account?: string; recipient: string };
+  route?: { channel: 'discord' | 'telegram' | 'discord-room'; account?: string; recipient: string; guild?: string };
   model?: { provider: string; name: string; tokens: number; endpoint?: string };
   plugin?: { id: string; schedule: string; revision: string };
 }
@@ -47,7 +47,7 @@ export interface Host {
 }
 export interface Runtime extends Host {
   finishedAt?: () => number;
-  send?: (route: NonNullable<Program['route']>, text: string) => Promise<void>;
+  send?: (route: NonNullable<Program['route']>, text: string, signal: AbortSignal) => Promise<void>;
   handle?: (p: Program, signal: AbortSignal) => Promise<string>;
   allow?: (p: Program) => boolean;
   observed?: (p: Program, due: number, at: number, status: string) => void;
@@ -56,6 +56,14 @@ export interface Runtime extends Host {
 const name = (v: string) => typeof v === 'string' && /^[a-z][a-z0-9_-]{1,39}$/.test(v);
 const stamp = (v: number) => Number.isSafeInteger(v) && v > 0 && v <= 8640000000000000;
 const recurring = (p: Program) => (p.trigger ?? 'timer') === 'timer';
+// Include the reviewed payload and schedule so edits and rollback versions need a fresh room decision.
+export function roomBinding(p: Program) {
+  const { contract, ...program } = p;
+  return digest(JSON.stringify([program, contract?.revision, contract?.inventory, contract?.approval]));
+}
+function requireRoomReview(p: Program) {
+  if (p.route?.channel === 'discord-room' && p.contract?.room !== roomBinding(p)) throw Error('Room review required');
+}
 export function validateProgram(agent: string, p: Program) {
   if (
     !p ||
@@ -127,7 +135,11 @@ export function validateProgram(agent: string, p: Program) {
   if (
     (p.action === 'notify') !== !!p.route ||
     (p.route &&
-      (!['telegram', 'discord'].includes(p.route.channel) ||
+      (!['telegram', 'discord', 'discord-room'].includes(p.route.channel) ||
+        (p.route.channel === 'discord-room'
+          ? ![p.route.account, p.route.guild, p.route.recipient].every((x) => typeof x === 'string' && /^[1-9][0-9]{16,19}$/.test(x)) ||
+            !!(p.pipeline || p.portable || p.steps || p.input)
+          : p.route.guild !== undefined || p.contract?.room !== undefined) ||
         (p.route.account !== undefined && (typeof p.route.account !== 'string' || !/^[1-9][0-9]{0,21}$/.test(p.route.account))) ||
         typeof p.route.recipient !== 'string' ||
         !/^[1-9][0-9]{0,21}$/.test(p.route.recipient) ||
@@ -176,6 +188,7 @@ function load(h: Host, v: Vault, id: string, version: number) {
   if (!row) throw Error('Missing version');
   const p: Program = JSON.parse(v.unseal(String(row.body), aad(h, id, version)));
   validateProgram(h.agent, p);
+  requireRoomReview(p);
   if (p.id !== id || p.version !== version) throw Error('Wrong program');
   return p;
 }
@@ -227,6 +240,7 @@ export function setTimerCadence(h: Host, value: unknown) {
 }
 export function enroll(h: Host, p: Program) {
   validateProgram(h.agent, p);
+  requireRoomReview(p);
   transaction(h.db, () => {
     const v = open(h, true);
     if (
@@ -525,9 +539,12 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
           let timer: ReturnType<typeof setTimeout> | undefined;
           try {
             await Promise.race([
-              h.send!(p.route!, p.body),
+              h.send!(p.route!, p.body, signal),
               new Promise<never>((_, reject) => {
-                timer = setTimeout(() => reject(Error('Receipt timeout')), 60000);
+                timer = setTimeout(() => {
+                  controller.abort();
+                  reject(Error('Receipt timeout'));
+                }, 60000);
                 timer.unref();
               }),
             ]);

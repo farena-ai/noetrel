@@ -2,6 +2,25 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "9.4.1",
+   "date": "2026-12-28",
+   "title": "",
+   "items": [
+    {
+     "id": "9-4-1-scheduled-discord-room-delivery-for",
+     "kind": "new",
+     "text": "Scheduled Discord room delivery for reviewed workflows."
+    },
+    {
+     "id": "9-4-1-cross-agent-hangout-voice-memory-isolati",
+     "kind": "fixed",
+     "text": "Cross-agent hangout & voice memory isolation (src/community.ts, src/live.ts, src/recall.ts, src/realism-coach.ts) — Between-Us hangout recall, live voice instructions.",
+     "link": "#view=msgs",
+     "owner": true
+    }
+   ]
+  },
+  {
    "version": "9.4.0",
    "date": "2026-12-28",
    "title": "",
@@ -125,22 +144,6 @@
      "link": "#view=meetings",
      "try": [
       "discord-polish-902"
-     ]
-    }
-   ]
-  },
-  {
-   "version": "9.0.1",
-   "date": "2026-12-26",
-   "title": "",
-   "items": [
-    {
-     "id": "9-0-1-shared-discord-room-speaker-mix-ups",
-     "kind": "fixed",
-     "text": "Shared Discord room speaker mix-ups between owner and other members — mirrored owner turns are labeled as a distinct account.",
-     "link": "#view=meetings",
-     "try": [
-      "discord-speaker-grounding-901"
      ]
     }
    ]

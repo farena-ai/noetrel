@@ -31049,7 +31049,6 @@
 "Approve this Genesis app before running it.": "Approva questa app Genesis prima di eseguirla.",
 "Memory Palace node not found.": "Nodo del Palazzo della Memoria non trovato.",
 "Subconscious ticks honor Focus and Gaming holds, Genesis apps run in zero-network sandboxes, Memory Palace prepares forks and Federation signs Ed25519 rooms.": "Gli impulsi rispettano le pause Focus e Gaming, le app Genesis girano senza rete, il Palazzo prepara biforcazioni e la Federazione firma stanze Ed25519.",
-"Shared Discord room speaker mix-ups between owner and other members — mirrored owner turns are labeled as a distinct account.": "Scambi di parlanti tra proprietario e altri membri nelle stanze Discord condivise: i messaggi riflessi del proprietario sono marcati come account distinto.",
 "Verify Discord multi-speaker grounding in shared rooms": "Verificare la distinzione dei parlanti su Discord",
 "Post about your setup in a shared Discord room, then have another room member reply about something different right after.": "Scrivi della tua postazione in una stanza Discord condivisa, poi fai rispondere un altro membro su un altro argomento subito dopo.",
 "Confirm the companion addresses the second speaker cleanly without attributing your setup or earlier lines to them.": "Conferma che il compagno si rivolga chiaramente alla seconda persona senza attribuirle la tua postazione o le tue frasi precedenti.",
@@ -31349,5 +31348,7 @@
 "Video conference": "Videoconferenza",
 "Could not start the conference call.": "Impossibile avviare la chiamata in conferenza.",
 "Instant Multi-Companion Conference Calling (web/conference-call.js, web/app.js, web/index.html) — talk with two to four companions at the same time.": "Chiamate in conferenza istantanee con più compagni (web/conference-call.js, web/app.js, web/index.html) — parla con due fino a quattro compagni allo stesso tempo.",
-"Voice call persona, past-chat access, and current-events memory parity (src/live.ts, src/recall.ts) — live voice calls now prioritize recall, ask_everything, facts_list.": "Parità di personalità, accesso alle chat passate e memoria degli eventi recenti nelle chiamate vocali (src/live.ts, src/recall.ts) — le chiamate live ora danno priorità a recall, ask_everything e facts_list."
+"Voice call persona, past-chat access, and current-events memory parity (src/live.ts, src/recall.ts) — live voice calls now prioritize recall, ask_everything, facts_list.": "Parità di personalità, accesso alle chat passate e memoria degli eventi recenti nelle chiamate vocali (src/live.ts, src/recall.ts) — le chiamate live ora danno priorità a recall, ask_everything e facts_list.",
+"Scheduled Discord room delivery for reviewed workflows.": "Invio programmato nei canali Discord per i flussi verificati.",
+"Cross-agent hangout & voice memory isolation (src/community.ts, src/live.ts, src/recall.ts, src/realism-coach.ts) — Between-Us hangout recall, live voice instructions.": "Isolamento della memoria tra agenti per incontri e chiamate vocali (src/community.ts, src/live.ts, src/recall.ts, src/realism-coach.ts) — ricordi degli incontri tra compagni e istruzioni vocali dal vivo."
 }

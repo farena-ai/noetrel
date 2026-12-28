@@ -4,7 +4,7 @@
 // sign-in and devices, keys and subscriptions, tools, backups and notifications. T62: her models,
 // thinking and tool rules follow the main companion's until she is given her own (INHERIT_KEYS).
 // The planner is her own unless the owner chooses one shared planner. The safety layer applies to every one.
-import { checkAgentRoot } from './agent-boundary.ts';
+import { checkAgentRoot, strictAgents } from './agent-boundary.ts';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -68,6 +68,11 @@ export class CompanionSettings extends SettingsStore {
       else if (!this.sharedFrom?.(k)) delete out[k];
     }
     for (const k of INHERIT_KEYS) if (own[k] !== undefined) out[k] = own[k];
+    // 9.4.1: Under strict agent isolation, each companion owns her own MCP server list (never inheriting main's servers/secrets).
+    if (strictAgents()) {
+      if (own.mcpServers !== undefined) out.mcpServers = own.mcpServers;
+      else delete out.mcpServers;
+    }
     // T88: her own providers (moved in with her) are listed for her only, after the server's.
     const mineP = (own.ownProviders as ProviderConfig[] | undefined) ?? [];
     if (mineP.length) {
@@ -97,6 +102,10 @@ export class CompanionSettings extends SettingsStore {
         if (ownIds.size) mine.ownProviders = list.filter((p) => ownIds.has(p.id));
         const theirs = list.filter((p) => !ownIds.has(p.id));
         if (!sameValue(theirs, base.providers ?? [])) shared.providers = theirs;
+        continue;
+      }
+      if (k === 'mcpServers' && strictAgents()) {
+        mine[k] = v;
         continue;
       }
       if (isInheritKey(k)) {

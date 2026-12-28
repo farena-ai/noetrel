@@ -25,6 +25,7 @@ function makeFixture() {
   const clock = { now: new Date(NOW) };
   const app = makeApp(temp.dir, clock);
   app.rootDir = temp.dir;
+  app.companionId = 'main';
   app.settings.update({
     providers: [{ id: 'p', label: 'Fixture', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:1', local: true }],
     defaultProviderId: 'p',
@@ -32,6 +33,7 @@ function makeFixture() {
     ownerName: 'Frank',
     disclosureAcceptedAt: NOW,
     adultMode: { on: true, confirmedAt: NOW },
+    community: { enabled: true },
   } as never);
   return { app, clock, dir: temp.dir, close() { app.store.close(); temp.cleanup(); } };
 }

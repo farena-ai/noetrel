@@ -16,7 +16,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { isPeerEcho } from './bridges/discord-social-broker.ts';
 import type { AppContext } from './chat.ts';
-import type { CommunityStore } from './community.ts';
+import { hangoutAllowedFor, type CommunityStore } from './community.ts';
 import { defineSchema, ensureSchema } from './db-schema.ts';
 
 export const REALISM_COACH_SCHEMA = defineSchema('realism_coach', 1, (db) => {
@@ -340,7 +340,7 @@ export function distillLifeTimeline(app: AppContext, coachStore: RealismCoachSto
   let added = 0;
   if (commStore) {
     for (const h of commStore.listHangouts(15)) {
-      if (h.dontSpoil) continue;
+      if (!hangoutAllowedFor(app, h)) continue;
       const summary = (h.synopsis || h.summary || '').trim();
       if (!summary) continue;
       if (

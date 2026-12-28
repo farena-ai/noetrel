@@ -481,7 +481,7 @@ test('the demo and household members get nothing of it', async () => {
   const main = readFileSync(join(ROOT, 'src', 'main.ts'), 'utf8');
   assert.match(main, /const sshManager = isDemo \? undefined : new SshManager/);
   assert.match(main, /isMember \? new ToolRegistry\(\[\]\)/);
-  assert.match(main, /isMember \|\| !sshManager \? \{\} : \{ ssh: sshManager \}/);
+  assert.match(main, /isMember \|\| !(?:companionSsh|sshManager) \? \{\} : \{ ssh: (?:companionSsh|sshManager) \}/);
 });
 
 test('the settings page: password box, save checkbox with the warning, every string translatable', () => {
