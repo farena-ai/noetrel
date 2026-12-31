@@ -1,4 +1,6 @@
 import { nativeTick, nativeWakeDelay } from './preservation/runtime.ts';
+import { collectOperationalInputsForApp, syncCompanionProviders, unregisterCompanionProviders } from './preservation/provisioning.ts';
+import { agentBackupTick } from './preservation/agent-backup.ts';
 import {portableTick} from './preservation/automation.ts';
 // Delivers due reminders into chat. Runs every 15 s; late reminders (server was down) are still
 // delivered, marked late. A conversation in the middle of a turn is skipped until the turn ends, so
@@ -55,6 +57,9 @@ export class ReminderScheduler {
 
   start(intervalMs = 15_000): void {
     this.stop();
+    guard('workflow providers', () => {
+      syncCompanionProviders(this.#app);
+    });
     const poll = () => {
       // A single cancellable wake avoids rounding a completion-based interval up by another minute.
       // Never run the rest of the reminder jobs on this wake.
@@ -64,7 +69,11 @@ export class ReminderScheduler {
         if (delay === null) return;
         this.#wake = setTimeout(() => {
           this.#wake = undefined;
-          tickJob('native work', () => nativeTick(this.#app, this.#app.now()));
+          tickJob('native work', () =>
+            collectOperationalInputsForApp(this.#app, this.#app.now())
+              .catch(() => undefined)
+              .then(() => nativeTick(this.#app, this.#app.now())),
+          );
         }, delay);
         this.#wake.unref?.();
       });
@@ -78,6 +87,9 @@ export class ReminderScheduler {
     this.#timer?.stop();
     if (this.#wake) clearTimeout(this.#wake);
     this.#wake = undefined;
+    guard('workflow providers stop', () => {
+      if (this.#app.dataDir) unregisterCompanionProviders(this.#app.dataDir, this.#app.companionId ?? 'main');
+    });
   }
 
   /** Returns the number of reminders delivered. */
@@ -108,7 +120,12 @@ export class ReminderScheduler {
   /** Everything else that rides this tick. One job failing never stops the next (src/tick-jobs.ts). */
   #jobs(now: Date): void {
     // W1.2 (docs/NUDGES.md): the day's one roundup of smaller nudges, after quiet hours.
-    tickJob('native work', () => nativeTick(this.#app,now));
+    tickJob('native work', () =>
+      collectOperationalInputsForApp(this.#app, now)
+        .catch(() => undefined)
+        .then(() => nativeTick(this.#app, now)),
+    );
+    tickJob('agent backup', () => agentBackupTick(this.#app, now));
     tickJob('portable', () => portableTick(this.#app, now));
     tickJob('nudges', () => nudgeTick(this.#app, now));
     tickJob('herweek', () => herWeekTick(this.#app, now)); // W1.5: the weekly check-in

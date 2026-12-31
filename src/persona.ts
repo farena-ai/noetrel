@@ -241,6 +241,8 @@ export interface PromptContext {
   focusBlock?: { what: string; until: string };
   /** Phase 51: a work conversation that isn't in coding mode (a bridge's shared work channel): work dials apply. */
   work?: boolean;
+  /** Trusted owner-marked NSFW shared channel (e.g. discord-work-nsfw): keeps full expression, convictions, and bond tone. */
+  nsfwChannel?: boolean;
   /** EC26: her work profile applies: no companion sections (her life, bond, moods, day, diary, outfit, activities). */
   atWork?: boolean;
   /** T54: the companion side is off: a plain work assistant (also read from the sheet itself). */
@@ -319,11 +321,17 @@ export function buildSystemPrompt(sheet: Persona, ctx: PromptContext): string {
   const plain = ctx.plain === true || (sheet as { [PLAIN]?: boolean })[PLAIN] === true;
   const w = ctx.atWork === true || plain;
   const dialLines = plain ? [] : traitLines(p.traits, p.humour);
-  if (!w && !ctx.coding && !ctx.work) {
+  if (!w && !ctx.coding && (!ctx.work || ctx.nsfwChannel)) {
     dialLines.push(...expressionLines(p));
     if (ctx.personalCharacter && !ctx.partner && p.relationship && p.relationship !== 'custom' && Object.hasOwn(RELATIONSHIP_INFO, p.relationship)) {
       dialLines.push('Your relationship here: ' + p.relationship.replaceAll('-', ' ') + '. Let it shape your tone without announcing the label, inventing shared events or assuming consent. Respect their pace and current boundaries.');
     }
+    if (p.convictions && ctx.personalCharacter && !ctx.partner) dialLines.push('Your established views and reasons, as character details only. Hold them consistently under pressure. Revise a view for evidence, never to flatter. Do not present tastes as facts: ' + JSON.stringify(p.convictions));
+  } else if (!w && !ctx.coding && ctx.work) {
+    // Shared non-NSFW bridge channels keep non-profanity expression & backbone dials (sarcasm, sass,
+    // challenge-assumptions, firm opinions, locks) and convictions while omitting profanity & partner framing.
+    const safeExpr = p.expression ? Object.fromEntries(Object.entries(p.expression).filter(([k]) => k !== 'profanity')) : undefined;
+    dialLines.push(...expressionLines({ ...p, expression: safeExpr }));
     if (p.convictions && ctx.personalCharacter && !ctx.partner) dialLines.push('Your established views and reasons, as character details only. Hold them consistently under pressure. Revise a view for evidence, never to flatter. Do not present tastes as facts: ' + JSON.stringify(p.convictions));
   }
   const parts = plain ? [

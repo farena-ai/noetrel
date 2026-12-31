@@ -2,6 +2,45 @@
  "format": "sara-whats-new/1",
  "releases": [
   {
+   "version": "9.4.2",
+   "date": "2026-12-30",
+   "title": "",
+   "items": [
+    {
+     "id": "9-4-2-universal-comfyui-model-discovery-checkp",
+     "kind": "new",
+     "text": "Universal ComfyUI model discovery (checkpoints, UNETLoader / diffusion_models, UnetLoaderGGUF) & per-companion Look Model / Workflow / LoRA selector.",
+     "link": "#view=library",
+     "owner": true
+    },
+    {
+     "id": "9-4-2-ast-workflow-dependency-resolution-revie",
+     "kind": "new",
+     "text": "AST workflow dependency resolution & reviewed substitutions (scripts/discover-workflows.py, src/preservation/qualification.ts) — resolves relative, package-qualified."
+    },
+    {
+     "id": "9-4-2-reusable-per-agent-operational-workflow-",
+     "kind": "new",
+     "text": "Reusable per-agent operational workflow processors & 8-state readiness report."
+    },
+    {
+     "id": "9-4-2-per-agent-authenticated-encrypted-backup",
+     "kind": "new",
+     "text": "Per-agent authenticated encrypted backups & isolated restore drills."
+    },
+    {
+     "id": "9-4-2-reviewed-dynamic-scheduled-delivery",
+     "kind": "new",
+     "text": "Reviewed dynamic scheduled delivery."
+    },
+    {
+     "id": "9-4-2-per-agent-migration-readiness-exclusive-",
+     "kind": "new",
+     "text": "Per-agent migration readiness & exclusive-writer cutover controller (src/preservation/cutover.ts, GET /api/workflows/readiness) — monotonic epoch writer fencing."
+    }
+   ]
+  },
+  {
    "version": "9.4.1",
    "date": "2026-12-28",
    "title": "",
@@ -128,22 +167,6 @@
      "text": "Discord emoji reactions, live room-flow continuity, Blueprint approval safeguards and local LM Studio routing (SARA-1001).",
      "try": [
       "discord-blueprint-sara1001-903"
-     ]
-    }
-   ]
-  },
-  {
-   "version": "9.0.2",
-   "date": "2026-12-26",
-   "title": "",
-   "items": [
-    {
-     "id": "9-0-2-shared-discord-addressing-zero-echo-spea",
-     "kind": "fixed",
-     "text": "Shared Discord addressing, zero-echo speaker grounding.",
-     "link": "#view=meetings",
-     "try": [
-      "discord-polish-902"
      ]
     }
    ]

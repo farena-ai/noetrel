@@ -51,7 +51,7 @@ import { ACTIVITIES, type ListId, LISTS } from '../together.ts';
 import { GROUP_TITLES, HUMOURS, initiativeToProactive, LIFE_FIELDS, NEVER_CONTROLLING, QUIET_FOCUS, QUIET_FOCUS_SAY, TRAITS } from '../traits.ts';
 import { allScenarios, cleanWardrobe, type WardrobeSettings, wardrobeSettings } from '../wardrobe.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
-import { checkLookComfy, costGate, lookEngineView, setLookEngine, uploadOkGate } from './look-engine.ts';
+import { checkLookComfy, costGate, lookComfyOptions, lookEngineView, setLookComfy, setLookEngine, uploadOkGate } from './look-engine.ts';
 
 export function createHerRoutes(ctx: RouteCtx): RouteHandler {
   const { app, opts, rootDir, webRoot } = ctx;
@@ -797,7 +797,7 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
           noFrames: look.noFramesEngine() ?? null,
           rebuildCount: look.rebuildCount,
           // C15: the engine her look's edits use (Grok Imagine, OpenAI images, ComfyUI on his PC).
-          engine: opts.demo || app.demo || opts.member || app.member ? null : lookEngineView(look),
+          engine: opts.demo || app.demo || opts.member || app.member ? null : lookEngineView(look, app.settings),
           faceLock: app.settings.get().faceLock !== false,
           hasFace: Boolean(look.faceRef()) || existsSync(look.faceFile),
           wardrobe: { ...w, manual: w.manual && Date.parse(w.manual.until) > app.now().getTime() ? w.manual : undefined },
@@ -827,10 +827,12 @@ export function createHerRoutes(ctx: RouteCtx): RouteHandler {
         if (opts.demo || app.demo || opts.member || app.member) throw new HttpError(403, 'Only the owner of this server can use this.', { ownerOnly: true });
         if (!c && method === 'PUT') {
           const body = await readJson(req);
-          setLookEngine(look, app.settings, body.engine);
+          if (body.engine !== undefined || body.comfy === undefined) setLookEngine(look, app.settings, body.engine);
+          if (body.comfy !== undefined) setLookComfy(app.settings, body.comfy);
           return send(res, 200, await view());
         }
         if (c === 'check' && method === 'GET') return send(res, 200, await checkLookComfy(app.settings));
+        if (c === 'options' && method === 'GET') return send(res, 200, await lookComfyOptions(app));
         throw new HttpError(405, 'Method not allowed');
       }
       if (b === 'complete' && method === 'POST') {

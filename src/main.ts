@@ -90,7 +90,7 @@ import { createHabitTools } from './tools/habits.ts';
 import { createReadLaterTools } from './tools/read-later.ts';
 import { createWorkDeskTools } from './tools/work-desk.ts';
 import { setWorkDeps } from './work/common.ts';
-import { comfyPhoto, type EngineDeps, openaiPhoto, toolPhoto } from './image-engines.ts';
+import { comfyPhoto, type EngineDeps, loadComfyWorkflow, openaiPhoto, toolPhoto } from './image-engines.ts';
 import { createDayRecallTools } from './tools/day-recall.ts';
 import { createWhatsNextTools } from './tools/whats-next.ts';
 import { createWeekPlanTools } from './tools/week-plan.ts';
@@ -109,7 +109,8 @@ import { studioFor } from './imaging/studio.ts';
 import { createAvTools } from './tools/av.ts';
 import { createVisualTools } from './tools/visual.ts';
 import { musicFor } from './av/music.ts';
-import { migrateGpuHost } from './gpu-host.ts';
+import { gpuComfyUrl, migrateGpuHost } from './gpu-host.ts';
+import { ensureComfyMcpSynced } from './routes/gpu.ts';
 import { GpuQueue, gpuGate, gpuQueueIfAny, setGpuQueue } from './gpu-queue.ts';
 import { createLongGoalTools } from './tools/long-goals.ts';
 import { PhoneCalls } from './phone-calls.ts';
@@ -230,6 +231,7 @@ import { broadcastEvent, EventTriggers, mcpEventOf, registerTriggers, subscribeW
 import { MemoryTidy } from './memory-tidy.ts';
 import { WorkingStyle } from './working-style.ts';
 import { ReminderScheduler } from './reminders.ts';
+import { syncCompanionProviders, unregisterCompanionProviders } from './preservation/provisioning.ts';
 import { CompanionHub, EventHub } from './events.ts';
 import { InnerStore } from './inner.ts';
 import { LifeStore, LifeWorker } from './life.ts';
@@ -1654,7 +1656,18 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
           : lookEditEngine({
               choice: () => lookEngineOf(photoSettings(settingsC)),
               openai: { key: openaiLookKey, model: () => photoSettings(settingsC).openaiModel },
-              comfy: { base: () => comfyBaseUrl(settingsC.get()), ...(gpu ? { gpu } : {}) },
+              comfy: {
+                base: () => comfyBaseUrl(settingsC.get()),
+                options: () => photoSettings(settingsC).lookComfy,
+                defaultCheckpoint: () => (settingsC.get() as { media?: { checkpoint?: string } }).media?.checkpoint,
+                loadWorkflow: async (name: string) => {
+                  const s = settingsC.get();
+                  const named = (s.mcpServers ?? []).find((m) => /comfy/i.test(`${m.name} ${(m as { args?: string[] }).args?.join(' ') ?? ''}`));
+                  const server = s.photos?.comfy?.server || named?.name || 'comfyui';
+                  return loadComfyWorkflow({ tools: { get: (n) => tools.get(n), permission: (n) => tools.permission(n, settingsC.get().toolPermissions) } }, server, name);
+                },
+                ...(gpu ? { gpu } : {}),
+              },
               openaiUsd: () => lookEditPrice(settingsC.get()),
             }),
       engineReady: () => ({ grok: Boolean(spaceVault.get(PHOTO_KEY_VAULT) || subscriptions.grokStatus().signedIn || xaiProviderKeyOf()), openai: !isMember && !isDemo && Boolean(openaiLookKey()), comfyui: !isMember && !isDemo && comfyConfigured(settingsC.get()) }),
@@ -2378,8 +2391,12 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
       if (!isDemo) startupTimers.push(setTimeout(() => app.historyImport?.start(), 20_000).unref());
       // T87: her own Telegram and Discord bots (the log line names her when she isn't the first companion).
       startOwnBots(app, main);
+      // 9.4.2: Sync per-agent operational workflow providers on startup (survives restart, root-scoped).
+      if (!isDemo && !isMember) syncCompanionProviders(app);
       // 9.4.1: In strict mode, start this companion's own isolated MCP servers too.
       if (!main && strict && companionMcp && !isDrill) {
+        const savedGpuUrl = gpuComfyUrl(settingsC.get(), companionVault);
+        if (savedGpuUrl) ensureComfyMcpSynced({ settings: settingsC, vault: companionVault, mcp: companionMcp }, savedGpuUrl);
         void companionMcp.startAll(settingsC.get().mcpServers ?? []);
       }
     },
@@ -2408,6 +2425,7 @@ function buildCompanion(space: Space, id: string, dir: string): Companion {
       app.momentsWorker?.stop();
       app.presence?.stop();
       reminders.stop();
+      unregisterCompanionProviders(dir, id);
       app.phoneCalls?.stop();
       lifeWorker.stop();
       app.agenda?.halt();
@@ -2797,6 +2815,8 @@ server.listen(port, host, () => {
     const first = Number(process.env.SARA_STORE_FIRST_MS);
     storeClient.startDaily(Number.isFinite(first) && first > 0 && localStore(storeUrl) ? { firstMs: first } : {});
   }
+  const mainGpuUrl = !isDemo ? gpuComfyUrl(settings.get(), vault) : undefined;
+  if (mainGpuUrl) ensureComfyMcpSynced({ settings, vault, mcp }, mainGpuUrl);
   void mcp.startAll(settings.get().mcpServers ?? []).then(() => {
     for (const c of settings.get().mcpServers ?? []) {
       const conn = mcp.get(c.name);

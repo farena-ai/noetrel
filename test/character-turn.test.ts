@@ -104,3 +104,32 @@ test('model pins win and picture turns stay with vision', t => {
   assert.equal(turnJob(s, { ...c, providerId: 'fixture', model: 'pinned' }, input).job, 'turn');
   assert.equal(turnJob({ ...s, companionModel: {providerId: 'fixture', model: 'pinned'} }, c, input).job, 'turn');
 });
+
+test('shared Discord work/nsfw channels preserve sarcasm, opinions, locks and convictions', async t => {
+  const { app } = fixture(t);
+  app.persona.expression = { profanity: 8, sarcasm: 10, sass: 9, agreeable: 1, opinions: 10 };
+  app.persona.locks = ['sarcasm', 'opinions', 'agreeable'];
+  app.persona.convictions = 'Call out obvious jokes and hold your own view under pressure.';
+  app.persona.relationship = 'partner';
+  app.settings.update({ adultMode: { on: true, confirmedAt: '2026-12-12T17:00:00Z' } } as never);
+
+  const nsfwConv = app.store.createConversation({ channel: 'discord-work-nsfw' });
+  app.script.push(text('Ha, nice try.'));
+  for await (const e of runTurn(app, nsfwConv.id, 'hey look at this fake $49 GPU', undefined, { noTools: true })) if (e.type === 'error') throw Error(e.message);
+  const nsfwSys = app.requests.at(-1)!.messages.filter(m => m.role === 'system').map(m => m.content).join('\n');
+  assert.match(nsfwSys, /sarcasm 10\/10/);
+  assert.match(nsfwSys, /agreeable 1\/10/);
+  assert.match(nsfwSys, /opinions 10\/10/);
+  assert.match(nsfwSys, /profanity 8\/10/);
+  assert.match(nsfwSys, /Call out obvious jokes/);
+
+  const workConv = app.store.createConversation({ channel: 'discord-work' });
+  app.script.push(text('Not buying it.'));
+  for await (const e of runTurn(app, workConv.id, 'what do you think?', undefined, { noTools: true })) if (e.type === 'error') throw Error(e.message);
+  const workSys = app.requests.at(-1)!.messages.filter(m => m.role === 'system').map(m => m.content).join('\n');
+  assert.match(workSys, /sarcasm 10\/10/);
+  assert.match(workSys, /agreeable 1\/10/);
+  assert.match(workSys, /Call out obvious jokes/);
+  assert.doesNotMatch(workSys, /profanity 8\/10/, 'profanity stays out of non-NSFW shared channels');
+  assert.doesNotMatch(workSys, /Your relationship here: partner/, 'partner framing stays out of non-NSFW shared channels');
+});

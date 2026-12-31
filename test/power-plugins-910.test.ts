@@ -72,11 +72,11 @@ async function execTool(app: ReturnType<typeof makeApp>, toolName: string, args:
   return { data: JSON.parse(text), cards };
 }
 
-test('9.1.0: MCP catalog expanded to 52 categorized, pinned/official servers', () => {
-  assert.equal(MCP_CATALOG.length, 52);
+test('9.1.0: MCP catalog expanded to 53 categorized, pinned/official servers', () => {
+  assert.equal(MCP_CATALOG.length, 53);
   const cats = new Set(MCP_CATALOG.map((x) => x.category));
   for (const c of ['local', 'developer', 'data', 'research', 'productivity', 'design', 'cloud']) assert.ok(cats.has(c as never), c);
-  for (const id of ['obsidian', 'duckdb', 'mongodb', 'supabase', 'brave-search', 'wikipedia', 'arxiv', 'kubernetes', 'docker', 'home-assistant', 'atlassian']) {
+  for (const id of ['comfyui', 'obsidian', 'duckdb', 'mongodb', 'supabase', 'brave-search', 'wikipedia', 'arxiv', 'kubernetes', 'docker', 'home-assistant', 'atlassian']) {
     assert.ok(MCP_CATALOG.some((x) => x.id === id), `missing ${id}`);
   }
 });

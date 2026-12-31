@@ -24,7 +24,7 @@
 
 **Atualizar:** num servidor Linux, `sudo noetrel update` (faz backup antes e volta atrás se o servidor não responder) · Docker: `sudo git pull && sudo docker compose up -d --build` · apps de Windows e Mac: Configurações → Dados e saúde → Atualizações · Android: Google Play. [Como atualizar](docs/INSTALL.md#upgrading).
 
-> **Status:** 9.4.1 — **SO de IA Pessoal Vivo + Polimento e Confiabilidade no Discord** · Reconhece vocativos finais entre pessoas (mesmo com `LOL` ou emojis), mantém separação de falantes sem eco nas instruções do sistema, corrige falsos envios duplos com "I dropped it", leva descrições de fotos ao contexto do dono e mantém resumos locais ativos o dia todo. [Veja o que mudou](#novidades)
+> **Status:** 9.4.2 — **SO de IA Pessoal Vivo + Polimento e Confiabilidade no Discord** · Reconhece vocativos finais entre pessoas (mesmo com `LOL` ou emojis), mantém separação de falantes sem eco nas instruções do sistema, corrige falsos envios duplos com "I dropped it", leva descrições de fotos ao contexto do dono e mantém resumos locais ativos o dia todo. [Veja o que mudou](#novidades)
 >
 > Confira os instaladores e as assinaturas na [versão mais recente](https://github.com/farena-ai/noetrel/releases/latest). [Android](https://play.google.com/store/apps/details?id=com.backstagecoding.sara) · [iPhone](docs/PHONE.md).
 
@@ -161,7 +161,7 @@ Guias de um minuto, gravados num servidor de teste com um modelo local (em ingl�
 
 ## Novidades
 
-- **9.4.1** · Polimento e confiabilidade no Discord: vocativos finais (`...Scott LOL`) cedem espaço, grounding com handle do dono, zero eco de tags em modelos locais, sem envios duplos falsos por "I dropped it", fotos da sala no contexto do dono e resumos locais o dia todo.
+- **9.4.2** · Polimento e confiabilidade no Discord: vocativos finais (`...Scott LOL`) cedem espaço, grounding com handle do dono, zero eco de tags em modelos locais, sem envios duplos falsos por "I dropped it", fotos da sala no contexto do dono e resumos locais o dia todo.
 - **9.0.1** · Separação de falantes no Discord: turnos espelhados do dono como conta distinta, destinatário em respostas anteriores, marcador de troca de falante com limpeza de eco, Speaker Grounding com nomes e nomes exatos nos resumos da sala.
 - **9.0.0** · O SO de IA Pessoal Vivo: Cérebro de Vidro e subconsciente contínuo (avisos por relevância respeitando Foco/Jogos), micro-apps Genesis sem rede com armazenamento local e mutação ao vivo, Presença na Mesa, Palácio da Memória com ramificações e Casas Federadas Ed25519.
 
@@ -171,7 +171,7 @@ Versões recentes · 24 de dezembro de 2026. [Histórico completo](CHANGELOG.md)
 
 | Versão | O que muda para você |
 |---|---|
-| **[9.4.1](https://github.com/farena-ai/noetrel/releases/tag/v9.4.1)** | Polimento e confiabilidade no Discord: vocativos finais (`...Scott LOL`) cedem a vez, grounding explícito do handle do dono, zero eco de tags, fim de falsos envios duplos por "I dropped it", descrições de fotos no contexto do dono e resumos locais o dia inteiro. |
+| **[9.4.2](https://github.com/farena-ai/noetrel/releases/tag/v9.4.2)** | Sincronização automática de GPU ComfyUI remota para todos os companheiros (`comfyui-mcp` no catálogo e provisionado automaticamente), descoberta universal de checkpoints e modelos UNET/GGUF (Flux, SDXL, Krea2, Qwen Image, Moss), seletor de modelo/fluxo/LoRAs em Visual, expressão/convicções e detecção de memes no Discord, além de backups criptografados e preservação de fluxos por agente. |
 | **[9.0.1](https://github.com/farena-ai/noetrel/releases/tag/v9.0.1)** | Separação de falantes em salas compartilhadas do Discord: turnos espelhados do dono como conta distinta, respostas anteriores indicando o destinatário, marcador de troca de falante com filtro de eco, Speaker Grounding nomeado e nomes exatos nos resumos. |
 | **[9.0.0](https://github.com/farena-ai/noetrel/releases/tag/v9.0.0)** | O SO de IA Pessoal Vivo: fluxo subconsciente e Cérebro de Vidro ao vivo (respeita pausas de Foco/Jogos), micro-apps Genesis em sandbox sem rede com mutação ao vivo, janela Presença na Mesa, Palácio da Memória Espacial com ramificação em 1 clique e Casas Federadas Ed25519. |
 | **[8.5.0](https://github.com/farena-ai/noetrel/releases/tag/v8.5.0)** | Alma Portátil, Copresença de Mesa 2.0 e Casa Autônoma 2.0: calibração automática de fidelidade de voz em 3 testes com adaptadores compactos e pacote SHA-256, copresença de tela por atividade (0 tokens em telas paradas) com chamada viva-voz, e ritmo circadiano com atividades compartilhadas divergentes. |

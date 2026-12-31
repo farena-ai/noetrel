@@ -1,5 +1,11 @@
 # Roadmap
 
+## 9.4.2 — Operational Migration Readiness, Per-Agent Encrypted Backups & Dynamic Scheduled Delivery
+
+- Improve static workflow dependency discovery with full Python package/relative import resolution, shell entry-point parsing, host-path mapping, and reviewed dependency substitutions.
+- Add 18 reusable per-agent native operational workflow processors, fixture equivalence verification, and a machine-readable operational readiness report.
+- Add per-agent AES-256-GCM encrypted backups with independent restore verification, reviewed dynamic scheduled workflow delivery, and a per-agent migration and cutover readiness dashboard.
+
 ## 9.4.1 — Strict Cross-Agent Isolation, Scheduled Discord Room Workflows & Equal-Agent Parity
 
 - Harden multi-companion memory and voice isolation so shared hangout summaries only surface for companions who actually participated and opted in, while preserving hidden-room and adult-mode boundaries.

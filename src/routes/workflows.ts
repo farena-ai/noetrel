@@ -8,6 +8,21 @@ import { strictAgents } from '../agent-boundary.ts';
 import { MAIN_ID } from '../companions.ts';
 import { HttpError, readJson, send } from '../http.ts';
 import { changeProgram, controlVault, reviewState, setTimerCadence, stopWork, timerCadence, type Host } from '../preservation/programs.ts';
+import {
+  cleanAgentBackupConfig,
+  getAgentBackupStatus,
+  readAgentBackupState,
+  resolveAgentBackupPassphrase,
+  writeAgentBackupState,
+} from '../preservation/agent-backup.ts';
+import { buildMigrationReadiness } from '../preservation/cutover.ts';
+import { refreshOperationalReadiness } from '../preservation/evidence.ts';
+import {
+  readWorkflowProviders,
+  syncCompanionProviders,
+  writeWorkflowProviders,
+  type WorkflowProviderSpec,
+} from '../preservation/provisioning.ts';
 import { status as agentPreservationStatus } from '../preservation/status710.ts';
 import { NEXT, type RouteCtx, type RouteHandler } from './context.ts';
 
@@ -73,6 +88,20 @@ export function createWorkflowRoutes(ctx: RouteCtx): RouteHandler {
       }
     }
     const st = agentPreservationStatus(h, app.persona, app.settings.get());
+    const backup = getAgentBackupStatus(h.agent, h.dir);
+    const bp = resolveAgentBackupPassphrase(app.vault) ?? undefined;
+    try {
+      refreshOperationalReadiness(h.db, h.agent, h.dir, app.now());
+    } catch {
+      /* readiness refresh falls back to persisted/null */
+    }
+    const readiness = buildMigrationReadiness({
+      host: h,
+      persona: app.persona,
+      settings: app.settings.get(),
+      now: app.now(),
+      ...(bp ? { passphrase: bp } : {}),
+    });
     return {
       agent: h.agent,
       name: app.persona.name,
@@ -91,6 +120,8 @@ export function createWorkflowRoutes(ctx: RouteCtx): RouteHandler {
         reviewedContext: st.reviewedContext,
         serviceGrants: st.serviceGrants,
       },
+      backup,
+      readiness,
     };
   };
 
@@ -101,6 +132,81 @@ export function createWorkflowRoutes(ctx: RouteCtx): RouteHandler {
       requireOwner();
       res.setHeader('cache-control', 'no-store');
       return send(res, 200, view());
+    }
+    if (b === 'readiness' && !c && method === 'GET') {
+      requireOwner();
+      res.setHeader('cache-control', 'no-store');
+      const h = host();
+      const bp = resolveAgentBackupPassphrase(app.vault) ?? undefined;
+      refreshOperationalReadiness(h.db, h.agent, h.dir, app.now());
+      return send(
+        res,
+        200,
+        buildMigrationReadiness({
+          host: h,
+          persona: app.persona,
+          settings: app.settings.get(),
+          now: app.now(),
+          ...(bp ? { passphrase: bp } : {}),
+        }),
+      );
+    }
+    if (b === 'providers' && !c && method === 'GET') {
+      requireOwner();
+      res.setHeader('cache-control', 'no-store');
+      const h = host();
+      return send(res, 200, { agent: h.agent, providers: readWorkflowProviders(h.dir) });
+    }
+    if (b === 'providers' && !c && method === 'PUT') {
+      requireOwner();
+      const body = (await readJson(req)) as { providers?: WorkflowProviderSpec[] };
+      const h = host();
+      try {
+        if (!Array.isArray(body?.providers)) throw Error('Expected providers array.');
+        writeWorkflowProviders(h.dir, body.providers);
+      } catch (err) {
+        throw new HttpError(400, (err as Error).message);
+      }
+      const activeCount = syncCompanionProviders(app);
+      res.setHeader('cache-control', 'no-store');
+      return send(res, 200, { ok: true, agent: h.agent, activeCount, providers: readWorkflowProviders(h.dir) });
+    }
+    if (b === 'backup-status' && !c && method === 'GET') {
+      requireOwner();
+      res.setHeader('cache-control', 'no-store');
+      const h = host();
+      return send(res, 200, getAgentBackupStatus(h.agent, h.dir));
+    }
+    if (b === 'backup-config' && !c && method === 'PUT') {
+      requireOwner();
+      const body = (await readJson(req)) as Record<string, unknown>;
+      const h = host();
+      const prev = readAgentBackupState(h.dir);
+      const nextCfg = cleanAgentBackupConfig(body, prev.config);
+      if (nextCfg.scheduledEnabled) {
+        // Securely provision a per-agent random passphrase inside this companion's isolated vault (never returned in HTTP output).
+        resolveAgentBackupPassphrase(app.vault, { createIfMissing: true });
+      }
+      const nextScheduledAt = nextCfg.scheduledEnabled
+        ? (prev.nextScheduledAt ?? new Date(app.now().getTime() + nextCfg.intervalHours * 3_600_000).toISOString())
+        : null;
+      writeAgentBackupState(h.dir, { ...prev, config: nextCfg, nextScheduledAt });
+      res.setHeader('cache-control', 'no-store');
+      return send(res, 200, getAgentBackupStatus(h.agent, h.dir));
+    }
+    if (b && c === 'resume' && !parts[3] && method === 'POST') {
+      requireOwner();
+      await readJson(req).catch(() => ({}));
+      if (!ID_RE.test(b)) throw new HttpError(400, 'Unknown workflow.');
+      const h = host();
+      if (!existsSync(join(h.dir, 'private-records', 'master.key'))) throw new HttpError(404, 'No such workflow.');
+      try {
+        changeProgram(h, b, 'resume', app.now().getTime());
+      } catch (err) {
+        throw new HttpError(403, (err as Error).message);
+      }
+      res.setHeader('cache-control', 'no-store');
+      return send(res, 200, { ok: true, ...view() });
     }
     if (b === 'cadence' && !c && method === 'PUT') {
       requireOwner();

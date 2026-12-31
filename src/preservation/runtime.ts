@@ -23,10 +23,26 @@ export function pendingDraft(p: Program, output: string) {
   if (!permitted(output.trim()) || output.length > 3000 || !output.trim()) throw Error('Review required');
   return JSON.stringify({ kind: p.action, review: 'pending', draft: output.trim() });
 }
+import { createHash } from 'node:crypto';
 import type { AppContext, TurnOptions } from '../chat.ts';
+import { embedTarget } from '../embeddings.ts';
 import { quietNow, proactiveSettings } from '../life.ts';
 import { changeProgram, stopWork, drain, dispatch, readField, reviewState, timerCadence, type Program, type Runtime } from './programs.ts';
 import { strictAgents } from '../agent-boundary.ts';
+import { resolveAgentBackupPassphrase } from './agent-backup.ts';
+import { migrationExecutionGate, PreTransportBlockedError } from './cutover.ts';
+import { produceDynamicForApp } from './dynamic-delivery.ts';
+import { refreshOperationalReadiness } from './evidence.ts';
+import {
+  inspectMemoryVectorsAudit,
+  readOperationalParams,
+  recordEmbeddingWorkerRun,
+  recordOperationalExecution,
+  runOperationalProcessor,
+  verifyOperationContract,
+  type EmbeddingExecutionOrigin,
+  type VerifiedEmbeddingWorkerProof,
+} from './processors.ts';
 import { permitted } from './catalog.ts';
 import { PlannerStore } from '../planner.ts';
 import { Vault } from '../vault.ts';
@@ -58,6 +74,18 @@ export function boundAccount(route: NonNullable<Program['route']>, account?: str
 }
 function allowed(app: AppContext, p: Program) {
   if (!active(app) || p.agent !== app.companionId) return false;
+  // 9.4.2 Blocker 1: Enforce exclusive-writer migration ownership + snapshot/generation across all production scheduling paths.
+  const gate = migrationExecutionGate(app.store.db, p.agent, {
+    dir: app.dataDir,
+    programId: p.id,
+    programVersion: p.version,
+    route: p.route,
+    expectedEpoch: p.migration?.epoch,
+    expectedSourceFingerprint: p.migration?.sourceFingerprint,
+    expectedGeneration: p.migration?.generation,
+    migrationBound: Boolean(p.migration),
+  });
+  if (!gate.allowed) return false;
   const settings = app.settings.get();
   if (p.input) {
     try {
@@ -98,6 +126,7 @@ function allowed(app: AppContext, p: Program) {
     );
   if (p.route) {
     if (!proactiveSettings(app).enabled || quietNow(app)) return false;
+    if (p.dynamicDelivery && !p.contract?.dynamic) return false;
     const b = app.bridges;
     if (p.route.channel === 'discord-room')
       return !!p.contract?.room && !!b?.discord?.workflowRoomAllowed(p.agent, p.route.account!, p.route.guild!, p.route.recipient);
@@ -146,17 +175,27 @@ export function localOperation(host: Runtime, p: Program, now: Date, app: Pick<A
       });
   }
 }
+export interface OfflineReplayObservationHook {
+  observedAt: () => number;
+  executionMode: () => 'live-window' | 'projected-schedule';
+}
+
 export function runtime(app: AppContext): Runtime {
   const agent = app.companionId!,
     db = app.store.db;
+  const obsHook = (app as unknown as { offlineReplayObservation?: OfflineReplayObservationHook }).offlineReplayObservation;
   return {
     agent,
     db,
     dir: app.dataDir,
     finishedAt: () => app.now().getTime(),
+    ...(obsHook ? { observedAt: obsHook.observedAt, executionMode: obsHook.executionMode } : {}),
     allow: (p) => allowed(app, p),
+    produceDynamic: (p, signal) => produceDynamicForApp(app, p, signal),
     send: async (route, text, signal) => {
       signal.throwIfAborted();
+      const gate = migrationExecutionGate(db, agent, { dir: app.dataDir, route });
+      if (!gate.allowed) throw new PreTransportBlockedError(gate.reason ?? 'Migration ownership denied');
       if (route.channel === 'discord-room') {
         if (!app.bridges?.discord) throw Error('Missing Discord bridge');
         return app.bridges.discord.sendWorkflowRoom(
@@ -165,16 +204,188 @@ export function runtime(app: AppContext): Runtime {
           route.guild!,
           route.recipient,
           text,
-          () => !signal.aborted && active(app) && agent === app.companionId && proactiveSettings(app).enabled && !quietNow(app),
+          () =>
+            !signal.aborted &&
+            active(app) &&
+            agent === app.companionId &&
+            migrationExecutionGate(db, agent, {
+              dir: app.dataDir,
+              route,
+              ...(gate.managed
+                ? {
+                    expectedEpoch: gate.epoch,
+                    expectedGeneration: gate.generation,
+                    ...(gate.sourceFingerprint ? { expectedSourceFingerprint: gate.sourceFingerprint } : {}),
+                  }
+                : {}),
+            }).allowed &&
+            proactiveSettings(app).enabled &&
+            !quietNow(app),
         );
       }
-      if (!boundAccount(route, app.bridges?.[route.channel]?.workflowAccount?.())) throw Error('Sender changed');
+      if (!boundAccount(route, app.bridges?.[route.channel]?.workflowAccount?.())) throw new PreTransportBlockedError('Sender changed');
+      // Revalidate ownership immediately prior to transport call.
+      if (
+        !migrationExecutionGate(db, agent, {
+          dir: app.dataDir,
+          route,
+          ...(gate.managed
+            ? {
+                expectedEpoch: gate.epoch,
+                expectedGeneration: gate.generation,
+                ...(gate.sourceFingerprint ? { expectedSourceFingerprint: gate.sourceFingerprint } : {}),
+              }
+            : {}),
+        }).allowed
+      ) {
+        throw new PreTransportBlockedError('Migration ownership lost before transport');
+      }
       if (route.channel === 'telegram') await app.bridges!.telegram!.send(Number(route.recipient), text);
       else await app.bridges!.discord!.sendOwnText(text);
     },
     handle: async (p, signal) => {
-      if (!allowed(app, p) || signal.aborted) throw Error('Inactive workload');
+      if (!allowed(app, p) || signal.aborted) throw new PreTransportBlockedError('Inactive workload');
       const now = app.now();
+      const gateStart = migrationExecutionGate(db, agent, {
+        dir: app.dataDir,
+        programId: p.id,
+        programVersion: p.version,
+        expectedEpoch: p.migration?.epoch,
+        expectedSourceFingerprint: p.migration?.sourceFingerprint,
+        expectedGeneration: p.migration?.generation,
+        migrationBound: Boolean(p.migration),
+      });
+      if (!gateStart.allowed) throw new PreTransportBlockedError(gateStart.reason ?? 'Migration ownership denied');
+
+      // 9.4.2 Blocker 3 & 4: Execute any of the 18 bound operational processors through the real production runtime!
+      if (p.operation) {
+        verifyOperationContract(p);
+        const stagedParams = readOperationalParams(db, agent, p.id);
+        const mergedParams: Record<string, unknown> = { ...(p.operation.params ?? {}), ...(stagedParams ?? {}) };
+        const passphrase = p.operation.area === 'scheduled-backup' ? (resolveAgentBackupPassphrase(app.vault) ?? undefined) : undefined;
+        const beforeWrite = () => {
+          if (signal.aborted) throw new PreTransportBlockedError('Execution aborted before write');
+          const gNow = migrationExecutionGate(db, agent, {
+            dir: app.dataDir,
+            programId: p.id,
+            programVersion: p.version,
+            expectedEpoch: gateStart.managed ? gateStart.epoch : p.migration?.epoch,
+            expectedSourceFingerprint: gateStart.managed ? (gateStart.sourceFingerprint ?? undefined) : p.migration?.sourceFingerprint,
+            expectedGeneration: gateStart.managed ? gateStart.generation : p.migration?.generation,
+            migrationBound: Boolean(p.migration),
+          });
+          if (!gNow.allowed) throw new PreTransportBlockedError(gNow.reason ?? 'Migration ownership lost before write');
+        };
+        let verifiedEmbeddingWorker: VerifiedEmbeddingWorkerProof | undefined;
+        if (p.operation.area === 'embedding-index' && app.vectors) {
+          beforeWrite();
+          const t = embedTarget(app);
+          if (t) {
+            const scope = createHash('sha256').update(JSON.stringify([t.config.id, t.config.kind, t.config.baseUrl, t.model])).digest('hex').slice(0, 24);
+            // Drive the actual isolated MemoryVectors worker across all pending batches with pre/post ownership checks!
+            let guard = 0;
+            while (guard < 64) {
+              guard++;
+              beforeWrite();
+              const added = await app.vectors.index(undefined, { signal, beforeWrite });
+              beforeWrite();
+              if (added <= 0) break;
+            }
+            const expDims =
+              mergedParams.expectedDimensions !== undefined && Number.isSafeInteger(Number(mergedParams.expectedDimensions))
+                ? Number(mergedParams.expectedDimensions)
+                : undefined;
+            const audit = inspectMemoryVectorsAudit(db, t.model, scope, expDims);
+            const origin: EmbeddingExecutionOrigin =
+              (app as unknown as { offlineEmbeddingOrigin?: EmbeddingExecutionOrigin }).offlineEmbeddingOrigin ?? 'live-model-binding';
+            const observedWorkerTs = obsHook ? obsHook.observedAt() : now.getTime();
+            const allowEmpty = mergedParams.allowEmpty === true;
+            if (
+              audit.invalidVectorCount === 0 &&
+              audit.pendingCount === 0 &&
+              audit.staleCount === 0 &&
+              (audit.totalCandidates > 0 ? audit.dimensions !== null && audit.dimensions >= 2 : allowEmpty)
+            ) {
+              beforeWrite();
+              const recordedDims = audit.dimensions ?? expDims ?? 0;
+              recordEmbeddingWorkerRun(db, {
+                agent,
+                model: t.model,
+                scope,
+                dimensions: recordedDims,
+                indexedCount: audit.indexedCount,
+                totalCandidates: audit.totalCandidates,
+                memorySetDigest: audit.memorySetDigest,
+                vectorsDigest: audit.vectorsDigest,
+                executionOrigin: origin,
+                executedAt: observedWorkerTs,
+              });
+              verifiedEmbeddingWorker = {
+                agent,
+                model: t.model,
+                scope,
+                dimensions: recordedDims,
+                executionOrigin: origin,
+              };
+            }
+            mergedParams.embeddingModel = t.model;
+            mergedParams.embeddingScope = scope;
+            mergedParams.workerScheduled = true;
+            mergedParams.embeddingAgent = agent;
+          } else {
+            mergedParams.embeddingModel = null;
+            mergedParams.embeddingScope = null;
+            mergedParams.workerScheduled = false;
+          }
+        }
+        const res = runOperationalProcessor(
+          {
+            agent,
+            dataDir: app.dataDir,
+            db,
+            nowMs: now.getTime(),
+            strictRequired: true,
+            ...(passphrase ? { backupPassphrase: passphrase } : {}),
+            ...(verifiedEmbeddingWorker ? { verifiedEmbeddingWorker } : {}),
+            beforeWrite,
+          },
+          { area: p.operation.area, params: mergedParams },
+        );
+        beforeWrite();
+        const runRow = db
+          .prepare("SELECT due FROM native_runs WHERE id = ? AND version = ? AND status = 'running' ORDER BY due DESC LIMIT 1")
+          .get(p.id, p.version) as { due?: number } | undefined;
+        const scheduledDue = Number.isSafeInteger(runRow?.due) ? Number(runRow!.due) : now.getTime();
+        const observedTs = obsHook ? obsHook.observedAt() : now.getTime();
+        const execMode = obsHook ? obsHook.executionMode() : 'live-window';
+        const execStatus = res.ok ? 'completed' : res.failureKind === 'missing-input' ? 'missing-input' : 'incomplete';
+        recordOperationalExecution(db, {
+          agent,
+          programId: p.id,
+          area: p.operation.area,
+          version: p.version,
+          sourceDigest: p.contract?.revision ?? p.source,
+          due: scheduledDue,
+          status: execStatus,
+          outputDigest: res.outputDigest,
+          outputs: res.outputs,
+          executedAt: observedTs,
+          executionMode: execMode,
+          ...(res.failureReason ? { reason: res.failureReason } : {}),
+        });
+        try {
+          refreshOperationalReadiness(db, agent, app.dataDir, now);
+        } catch {
+          /* best-effort readiness refresh; GET /api/workflows/readiness also recomputes */
+        }
+        if (!res.ok) {
+          throw new PreTransportBlockedError(
+            res.failureReason ?? `Operational workflow ${p.operation.area} did not satisfy its contract`,
+          );
+        }
+        return JSON.stringify({ area: res.area, outputDigest: res.outputDigest, outputs: res.outputs });
+      }
+
       const input = p.input ? readField({ agent, dir: app.dataDir, db }, p.input.name, now.getTime()) : undefined;
       const result = localOperation({ agent, db, dir: app.dataDir }, p, now, app);
       if (result !== undefined) return result;

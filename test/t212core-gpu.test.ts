@@ -457,6 +457,36 @@ test('t212core routes: the owner sets the address, tests it, sets limits and wor
   q.stop();
 });
 
+test('t212core auto-sync: saving GPU ComfyUI URL auto-provisions & syncs comfyui-mcp across all companions', async (t) => {
+  const { app: mainApp } = setup(t);
+  const { app: peerApp } = setup(t);
+  const started: { who: string; name: string; url?: string }[] = [];
+  const fakeMcp = (who: string, vault: TestApp['vault']) => ({
+    get: () => undefined,
+    start: async (cfg: { name: string }) => {
+      const sec = JSON.parse(vault.get(`mcp:${cfg.name}`) ?? '{}') as { env?: { COMFYUI_URL?: string } };
+      started.push({ who, name: cfg.name, url: sec.env?.COMFYUI_URL });
+    },
+  });
+  (mainApp as Any).mcp = fakeMcp('main', mainApp.vault);
+  (peerApp as Any).mcp = fakeMcp('peer', peerApp.vault);
+  const c = await fakeComfy(t);
+  const q = queue(mainApp, { now: new Date('2026-12-30T10:00:00Z') });
+  setGpuQueue(q);
+  const call = await serve(t, mainApp, { companions: { all: () => [{ app: mainApp }, { app: peerApp }] } });
+  const put = await call('/gpu', 'PUT', { comfyUrl: c.url });
+  assert.equal(put.status, 200);
+  assert.ok((mainApp.settings.get().mcpServers ?? []).some((m) => m.name === 'comfyui'), 'main auto-provisioned comfyui MCP');
+  assert.ok((peerApp.settings.get().mcpServers ?? []).some((m) => m.name === 'comfyui'), 'peer companion auto-provisioned comfyui MCP');
+  assert.equal(JSON.parse(mainApp.vault.get('mcp:comfyui')!).env.COMFYUI_URL, c.url);
+  assert.equal(JSON.parse(peerApp.vault.get('mcp:comfyui')!).env.COMFYUI_URL, c.url);
+  assert.deepEqual(started, [
+    { who: 'main', name: 'comfyui', url: c.url },
+    { who: 'peer', name: 'comfyui', url: c.url },
+  ]);
+  q.stop();
+});
+
 test('t212core gpuPatch keeps only openai-compatible providers that exist', (t) => {
   const { app } = setup(t);
   app.settings.update({ providers: [{ id: 'pc', label: 'PC', kind: 'openai-compatible', baseUrl: 'http://alex-pc:11434/v1' }, { id: 'cloud', label: 'Cloud', kind: 'anthropic' }] } as unknown as Partial<Settings>);

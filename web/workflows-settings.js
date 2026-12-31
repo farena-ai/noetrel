@@ -156,6 +156,45 @@ function render(data) {
       ),
     );
   }
+  const bakBox = $('#wf-backup-status');
+  if (bakBox && data.backup) {
+    const b = data.backup;
+    const freeGiB = b.storage?.availableBytes > 0 ? (b.storage.availableBytes / 1073741824).toFixed(1) : '—';
+    const sizeKB = b.lastArchiveSizeBytes > 0 ? `${(b.lastArchiveSizeBytes / 1024).toFixed(1)} KB` : '—';
+    const chain = b.recoveryChain
+      ? `${b.recoveryChain.length ?? 0} link(s) (${b.recoveryChain.valid ? 'valid' : 'unverified'})`
+      : '—';
+    const parts = [
+      `Last attempt: ${b.lastAttemptAt ? formatTime(Date.parse(b.lastAttemptAt)) : 'none'}`,
+      `Encrypted backup: ${b.lastSuccessAt ? formatTime(Date.parse(b.lastSuccessAt)) : 'none'}`,
+      `Verified restore: ${b.lastVerifiedRestoreAt ? formatTime(Date.parse(b.lastVerifiedRestoreAt)) : 'none'}`,
+      `Next scheduled: ${b.nextScheduledAt ? formatTime(Date.parse(b.nextScheduledAt)) : 'off'}`,
+      `Archive size: ${sizeKB}`,
+      `Recovery chain: ${chain}`,
+      `Scheduled: ${b.config?.scheduledEnabled ? 'on' : 'off'}`,
+      `Free disk: ${freeGiB} GiB`,
+    ];
+    const items = [el('p', 'muted small', parts.join(' · '))];
+    if (b.lastError) {
+      const errLine = `Last failure: ${b.lastError}`;
+      items.push(el('p', 'muted small', errLine));
+    }
+    for (const w of (b.warnings ?? []).slice(0, 3)) items.push(el('p', 'muted small', w));
+    bakBox.replaceChildren(...items);
+  }
+  const rdyBox = $('#wf-readiness-summary');
+  if (rdyBox && data.readiness) {
+    const r = data.readiness;
+    const summary = [
+      `Cutover phase: ${r.sourceInventory?.phase ?? 'uninitialized'}`,
+      `Exclusive writer: ${r.exclusiveWriter?.holder ?? 'none'} (epoch ${r.exclusiveWriter?.epoch ?? 0})`,
+      `Unresolved deps: ${r.dependencies?.unresolvedRequired ?? 0}`,
+      `Pending receipts: ${r.messaging?.pendingDeliveries ?? 0}`,
+      `Rollback ready: ${r.rollbackReadiness?.rollbackReady ? 'yes' : 'no'}`,
+      `Blockers: ${(r.blockers ?? []).length}`,
+    ].join(' · ');
+    rdyBox.replaceChildren(el('p', 'muted small', summary));
+  }
 }
 
 export function initWorkflowsSettings() {

@@ -4508,6 +4508,8 @@
         <div id="wf-pacing"></div>
         <h3>Sealed archives and grants <button type="button" class="tip" data-tip="Read-only counts of this companion’s encrypted historical archives, private history grants, approved identity files and service grants.">?</button></h3>
         <div id="wf-archives"></div>
+        <div id="wf-backup-status" class="muted small"></div>
+        <div id="wf-readiness-summary" class="muted small"></div>
       </div>
     </section>
         <section class="settings-page" data-page="her-companions" data-group="Sara" data-title="Companions" hidden>
@@ -4612,6 +4614,19 @@
         </label>
         <p class="small muted"><span id="alive-device"></span> <button type="button" class="linkish" data-open-page="you-appearance">Open Appearance</button></p>
       </div>
+      <div id="look-engine-row" class="small" data-noauto>
+        <label>Engine for outfits, moods and changes <select id="look-engine"><option value="grok">Grok Imagine</option><option value="openai">OpenAI images</option><option value="comfyui">ComfyUI on my PC</option></select></label> <button type="button" class="tip" data-tip="What makes her outfits, moods, blink and talk pictures and one-part changes while keeping her face. Grok Imagine is the default. OpenAI images is paid per picture and stops at the monthly limit for her look. ComfyUI runs free on your own PC.">?</button> <button id="look-engine-check" type="button" class="linkish" hidden>Check my PC</button>
+        <p id="look-engine-words" class="muted small"></p>
+        <div id="look-comfy-box" class="mx-settings" hidden>
+          <label>ComfyUI model <button type="button" class="tip" data-tip="The checkpoint on your ComfyUI GPU server used for her look. Automatic picks the first installed model that fits.">?</button> <select id="look-comfy-ckpt"><option value="">Automatic</option></select></label>
+          <label>ComfyUI workflow <button type="button" class="tip" data-tip="Use the built-in look workflow (recommended) or pick a workflow saved inside ComfyUI.">?</button> <select id="look-comfy-wf"><option value="">Built-in look workflow</option></select></label>
+          <div class="small">
+            <span>ComfyUI LoRAs (up to 3) <button type="button" class="tip" data-tip="Optional LoRA styles installed on your ComfyUI server to apply when generating her look (strength from -2 to 2).">?</button></span>
+            <div id="look-comfy-loras" class="look-comfy-loras"></div>
+            <p class="small"><button id="look-comfy-add-lora" type="button" class="ghost small">Add LoRA</button> <button id="look-comfy-refresh" type="button" class="ghost small">Refresh models &amp; LoRAs</button> <span id="look-comfy-status" class="muted small" role="status"></span></p>
+          </div>
+        </div>
+      </div>
       <p class="muted small page-lead">Describe a look and Grok Imagine paints it (on your Grok subscription, or an xAI key). Like it? Sara then gets matching happy, caring and sleepy pictures and blink/talk frames, so she animates like the default. About a minute.</p>
       <label>Describe the look <input id="look-desc" maxlength="600" placeholder="e.g. a man in his 30s with short dark curly hair, a beard and a denim jacket"></label>
       <div class="add-row">
@@ -4630,10 +4645,6 @@
       <p id="look-status" class="muted small" role="status"></p>
       <p id="look-fix-row"><button id="look-complete" type="button" class="small" hidden>Add the new mouth shapes</button> <button id="look-reset" type="button" class="ghost small" hidden>Back to the default look</button></p>
       <p id="look-default-row" class="small"><label for="look-default">Default look</label> <button type="button" class="tip" data-tip="Which built-in character shows until you make a look of your own: Sara (she), the male default (he) or the they/them default. Matches the pronouns follows her pronouns.">?</button> <select id="look-default"><option value="auto">Matches the pronouns</option><option value="she">Default (she)</option><option value="he">Default (he)</option><option value="they">Default (they)</option></select> <span id="look-default-note" class="muted"></span></p>
-      <div id="look-engine-row" class="small" data-noauto>
-        <label>Engine for outfits, moods and changes <select id="look-engine"><option value="grok">Grok Imagine</option><option value="openai">OpenAI images</option><option value="comfyui">ComfyUI on my PC</option></select></label> <button type="button" class="tip" data-tip="What makes her outfits, moods, blink and talk pictures and one-part changes while keeping her face. Grok Imagine is the default. OpenAI images is paid per picture and stops at the monthly limit for her look. ComfyUI runs free on your own PC.">?</button> <button id="look-engine-check" type="button" class="linkish" hidden>Check my PC</button>
-        <p id="look-engine-words" class="muted small"></p>
-      </div>
       <h3>Outfits and places <button type="button" class="tip" data-tip="Dress her for the season, the day or a scenario: the same face and hair, different clothes, maybe somewhere else. You see a picture first; use it and she gets matching expressions and talking frames (about a minute). Your current look stays in the closet.">?</button></h3>
       <div class="add-row" data-noauto>
         <label>Outfit <select id="look-outfit"></select></label>

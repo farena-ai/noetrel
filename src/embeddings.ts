@@ -227,9 +227,10 @@ export class MemoryVectors {
   }
 
   /** Makes vectors for up to BATCH notes that don't have one for the current model. Returns how many. */
-  async index(limit = BATCH): Promise<number> {
+  async index(limit = BATCH, opts?: { signal?: AbortSignal; beforeWrite?: () => void }): Promise<number> {
     const t = this.#target();
     if (!t) return 0;
+    opts?.beforeWrite?.();
     // A note's vector is redone when the model changes or the note was edited.
     const scope = vectorScope(t);
     const sig = (m: Memory) => signature(scope, m);
@@ -237,12 +238,32 @@ export class MemoryVectors {
     const todo = this.#candidates().filter((m) => have.get(m.id) !== sig(m)).slice(0, limit);
     if (!todo.length) return 0;
     try {
-      const vecs = await embedPaced(t, todo.map((m) => prefixed(t.model, 'doc', m.content)));
+      const vecs = await embedPaced(t, todo.map((m) => prefixed(t.model, 'doc', m.content)), opts?.signal);
+      opts?.signal?.throwIfAborted();
       const live = this.#target();
       if (!live || vectorScope(live) !== scope) return 0;
       todo.length = vecs.length;
+      const expectedDim = vecs[0]?.length ?? 0;
+      if (expectedDim < 2) throw new Error(`${t.model} returned invalid embedding dimensions (${expectedDim})`);
+      for (const v of vecs) {
+        if (v.length !== expectedDim) throw new Error(`${t.model} returned inconsistent embedding dimensions`);
+        for (let k = 0; k < v.length; k++) {
+          if (!Number.isFinite(v[k])) throw new Error(`${t.model} returned non-finite embedding value`);
+        }
+      }
+      // Recheck ownership/revocation atomically right before committing durable vector rows.
+      opts?.beforeWrite?.();
       const put = this.#db.prepare('INSERT INTO memory_vectors (memory_id, model, sig, vec) VALUES (?, ?, ?, ?) ON CONFLICT(memory_id) DO UPDATE SET model = excluded.model, sig = excluded.sig, vec = excluded.vec');
-      todo.forEach((m, i) => put.run(m.id, t.model, sig(m), new Uint8Array(vecs[i].buffer)));
+      const nested = this.#db.isTransaction;
+      this.#db.exec(nested ? 'SAVEPOINT mv_index_write' : 'BEGIN IMMEDIATE');
+      try {
+        opts?.beforeWrite?.();
+        todo.forEach((m, i) => put.run(m.id, t.model, sig(m), new Uint8Array(vecs[i].buffer.slice(vecs[i].byteOffset, vecs[i].byteOffset + vecs[i].byteLength))));
+        this.#db.exec(nested ? 'RELEASE SAVEPOINT mv_index_write' : 'COMMIT');
+      } catch (writeErr) {
+        this.#db.exec(nested ? 'ROLLBACK TO SAVEPOINT mv_index_write; RELEASE SAVEPOINT mv_index_write' : 'ROLLBACK');
+        throw writeErr;
+      }
       this.#cache = undefined;
       this.lastError = undefined;
       return todo.length;

@@ -8,7 +8,7 @@ import { smallTalk } from './expression.ts';
 import { companionOffIn } from './companion-switch.ts';
 import { isForgotten } from './memory-worker.ts';
 
-const casualChannels = /^(?:web|(?:discord|telegram)(?:-nsfw)?)$/;
+const casualChannels = /^(?:web|(?:discord|telegram)(?:-work)?(?:-nsfw)?)$/;
 const clean = /\b(?:keep (?:it|this) clean|watch (?:your|the) language|(?:no|stop|avoid|don['\u2019]t|do not) (?:the )?(?:swear\w*|cuss\w*|profanity|cursing|bad language))\b/i;
 const rough = /\b(?:damn|hell|shit|bullshit|fuck(?:ing|ed)?|wtf|asshole|crap|pissed|cuss|swear)\b/i;
 const vent = /\b(?:just (?:venting|listen)|let me vent|no (?:advice|pep talk|solutions)|don['’]t (?:fix|solve|lecture))\b/i;
@@ -90,7 +90,7 @@ export function conversationVoice(app: AppContext, conv: Conversation, opts: Tur
   const pluginDirect = conv.channel.startsWith('plugin-') && !opts.partnerAuthor && ownerEvidenceConversation(app, conv.id, opts);
   if (conv.mode !== 'chat' || (!casualChannels.test(conv.channel) && !linked && !pluginDirect) || opts.replay || opts.outside || opts.externalApp ||
       opts.voiceRoom || opts.kidSafe || app.member?.child?.() || companionOffIn(app) || !line.trim()) return;
-  const shared = Boolean(conv.partner || opts.group || opts.partnerAuthor);
+  const shared = Boolean(conv.partner || opts.group || opts.partnerAuthor || (/-work$/.test(conv.channel)));
   const social = intelligence(app).social;
   const traits = app.persona.traits ?? {};
   const curiosity = band(traits.curiosity ?? 5);

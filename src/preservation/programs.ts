@@ -15,12 +15,29 @@ type Trigger = 'timer' | 'owner-turn' | 'startup' | 'command' | 'tool';
 export { ingest, projection, repairEvidence } from './evidence-links.ts';
 export { restoreTrial } from './workflow-actions.ts';
 import { stagePipeline } from './effect-contract.ts';
+import {
+  bindProgramToMigrationSnapshot,
+  migrationExecutionGate,
+  onOwnershipLoss,
+  PreTransportBlockedError,
+} from './cutover.ts';
+import {
+  reserveDynamicDispatch,
+  sanitizeDynamicPayload,
+  validateDynamicPolicy,
+  verifyDynamicContract,
+  type DynamicDeliveryPolicy,
+} from './dynamic-delivery.ts';
+import { OPERATIONAL_CONTRACTS, TELEGRAM_PLACEHOLDER_RE, verifyOperationContract, type OperationalArea } from './processors.ts';
 export interface Program {
   portable?: string;
   pipeline?: { module: string; cursor: string };
   work?: boolean;
   steps?: WorkflowStep[];
-  contract?: { revision: string; inventory: string; approval: string; room?: string };
+  contract?: { revision: string; inventory: string; approval: string; room?: string; dynamic?: string; operation?: string };
+  dynamicDelivery?: DynamicDeliveryPolicy;
+  operation?: { area: OperationalArea; params?: Record<string, unknown> };
+  migration?: { sourceFingerprint: string; epoch?: number; generation?: number };
   agent: string;
   id: string;
   version: number;
@@ -47,7 +64,15 @@ export interface Host {
 }
 export interface Runtime extends Host {
   finishedAt?: () => number;
+  /** Real wall-clock observation timestamp (used by offline schedule replay so projected due times never write future executed_at). */
+  observedAt?: () => number;
+  /** Explicit execution mode persisted on delivery evidence ('live-window' vs 'projected-schedule'). */
+  executionMode?: () => 'live-window' | 'projected-schedule';
   send?: (route: NonNullable<Program['route']>, text: string, signal: AbortSignal) => Promise<void>;
+  produceDynamic?: (
+    p: Program,
+    signal: AbortSignal,
+  ) => Promise<{ sourceScope: string; text: string; forbiddenSecrets?: string[]; protectedTokens?: string[] } | null>;
   handle?: (p: Program, signal: AbortSignal) => Promise<string>;
   allow?: (p: Program) => boolean;
   observed?: (p: Program, due: number, at: number, status: string) => void;
@@ -146,6 +171,32 @@ export function validateProgram(agent: string, p: Program) {
         p.limit > 24))
   )
     throw Error('Unverified route');
+  if (p.dynamicDelivery !== undefined) {
+    if (p.action !== 'notify' || !p.route) throw Error('Dynamic delivery requires notify route');
+    validateDynamicPolicy(p.dynamicDelivery);
+  } else if (p.contract?.dynamic !== undefined) {
+    throw Error('Unexpected dynamic delivery contract');
+  } else if (p.action === 'notify' && TELEGRAM_PLACEHOLDER_RE.test(p.body.trim())) {
+    throw Error('Refused placeholder static notification body');
+  }
+  if (p.operation !== undefined) {
+    if (!p.operation || !OPERATIONAL_CONTRACTS[p.operation.area] || p.action === 'notify') {
+      throw Error('Invalid operational processor');
+    }
+  } else if (p.contract?.operation !== undefined) {
+    throw Error('Unexpected operational contract');
+  }
+  if (p.migration !== undefined) {
+    if (
+      !p.migration ||
+      typeof p.migration.sourceFingerprint !== 'string' ||
+      !/^[0-9a-f]{64}$/.test(p.migration.sourceFingerprint) ||
+      (p.migration.epoch !== undefined && (!Number.isSafeInteger(p.migration.epoch) || p.migration.epoch < 1)) ||
+      (p.migration.generation !== undefined && (!Number.isSafeInteger(p.migration.generation) || p.migration.generation < 1))
+    ) {
+      throw Error('Invalid migration binding');
+    }
+  }
   if (
     ['reflect', 'explore'].includes(p.action) !== !!p.model ||
     (p.model &&
@@ -189,10 +240,17 @@ function load(h: Host, v: Vault, id: string, version: number) {
   const p: Program = JSON.parse(v.unseal(String(row.body), aad(h, id, version)));
   validateProgram(h.agent, p);
   requireRoomReview(p);
+  verifyDynamicContract(p);
+  verifyOperationContract(p);
   if (p.id !== id || p.version !== version) throw Error('Wrong program');
   return p;
 }
 function transaction<T>(db: DatabaseSync, action: () => T) {
+  try {
+    db.exec('PRAGMA busy_timeout = 5000');
+  } catch {
+    /* ignore if already in transaction */
+  }
   if (db.isTransaction) {
     db.exec('savepoint workflow_write');
     try {
@@ -241,6 +299,8 @@ export function setTimerCadence(h: Host, value: unknown) {
 export function enroll(h: Host, p: Program) {
   validateProgram(h.agent, p);
   requireRoomReview(p);
+  verifyDynamicContract(p);
+  verifyOperationContract(p);
   transaction(h.db, () => {
     const v = open(h, true);
     if (
@@ -255,6 +315,15 @@ export function enroll(h: Host, p: Program) {
     )
       throw Error('Suspend and reconcile before upgrade');
     if (p.version !== Number(old?.version ?? 0) + 1) throw Error('Wrong revision');
+    // Bind migrated programs durably to the active migration snapshot & generation (rejecting mismatched snapshots!).
+    bindProgramToMigrationSnapshot(h.db, h.agent, h.dir, {
+      programId: p.id,
+      version: p.version,
+      sourceRevision: p.contract?.revision ?? p.source,
+      explicitSourceFingerprint: p.migration?.sourceFingerprint,
+      explicitEpoch: p.migration?.epoch,
+      explicitGeneration: p.migration?.generation,
+    });
     h.db.prepare('insert into native_versions values(?,?,?)').run(p.id, p.version, v.seal(JSON.stringify(p), aad(h, p.id, p.version)));
     h.db
       .prepare(
@@ -335,7 +404,19 @@ export function changeProgram(
       state = String(row.state);
     let due = Number(row.due),
       next: string;
-    if (op === 'resume' && state === 'suspended' && p.until > now) {
+    if (op === 'resume') {
+      const gate = migrationExecutionGate(h.db, h.agent, {
+        dir: h.dir,
+        programId: id,
+        programVersion: Number(row.version),
+        route: p.route,
+        expectedEpoch: p.migration?.epoch,
+        expectedSourceFingerprint: p.migration?.sourceFingerprint,
+        expectedGeneration: p.migration?.generation,
+        migrationBound: Boolean(p.migration),
+      });
+      if (!gate.allowed) throw Error(`Migration ownership denied: ${gate.reason ?? 'inactive'}`);
+      if (state !== 'suspended' || !(p.until > now)) throw Error('Invalid transition');
       if (due < now && recurring(p)) due = nextDue(p, due, now);
       if (!due || due >= p.until) throw Error('Missed schedule');
       next = 'ready';
@@ -470,7 +551,6 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
       if (Number(r.day) === day && Number(r.n) >= p.limit) continue;
       if (p.model && modelBusy) continue;
       if (ran >= 4) break;
-      ran++;
       let denied = false;
       if (p.portable)
         try {
@@ -483,6 +563,24 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
         db.prepare("update native_work set state='suspended' where id=? and state='ready' and version=?").run(id, version);
         continue;
       }
+      // 9.4.2 Blocker 1: Enforce exclusive-writer ownership + snapshot/generation binding BEFORE claiming or consuming!
+      const ownerGate = migrationExecutionGate(db, h.agent, {
+        dir: h.dir,
+        programId: id,
+        programVersion: version,
+        route: p.route,
+        expectedEpoch: p.migration?.epoch,
+        expectedSourceFingerprint: p.migration?.sourceFingerprint,
+        expectedGeneration: p.migration?.generation,
+        migrationBound: Boolean(p.migration),
+      });
+      if (!ownerGate.allowed) {
+        continue;
+      }
+      ran++;
+      const activeEpoch = ownerGate.managed ? ownerGate.epoch : undefined;
+      const activeFp = ownerGate.managed ? (ownerGate.sourceFingerprint ?? undefined) : undefined;
+      const activeGen = ownerGate.managed ? ownerGate.generation : undefined;
       if ((h.allow && !h.allow(p)) || !(p.action === 'notify' ? h.send : h.handle)) {
         const n = Number(r.failures) + 1;
         db.prepare("update native_work set state=?,failures=?,next=? where id=? and state='ready' and version=?").run(
@@ -501,6 +599,18 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
         continue;
       }
       const claimed = transaction(db, () => {
+        // Re-verify exclusive ownership + snapshot/generation inside the atomic claim transaction.
+        const gClaim = migrationExecutionGate(db, h.agent, {
+          dir: h.dir,
+          programId: id,
+          programVersion: version,
+          route: p.route,
+          expectedEpoch: activeEpoch,
+          expectedSourceFingerprint: activeFp ?? p.migration?.sourceFingerprint,
+          expectedGeneration: activeGen ?? p.migration?.generation,
+          migrationBound: Boolean(p.migration),
+        });
+        if (!gClaim.allowed) return false;
         if (
           !db
             .prepare(
@@ -509,57 +619,120 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
             .run(now, day, Number(r.day) === day ? Number(r.n) + 1 : 1, id, version, due, now).changes
         )
           return false;
+        // Allow retry of a previously pre-transport 'blocked' occurrence (never overwrite completed/acknowledged/uncertain/running!).
+        db.prepare("delete from native_runs where id=? and version=? and due=? and status='blocked'").run(id, version, due);
         db.prepare("insert into native_runs values(?,?,?,'running',?,null)").run(id, version, due, now);
         return true;
       });
       if (!claimed) continue;
       const controller = new AbortController(),
         signal = AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]);
+      const unsubscribeOwnership = onOwnershipLoss(h.agent, () => controller.abort());
       const running = sequence.get(h.db) ?? new Map<string, AbortController>();
       sequence.set(h.db, running);
       running.set(id, controller);
       let persist: ReturnType<typeof stage> | undefined,
         receipt = '';
       let complete: ((status: string) => void) | undefined;
+      let dynamicCommit: ((s: 'acknowledged' | 'uncertain' | 'rejected') => void) | undefined;
       let status = 'completed',
         sealed: string | null = null;
+      let deliveredText: string | null = null;
+      let transportCrossed = false;
+      let blockedBeforeEffect = false;
+
+      const assertStillOwned = () => {
+        if (signal.aborted) throw new PreTransportBlockedError('Execution aborted');
+        const g = migrationExecutionGate(db, h.agent, {
+          dir: h.dir,
+          programId: id,
+          programVersion: version,
+          route: p.route,
+          expectedEpoch: activeEpoch,
+          expectedSourceFingerprint: activeFp ?? p.migration?.sourceFingerprint,
+          expectedGeneration: activeGen ?? p.migration?.generation,
+          migrationBound: Boolean(p.migration),
+        });
+        if (!g.allowed) throw new PreTransportBlockedError(g.reason ?? 'Migration ownership lost');
+      };
+
       try {
         // Reserve the occurrence before an effect. Missing acknowledgements require an operator.
         persist = stage(h, p, due, now, signal);
-        if (h.allow && !h.allow(p)) throw Error('Permission changed');
-        signal.throwIfAborted();
-        v.set(watermark, String(due));
-        if (h.suppress?.(p)) status = 'silent';
-        else if (p.action === 'notify') {
-          complete = transaction(db, () => {
-            const ack = reserve(db, h.agent, p.id, p.source, p.version, due, p.route!, p.body);
-            if (p.pipeline) stagePipeline(h, p, due, now);
-            return ack;
-          });
-          let timer: ReturnType<typeof setTimeout> | undefined;
-          try {
-            await Promise.race([
-              h.send!(p.route!, p.body, signal),
-              new Promise<never>((_, reject) => {
-                timer = setTimeout(() => {
-                  controller.abort();
-                  reject(Error('Receipt timeout'));
-                }, 60000);
-                timer.unref();
-              }),
-            ]);
-            status = 'acknowledged';
-          } finally {
-            clearTimeout(timer);
+        if (h.allow && !h.allow(p)) throw new PreTransportBlockedError('Permission changed');
+        assertStillOwned();
+        if (h.suppress?.(p)) {
+          v.set(watermark, String(due));
+          status = 'silent';
+        } else if (p.action === 'notify') {
+          let payloadText = p.body;
+          if (p.dynamicDelivery) {
+            verifyDynamicContract(p);
+            if (!h.produceDynamic) throw new PreTransportBlockedError('Missing dynamic producer');
+            const produced = await h.produceDynamic(p, signal);
+            assertStillOwned();
+            if (!produced) {
+              v.set(watermark, String(due));
+              status = 'silent';
+            } else {
+              const sanitized = sanitizeDynamicPayload({
+                rawText: produced.text,
+                policy: p.dynamicDelivery,
+                sourceScope: produced.sourceScope,
+                ...(produced.forbiddenSecrets ? { forbiddenSecrets: produced.forbiddenSecrets } : {}),
+                ...(produced.protectedTokens ? { protectedTokens: produced.protectedTokens } : {}),
+              });
+              if (!sanitized.ok) throw new PreTransportBlockedError(sanitized.reason);
+              const dyn = reserveDynamicDispatch(db, p, sanitized.contentDigest, now);
+              if (!dyn.allowed) {
+                if (dyn.reason.includes('Uncertain')) throw new PreTransportBlockedError(dyn.reason);
+                v.set(watermark, String(due));
+                status = 'silent';
+              } else {
+                payloadText = sanitized.text;
+                dynamicCommit = dyn.commit;
+              }
+            }
+          }
+          if (status !== 'silent') {
+            // Revalidate ownership atomically right before reserving delivery & advancing watermark.
+            complete = transaction(db, () => {
+              assertStillOwned();
+              v.set(watermark, String(due));
+              const ack = reserve(db, h.agent, p.id, p.source, p.version, due, p.route!, payloadText);
+              if (p.pipeline) stagePipeline(h, p, due, now);
+              return ack;
+            });
+            transportCrossed = true;
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            try {
+              await Promise.race([
+                h.send!(p.route!, payloadText, signal),
+                new Promise<never>((_, reject) => {
+                  timer = setTimeout(() => {
+                    controller.abort();
+                    reject(Error('Receipt timeout'));
+                  }, 60000);
+                  timer.unref();
+                }),
+              ]);
+              dynamicCommit?.('acknowledged');
+              deliveredText = payloadText;
+              status = 'acknowledged';
+            } finally {
+              clearTimeout(timer);
+            }
           }
         } else {
+          assertStillOwned();
+          v.set(watermark, String(due));
           let task: Promise<string>;
           if (p.model) {
             modelBusy = true;
             task = Promise.resolve()
               .then(() => {
-                signal.throwIfAborted();
-                if (h.allow && !h.allow(p)) throw Error('Permission changed');
+                assertStillOwned();
+                if (h.allow && !h.allow(p)) throw new PreTransportBlockedError('Permission changed');
                 return h.handle!(p, signal);
               })
               .finally(() => {
@@ -575,14 +748,22 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
           if (typeof result !== 'string' || (p.action !== 'monitor' && result.length > 4000)) throw Error('Unexpected result');
           sealed = sealResult(v, aad(h, id, version, String(due)), result);
         }
-      } catch {
-        status = 'uncertain';
+      } catch (err) {
+        if (!transportCrossed && err instanceof PreTransportBlockedError) {
+          blockedBeforeEffect = true;
+          dynamicCommit?.('rejected');
+          status = 'blocked';
+        } else {
+          status = 'uncertain';
+        }
+      } finally {
+        unsubscribeOwnership();
       }
       running.delete(id);
-      if (signal.aborted) status = 'uncertain';
+      if (signal.aborted && !blockedBeforeEffect) status = 'uncertain';
       let next = 0,
         finished = now;
-      if (status !== 'uncertain')
+      if (status !== 'uncertain' && status !== 'blocked')
         try {
           if (p.intervalFrom === 'completion') {
             finished = h.finishedAt?.() ?? now;
@@ -596,6 +777,30 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
           status = 'uncertain';
         }
       transaction(db, () => {
+        if (blockedBeforeEffect) {
+          // Pre-transport block/validation failure: leave occurrence unconsumed (or ready for retry once fixed/authorized)
+          // and never fabricate an uncertain external delivery receipt.
+          db.prepare("update native_runs set status='blocked',finished=? where id=? and version=? and due=? and status='running'").run(
+            now,
+            id,
+            version,
+            due,
+          );
+          const curGate = migrationExecutionGate(db, h.agent, {
+            dir: h.dir,
+            programId: id,
+            programVersion: version,
+            route: p.route,
+            expectedEpoch: p.migration?.epoch,
+            expectedSourceFingerprint: p.migration?.sourceFingerprint,
+            expectedGeneration: p.migration?.generation,
+            migrationBound: Boolean(p.migration),
+          });
+          db.prepare(
+            "update native_work set state=?,claim=0,next=?,n=case when n>0 then n-1 else 0 end where id=? and version=? and state='running'",
+          ).run(curGate.allowed ? 'ready' : 'ready', curGate.allowed ? now + 60000 : due, id, version);
+          return;
+        }
         if (
           !db
             .prepare(
@@ -614,6 +819,64 @@ export async function dispatch(h: Runtime, trigger: Trigger, now: number, only?:
           return;
         complete?.(status);
         persist?.(status, receipt);
+        if (p.action === 'notify' && p.route && status === 'acknowledged' && deliveredText !== null) {
+          db.exec(`
+            CREATE TABLE IF NOT EXISTS ops_delivery_evidence(
+              agent TEXT NOT NULL,
+              program_id TEXT NOT NULL,
+              version INTEGER NOT NULL DEFAULT 1,
+              source_digest TEXT NOT NULL,
+              due INTEGER NOT NULL,
+              route_hash TEXT NOT NULL,
+              channel TEXT NOT NULL,
+              account TEXT,
+              guild TEXT,
+              recipient TEXT NOT NULL,
+              payload_digest TEXT NOT NULL,
+              payload_text TEXT NOT NULL,
+              status TEXT NOT NULL,
+              executed_at INTEGER NOT NULL,
+              execution_mode TEXT NOT NULL DEFAULT 'live-window',
+              inbound_event_id TEXT,
+              reply_message_id TEXT,
+              inbound_event_digest TEXT,
+              PRIMARY KEY(agent, program_id, due)
+            );
+          `);
+          const delCols = new Set(
+            (db.prepare('PRAGMA table_info(ops_delivery_evidence)').all() as { name: string }[]).map((c) => String(c.name)),
+          );
+          if (!delCols.has('version')) db.exec('ALTER TABLE ops_delivery_evidence ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
+          if (!delCols.has('account')) db.exec('ALTER TABLE ops_delivery_evidence ADD COLUMN account TEXT');
+          if (!delCols.has('guild')) db.exec('ALTER TABLE ops_delivery_evidence ADD COLUMN guild TEXT');
+          if (!delCols.has('execution_mode')) db.exec("ALTER TABLE ops_delivery_evidence ADD COLUMN execution_mode TEXT NOT NULL DEFAULT 'live-window'");
+          if (!delCols.has('inbound_event_id')) db.exec('ALTER TABLE ops_delivery_evidence ADD COLUMN inbound_event_id TEXT');
+          if (!delCols.has('reply_message_id')) db.exec('ALTER TABLE ops_delivery_evidence ADD COLUMN reply_message_id TEXT');
+          if (!delCols.has('inbound_event_digest')) db.exec('ALTER TABLE ops_delivery_evidence ADD COLUMN inbound_event_digest TEXT');
+          const observedTs = h.observedAt ? h.observedAt() : finished;
+          const execMode = h.executionMode ? h.executionMode() : 'live-window';
+          db.prepare(
+            `INSERT OR REPLACE INTO ops_delivery_evidence(
+              agent, program_id, version, source_digest, due, route_hash, channel, account, guild, recipient, payload_digest, payload_text, status, executed_at, execution_mode
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          ).run(
+            h.agent,
+            p.id,
+            p.version,
+            p.contract?.revision ?? p.source,
+            due,
+            digest(JSON.stringify([h.agent, p.route])),
+            p.route.channel,
+            p.route.account ?? null,
+            p.route.guild ?? null,
+            p.route.recipient,
+            digest(deliveredText),
+            deliveredText,
+            status,
+            observedTs,
+            execMode,
+          );
+        }
         db.prepare('update native_runs set status=?,finished=?,result=? where id=? and version=? and due=?').run(
           status,
           finished,

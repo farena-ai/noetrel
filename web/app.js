@@ -16454,6 +16454,109 @@ async function refreshLook(opts) {
 }
 
 // C15: the engine for her outfits, moods and changes, in plain words about cost and where it runs.
+let lookComfyCatalog = null;
+let lookComfySelected = {};
+
+function renderLookComfyControls() {
+  const box = $('#look-comfy-box');
+  if (!box || box.hidden) return;
+  const cat = lookComfyCatalog ?? { checkpoints: [], loras: [], workflows: [] };
+  const sel = lookComfySelected ?? {};
+
+  const ck = $('#look-comfy-ckpt');
+  ck.replaceChildren(new Option(t('Automatic'), ''));
+  for (const name of cat.checkpoints ?? []) ck.append(new Option(name, name));
+  if (sel.checkpoint && ![...ck.options].some((o) => o.value === sel.checkpoint)) ck.append(new Option(sel.checkpoint, sel.checkpoint));
+  ck.value = sel.checkpoint || '';
+
+  const wf = $('#look-comfy-wf');
+  wf.replaceChildren(new Option(t('Built-in look workflow'), ''));
+  for (const name of cat.workflows ?? []) wf.append(new Option(name.replace(/\.json$/i, ''), name));
+  if (sel.workflow && ![...wf.options].some((o) => o.value === sel.workflow)) wf.append(new Option(sel.workflow.replace(/\.json$/i, ''), sel.workflow));
+  wf.value = sel.workflow || '';
+
+  const list = $('#look-comfy-loras');
+  const rows = Array.isArray(sel.loras) ? sel.loras.slice(0, 3) : [];
+  list.replaceChildren();
+  rows.forEach((item, idx) => {
+    const row = el('div', 'add-row');
+    const lsel = el('select');
+    lsel.append(new Option(t('Pick a LoRA…'), ''));
+    for (const name of cat.loras ?? []) lsel.append(new Option(name, name));
+    if (item.name && ![...lsel.options].some((o) => o.value === item.name)) lsel.append(new Option(item.name, item.name));
+    lsel.value = item.name || '';
+    lsel.addEventListener('change', () => {
+      rows[idx] = { ...rows[idx], name: lsel.value };
+      lookComfySelected = { ...lookComfySelected, loras: rows };
+      void saveLookComfy();
+    });
+    const str = el('input');
+    str.type = 'number';
+    str.min = '-2';
+    str.max = '2';
+    str.step = '0.05';
+    str.value = String(item.strength ?? 0.8);
+    str.style.width = '5.5rem';
+    str.title = t('LoRA strength (-2 to 2)');
+    str.addEventListener('change', () => {
+      const v = Number(str.value);
+      rows[idx] = { ...rows[idx], strength: Number.isFinite(v) ? Math.max(-2, Math.min(2, v)) : 0.8 };
+      str.value = String(rows[idx].strength);
+      lookComfySelected = { ...lookComfySelected, loras: rows };
+      void saveLookComfy();
+    });
+    const rm = el('button', 'ghost small', t('Remove'));
+    rm.type = 'button';
+    rm.addEventListener('click', () => {
+      const next = rows.filter((_, i) => i !== idx);
+      lookComfySelected = { ...lookComfySelected, loras: next };
+      renderLookComfyControls();
+      void saveLookComfy();
+    });
+    row.append(lsel, str, rm);
+    list.append(row);
+  });
+  const addBtn = $('#look-comfy-add-lora');
+  if (addBtn) addBtn.disabled = rows.length >= 3 || !(cat.loras?.length);
+}
+
+async function loadLookComfyOptions(force = false) {
+  const st = $('#look-comfy-status');
+  if (!force && lookComfyCatalog?.ok) {
+    renderLookComfyControls();
+    return;
+  }
+  if (st) st.textContent = t('Loading ComfyUI models…');
+  try {
+    const r = await api('/look/engine/options');
+    lookComfyCatalog = r;
+    if (r.selected) lookComfySelected = r.selected;
+    renderLookComfyControls();
+    if (st) {
+      if (!r.ok) st.textContent = r.message || t("ComfyUI isn't connected.");
+      else st.textContent = t('{models} models, {loras} LoRAs found.', { models: String(r.checkpoints?.length ?? 0), loras: String(r.loras?.length ?? 0) });
+    }
+  } catch (err) {
+    if (st) st.textContent = err.message;
+  }
+}
+
+async function saveLookComfy() {
+  const st = $('#look-comfy-status');
+  const comfy = {
+    checkpoint: $('#look-comfy-ckpt')?.value || '',
+    workflow: $('#look-comfy-wf')?.value || '',
+    loras: (lookComfySelected?.loras ?? []).filter((x) => x?.name),
+  };
+  try {
+    const res = await api('/look/engine', { method: 'PUT', body: { comfy } });
+    if (res?.engine?.comfy) lookComfySelected = res.engine.comfy;
+    if (st) st.textContent = t('Saved.');
+  } catch (err) {
+    if (st) st.textContent = err.message;
+  }
+}
+
 function renderLookEngine(l) {
   const e = l.engine;
   $('#look-engine-row').hidden = !e;
@@ -16470,7 +16573,31 @@ function renderLookEngine(l) {
   };
   $('#look-engine-words').textContent = words[e.id] ?? '';
   $('#look-engine-check').hidden = e.id !== 'comfyui';
+  const comfyBox = $('#look-comfy-box');
+  if (comfyBox) {
+    comfyBox.hidden = e.id !== 'comfyui';
+    lookComfySelected = e.comfy ?? {};
+    if (e.id === 'comfyui') void loadLookComfyOptions(false);
+  }
 }
+$('#look-comfy-ckpt')?.addEventListener('change', () => {
+  lookComfySelected = { ...lookComfySelected, checkpoint: $('#look-comfy-ckpt').value };
+  void saveLookComfy();
+});
+$('#look-comfy-wf')?.addEventListener('change', () => {
+  lookComfySelected = { ...lookComfySelected, workflow: $('#look-comfy-wf').value };
+  void saveLookComfy();
+});
+$('#look-comfy-add-lora')?.addEventListener('click', () => {
+  const cur = Array.isArray(lookComfySelected?.loras) ? [...lookComfySelected.loras] : [];
+  if (cur.length >= 3) return;
+  const first = (lookComfyCatalog?.loras ?? []).find((n) => !cur.some((x) => x.name === n)) || '';
+  cur.push({ name: first, strength: 0.8 });
+  lookComfySelected = { ...lookComfySelected, loras: cur };
+  renderLookComfyControls();
+  if (first) void saveLookComfy();
+});
+$('#look-comfy-refresh')?.addEventListener('click', () => void loadLookComfyOptions(true));
 $('#look-engine').addEventListener('change', async () => {
   try {
     renderLookEngine(await api('/look/engine', { method: 'PUT', body: { engine: $('#look-engine').value } }));

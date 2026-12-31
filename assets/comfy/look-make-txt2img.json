@@ -1,0 +1,51 @@
+{
+  "_sara_note": {
+    "what": "First-portrait text-to-image generation on ComfyUI (free, private) when ComfyUI is selected as the Look engine. Uses core SDXL nodes with sara_alternatives checkpoint auto-matching via comfyPreflight. Node titles: SARA_PROMPT, SARA_NEG, SARA_SAMPLER, SARA_OUT."
+  },
+  "1": {
+    "class_type": "CheckpointLoaderSimple",
+    "_meta": { "title": "SDXL checkpoint", "sara_alternatives": { "ckpt_name": ["RealVisXL_V5.0.safetensors", "juggernautXL_ragnarok.safetensors", "sd_xl_base_1.0.safetensors"] } },
+    "inputs": { "ckpt_name": "RealVisXL_V4.0.safetensors" }
+  },
+  "2": {
+    "class_type": "EmptyLatentImage",
+    "_meta": { "title": "1024 px canvas" },
+    "inputs": { "width": 1024, "height": 1024, "batch_size": 1 }
+  },
+  "3": {
+    "class_type": "CLIPTextEncode",
+    "_meta": { "title": "SARA_PROMPT" },
+    "inputs": { "text": "", "clip": ["1", 1] }
+  },
+  "4": {
+    "class_type": "CLIPTextEncode",
+    "_meta": { "title": "SARA_NEG" },
+    "inputs": { "text": "", "clip": ["1", 1] }
+  },
+  "5": {
+    "class_type": "KSampler",
+    "_meta": { "title": "SARA_SAMPLER" },
+    "inputs": {
+      "model": ["1", 0],
+      "positive": ["3", 0],
+      "negative": ["4", 0],
+      "latent_image": ["2", 0],
+      "seed": 0,
+      "steps": 28,
+      "cfg": 6,
+      "sampler_name": "dpmpp_2m",
+      "scheduler": "karras",
+      "denoise": 1
+    }
+  },
+  "6": {
+    "class_type": "VAEDecode",
+    "_meta": { "title": "Decode" },
+    "inputs": { "samples": ["5", 0], "vae": ["1", 2] }
+  },
+  "7": {
+    "class_type": "SaveImage",
+    "_meta": { "title": "SARA_OUT" },
+    "inputs": { "images": ["6", 0], "filename_prefix": "sara-look-draft" }
+  }
+}

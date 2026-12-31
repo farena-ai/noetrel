@@ -13,7 +13,7 @@ import { readComfyHistory } from '../src/image-engines.ts';
 import { familyOf } from '../src/lean.ts';
 import { LibraryStore } from '../src/library/store.ts';
 import { setPrivateLocal } from '../src/net-guard.ts';
-import { editWorkflow, mediaAskProblem, mediaCaps, mediaFor, MediaStudio, readModelList, regionMask, videoWorkflow, type MediaCaps, type MediaJob } from '../src/media-studio.ts';
+import { editWorkflow, mediaAskProblem, mediaCaps, mediaFor, MediaStudio, readModelList, readModelsFromObjectInfo, regionMask, videoWorkflow, type MediaCaps, type MediaJob } from '../src/media-studio.ts';
 import { startAvJob, type AvJob } from '../src/av/core.ts';
 import { createMediaTools } from '../src/tools/media.ts';
 import { measure } from '../src/documents/images.ts';
@@ -403,4 +403,42 @@ test('u4media: a member space answers 403 on every media route, even with pictur
   for (const [method, path] of [['GET', '/media'], ['PUT', '/media/prefs'], ['POST', '/media/edit'], ['POST', '/media/video']]) {
     assert.equal((await srv.call(path, { method, ...(method === 'GET' ? {} : { body: {} }) })).status, 403, `${method} ${path}`);
   }
+});
+
+test('u4media: remote ComfyUI /object_info fallback populates checkpoints when list_local_models returns empty', async (t) => {
+  const parsed = readModelsFromObjectInfo({
+    CheckpointLoaderSimple: { input: { required: { ckpt_name: [['Flux/Flux.1/flux1-schnell-fp8.safetensors', 'SDXL/sd_xl_base_1.0.safetensors', 'ltx-2.3-22b-dev-fp8.safetensors']] } } },
+    UNETLoader: { input: { required: { unet_name: [['Krea2/krea2_turbo.safetensors']] } } },
+    LoraLoader: { input: { required: { lora_name: [['Krea2/krea2_darkbrush.safetensors']] } } },
+    UpscaleModelLoader: { input: { required: { model_name: [['4x-UltraSharp.pth']] } } },
+  });
+  assert.deepEqual(parsed.checkpoints, ['Flux/Flux.1/flux1-schnell-fp8.safetensors', 'SDXL/sd_xl_base_1.0.safetensors', 'ltx-2.3-22b-dev-fp8.safetensors']);
+  assert.deepEqual(parsed.loras, ['Krea2/krea2_darkbrush.safetensors']);
+  assert.deepEqual(parsed.upscale_models, ['4x-UltraSharp.pth']);
+
+  // Simulate a remote ComfyUI server (e.g. behind a reverse proxy where /models returns 404, so list_local_models returns empty).
+  const { dir, cleanup } = tempDir();
+  t.after(cleanup);
+  const app = makeApp(dir, { now: new Date() });
+  app.settings.update({ gpu: { comfyUrl: 'http://100.64.0.10:8188/prefix' } } as never);
+  const f: Fake = { calls: [], workflows: [], history: [], queue: [], models: 'No models found.', result: png(16, 16) };
+  const tools = fakeTools(f, dir);
+  const fetchCalls: string[] = [];
+  const studio = new MediaStudio(app, app.store.db, {
+    tools: { get: (n) => tools.get(n), permission: () => 'auto' },
+    fetch: (async (url: string) => {
+      fetchCalls.push(url);
+      return Response.json({
+        CheckpointLoaderSimple: { input: { required: { ckpt_name: [['Flux/Flux.1/flux1-schnell-fp8.safetensors', 'SDXL/sd_xl_base_1.0.safetensors', 'ltx-2.3-22b-dev-fp8.safetensors']] } } },
+        UNETLoader: { input: { required: { unet_name: [['Krea2/krea2_turbo_int8_convrot.safetensors', 'qwen_image_2.1_turbo_int8_convrot.safetensors', 'ltx-2.5-22b-distilled-transformer.safetensors']] } } },
+      });
+    }) as never,
+  });
+  const c = await studio.caps(true);
+  assert.equal(c.connected, true);
+  assert.deepEqual(fetchCalls, ['http://100.64.0.10:8188/prefix/object_info']);
+  assert.deepEqual(c.checkpoints, ['Flux/Flux.1/flux1-schnell-fp8.safetensors', 'SDXL/sd_xl_base_1.0.safetensors', 'Krea2/krea2_turbo_int8_convrot.safetensors', 'qwen_image_2.1_turbo_int8_convrot.safetensors']);
+  assert.equal(c.checkpoint, 'Flux/Flux.1/flux1-schnell-fp8.safetensors');
+  assert.equal(c.edits.inpaint.ok, true);
+  assert.equal(c.edits.restyle.ok, true);
 });

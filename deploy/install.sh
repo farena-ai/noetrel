@@ -252,7 +252,7 @@ log "Installing application to $APP_DIR..."
 mkdir -p "$APP_DIR"
 # 4.5.2: stage each directory/file into a sibling .new path first so an interrupted copy
 # can never leave $APP_DIR/src half-populated.
-for item in src web persona templates skills plugins package.json package-lock.json; do
+for item in src web persona templates skills plugins assets package.json package-lock.json; do
   rm -rf "${APP_DIR:?}/.${item}.new"
   cp -r "$SRC_DIR/$item" "$APP_DIR/.${item}.new"
   rm -rf "${APP_DIR:?}/$item"

@@ -1,4 +1,5 @@
 import {verifiedEndpoint} from '../preservation/continuity.ts';
+import { migrationExecutionGate, onOwnershipLoss, PreTransportBlockedError } from '../preservation/cutover.ts';
 import { sendDelivery, formReview, DeliveryRejected, DeliveryUncertain } from './delivery.ts';
 import { answerFromChat, fill as fillSaid } from '../device-approval.ts';
 import { notMeFromChat } from '../recovery.ts';
@@ -427,11 +428,13 @@ export class DiscordBridge {
     const run = this.#run;
     const check = () => {
       if (run !== this.#run || !allowed() || !this.workflowRoomAllowed(agent, account, guild, channel))
-        throw Error('Room permission changed');
+        throw new PreTransportBlockedError('Room permission changed');
     };
     check();
     const target = await this.#rest<{ id: string; guild_id: string; type: number }>('GET', `/channels/${channel}`);
-    if (target?.id !== channel || target.guild_id !== guild || ![0, 5].includes(target.type)) throw Error('Unverified room');
+    if (target?.id !== channel || target.guild_id !== guild || ![0, 5].includes(target.type)) {
+      throw new PreTransportBlockedError('Unverified room');
+    }
     check();
     await sendDelivery(
       this.#app,
@@ -548,10 +551,44 @@ export class DiscordBridge {
     return this.#answer<T>('POST', path, res);
   }
 
+  #migrationOutboundBlocked(channelId: string): boolean {
+    if (!this.#app.companionId || !this.#app.store?.db) return false;
+    const db = this.#app.store.db;
+    const agent = this.#app.companionId;
+    try {
+      const hasPos = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ops_discord_positions'").get());
+      if (hasPos) {
+        const parentId = this.#threadParent.get(channelId);
+        const posRow = db
+          .prepare('SELECT suspended FROM ops_discord_positions WHERE agent = ? AND channel_id = ?')
+          .get(agent, channelId) as { suspended?: number } | undefined;
+        const parentRow = parentId
+          ? (db.prepare('SELECT suspended FROM ops_discord_positions WHERE agent = ? AND channel_id = ?').get(agent, parentId) as { suspended?: number } | undefined)
+          : undefined;
+        if ((posRow && Number(posRow.suspended) !== 0) || (parentRow && Number(parentRow.suspended) !== 0)) {
+          return true;
+        }
+      }
+      const gate = migrationExecutionGate(db, agent, { dir: this.#app.dataDir });
+      if (gate.managed && !gate.allowed) return true;
+    } catch {
+      return false;
+    }
+    return false;
+  }
+
   #sendNative<T>(channelId: string, body: Record<string, unknown>, priority: Priority = PRIO_REPLY): Promise<T | undefined> {
+    if (this.#migrationOutboundBlocked(channelId)) {
+      return Promise.reject(new PreTransportBlockedError('Discord outbound blocked by suspension, stop, or migration ownership loss'));
+    }
     return sendDelivery(this.#app, this.sendq, `dc:${channelId}`, priority,
       { bridge: 'discord', operation: 'message', destination: channelId, review: { text: String(body.content ?? '') } },
-      nonce => this.#rest<T>('POST', `/channels/${channelId}/messages`, { ...body, nonce, enforce_nonce: true })).catch((err: unknown) => this.#refused(channelId, err));
+      nonce => {
+        if (this.#migrationOutboundBlocked(channelId)) {
+          throw new PreTransportBlockedError('Discord outbound blocked by suspension, stop, or migration ownership loss');
+        }
+        return this.#rest<T>('POST', `/channels/${channelId}/messages`, { ...body, nonce, enforce_nonce: true });
+      }).catch((err: unknown) => this.#refused(channelId, err));
   }
 
   #sendUpload<T>(channelId: string, form: FormData): Promise<T | undefined> {
@@ -741,6 +778,8 @@ export class DiscordBridge {
     this.#pendingPeers.clear();
     this.resetAwareness();
     this.#stopped = true;
+    for (const c of this.#aborts.values()) c.abort();
+    this.#aborts.clear();
     this.#connectedTokenHash = undefined;
     this.#run++;
     clearInterval(this.#heartbeat);
@@ -1961,6 +2000,30 @@ export class DiscordBridge {
     if (msg.webhook_id && msg.webhook_id === this.#hookOf(msg.channel_id)?.id) return;
     // T87: a channel linked to a group chat through another companion's bot is that bot's: hers stays quiet there.
     if (msg.guild_id && linkedElsewhere(this.#app, 'discord', msg.channel_id)) return;
+    // 9.4.2: Never answer inbound guild traffic in suspended migrated channels or while a migrated companion lacks exclusive ownership.
+    if (msg.guild_id && this.#app.companionId && this.#app.store?.db) {
+      const db = this.#app.store.db;
+      const agent = this.#app.companionId;
+      try {
+        const hasPos = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ops_discord_positions'").get());
+        if (hasPos) {
+          const parentId = this.#threadParent.get(msg.channel_id);
+          const posRow = db
+            .prepare('SELECT suspended FROM ops_discord_positions WHERE agent = ? AND channel_id = ?')
+            .get(agent, msg.channel_id) as { suspended?: number } | undefined;
+          const parentRow = parentId
+            ? (db.prepare('SELECT suspended FROM ops_discord_positions WHERE agent = ? AND channel_id = ?').get(agent, parentId) as { suspended?: number } | undefined)
+            : undefined;
+          if ((posRow && Number(posRow.suspended) !== 0) || (parentRow && Number(parentRow.suspended) !== 0)) {
+            return;
+          }
+        }
+        const gate = migrationExecutionGate(db, agent, { dir: this.#app.dataDir });
+        if (gate.managed && !gate.allowed) return;
+      } catch {
+        /* non-fatal if store is closing */
+      }
+    }
     // Phase 110 (CH4): in a room she keeps up with, every line is logged first (before the bot guard and the called check).
     msg = this.#prepare(msg);
     this.#passive(msg);
@@ -2975,28 +3038,50 @@ export class DiscordBridge {
       timer.roomReady();
       roomCrisis = !!now.roomCrisis;
       const opts = { ...extra, verifiedAudience:isOwner&&where?.place==='owner-dm'&&isDiscordOwner(discordSettings(app),where.userId)?verifiedEndpoint('discord',where.userId):where?.place==='room'&&!isOwner?verifiedEndpoint('discord',where.userId,channelId):undefined, ...(docs.length ? { docs } : {}), ...(note ? { roomNote: note } : {}), ...(now.roomNow ? { roomNow: now.roomNow } : {}), ...(roomIntervening ? { roomIntervening } : {}), ...(now.roomId !== undefined ? { roomId: now.roomId } : {}), ...(now.roomCrisis ? { roomCrisis: true } : {}) };
+      let turnAborted = false;
+      const turnRun = this.#run;
+      const stopTurn = new AbortController();
+      this.#aborts.set(conv.id, stopTurn);
+      const unsubOwnership = app.companionId
+        ? onOwnershipLoss(app.companionId, () => {
+            turnAborted = true;
+            stopTurn.abort();
+          })
+        : undefined;
       const runOnce = async (turnOpts: typeof opts) => {
+        if (turnAborted || stopTurn.signal.aborted || this.#run !== turnRun || this.#migrationOutboundBlocked(channelId)) {
+          turnAborted = true;
+          return;
+        }
         if (app.runTracked) await app.runTracked(conv.id, content, onEvent, turnOpts);
         else {
           const { runTurn } = await import('../chat.ts');
-          const stop = new AbortController();
-          this.#aborts.set(conv.id, stop);
-          try {
-            for await (const ev of runTurn(app, conv.id, content, stop.signal, turnOpts)) onEvent(ev);
-          } finally {
-            if (this.#aborts.get(conv.id) === stop) this.#aborts.delete(conv.id);
-          }
+          for await (const ev of runTurn(app, conv.id, content, stopTurn.signal, turnOpts)) onEvent(ev);
+        }
+        if (stopTurn.signal.aborted || this.#run !== turnRun || this.#migrationOutboundBlocked(channelId)) {
+          turnAborted = true;
+          outgoing.length = 0;
+          reply = '';
+          return;
         }
         flush();
       };
-      await runOnce(opts);
-      // 5.0.3: If a Discord modelOverride failed (rate limit, timeout, provider hiccup), retry once with the app's default model.
-      if (opts.modelOverride && outgoing.length > 0 && outgoing.every((l) => errorLines.has(l))) {
+      try {
+        await runOnce(opts);
+        // 5.0.3: If a Discord modelOverride failed (rate limit, timeout, provider hiccup), retry once with the app's default model.
+        if (!turnAborted && opts.modelOverride && outgoing.length > 0 && outgoing.every((l) => errorLines.has(l))) {
+          outgoing.length = 0;
+          errorLines.clear();
+          reply = '';
+          const { modelOverride: _drop, ...fallbackOpts } = opts;
+          await runOnce(fallbackOpts);
+        }
+      } finally {
+        unsubOwnership?.();
+        if (this.#aborts.get(conv.id) === stopTurn) this.#aborts.delete(conv.id);
+      }
+      if (turnAborted || this.#run !== turnRun || this.#migrationOutboundBlocked(channelId)) {
         outgoing.length = 0;
-        errorLines.clear();
-        reply = '';
-        const { modelOverride: _drop, ...fallbackOpts } = opts;
-        await runOnce(fallbackOpts);
       }
       if (outgoing.length === 1 && !errorLines.size && !roomCrisis && !isSafetyText(outgoing[0]) &&
           !detectCrisis(content) && !detectMinorSexualContent(content, isOwner ? { owner: true } : { others: true }) &&
@@ -3071,7 +3156,12 @@ export class DiscordBridge {
     let since = started;
     // C6: errors, safety replies and coding chats go at once and whole.
     const paced = typingPaced(app, conv);
+    if (this.#migrationOutboundBlocked(channelId)) {
+      await closing?.catch(() => undefined);
+      return;
+    }
     for (const t of outgoing) {
+      if (this.#migrationOutboundBlocked(channelId)) break;
       // S10: her pick-an-answer card goes as buttons (below), not as its numbered list.
       if (extras?.drop && t === extras.drop) continue;
       if (voice && t.length <= 1200 && !t.includes('```') && (await this.sendVoice(channelId, t))) continue;

@@ -144,6 +144,13 @@ export const MCP_CATALOG: readonly CatalogItem[] = [
     touches: [en('Generate editable draw.io XML, Mermaid and CSV diagrams'), en('Loads draw.io editor assets; external icon lookup kept off')],
   },
   {
+    id: 'comfyui', name: en('ComfyUI Image & Video'), category: 'design', runner: 'npx', package: 'comfyui-mcp', version: '0.52.206',
+    summary: en('Connects to your local or remote ComfyUI GPU server for images, portraits, edits and videos.'),
+    repo: 'https://github.com/farena-ai/comfyui-mcp', license: 'MIT', network: true,
+    secret: { key: 'COMFYUI_URL', label: en('ComfyUI server address'), help: en('Usually filled in automatically when you set a GPU address in Settings → Models & usage → GPU (remote ComfyUI).') },
+    touches: [en('Send image and video workflows to your ComfyUI GPU server'), en('Read installed models, workflows and generated outputs from ComfyUI')],
+  },
+  {
     id: 'dbhub', name: en('SQL Databases (DBHub)'), category: 'data', runner: 'npx', package: '@bytebase/dbhub', version: '1.5.1',
     args: ['--transport', 'stdio'],
     summary: en('Connects to Postgres, MySQL, MariaDB, SQL Server or SQLite using your own connection string.'),

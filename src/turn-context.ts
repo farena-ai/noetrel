@@ -699,6 +699,7 @@ export function stepSystem(app: AppContext, conv: Conversation, opts: TurnOption
     coding: conv.mode === 'coding',
     // Phase 51: short commands in a coding conversation (for "Quiet when I'm focused").
     work: isWorkChannel(conv.channel) || workNow,
+    nsfwChannel: conv.channel.endsWith('-nsfw') && adultOn,
     atWork: workNow,
     // T207 C: a running focus block keeps her short in every chat (Settings → Your day).
     ...(focusNow && !othersLine ? { focusBlock: { what: focusNow.what, until: new Intl.DateTimeFormat('en-GB', { timeZone: s.timeZone || undefined, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(focusNow.endsAt)) } } : {}),

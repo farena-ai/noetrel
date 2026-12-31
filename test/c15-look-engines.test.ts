@@ -8,7 +8,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { OwnerAuth } from '../src/auth.ts';
-import { COMFY_DENOISE, comfyLookCheck, comfyLookEdit, comfyLookNegative, comfyLookPrompt, fillLookEditWorkflow, LOOK_EDIT_TITLES, loadLookEditTemplate } from '../src/look-comfy.ts';
+import { adaptLookWorkflowForModel, applyLookComfyOverrides, COMFY_DENOISE, comfyLookCheck, comfyLookDraftPrompt, comfyLookEdit, comfyLookMake, comfyLookNegative, comfyLookPrompt, fillLookEditWorkflow, LOOK_EDIT_TITLES, loadLookEditTemplate, loadLookMakeTemplate, readComfyLookOptions } from '../src/look-comfy.ts';
 import { isRefusal, lookEditEngine, lookEngineOf, type LookEditEngine, type LookSpend, OPENAI_EDIT_USD, REFUSED } from '../src/look-engines.ts';
 import { KEEP, LOOK_PATHS, LookBuilder, type LookDeps, MOUTH_EDIT } from '../src/look.ts';
 import { createSaraServer } from '../src/server.ts';
@@ -240,7 +240,7 @@ function fakeComfy(o: { history?: 'error' | 'empty'; down?: boolean; missingNode
     if (u.pathname === '/view') return new Response(new Uint8Array(png(`comfy:${u.searchParams.get('filename')}`)));
     if (u.pathname === '/system_stats') return Response.json({ devices: [{ name: 'GPU', vram_free: 30 * 1024 ** 3 }] });
     if (u.pathname === '/object_info') {
-      const info: Record<string, unknown> = { CheckpointLoaderSimple: { input: { required: { ckpt_name: [['sd_xl_base_1.0.safetensors']] } } }, LoadImage: {}, ImageScale: {}, VAEEncode: {}, CLIPTextEncode: {}, KSampler: {}, VAEDecode: {}, SaveImage: {} };
+      const info: Record<string, unknown> = { CheckpointLoaderSimple: { input: { required: { ckpt_name: [['sd_xl_base_1.0.safetensors']] } } }, EmptyLatentImage: {}, LoadImage: {}, ImageScale: {}, VAEEncode: {}, CLIPTextEncode: {}, KSampler: {}, VAEDecode: {}, SaveImage: {} };
       if (o.missingNode) delete info.ImageScale;
       return Response.json(info);
     }
@@ -293,8 +293,10 @@ test('C15 ComfyUI through the look builder: a whole set on his PC, free, no spen
   const spend = fakeSpend(0);
   const engine = lookEditEngine({ choice: () => 'comfyui', openai: { key: () => undefined }, comfy: { base: () => 'http://127.0.0.1:8188', fetch: c.fetch as never, sleep: async () => {}, template: () => loadLookEditTemplate(ROOT) } })!;
   assert.equal(engine.usd, 0);
-  assert.equal(engine.make, undefined, 'image to image cannot draw from words');
+  assert.equal(typeof engine.make, 'function', 'ComfyUI Look engine supports txt2img portrait drafting');
   const look = new LookBuilder({ dataDir: dir, key: async () => undefined, editEngine: () => engine, spend, parallel: 1 });
+  await look.draft('a smiling adult woman with green eyes', 'photo');
+  assert.equal(look.status.state, 'draft-ready');
   await look.build(jpeg('base'), { newFace: true, place: 'room' });
   assert.equal(look.status.state, 'done');
   assert.equal(look.paidEdits(), false);
@@ -415,4 +417,182 @@ test('C15 adults-only outfits need Adult mode on every engine (checked before th
   assert.match(r.body.error, /adults-only/);
   assert.equal((await api('/api/look/outfit', { outfit: 'a teen school uniform' })).status, 400);
   assert.equal(ai.calls.length, 0);
+});
+
+test('C15 ComfyUI Look model, workflow and LoRA overrides: applyLookComfyOverrides + readComfyLookOptions + HTTP route', async (t) => {
+  const wf = loadLookMakeTemplate(ROOT);
+  const overridden = applyLookComfyOverrides(wf, {
+    checkpoint: 'SDXL/sd_xl_base_1.0.safetensors',
+    loras: [
+      { name: 'style/soft-light.safetensors', strength: 0.75 },
+      { name: 'detail/portrait.safetensors', strength: 0.4 },
+    ],
+  });
+  assert.equal(overridden['1']?.inputs?.ckpt_name, 'SDXL/sd_xl_base_1.0.safetensors');
+  assert.equal((overridden['1']?._meta as Record<string, unknown>)?.sara_alternatives, undefined);
+  assert.equal(overridden.sara_lora_1?.class_type, 'LoraLoader');
+  assert.deepEqual(overridden.sara_lora_1?.inputs?.model, ['1', 0]);
+  assert.deepEqual(overridden.sara_lora_2?.inputs?.model, ['sara_lora_1', 0]);
+  assert.deepEqual(overridden['5']?.inputs?.model, ['sara_lora_2', 0], 'KSampler model rewired after final LoRA');
+  assert.deepEqual(overridden['3']?.inputs?.clip, ['sara_lora_2', 1], 'CLIP rewired after final LoRA');
+  assert.deepEqual(overridden['6']?.inputs?.vae, ['1', 2], 'VAE remains connected directly to checkpoint');
+
+  // readComfyLookOptions lists image checkpoints first, plus LoRAs and saved workflows.
+  const opts = await readComfyLookOptions(
+    {
+      base: () => 'http://127.0.0.1:8188',
+      fetch: (async () =>
+        Response.json({
+          CheckpointLoaderSimple: { input: { required: { ckpt_name: [['ltx-2.3.safetensors', 'SDXL/sd_xl_base_1.0.safetensors']] } } },
+          LoraLoader: { input: { required: { lora_name: [['style/a.safetensors', 'style/b.safetensors']] } } },
+        })) as never,
+    },
+    async () => ['Portrait.json'],
+  );
+  assert.equal(opts.ok, true);
+  assert.deepEqual(opts.checkpoints, ['SDXL/sd_xl_base_1.0.safetensors', 'ltx-2.3.safetensors']);
+  assert.deepEqual(opts.loras, ['style/a.safetensors', 'style/b.safetensors']);
+  assert.deepEqual(opts.workflows, ['Portrait.json']);
+
+  // comfyLookMake queues the selected checkpoint and LoRAs.
+  const c = fakeComfy();
+  const baseFetch = c.fetch;
+  const fetchWithLora = async (url: string, init?: RequestInit) => {
+    const r = await baseFetch(url, init);
+    if (new URL(url).pathname === '/object_info') {
+      const info = (await r.json()) as Record<string, unknown>;
+      info.LoraLoader = { input: { required: { lora_name: [['style/a.safetensors']] } } };
+      return Response.json(info);
+    }
+    return r;
+  };
+  await comfyLookMake(
+    {
+      base: () => 'http://127.0.0.1:8188',
+      fetch: fetchWithLora as never,
+      sleep: async () => {},
+      makeTemplate: () => loadLookMakeTemplate(ROOT),
+      options: () => ({ checkpoint: 'sd_xl_base_1.0.safetensors', loras: [{ name: 'style/a.safetensors', strength: 0.65 }] }),
+    },
+    'portrait of an adult woman',
+  );
+  const queued = c.queued()!;
+  assert.equal(queued['1']?.inputs?.ckpt_name, 'sd_xl_base_1.0.safetensors');
+  assert.equal(queued.sara_lora_1?.inputs?.lora_name, 'style/a.safetensors');
+  assert.equal(queued.sara_lora_1?.inputs?.strength_model, 0.65);
+
+  // HTTP route saves per-companion ComfyUI Look config and stays owner-only.
+  const { api } = await rig(t);
+  const saved = await api('/api/look/engine', { engine: 'comfyui', comfy: { checkpoint: 'SDXL/sd_xl_base_1.0.safetensors', workflow: 'Portrait.json', loras: [{ name: 'style/a.safetensors', strength: 0.7 }] } }, 'PUT');
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.body.engine.comfy, { checkpoint: 'SDXL/sd_xl_base_1.0.safetensors', workflow: 'Portrait.json', loras: [{ name: 'style/a.safetensors', strength: 0.7 }] });
+  assert.equal((await api('/api/look/engine', { comfy: { workflow: '../evil.json' } }, 'PUT')).status, 400);
+  const { api: memberApi } = await rig(t, 'member');
+  assert.equal((await memberApi('/api/look/engine/options')).status, 403);
+
+  // Model-family adaptation: Flux Schnell gets 16-ch EmptySD3LatentImage + 4 steps CFG 1 euler/simple;
+  // Flux Dev gets 20 steps CFG 1; Turbo/DMD gets 6 steps CFG 1.5; SDXL keeps 28 steps CFG 6.
+  const fluxSchnell = adaptLookWorkflowForModel(wf, 'Flux/Flux.1/flux1-schnell-fp8.safetensors');
+  assert.equal(fluxSchnell['2']?.class_type, 'EmptySD3LatentImage');
+  assert.equal(fluxSchnell['5']?.inputs?.steps, 4);
+  assert.equal(fluxSchnell['5']?.inputs?.cfg, 1);
+  assert.equal(fluxSchnell['5']?.inputs?.sampler_name, 'euler');
+  assert.equal(fluxSchnell['5']?.inputs?.scheduler, 'simple');
+
+  const fluxDev = adaptLookWorkflowForModel(wf, 'Flux/flux1-dev-fp8.safetensors');
+  assert.equal(fluxDev['2']?.class_type, 'EmptySD3LatentImage');
+  assert.equal(fluxDev['5']?.inputs?.steps, 20);
+  assert.equal(fluxDev['5']?.inputs?.cfg, 1);
+
+  const turbo = adaptLookWorkflowForModel(wf, 'gonzalomoXL_DMD_turbo.safetensors');
+  assert.equal(turbo['2']?.class_type, 'EmptyLatentImage');
+  assert.equal(turbo['5']?.inputs?.steps, 6);
+  assert.equal(turbo['5']?.inputs?.cfg, 1.5);
+
+  const sdxl = adaptLookWorkflowForModel(wf, 'SDXL/sd_xl_base_1.0.safetensors');
+  assert.equal(sdxl['2']?.class_type, 'EmptyLatentImage');
+  assert.equal(sdxl['5']?.inputs?.steps, 28);
+  assert.equal(sdxl['5']?.inputs?.cfg, 6);
+
+  // Photorealistic Look prompts add anti-painting negative terms and DSLR camera cues.
+  assert.match(comfyLookNegative(false, true), /painting, illustration, digital art/);
+  assert.doesNotMatch(comfyLookNegative(false, false), /painting/);
+  assert.match(comfyLookDraftPrompt('Head-and-shoulders portrait. realistic photograph, natural skin texture.'), /DSLR photograph/);
+
+  // defaultCheckpoint fallback (e.g. Pictures from her -> Flux) is honored when Look model is on Automatic.
+  const cFlux = fakeComfy();
+  const baseFluxFetch = cFlux.fetch;
+  await comfyLookMake(
+    {
+      base: () => 'http://127.0.0.1:8188',
+      fetch: (async (url: string, init?: RequestInit) => {
+        const r = await baseFluxFetch(url, init);
+        if (new URL(url).pathname === '/object_info') {
+          const info = (await r.json()) as Record<string, unknown>;
+          info.EmptySD3LatentImage = {};
+          info.CheckpointLoaderSimple = { input: { required: { ckpt_name: [['Flux/Flux.1/flux1-schnell-fp8.safetensors', 'SDXL/sd_xl_base_1.0.safetensors']] } } };
+          return Response.json(info);
+        }
+        return r;
+      }) as never,
+      sleep: async () => {},
+      makeTemplate: () => loadLookMakeTemplate(ROOT),
+      defaultCheckpoint: () => 'Flux/Flux.1/flux1-schnell-fp8.safetensors',
+    },
+    'Head-and-shoulders portrait of an adult woman. realistic photograph, natural skin texture.',
+  );
+  const qFlux = cFlux.queued()!;
+  assert.equal(qFlux['1']?.inputs?.ckpt_name, 'Flux/Flux.1/flux1-schnell-fp8.safetensors');
+  assert.equal(qFlux['2']?.class_type, 'EmptySD3LatentImage');
+  assert.equal(qFlux['5']?.inputs?.steps, 4);
+  assert.equal(qFlux['5']?.inputs?.cfg, 1);
+  assert.match(String(qFlux['4']?.inputs?.text), /painting, illustration/);
+
+  // Standalone diffusion/UNET models (Krea2, Qwen Image 2.1, Moss) are discovered alongside checkpoints
+  // and auto-wired to UNETLoader + matching CLIPLoader + VAELoader + ConditioningZeroOut + LoraLoaderModelOnly.
+  const unetInfo = {
+    CheckpointLoaderSimple: { input: { required: { ckpt_name: [['Flux/Flux.1/flux1-schnell-fp8.safetensors', 'SDXL/sd_xl_base_1.0.safetensors']] } } },
+    UNETLoader: { input: { required: { unet_name: [['Krea2/krea2_turbo_int8_convrot.safetensors', 'Moss/moss_image_sft_int8_convrot.safetensors', 'qwen_image_2.1_turbo_int8_convrot.safetensors', 'ltx-2.5-22b-distilled-transformer.safetensors']], weight_dtype: [['default']] } } },
+    CLIPLoader: { input: { required: { clip_name: [['Krea2/qwen3vl_4b_fp8_scaled.safetensors', 'Moss/qwen3.5_9b_w4a8_gptq.safetensors', 'qwen3.5_9b_qwen_image_2.1_pe_t2i.int8_convrot.safetensors']], type: [['stable_diffusion', 'krea2', 'qwen_image', 'moss_image']], device: [['default']] } } },
+    VAELoader: { input: { required: { vae_name: [['Krea2/qwen_image_vae.safetensors', 'Moss/flux2-vae_small.safetensors', 'qwen_image_2.1_vae_bf16.safetensors']] } } },
+    LoraLoader: { input: { required: { lora_name: [['Krea2/krea2_darkbrush.safetensors']] } } },
+    LoraLoaderModelOnly: { input: { required: { lora_name: [['Krea2/krea2_darkbrush.safetensors']] } } },
+    EmptySD3LatentImage: {},
+    EmptyFlux2LatentImage: {},
+    ConditioningZeroOut: {},
+    CLIPTextEncode: {},
+    KSampler: {},
+    VAEDecode: {},
+    SaveImage: {},
+  };
+  const allOpts = await readComfyLookOptions({ base: () => 'http://127.0.0.1:8188', fetch: (async () => Response.json(unetInfo)) as never });
+  assert.equal(allOpts.ok, true);
+  assert.ok(allOpts.checkpoints.includes('Krea2/krea2_turbo_int8_convrot.safetensors'));
+  assert.ok(allOpts.checkpoints.includes('qwen_image_2.1_turbo_int8_convrot.safetensors'));
+  assert.ok(allOpts.checkpoints.includes('Moss/moss_image_sft_int8_convrot.safetensors'));
+  assert.ok(allOpts.checkpoints.indexOf('qwen_image_2.1_turbo_int8_convrot.safetensors') < allOpts.checkpoints.indexOf('ltx-2.5-22b-distilled-transformer.safetensors'));
+
+  const cKrea = fakeComfy();
+  const baseKreaFetch = cKrea.fetch;
+  await comfyLookMake(
+    {
+      base: () => 'http://127.0.0.1:8188',
+      fetch: (async (url: string, init?: RequestInit) => (new URL(url).pathname === '/object_info' ? Response.json(unetInfo) : baseKreaFetch(url, init))) as never,
+      sleep: async () => {},
+      makeTemplate: () => loadLookMakeTemplate(ROOT),
+      options: () => ({ checkpoint: 'Krea2/krea2_turbo_int8_convrot.safetensors', loras: [{ name: 'Krea2/krea2_darkbrush.safetensors', strength: 0.5 }] }),
+    },
+    'Head-and-shoulders portrait of an adult woman. realistic photograph.',
+  );
+  const qKrea = cKrea.queued()!;
+  assert.equal(qKrea['1']?.class_type, 'UNETLoader');
+  assert.equal(qKrea['1']?.inputs?.unet_name, 'Krea2/krea2_turbo_int8_convrot.safetensors');
+  assert.equal(qKrea.sara_clip?.class_type, 'CLIPLoader');
+  assert.equal(qKrea.sara_clip?.inputs?.type, 'krea2');
+  assert.equal(qKrea.sara_vae?.inputs?.vae_name, 'Krea2/qwen_image_vae.safetensors');
+  assert.equal(qKrea.sara_lora_1?.class_type, 'LoraLoaderModelOnly');
+  assert.equal(qKrea['4']?.class_type, 'ConditioningZeroOut');
+  assert.equal(qKrea['5']?.inputs?.steps, 6);
+  assert.equal(qKrea['5']?.inputs?.cfg, 1);
+  assert.equal(qKrea['5']?.inputs?.scheduler, 'beta');
 });

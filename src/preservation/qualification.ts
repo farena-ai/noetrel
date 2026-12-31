@@ -7,6 +7,8 @@ import type { PrivateRecord } from './records.ts';
 import { deadlines } from './reasoning.ts';
 import { digest } from './vault.ts';
 import { nextDue, roomBinding, validateProgram, type Program } from './programs.ts';
+import { dynamicDeliveryBinding, validateDynamicPolicy } from './dynamic-delivery.ts';
+import { operationBinding } from './processors.ts';
 import { TRAITS } from '../traits.ts';
 import { checkDials } from './studio.ts';
 import { validatePersona, type Persona } from '../persona.ts';
@@ -127,6 +129,13 @@ export function clinicalCheck(
 type Finding = { id: string; digest: string; flags: string[]; jobs: number; uses: number; register: [string, string | null][] };
 type Job = {
   closure?: string[];
+  dependencySummary?: {
+    unresolvedRequired?: string[];
+    unresolvedOptional?: string[];
+    ambiguous?: string[];
+    hostPaths?: string[];
+    substitutions?: { file: string; reference: string; replacement: string | null; proof: string }[];
+  };
   schedule?: { kind?: string; minutes?: number; expr?: string; tz?: string; timezone?: string };
   id: string;
   revision: string;
@@ -381,6 +390,13 @@ export function compileWork(
     delivery: 'none' | 'owner' | 'room';
     fallback: 'hold';
     purpose: string;
+    dependencyResolutions?: {
+      reference: string;
+      kind: 'substitution' | 'retire' | 'path-map';
+      replacement?: string;
+      approved: boolean;
+      proof: string;
+    }[];
     effects?: {
       kind: 'send' | 'read' | 'history' | 'failure' | 'origin' | 'none';
       outcome: 'preserve' | 'retire' | 'replace';
@@ -476,9 +492,261 @@ export function compileWork(
   }
   if (p.steps?.some((step) => !plan.permissions.includes(step)) || (p.steps?.includes('checkpoint') && !plan.writes.includes('checkpoint')))
     throw Error('Undeclared workflow step');
+  // 9.4.2: Reject unresolved required or ambiguous dependencies before activation unless explicitly resolved with reviewed proof.
+  const unresolvedReq = job.dependencySummary?.unresolvedRequired ?? [];
+  const ambiguousRefs = job.dependencySummary?.ambiguous ?? [];
+  const mustResolve = [...unresolvedReq, ...ambiguousRefs];
+  if (mustResolve.length || job.flags.includes('missing') || job.flags.includes('ambiguous')) {
+    const resList = plan.dependencyResolutions ?? [];
+    if (
+      !resList.length ||
+      resList.some(
+        (r) =>
+          !r ||
+          typeof r.reference !== 'string' ||
+          !r.reference.trim() ||
+          !['substitution', 'retire', 'path-map'].includes(r.kind) ||
+          r.approved !== true ||
+          !proof(r.proof) ||
+          (r.kind !== 'retire' && (!r.replacement || !r.replacement.trim())),
+      )
+    )
+      throw Error('Unresolved required dependency');
+    const resolvedSet = new Set(resList.map((r) => r.reference));
+    if (mustResolve.some((ref) => !resolvedSet.has(ref))) throw Error('Unresolved required dependency');
+  }
   const contract: NonNullable<Program['contract']> = { inventory: inv.fingerprint, revision: job.revision, approval: checksum(plan) };
   if (p.route?.channel === 'discord-room') contract.room = roomBinding({ ...p, contract });
+  if (p.dynamicDelivery) {
+    if (p.contract !== undefined) throw Error('Fresh dynamic delivery approval required');
+    validateDynamicPolicy(p.dynamicDelivery);
+    contract.dynamic = dynamicDeliveryBinding({ ...p, contract }, p.dynamicDelivery);
+  }
+  if (p.operation) {
+    if (p.contract !== undefined) throw Error('Fresh operational workflow approval required');
+    contract.operation = operationBinding({ ...p, contract });
+  }
   return { ...p, contract };
+}
+
+/**
+ * 9.4.2 Blocker 5: Compares an older and newer discovery inventory on the same or updated source snapshot,
+ * distinguishing scanner-version-induced dependency graph changes from actual source-content changes.
+ */
+export function compareDiscoveryInventories(
+  oldInv: Inventory & { sourceContentFingerprint?: string; scannerVersion?: string },
+  newInv: Inventory & { sourceContentFingerprint?: string; scannerVersion?: string },
+): {
+  sourceContentChanged: boolean;
+  dependencyGraphChanged: boolean;
+  scannerOnlyChange: boolean;
+  requalificationRequired: boolean;
+  changedFiles: string[];
+  changedJobs: string[];
+  unchangedJobs: string[];
+} {
+  const allFileKeys = new Set([...Object.keys(oldInv.files ?? {}), ...Object.keys(newInv.files ?? {})]);
+  const changedFiles = [...allFileKeys]
+    .filter((k) => oldInv.files?.[k]?.digest !== newInv.files?.[k]?.digest)
+    .sort();
+  const oldJobs = new Map((oldInv.jobs ?? []).map((j) => [j.id, j]));
+  const newJobs = new Map((newInv.jobs ?? []).map((j) => [j.id, j]));
+  const allJobIds = new Set([...oldJobs.keys(), ...newJobs.keys()]);
+  const changedJobs: string[] = [];
+  const unchangedJobs: string[] = [];
+  for (const id of [...allJobIds].sort()) {
+    const a = oldJobs.get(id);
+    const b = newJobs.get(id);
+    if (!a || !b || a.revision !== b.revision) changedJobs.push(id);
+    else unchangedJobs.push(id);
+  }
+  const sourceContentChanged =
+    changedFiles.length > 0 ||
+    (Boolean(oldInv.sourceContentFingerprint && newInv.sourceContentFingerprint) &&
+      oldInv.sourceContentFingerprint !== newInv.sourceContentFingerprint);
+  const dependencyGraphChanged = oldInv.fingerprint !== newInv.fingerprint || changedJobs.length > 0;
+  const scannerOnlyChange = !sourceContentChanged && dependencyGraphChanged;
+  return {
+    sourceContentChanged,
+    dependencyGraphChanged,
+    scannerOnlyChange,
+    requalificationRequired: sourceContentChanged || dependencyGraphChanged,
+    changedFiles,
+    changedJobs,
+    unchangedJobs,
+  };
+}
+
+export interface ExcludedDependencyProvenance {
+  file: string;
+  reason: 'unreachable-from-entry' | 'replaced-by-substitution' | 'path-mapped';
+  reachableInRevisedClosure: boolean;
+  hasUnresolvedRefsInWiderIndex: boolean;
+}
+
+export interface JobRequalificationDecision {
+  jobId: string;
+  oldRevision: string | null;
+  newRevision: string | null;
+  revisionChanged: boolean;
+  sourceContentChanged: boolean;
+  oldClosureCount: number;
+  newClosureCount: number;
+  excludedDependencies: ExcludedDependencyProvenance[];
+  unresolvedRequired: string[];
+  ambiguous: string[];
+  hostPaths: string[];
+  holdRequired: boolean;
+  holdReasons: string[];
+}
+
+export interface RequalificationReport {
+  originalFingerprint: string;
+  revisedFingerprint: string;
+  sourceContentChanged: boolean;
+  dependencyGraphChanged: boolean;
+  scannerOnlyChange: boolean;
+  totalJobs: number;
+  changedCount: number;
+  unchangedCount: number;
+  widerIndexUnresolvedFiles: string[];
+  anyWiderUnresolvedReachable: boolean;
+  decisions: JobRequalificationDecision[];
+}
+
+type ExtendedJob = Inventory['jobs'][number] & {
+  closure?: string[];
+  dependencyProvenance?: { importer: string; reference: string; target: string; reason: string; category: string }[];
+};
+
+type ExtendedInventory = Inventory & {
+  sourceContentFingerprint?: string;
+  scannerVersion?: string;
+  jobs: ExtendedJob[];
+  files?: Record<
+    string,
+    {
+      digest: string;
+      resolution?: { unresolvedRequired?: string[]; ambiguous?: Record<string, string[]>; hostPaths?: string[] };
+    }
+  >;
+};
+
+/**
+ * Compares a signed original inventory against a revised inventory, separating actual source edits
+ * from scanner dependency-graph refinements, recording explicit provenance for every excluded dependency,
+ * checking whether any wider-index unresolved reference is reachable from an active closure, and
+ * reopening holds whenever any required edge, host path, or reachable unresolved ref remains unresolved.
+ */
+export function analyzeWorkflowRequalification(
+  oldInv: ExtendedInventory,
+  newInv: ExtendedInventory,
+  opts?: {
+    reviewedMappings?: Record<string, { target: string; proof: string }>;
+    reviewedSubstitutions?: Record<string, { substitute: string; proof: string }>;
+  },
+): RequalificationReport {
+  const diff = compareDiscoveryInventories(oldInv, newInv);
+  const changedFileSet = new Set(diff.changedFiles);
+  const oldById = new Map((oldInv.jobs ?? []).map((j) => [j.id, j]));
+  const newById = new Map((newInv.jobs ?? []).map((j) => [j.id, j]));
+
+  // Validate reviewed path mappings & substitutions strictly (reject traversal, arbitrary prefixes, or invalid proof).
+  const validMap = new Map<string, string>();
+  for (const [rawHostPath, rec] of Object.entries(opts?.reviewedMappings ?? {})) {
+    if (
+      !rawHostPath.startsWith('/') ||
+      rawHostPath.includes('..') ||
+      rawHostPath.includes('\0') ||
+      !rec?.target ||
+      rec.target.includes('..') ||
+      rec.target.startsWith('/') ||
+      !proof(rec.proof)
+    ) {
+      throw Error(`Invalid reviewed path mapping for ${rawHostPath}`);
+    }
+    validMap.set(rawHostPath, rec.target);
+  }
+  const validSubs = new Map<string, string>();
+  for (const [ref, rec] of Object.entries(opts?.reviewedSubstitutions ?? {})) {
+    if (!ref.trim() || ref.includes('..') || !rec?.substitute?.trim() || !proof(rec.proof)) {
+      throw Error(`Invalid reviewed substitution for ${ref}`);
+    }
+    validSubs.set(ref, rec.substitute);
+  }
+
+  // Index wider-repo files that carry unresolved references (e.g., dormant modules outside active closures).
+  const widerUnresolved = new Set<string>();
+  for (const [filePath, meta] of Object.entries(newInv.files ?? {})) {
+    if ((meta?.resolution?.unresolvedRequired?.length ?? 0) > 0) widerUnresolved.add(filePath);
+  }
+
+  const allActiveClosureFiles = new Set<string>();
+  for (const j of newInv.jobs ?? []) {
+    for (const f of j.closure ?? []) allActiveClosureFiles.add(f);
+  }
+  const anyWiderUnresolvedReachable = [...widerUnresolved].some((f) => allActiveClosureFiles.has(f));
+
+  const decisions: JobRequalificationDecision[] = [];
+  for (const id of [...new Set([...oldById.keys(), ...newById.keys()])].sort()) {
+    const o = oldById.get(id);
+    const n = newById.get(id);
+    const oldClosure = new Set(o?.closure ?? []);
+    const newClosure = new Set(n?.closure ?? []);
+    const excludedDependencies: ExcludedDependencyProvenance[] = [];
+    for (const f of [...oldClosure].sort()) {
+      if (!newClosure.has(f)) {
+        excludedDependencies.push({
+          file: f,
+          reason: 'unreachable-from-entry',
+          reachableInRevisedClosure: false,
+          hasUnresolvedRefsInWiderIndex: widerUnresolved.has(f),
+        });
+      }
+    }
+    const unresolvedRequired = (n?.dependencySummary?.unresolvedRequired ?? []).filter((r) => !validSubs.has(r));
+    const ambiguous = n?.dependencySummary?.ambiguous ?? [];
+    const hostPaths = (n?.dependencySummary?.hostPaths ?? []).filter((hp) => !validMap.has(hp) && !validSubs.has(hp));
+    const reachableWiderUnresolved = [...newClosure].filter((f) => widerUnresolved.has(f));
+    const jobSourceChanged = [...newClosure].some((f) => changedFileSet.has(f));
+
+    const holdReasons: string[] = [];
+    if (!n) holdReasons.push('Job missing from revised inventory');
+    if (unresolvedRequired.length) holdReasons.push(`Unresolved required: ${unresolvedRequired.join(', ')}`);
+    if (ambiguous.length) holdReasons.push(`Ambiguous references: ${ambiguous.join(', ')}`);
+    if (hostPaths.length) holdReasons.push(`Unmapped host-specific paths: ${hostPaths.join(', ')}`);
+    if (reachableWiderUnresolved.length) holdReasons.push(`Reachable file with unresolved imports: ${reachableWiderUnresolved.join(', ')}`);
+
+    decisions.push({
+      jobId: id,
+      oldRevision: o?.revision ?? null,
+      newRevision: n?.revision ?? null,
+      revisionChanged: !o || !n || o.revision !== n.revision,
+      sourceContentChanged: jobSourceChanged,
+      oldClosureCount: oldClosure.size,
+      newClosureCount: newClosure.size,
+      excludedDependencies,
+      unresolvedRequired,
+      ambiguous,
+      hostPaths,
+      holdRequired: holdReasons.length > 0,
+      holdReasons,
+    });
+  }
+
+  return {
+    originalFingerprint: oldInv.fingerprint,
+    revisedFingerprint: newInv.fingerprint,
+    sourceContentChanged: diff.sourceContentChanged,
+    dependencyGraphChanged: diff.dependencyGraphChanged,
+    scannerOnlyChange: diff.scannerOnlyChange,
+    totalJobs: decisions.length,
+    changedCount: decisions.filter((d) => d.revisionChanged).length,
+    unchangedCount: decisions.filter((d) => !d.revisionChanged).length,
+    widerIndexUnresolvedFiles: [...widerUnresolved].sort(),
+    anyWiderUnresolvedReachable,
+    decisions,
+  };
 }
 
 export interface Scenarios {

@@ -8,7 +8,7 @@
 // The words checks (adults only, adults-only outfits need Adult mode, the uploaded-photo confirmation)
 // sit in front of every engine (src/look.ts and src/routes/her.ts), never inside one.
 import { OPENAI_IMAGE_MODEL } from './image-engines.ts';
-import { comfyLookEdit, type ComfyLookDeps, LookEngineError } from './look-comfy.ts';
+import { comfyLookEdit, comfyLookMake, type ComfyLookDeps, LookEngineError } from './look-comfy.ts';
 import { errorText, isRefusal, REFUSED } from './look-refusals.ts';
 import { netFetch } from './net-guard.ts';
 import { policy } from './policy-profile.ts';
@@ -169,7 +169,15 @@ export function lookEditEngine(d: LookEngineDeps): LookEditEngine | undefined {
       make: (prompt) => openaiLookMake(d.openai, prompt),
     };
   }
-  if (id === 'comfyui') return { id, label: LOOK_ENGINE_LABEL.comfyui, usd: 0, edit: (from, prompt, o) => comfyLookEdit(d.comfy, from, prompt, o) };
+  if (id === 'comfyui') {
+    return {
+      id,
+      label: LOOK_ENGINE_LABEL.comfyui,
+      usd: 0,
+      edit: (from, prompt, o) => comfyLookEdit(d.comfy, from, prompt, o),
+      make: (prompt) => comfyLookMake(d.comfy, prompt),
+    };
+  }
   return undefined;
 }
 

@@ -23,6 +23,20 @@ import { comfyPhoto, openaiPhoto, toolPhoto, type ComfyEngine, type EngineDeps, 
 export const PHOTO_KEY_VAULT = 'images:xai';
 export const DEFAULT_IMAGE_MODEL = 'grok-imagine-image-quality';
 
+export interface LookComfyLora {
+  name: string;
+  strength: number;
+}
+
+export interface LookComfySettings {
+  /** Checkpoint filename on ComfyUI (omitted = Automatic). */
+  checkpoint?: string;
+  /** Saved workflow name in ComfyUI (omitted = built-in Look workflow). */
+  workflow?: string;
+  /** Up to 3 LoRAs applied to the ComfyUI Look workflow. */
+  loras?: LookComfyLora[];
+}
+
 export interface PhotoSettings {
   /** off: no pictures; set: only her existing portraits; new: also new pictures (xAI). */
   mode: 'off' | 'set' | 'new';
@@ -36,6 +50,8 @@ export interface PhotoSettings {
   tool?: ToolEngine;
   /** C15: what makes her look's outfits, expressions and changes that keep her face (default Grok Imagine; the Look page). */
   lookEngine?: import('./look-engines.ts').LookEngineId;
+  /** ComfyUI model, workflow, and LoRA preferences for her Look page (per companion). */
+  lookComfy?: LookComfySettings;
   /** E7 (B2s): pictures she sends on her own (off by default; src/own-photos.ts). */
   own?: Partial<import('./own-photos.ts').OwnPhotoSettings>;
 }

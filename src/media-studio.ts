@@ -24,7 +24,10 @@ import { validateBasaltImage } from './imaging/basalt.ts';
 import type { AppContext } from './chat.ts';
 import { measure } from './documents/images.ts';
 import { comfyReason, readComfyHistory, runTool, type ComfyWorkflow, type EngineDeps, loadComfyWorkflow, promptNodes } from './image-engines.ts';
-import { isLoopbackHost, privateLocalOn } from './net-guard.ts';
+import { cleanBase } from './alive-comfy.ts';
+import { allImageModels, readModelsFromObjectInfo, resolveDiffusionModelSpec, upgradeWorkflowForDiffusionModel } from './comfy-models.ts';
+import { isLoopbackHost, netFetch, privateLocalOn } from './net-guard.ts';
+export { readModelsFromObjectInfo };
 import { detectExplicit, detectMinorSexualContent } from './safety.ts';
 import { adultModeOn } from './settings.ts';
 import { mcpToolName } from './tools/mcp.ts';
@@ -105,7 +108,7 @@ const NO_MODEL = en('No picture model (checkpoint) was found in ComfyUI, so edit
 
 /** What can be offered with the models installed (never anything that would need a download). */
 export function mediaCaps(models: Record<string, string[]>, prefs: MediaPrefs, server: string): MediaCaps {
-  const ck = (models.checkpoints ?? []).filter((x) => !VIDEO_NAME.test(x));
+  const ck = allImageModels(models, false);
   const checkpoints = [...ck.filter((x) => !EXPLICIT_NAME.test(x)), ...ck.filter((x) => EXPLICIT_NAME.test(x))];
   const checkpoint = prefs.checkpoint && checkpoints.includes(prefs.checkpoint) ? prefs.checkpoint : checkpoints[0];
   const upscaler = (models.upscale_models ?? [])[0];
@@ -387,6 +390,7 @@ export interface MediaVersion {
 
 export interface MediaDeps {
   tools?: EngineDeps['tools'];
+  fetch?: (url: string, init?: RequestInit) => Promise<Response>;
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
   /**
@@ -422,7 +426,7 @@ export interface VideoAsk {
 
 const MEDIA_FILE = /\.(?:png|jpe?g|webp|gif|mp4|webm)$/i;
 const POLL_MS = 2000;
-const NOT_CONNECTED = en("ComfyUI isn't connected: add it in Settings → Skills & tools → Other programs (MCP) (the comfyui-mcp server), with ComfyUI running on this computer.");
+const NOT_CONNECTED = en("ComfyUI isn't connected: add your GPU address in Settings → Models & usage → GPU (remote ComfyUI) (or add comfyui-mcp in Settings → Skills & tools → Other programs (MCP)).");
 
 /** D1: media versions (versioned: src/db-schema.ts). */
 const MEDIA_STUDIO_SCHEMA = defineSchema('media-studio', 1, (db) => {
@@ -480,18 +484,35 @@ export class MediaStudio {
     return Boolean(this.#tools().get(mcpToolName(this.server(), 'enqueue_workflow')));
   }
 
-  /** Private local mode: ComfyUI must be on this computer. */
-  #remote(server: string): boolean {
-    if (!privateLocalOn()) return false;
+  #comfyUrl(server: string): string | undefined {
     const s = this.#app.settings.get();
     const m = (s.mcpServers ?? []).find((x) => x.name === server) as { transport?: string; url?: string; env?: Record<string, string> } | undefined;
     // T212: the GPU host's address (settings.gpu, else the older keys), else the tool server's own.
-    const url = gpuComfyUrl(s, this.#app.vault) ?? (m?.transport === 'http' ? m.url : m?.env?.COMFYUI_URL);
+    return gpuComfyUrl(s, this.#app.vault) ?? (m?.transport === 'http' ? m.url : m?.env?.COMFYUI_URL);
+  }
+
+  /** Private local mode: ComfyUI must be on this computer. */
+  #remote(server: string): boolean {
+    if (!privateLocalOn()) return false;
+    const url = this.#comfyUrl(server);
     if (!url) return false;
     try {
       return !isLoopbackHost(new URL(url).hostname);
     } catch {
       return true;
+    }
+  }
+
+  async #objectInfo(server: string): Promise<Record<string, unknown> | undefined> {
+    const url = this.#comfyUrl(server);
+    if (!url) return undefined;
+    try {
+      const base = cleanBase(url);
+      const res = await (this.#deps.fetch ?? netFetch)(`${base}/object_info`, { signal: AbortSignal.timeout(15_000) });
+      if (!res.ok) return undefined;
+      return (await res.json()) as Record<string, unknown>;
+    } catch {
+      return undefined;
     }
   }
 
@@ -505,12 +526,29 @@ export class MediaStudio {
     else if (gpu && !gpu.ok) caps = { ...off(gpu.state.message), gpu: gpu.state };
     else if (!this.#tools().get(mcpToolName(server, 'enqueue_workflow'))) caps = off(NOT_CONNECTED);
     else {
+      let models: Record<string, string[]> | undefined;
+      let mcpErr: unknown;
       try {
         const got = await runTool({ tools: this.#tools() }, mcpToolName(server, 'list_local_models'), { action: 'list' }, {});
-        caps = mediaCaps(readModelList(got.text), this.prefs(), server);
+        models = readModelList(got.text);
       } catch (err) {
-        caps = off(`ComfyUI didn't answer: ${comfyReason((err as Error).message)}`);
+        mcpErr = err;
       }
+      // Remote or proxied ComfyUI servers often return 404 on /models (so list_local_models misses models),
+      // while /object_info reliably lists every installed checkpoint, UNET/diffusion model, LoRA, VAE and upscaler.
+      if (!models || !models.checkpoints?.length || !models.diffusion_models?.length) {
+        const info = await this.#objectInfo(server);
+        if (info) {
+          const fromInfo = readModelsFromObjectInfo(info);
+          const merged: Record<string, string[]> = { ...(models ?? {}) };
+          for (const [k, v] of Object.entries(fromInfo)) {
+            merged[k] = merged[k]?.length ? [...new Set([...merged[k], ...v])] : v;
+          }
+          models = merged;
+        }
+      }
+      if (models) caps = mediaCaps(models, this.prefs(), server);
+      else caps = off(`ComfyUI didn't answer: ${comfyReason((mcpErr as Error)?.message ?? 'no models listed')}`);
     }
     this.#caps = { at: Date.now(), caps };
     return caps;
@@ -642,7 +680,12 @@ export class MediaStudio {
       const pad = a.pad ? { left: clampPad(a.pad.left), top: clampPad(a.pad.top), right: clampPad(a.pad.right), bottom: clampPad(a.pad.bottom) } : { left: 0, top: 0, right: 256, bottom: 0 };
       const target = op === 'upscale' ? upscaleTarget(src.width, src.height, a.scale) : undefined;
       const mask = op === 'inpaint' ? await io.upload(a.mask!, 'png') : undefined;
-      const wf = editWorkflow(op, { checkpoint: caps.checkpoint, image, mask, prompt: editPrompt(op, a.prompt), strength: a.strength, pad, upscaler: caps.upscaler, target, seed: io.seed(), prefix: 'sara-media/edit', width: src.width, height: src.height });
+      let wf = editWorkflow(op, { checkpoint: caps.checkpoint, image, mask, prompt: editPrompt(op, a.prompt), strength: a.strength, pad, upscaler: caps.upscaler, target, seed: io.seed(), prefix: 'sara-media/edit', width: src.width, height: src.height });
+      if (op !== 'upscale' && caps.checkpoint) {
+        const info = await this.#objectInfo(caps.server);
+        const spec = info ? resolveDiffusionModelSpec(caps.checkpoint, info, 'edit') : undefined;
+        if (spec) wf = upgradeWorkflowForDiffusionModel(wf, spec);
+      }
       return { promptId: await io.enqueue(wf), name: `${src.name} (${OP_WORD[op]})`, note: j.prompt };
     });
   }
